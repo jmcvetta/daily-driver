@@ -416,15 +416,19 @@ class ActiveTests(unittest.TestCase):
         self.assertEqual(json.loads(after["legacy"]), {"services": services, "timers": timers, "watches": watches})
 
     def test_transfer_retry_with_a_different_inventory_is_refused_unchanged(self):
-        services, timers, watches = ["old-a"], [{"id": "t1"}], [{"id": "w1"}]
+        services, timers, watches = ["old-a", "old-b"], [{"id": "t1"}], [{"id": "w1"}]
         self.actor.prepare_transfer(self.key, services, timers, watches)
         before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
         record = tuple(self.actor.ledger.get(self.key))
         for changed in ((["old-a", "x"], timers, watches), ([], [], None), (services, timers, []),
-                        (services, [{"id": "t2"}], watches), (["old-a"][::-1] + ["old-b"], timers, watches)):
+                        (services, [{"id": "t2"}], watches), (["old-b", "old-a"], timers, watches)):
             self.assertIn("refused", self.actor.prepare_transfer(self.key, *changed))
         self.assertEqual(tuple(before), tuple(self.actor.db.execute(
             "SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()))
+        calls = []
+        self.assertIn("refused", self.actor.transfer(self.key, ["other"], timers,
+                                                     lambda *args: calls.append(args), watches))
+        self.assertEqual(calls, [])
         def fail(*_args):
             raise RuntimeError("stop unavailable")
         with self.assertRaises(RuntimeError):
@@ -437,6 +441,12 @@ class ActiveTests(unittest.TestCase):
         self.assertEqual(result["authority"]["state"], "active")
         self.assertEqual(json.loads(self.actor.db.execute(
             "SELECT legacy FROM authorities WHERE identity=?", (self.key,)).fetchone()[0])["services"], services)
+
+    def test_transfer_retry_with_an_unreadable_saved_inventory_is_refused_distinctly(self):
+        self.actor.prepare_transfer(self.key, ["old-a"], [], [])
+        self.actor.db.execute("UPDATE authorities SET legacy='not json' WHERE identity=?", (self.key,))
+        result = self.actor.prepare_transfer(self.key, ["old-a"], [], [])
+        self.assertIn("missing or unreadable", result["refused"])
 
     def test_rollback_fences_delivery_before_restoring_old_route(self):
         self.activate()

@@ -566,6 +566,8 @@ class ActiveSupervisor:
                     saved = json.loads(actor["legacy"])
                 except (TypeError, ValueError):
                     saved = None
+                if not isinstance(saved, dict):
+                    return {"refused": "saved rollback inventory is missing or unreadable"}
                 if saved != json.loads(json.dumps(inventory)):
                     return {"refused": "transfer retry does not match the saved rollback inventory"}
                 return self.status(key)
