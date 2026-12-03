@@ -81,9 +81,15 @@ replace the active harness route. Its observations and proposed actions are
 not agent delivery or uninterrupted supervision.
 
 Use the active harness reference's currency checkpoint and continuation route.
-Read the PR's actual base rather than assuming `master`. Only a pinned
-base/head comparison proves staleness; draft, blocked and unknown labels do
-not authorize an update. Merge a proven stale base with the server-side
+Read the PR's actual base ref, then compare the head with that branch's live
+tip; `base.sha` is the PR's pinned base commit and does not prove current
+branch currency. Bracket the compare with reads of
+`branches/<URL-encoded base ref>` in the base repository. Only matching live
+tips around a valid compare establish currency or staleness. Revalidate the
+PR state, head, base ref and live tip, and repeat that bracket immediately
+before a stale update. Changed, incomplete or inconsistent evidence never
+authorizes a write. Draft, blocked and unknown merge-state labels do not
+authorize an update. Merge a proven stale base with the server-side
 expected-head update-branch call, never a rebase or force-push.
 
 Check every two minutes where the harness supports durable continuation.
