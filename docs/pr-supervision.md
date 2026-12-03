@@ -200,8 +200,8 @@ no owner tool or CLI command reads it yet. Rows are kept; this slice adds no
 retention rule. `ack_evidence` keeps only the latest accepted read. Rejection
 grants no authority and stores no evidence. An accepted read is not
 completion, independent review, green CI or readiness; a later decision or
-mutation boundary still needs applicable fresh evidence. Changed heads, stopped/held actors and superseded admissions
-reject stale work. Delivery attempts and failures before admission share a
+mutation boundary still needs applicable fresh evidence. Changed heads,
+stopped/held actors and superseded admissions reject stale work. Delivery attempts and failures before admission share a
 bounded retry budget; missing context or activation failures cannot spawn a new
 process forever.
 
