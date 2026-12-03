@@ -370,7 +370,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 				"--generation", String(params.generation), "--fence", String(params.fence), "--admission", params.admission],
 				{encoding:"utf8", timeout:180000, signal});
 			const details = JSON.parse(result.stdout);
-			if (details.acknowledged) pi.appendEntry("daily-driver-pr-supervisor-acknowledgment", {identity:params.identity,generation:params.generation,head:details.head});
+			if (details.acknowledged) pi.appendEntry("daily-driver-pr-supervisor-acknowledgment", {identity:params.identity,generation:params.generation,head:details.head,observationId:details.observationId});
 			return {content:[{type:"text",text:JSON.stringify(details)}],details};
 		},
 	});

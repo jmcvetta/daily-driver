@@ -326,6 +326,9 @@ class ActiveTests(unittest.TestCase):
         self.assertTrue(result["acknowledged"])
         self.assertEqual(self.actor.status(self.key)["authority"]["acknowledged"], delivery["generation"])
         self.assertEqual(json.loads(self.actor.status(self.key)["authority"]["ack_evidence"])["head"], result["head"])
+        pinned = self.actor.accepted_observation(self.key, result["observationId"])
+        self.assertEqual(pinned["observed"], result["observed"])
+        self.assertEqual(pinned["generation"], delivery["generation"])
 
     def test_changed_head_or_failed_read_cannot_acknowledge_old_work(self):
         self.activate()
@@ -338,6 +341,89 @@ class ActiveTests(unittest.TestCase):
             self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
                                    Source(ACTIVE.SHADOW.ObservationError("credentials unavailable")))
         self.assertEqual(self.actor.inbox.get(self.key)["status"], "admitted")
+
+    def timed(self, source):
+        """Advance the clock during each fresh read so start and acceptance times differ."""
+        observe = source.observe
+        def read():
+            self.now += 1
+            return observe()
+        source.observe = read
+        return source
+
+    def accepted_count(self):
+        return self.actor.db.execute("SELECT COUNT(*) FROM accepted_observations").fetchone()[0]
+
+    def test_accepted_observations_stay_pinned_after_polling_reacceptance_and_restart(self):
+        self.activate()
+        first_state = snapshot()
+        second_state = snapshot(head="c" * 40, ci="pending",
+                                inventory={"checks": [[2, "in_progress", None]], "statuses": [], "workflows": []})
+        self.now = 10
+        self.actor.reconcile(self.key, Source(first_state))
+        delivery = self.admit()
+        first = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                       self.timed(Source(first_state)))
+        self.assertTrue(first["acknowledged"])
+        self.now = 130
+        self.actor.reconcile(self.key, Source(second_state))
+        delivery = self.admit()
+        self.assertGreater(delivery["generation"], first["generation"])
+        second = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                        self.timed(Source(second_state)))
+        self.assertTrue(second["acknowledged"])
+        self.assertNotEqual(first["observationId"], second["observationId"])
+        self.now = 260
+        self.actor.reconcile(self.key, Source(second_state))
+        self.actor.close()
+        self.actor = ACTIVE.ActiveSupervisor(self.path, clock=lambda: self.now)
+        self.addCleanup(self.actor.close)
+        older = self.actor.accepted_observation(self.key, first["observationId"])
+        self.assertEqual(older["observed"], first_state)
+        self.assertEqual(older["generation"], first["generation"])
+        self.assertEqual((older["observation_started"], older["accepted"]), (10, 11))
+        newer = self.actor.accepted_observation(self.key, second["observationId"])
+        self.assertEqual(newer["observed"], second_state)
+        self.assertEqual((newer["observation_started"], newer["accepted"]), (130, 131))
+        self.assertEqual(json.loads(self.actor.status(self.key)["authority"]["ack_evidence"]), second_state)
+
+    def test_store_keeps_distinct_snapshots_of_one_generation_separately(self):
+        self.activate()
+        pending = snapshot(ci="pending")
+        with self.actor.ledger.transaction():
+            one = self.actor._accept_observation(self.key, 1, 4, 0, pending)
+            two = self.actor._accept_observation(self.key, 1, 4, 0, snapshot())
+        self.assertNotEqual(one, two)
+        self.assertEqual(self.actor.accepted_observation(self.key, one)["observed"], pending)
+        self.assertEqual(self.actor.accepted_observation(self.key, two)["observed"], snapshot())
+
+    def test_observation_reference_cannot_resolve_under_another_pr_or_when_missing(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", Source())
+        other = self.actor.register("github.com", "example/project", 8, "author", self.context)["identity"]
+        self.assertIsNone(self.actor.accepted_observation(other, result["observationId"]))
+        self.assertIsNone(self.actor.accepted_observation(self.key, result["observationId"] + 1))
+        self.assertIsNotNone(self.actor.accepted_observation(self.key, result["observationId"]))
+
+    def test_rejected_or_failed_fresh_reads_store_no_accepted_observation(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        arguments = (self.key, delivery["generation"], delivery["fence"], "delivery-token")
+        self.assertFalse(self.actor.acknowledge(*arguments, Source(snapshot(head="c" * 40)))["acknowledged"])
+        with self.assertRaises(ACTIVE.SHADOW.ObservationError):
+            self.actor.acknowledge(*arguments, Source(ACTIVE.SHADOW.ObservationError("credentials unavailable")))
+        source = Source()
+        observe = source.observe
+        def held_read():
+            self.actor.control(self.key, "hold", "hold")
+            return observe()
+        source.observe = held_read
+        self.assertFalse(self.actor.acknowledge(*arguments, source)["acknowledged"])
+        self.assertEqual(self.accepted_count(), 0)
+        self.assertIsNone(self.actor.inbox.get(self.key)["receipt"])
 
     def test_stop_atomically_fences_delivery_and_all_future_actions(self):
         self.activate()
@@ -682,6 +768,7 @@ class ActiveTests(unittest.TestCase):
         result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", source)
         self.assertFalse(result["acknowledged"])
         self.assertEqual(self.actor.inbox.get(self.key)["status"], "stopped")
+        self.assertEqual(self.accepted_count(), 0)
 
     def test_owned_activation_drains_after_fence_without_replacement(self):
         self.activate()

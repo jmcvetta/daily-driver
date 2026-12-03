@@ -190,13 +190,20 @@ Changed actionable observations coalesce into one generation. The owner tool
 `daily_driver_pr_supervisor_acknowledge` makes a complete authoritative GitHub
 read and rechecks admission transactionally before it accepts the current
 generation. Its returned `observed` evidence is the work input: the owner must
-not inventory GitHub first, or act and acknowledge afterward. Rejection grants
-no authority. An accepted read is not completion, independent review, green CI
-or readiness; a later decision or mutation boundary still needs applicable
-fresh evidence. Changed heads, stopped/held actors and superseded admissions
-reject stale work. Delivery attempts and failures before admission share a
-bounded retry budget; missing context or activation failures cannot spawn a new
-process forever.
+not inventory GitHub first, or act and acknowledge afterward. Each accepted
+read also gets an immutable private row in `accepted_observations`, and the
+ACK returns its `observationId`. The internal
+`ActiveSupervisor.accepted_observation` lookup resolves that reference, for
+the same PR identity only, to the exact snapshot with its authority epoch,
+generation and read/accept times after later polling, acceptances or restart;
+no owner tool or CLI command reads it yet. Rows are kept; this slice adds no
+retention rule. `ack_evidence` keeps only the latest accepted read. Rejection
+grants no authority and stores no evidence. An accepted read is not
+completion, independent review, green CI or readiness; a later decision or
+mutation boundary still needs applicable fresh evidence. Changed heads,
+stopped/held actors and superseded admissions reject stale work. Delivery
+attempts and failures before admission share a bounded retry budget; missing
+context or activation failures cannot spawn a new process forever.
 
 ### Cold child recovery
 

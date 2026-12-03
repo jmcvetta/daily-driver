@@ -63,6 +63,11 @@ class ActiveSupervisor:
                                       ("update_evidence","TEXT"),("control_next","REAL NOT NULL DEFAULT 0")):
                 if name not in columns:
                     self.db.execute(f"ALTER TABLE authorities ADD COLUMN {name} {declaration}")
+            # Each accepted fresh read is kept immutably; ack_evidence keeps only the latest.
+            self.db.execute("""CREATE TABLE IF NOT EXISTS accepted_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, identity TEXT NOT NULL,
+                epoch INTEGER NOT NULL, generation INTEGER NOT NULL,
+                observation_started REAL NOT NULL, accepted REAL NOT NULL, snapshot TEXT NOT NULL)""")
 
     def close(self):
         """Release the local database without releasing or stopping durable actors."""
@@ -466,6 +471,7 @@ class ActiveSupervisor:
                 or delivery["generation"] != generation or delivery["fence"] != fence
                 or delivery["admission"] != admission):
             return {"acknowledged": False, "reason": "stale, stopped or held delivery"}
+        started = self.clock()
         fresh = (source or self.source(key)).observe()
         with self.ledger.transaction():
             record = self.ledger.get(key)
@@ -482,7 +488,30 @@ class ActiveSupervisor:
             self.db.execute("UPDATE deliveries SET status='received',receipt=? WHERE identity=?", (self.clock(), key))
             self.db.execute("UPDATE authorities SET acknowledged=MAX(acknowledged,?),ack_evidence=? WHERE identity=?",
                             (generation, json.dumps(fresh), key))
-            return {"acknowledged": True, "generation": generation, "head": fresh["head"], "observed": fresh}
+            observation = self._accept_observation(key, actor["epoch"], generation, started, fresh)
+            return {"acknowledged": True, "generation": generation, "head": fresh["head"], "observed": fresh,
+                    "observationId": observation}
+
+    def _accept_observation(self, key, epoch, generation, started, snapshot):
+        """Insert one immutable accepted snapshot inside the caller's transaction."""
+        cursor = self.db.execute("""INSERT INTO accepted_observations
+            (identity,epoch,generation,observation_started,accepted,snapshot) VALUES (?,?,?,?,?,?)""",
+            (key, epoch, generation, started, self.clock(), SHADOW.canonical(snapshot)))
+        return cursor.lastrowid
+
+    def accepted_observation(self, key, observation_id):
+        """Resolve an ACK's evidence reference for this PR identity, or return None.
+
+        A reference never resolves under another PR identity and never falls
+        back to the latest acknowledgment.
+        """
+        row = self.db.execute("SELECT * FROM accepted_observations WHERE id=? AND identity=?",
+                              (observation_id, key)).fetchone()
+        if row is None:
+            return None
+        return {"observationId": row["id"], "identity": row["identity"], "epoch": row["epoch"],
+                "generation": row["generation"], "observation_started": row["observation_started"],
+                "accepted": row["accepted"], "observed": json.loads(row["snapshot"])}
 
     def legacy_wake(self, key, operation, token=None, epoch=None, context=None):
         """Lease queued old-route wakes without expiring already-running owner work."""
