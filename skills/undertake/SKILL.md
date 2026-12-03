@@ -60,15 +60,10 @@ Execution policy outside the issue sequence
 ===========================================
 
 Read [`references/execution-policy.md`](references/execution-policy.md)
-before delegation or an unfinished stop, including ordinary work without an
-issue; reading it starts no sequence. **Delegation**: prefer one bounded
-`routine` worker for a coherent, settled implementation slice when its likely
-reduction in execution and coordination cost exceeds handoff and review
-overhead. Do not delegate isolated commands, tiny edits, or individual review
-findings. Keep one writer per file, preserve authorization and limits, and
-retain one owner accountable for the result.
-
-**Errors and unfinished stops** are governed by the linked reference.
+before delegation or an unfinished stop. **Delegation:** prefer one bounded
+`routine` worker for a coherent, settled slice when it lowers total execution
+and coordination cost; avoid handoffs for commands, tiny edits, or findings.
+The owner retains scope, authorization, and the result.
 
 
 The sequence
@@ -215,7 +210,11 @@ Read [`references/implement.md`](references/implement.md) before
 implementation decisions, delegation, evaluation, deployment provisioning,
 or answer-only research completion — the complete contract. What binds here:
 
-- **A settled implementation slice may use one `routine` worker** when the reduction in execution and coordination cost exceeds handoff and review overhead. The owner retains requirements interpretation, design, decomposition, risky integration proof, scope and authorization control, integration, and final acceptance. The brief states behavior, acceptance, settled design, owned files, non-goals, authorization, test scenarios and commands, single-writer ownership, owner integration, and the requested result. The worker handles scoped code, tests, documentation, focused checks, and ordinary in-scope corrections; it returns on contradictions, unsettled choices, authorization boundaries, or out-of-scope failures. Use one coherent handoff; implement directly when judgment is dense, work is too small, or requirements are not precise. `intermediate` is for bounded local judgment beyond routine execution. The worker does not independently review its own behavior.
+- **Prefer one `routine` worker for an economical settled slice.** The owner
+  retains requirements, design, decomposition, risky proof, scope,
+  authorization, integration, and acceptance. `references/implement.md`
+  defines the brief and return boundary. The worker does not verify its own
+  behavior.
 
 - **The undertaking owner remains accountable for the agreed result**, through
   a pause as well; the author of a behavioral change is not its sole verifier.
