@@ -72,23 +72,35 @@ the session trailer alone. Never infer an address from Git author settings,
 model or provider names, or historical commits, and never change configuration
 to obtain one. Invalid or multiline values fail preparation.
 
-**A helper identity failure has one narrow recovery.** If native
-`draft.commit` fails because it reports the committer or author identity as
-not configured, run `git var GIT_AUTHOR_IDENT` and `git var
-GIT_COMMITTER_IDENT` in the same task worktree. Do not copy the identity they
-return into a report or GitHub write. If either fails, stop the commit and report that the
-repository has no resolvable Git identity. If both succeed, Git can make the
-commit that the helper refused: stage each intended path with
-`git add -- <path>`, never `git add .`, `git add -A` or `git commit -a`, and
-confirm with `git diff --cached --name-only` that the index contains only
-those paths. Preserve unrelated staged or unstaged work and coordinate rather
-than commit or reset it. Write a private temporary message file with the
-subject, a blank line and the same prepared body, run
-`git commit --file <message-file>`, and remove the file after success or
-failure. Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other
-identity options. Never set, change or export Git configuration, identity
-environment variables or credentials to make either route succeed. Other
-helper failures do not use this route. The
+**A helper identity failure has one narrow recovery.** It applies only when
+a native `draft.commit` call without `amend: true` fails because the helper
+reports the committer or author identity as not configured. An amendment that
+fails this way stops and is reported; this route never amends. Other helper
+failures do not use it.
+
+1. In the task worktree, run `git config --get user.name >/dev/null` and
+   `git config --get user.email >/dev/null`. Use only their exit status; do
+   not show or record the identity. These reads include conditional and
+   system configuration. If either fails, stop the commit and report that the
+   repository has no configured Git identity.
+2. Before staging, read `git diff -- <path>` for each intended path. If a
+   path also holds changes that are not this task's, stop and coordinate:
+   staging the path would commit them. Then stage each intended path with
+   `git add -- <path>`, never `git add .`, `git add -A` or `git commit -a`,
+   and confirm with `git diff --cached --name-only` that the index contains
+   only those paths. Preserve unrelated staged or unstaged work; do not commit
+   or reset it.
+3. Create a private message file outside the worktree with `mktemp`. Write the
+   subject, a blank line and the same prepared body to it. Run
+   `env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME
+   -u GIT_COMMITTER_EMAIL -u EMAIL git commit --file <message-file>`, so the
+   commit takes the configured identity and not an inherited environment
+   value. Remove the file after the commit succeeds or the route is abandoned.
+   A failed hook keeps the file for a retry after the fix.
+
+Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
+options. Never set, change or export Git configuration, identity environment
+variables or credentials to make either route succeed. The
 [`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
 is the precedent for this plain-Git exception.
 
