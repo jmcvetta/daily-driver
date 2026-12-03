@@ -103,11 +103,22 @@ def main() -> None:
 
         def exit_code(event: dict, result: str) -> int | None:
             """Read a reported Bash exit status from the event or tool result."""
+            tool_result = event.get("result")
+            if isinstance(tool_result, dict):
+                details = tool_result.get("details")
+                if isinstance(details, dict):
+                    value = details.get("exitCode")
+                    if type(value) is int:
+                        return value
             for key in ("exitCode", "exit_code"):
                 value = event.get(key)
-                if isinstance(value, int):
+                if type(value) is int:
                     return value
-            match = re.search(r"(?:exit(?:ed)? with|exit code[: ]+)\s*(-?\d+)", result, re.IGNORECASE)
+            match = re.search(
+                r"(?:exited? with(?: code)?|exit code[: ]+)\s*(-?\d+)",
+                result,
+                re.IGNORECASE,
+            )
             return int(match.group(1)) if match else None
 
         class ScriptedModel(BaseHTTPRequestHandler):
@@ -203,11 +214,11 @@ error:
                     if not event.get("isError") or expected not in result.lower():
                         raise AssertionError(f"{label}: expected refusal was not reported: {event_text(event)}\n{result}")
                 else:
-                    if event.get("isError") or "blocked" in result.lower():
-                        raise AssertionError(f"{label}: unexpected tool failure: {event_text(event)}\n{result}")
                     code = exit_code(event, result) if tool_name == "bash" else None
                     if code is not None and code != 0:
                         raise AssertionError(f"{label}: Bash exited with status {code}: {event_text(event)}\n{result}")
+                    if event.get("isError") or "blocked" in result.lower():
+                        raise AssertionError(f"{label}: unexpected tool failure: {event_text(event)}\n{result}")
             assert "1 passed" in results["expanded-python"], results["expanded-python"]
             assert (task / "feature.txt").read_text() == "feature edit\n"
             assert (task / "eval.txt").read_text() == "eval executed\n"
