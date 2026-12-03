@@ -334,6 +334,23 @@ automatic fallback maintenance on failure. Stop also stops recorded old
 services. Merge/close observations retain terminal evidence and leave the due
 set. Registration and rollback preserve stops and holds.
 
+A configured legacy currency watcher (`scripts/pr-keep-current.sh` with
+`DAILY_DRIVER_PR_SUPERVISOR` set) uses the same accounting while the record is
+in shadow. Its private `legacy-bind` entry point derives the identity from the
+exact PR URL, verifies the registered task worktree and returns the current
+shadow authority epoch. Each `legacy-currency` tick takes the per-PR mutation
+guard, reads currency under it, and accounts for a retained request before any
+new admission. It admits only for that epoch, unstopped and unheld. A conflict
+on a retained head is reported as a conflict on every launch, and an unsettled
+request older than 120 seconds is reported for diagnosis, never replayed. A
+configured but unregistered PR is refused; it never falls back to the
+in-memory route. Admission
+commits before the PUT; the outcome is recorded in the same fields. The shell
+has no PUT of its own on this route. A superseded epoch fences the watcher; a
+new launch binds the current epoch but still honors an outstanding request.
+An interrupted admission stays unresolved until positive evidence. Without the
+configuration the script keeps its in-memory route and that route's limits.
+
 After an authorized conflict resolution is pushed, release any explicit hold
 and reconcile the same identity; do not create another actor.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise active PR authority, fresh work acknowledgment and migration offline."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 import copy
 import fcntl
 import importlib.util
@@ -1019,6 +1019,158 @@ class ActiveTests(unittest.TestCase):
         self.activate()
         self.assertFalse(self.actor.legacy_wake(self.key,"retry",fresh["token"],fresh["epoch"])["authorized"])
         self.assertEqual(self.actor.recover_legacy("owner"),[])
+
+    def bind(self, actor=None):
+        return (actor or self.actor).legacy_bind("https://github.com/example/project/pull/7", self.worktree)
+
+    def test_legacy_bind_verifies_registration_worktree_and_shadow_authority(self):
+        """Only the registered task worktree under shadow authority receives an epoch."""
+        binding = self.bind()
+        self.assertEqual(binding, {"identity": self.key, "epoch": self.actor.status(self.key)["authority"]["epoch"]})
+        with self.assertRaises(ValueError):
+            self.actor.legacy_bind("https://github.com/example/project/pull/8", self.worktree)
+        with self.assertRaises(ValueError):
+            self.actor.legacy_bind("https://github.com/example/project/pull/7?x=1", self.worktree)
+        with self.assertRaises(ValueError):
+            self.actor.legacy_bind("https://github.com/example/project/pull/7", Path(self.temporary.name) / "repository")
+        self.actor.control(self.key, "hold", "owner hold")
+        with self.assertRaises(ValueError):
+            self.bind()
+        self.actor.control(self.key, "release", "owner release")
+        self.activate()
+        with self.assertRaises(ValueError):
+            self.bind()
+
+    def test_legacy_request_is_retained_across_restart_until_settled(self):
+        """Unchanged, unavailable and aged evidence never settle or replay a request."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "accepted")
+        with closing(ACTIVE.ActiveSupervisor(self.path, clock=lambda: 10_000)) as restarted:
+            for evidence in (stale, SHADOW_ERROR, stale):
+                result = restarted.legacy_currency(self.key, restarted.legacy_bind(
+                    "https://github.com/example/project/pull/7", self.worktree)["epoch"], Source(evidence))
+                self.assertIn(result["result"], ("pending", "unavailable"))
+            self.assertEqual(restarted.status(self.key)["authority"]["update_head"], stale["head"])
+            newer = Source(snapshot(head="c" * 40, currency="update_candidate"))
+            self.assertEqual(restarted.legacy_currency(self.key, epoch, newer)["result"], "accepted")
+            self.assertEqual(newer.updates, ["c" * 40])
+        self.assertEqual(source.updates, [stale["head"]])
+
+    def test_legacy_interrupted_admission_or_failure_is_not_replayed(self):
+        """A crash before issue or a failed response stays unknown and non-authorizing."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        class Crash(BaseException):
+            pass
+        crashing = Source(stale)
+        crashing.update = lambda _head: (_ for _ in ()).throw(Crash())
+        with self.assertRaises(Crash):
+            self.actor.legacy_currency(self.key, epoch, crashing)
+        evidence = json.loads(self.actor.status(self.key)["authority"]["update_evidence"])
+        self.assertEqual(evidence["outcome"], "unknown")
+        retry = Source(stale)
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, retry)["result"], "pending")
+        self.assertEqual(retry.updates, [])
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, Source(snapshot()))["result"], "current")
+        self.assertIsNone(self.actor.status(self.key)["authority"]["update_head"])
+
+    def test_legacy_conflict_response_is_retained_and_managed_label_is_unchanged(self):
+        """A server conflict ends the watch without proving the request had no effect."""
+        epoch = self.bind()["epoch"]
+        source = Source(snapshot(currency="update_candidate"))
+        def conflict(head):
+            source.updates.append(head)
+            raise ACTIVE.UpdateConflict("server update-branch reported a base conflict")
+        source.update = conflict
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "conflict")
+        evidence = json.loads(self.actor.status(self.key)["authority"]["update_evidence"])
+        self.assertEqual((evidence["outcome"], evidence["response"]), ("unknown", "conflict"))
+
+    def test_legacy_epoch_hold_stop_and_transfer_fence_admission(self):
+        """Stop, hold or any authority epoch change before admission prevents the PUT."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        self.actor.control(self.key, "hold", "owner hold")
+        source = Source(stale)
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        self.actor.control(self.key, "release", "owner release")
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        epoch = self.bind()["epoch"]
+        self.actor.prepare_transfer(self.key, [], [])
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        self.actor.control(self.key, "stop", "owner stop")
+        current = self.actor.status(self.key)["authority"]["epoch"]
+        self.assertEqual(self.actor.legacy_currency(self.key, current, source)["result"], "fenced")
+        self.assertEqual(source.updates, [])
+
+    def test_legacy_relaunch_after_conflict_response_still_reports_conflict(self):
+        """A retained request on a conflicting head never hides the conflict stop."""
+        epoch = self.bind()["epoch"]
+        source = Source(snapshot(currency="update_candidate"))
+        source.update = lambda _head: (_ for _ in ()).throw(ACTIVE.UpdateConflict("conflict"))
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "conflict")
+        dirty = Source(snapshot(currency="conflict"))
+        self.assertEqual(self.actor.legacy_currency(self.key, self.bind()["epoch"], dirty)["result"], "conflict")
+        self.assertEqual(self.actor.status(self.key)["authority"]["update_head"], "a" * 40)
+
+    def test_legacy_accounting_observation_is_taken_under_the_mutation_guard(self):
+        """Evidence read before another writer's admission cannot settle its request."""
+        epoch = self.bind()["epoch"]
+        guarded = threading.local()
+        original = self.actor.mutation_guard
+        @contextmanager
+        def guard(key, timeout=None):
+            with original(key, timeout):
+                guarded.held = True
+                try:
+                    yield
+                finally:
+                    guarded.held = False
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        def observe():
+            self.assertTrue(getattr(guarded, "held", False), "currency observed outside the mutation guard")
+            return copy.deepcopy(stale)
+        source.observe_currency = observe
+        with patch.object(self.actor, "mutation_guard", guard):
+            self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "accepted")
+            self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "pending")
+        self.assertEqual(source.updates, [stale["head"]])
+
+    def test_legacy_fence_during_pre_update_observation_prevents_put(self):
+        """A hold committed while the revalidating read runs blocks admission."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        reads = []
+        def observe():
+            reads.append(1)
+            if len(reads) == 2:
+                # The control fence commits through another connection; the
+                # mutation guard is held here, so the full control drain cannot run.
+                with closing(ACTIVE.SHADOW.Ledger(self.path)) as other:
+                    other.control(self.key, "hold", "late hold", 0)
+            return copy.deepcopy(stale)
+        source.observe_currency = observe
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        self.assertEqual(source.updates, [])
+
+    def test_update_client_classifies_only_the_conflict_response(self):
+        source = ACTIVE.GitHub("github.com", "example/project", 7, "author")
+        failure = subprocess.CalledProcessError(1, ["gh"], output="", stderr="Cannot update PR branch due to conflicts")
+        with patch.object(ACTIVE.subprocess, "run", side_effect=failure):
+            with self.assertRaises(ACTIVE.UpdateConflict):
+                source.update("a" * 40)
+        failure = subprocess.CalledProcessError(1, ["gh"], output="", stderr="server error")
+        with patch.object(ACTIVE.subprocess, "run", side_effect=failure):
+            with self.assertRaises(ACTIVE.SHADOW.ObservationError) as raised:
+                source.update("a" * 40)
+            self.assertNotIsInstance(raised.exception, ACTIVE.UpdateConflict)
+
+
+SHADOW_ERROR = ACTIVE.SHADOW.ObservationError("fixture read unavailable")
 
 
 if __name__ == "__main__":

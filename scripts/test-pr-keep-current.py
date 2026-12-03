@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Exercise the real keep-current loop against a stateful offline `gh` client."""
 
+from contextlib import closing
+import importlib.util
 import json
 import os
 from pathlib import Path
+import signal
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -12,6 +16,10 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "pr-keep-current.sh"
+SPEC = importlib.util.spec_from_file_location("pr_active_supervisor", ROOT / "scripts" / "pr-active-supervisor.py")
+ACTIVE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ACTIVE)
+IDENTITY = "github.com/example/project/25"
 FAKE_GH = '''#!/usr/bin/env python3
 import json
 import os
@@ -49,8 +57,9 @@ elif args[:3] == ["api", "--hostname", "github.com"]:
             save(state)
             print("fixture update failed", file=sys.stderr)
             raise SystemExit(1)
-        state["stale"] = False
-        state["head"] = "c" * 40
+        if state.get("update_effect", True):
+            state["stale"] = False
+            state["head"] = "c" * 40
         save(state)
         print("fixture update accepted")
     elif endpoint.endswith("/branches/release"):
@@ -95,7 +104,11 @@ class KeepCurrentTests(unittest.TestCase):
         self.stop_watch()
         self.temporary.cleanup()
 
-    def start_watch(self, **overrides):
+    def start_watch(self, supervisor=None, cwd=None, **overrides):
+        self.write_initial_state(**overrides)
+        self.launch(supervisor, cwd)
+
+    def write_initial_state(self, **overrides):
         state = {
             "state": "OPEN",
             "merge_state": "BEHIND",
@@ -109,21 +122,28 @@ class KeepCurrentTests(unittest.TestCase):
             **overrides,
         }
         self.write_state(state)
+
+    def launch(self, supervisor=None, cwd=None):
+        """Start the real watcher on the existing fixture state."""
         environment = os.environ.copy()
+        environment.pop("DAILY_DRIVER_PR_SUPERVISOR", None)
         environment.update({
             "PATH": f"{self.bin}{os.pathsep}{environment['PATH']}",
             "FAKE_GH_STATE": str(self.state_path),
             "FAKE_GH_LOG": str(self.log_path),
             "KEEP_CURRENT_INTERVAL": "0.05",
         })
-        self.output = self.output_path.open("w+", encoding="utf-8")
+        if supervisor is not None:
+            environment["DAILY_DRIVER_PR_SUPERVISOR"] = str(supervisor)
+        self.output = self.output_path.open("a+", encoding="utf-8")
         self.process = subprocess.Popen(
             ["bash", str(SCRIPT), "25"],
-            cwd=self.root,
+            cwd=cwd or self.root,
             env=environment,
             stdout=self.output,
             stderr=subprocess.STDOUT,
             text=True,
+            start_new_session=True,
         )
 
     def write_state(self, state):
@@ -151,7 +171,8 @@ class KeepCurrentTests(unittest.TestCase):
 
     def stop_watch(self):
         if self.process is not None and self.process.poll() is None:
-            self.process.terminate()
+            # End the backend children too, so none outlives its scenario.
+            os.killpg(self.process.pid, signal.SIGTERM)
             self.process.wait(timeout=2)
         if self.output is not None:
             self.output.close()
@@ -243,6 +264,199 @@ class KeepCurrentTests(unittest.TestCase):
                 self.assertEqual(0, self.process.returncode)
                 self.assertEqual(0, self.read_state()["updates"])
                 self.stop_watch()
+
+
+class ConfiguredKeepCurrentTests(KeepCurrentTests):
+    """Run the real watcher through a disposable configured supervisor store."""
+
+    def setUp(self):
+        super().setUp()
+        primary = self.root / "repository"
+        self.worktree = self.root / "task"
+        git = ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"]
+        subprocess.run([*git, "init", "--initial-branch=master", str(primary)], check=True, capture_output=True)
+        subprocess.run([*git, "-C", str(primary), "commit", "--allow-empty", "-m", "Fixture"],
+                       check=True, capture_output=True)
+        subprocess.run([*git, "-C", str(primary), "worktree", "add", "-b", "task", str(self.worktree)],
+                       check=True, capture_output=True)
+        self.stores = 0
+        self.new_store()
+
+    def new_store(self):
+        """Register the PR in a fresh disposable store for one scenario."""
+        self.stores += 1
+        self.store = self.root / "private" / f"supervisor-{self.stores}.sqlite"
+        with closing(ACTIVE.ActiveSupervisor(self.store)) as actor:
+            actor.register("github.com", "example/project", 25, "author",
+                           {"session": "owner", "worktree": str(self.worktree), "branch": "task", "task": "issue://25"})
+
+    def start_watch(self, supervisor=None, cwd=None, fresh=True, **overrides):
+        """Inherited cases run the configured route from the registered worktree."""
+        if fresh:
+            self.new_store()
+        super().start_watch(supervisor or self.store, cwd or self.worktree, **overrides)
+
+    def restart(self):
+        self.stop_watch()
+        self.launch(self.store, self.worktree)
+
+    def authority(self):
+        with closing(sqlite3.connect(self.store)) as database:
+            database.row_factory = sqlite3.Row
+            return dict(database.execute("SELECT * FROM authorities WHERE identity=?", (IDENTITY,)).fetchone())
+
+    def control(self, operation, reason):
+        with closing(ACTIVE.ActiveSupervisor(self.store)) as actor:
+            return actor.control(IDENTITY, operation, reason, timeout=1)
+
+    def ticks(self, count):
+        """Wait for further complete currency observations by the watcher."""
+        target = self.read_log(self.log_path).count("compare") + 2 * count
+        self.wait_for(lambda: self.read_log(self.log_path).count("compare") >= target, f"{count} more ticks")
+
+    def test_accepted_unsettled_request_survives_restart_without_replay(self):
+        """An accepted request that leaves the head stale is never sent twice."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        self.assertEqual(json.loads(self.authority()["update_evidence"])["outcome"], "accepted")
+        self.restart()
+        self.ticks(5)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertEqual(self.authority()["update_head"], "a" * 40)
+
+    def test_ambiguous_failure_survives_restart_without_replay(self):
+        """A failed response is unknown, retained and never authorizes a replay."""
+        self.start_watch(fail_update=True)
+        self.wait_for(lambda: "outcome uncertain" in self.read_log(self.output_path), "the uncertain outcome")
+        self.restart()
+        self.ticks(5)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertEqual(json.loads(self.authority()["update_evidence"])["outcome"], "unknown")
+        state = self.read_state()
+        state["deny_compare"] = True
+        self.write_state(state)
+        self.wait_for(lambda: "read failed" in self.read_log(self.output_path), "unavailable evidence")
+        self.assertEqual(self.authority()["update_head"], "a" * 40)
+        state["deny_compare"] = False
+        state["stale"] = False
+        self.write_state(state)
+        self.wait_for(lambda: self.authority()["update_head"] is None, "settlement by current ancestry")
+        self.assertTrue(json.loads(self.authority()["update_evidence"])["settled"])
+        self.assertEqual(self.read_state()["updates"], 1)
+
+    def test_interrupted_admission_is_retained_without_issue(self):
+        """A crash after admission but before any PUT stays unresolved, not replayed."""
+        self.write_initial_state()
+        with closing(sqlite3.connect(self.store)) as database:
+            database.execute("""UPDATE authorities SET update_head=?,update_started=0,update_evidence=?
+                WHERE identity=?""", ("a" * 40, json.dumps({"expected_head": "a" * 40, "outcome": "admitted"}), IDENTITY))
+            database.commit()
+        self.launch(self.store, self.worktree)
+        self.wait_for(lambda: "(admitted) has not settled" in self.read_log(self.output_path), "the gap report")
+        self.assertIn("diagnose before any retry", self.read_log(self.output_path))
+        self.ticks(5)
+        self.assertEqual(self.read_state()["updates"], 0)
+        state = self.read_state()
+        state["state"] = "MERGED"
+        self.write_state(state)
+        self.wait_for(lambda: self.process.poll() is not None, "the terminal stop")
+        self.assertEqual(self.process.returncode, 0)
+        self.assertIsNone(self.authority()["update_head"])
+
+    def test_settled_request_permits_one_new_request_for_a_new_stale_head(self):
+        """A changed head settles the old request; its own staleness may be updated once."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        self.restart()
+        state = self.read_state()
+        state["head"] = "e" * 40
+        self.write_state(state)
+        self.wait_for(lambda: self.read_state()["updates"] == 2, "the new head's update")
+        self.ticks(5)
+        self.assertEqual(self.read_state()["updates"], 2)
+        self.assertEqual(self.authority()["update_head"], "e" * 40)
+
+    def test_hold_or_epoch_change_prevents_the_next_update(self):
+        """A hold, or a released hold's new epoch, fences the bound watcher before admission."""
+        for release in (False, True):
+            with self.subTest(release=release):
+                self.start_watch(stale=False)
+                self.ticks(1)
+                self.control("hold", "owner hold")
+                if release:
+                    self.control("release", "owner release")
+                state = self.read_state()
+                state["stale"] = True
+                self.write_state(state)
+                self.wait_for(lambda: self.process.poll() is not None, "the fenced exit")
+                self.assertEqual(self.process.returncode, 4)
+                self.assertEqual(self.read_state()["updates"], 0)
+                self.stop_watch()
+                if not release:
+                    self.control("release", "owner release")
+
+    def test_stopped_record_cannot_bind_a_new_watcher(self):
+        """A stopped actor obtains no admission, even from a fresh launch."""
+        self.control("stop", "owner stop")
+        self.start_watch(fresh=False)
+        self.wait_for(lambda: self.process.poll() is not None, "the refused binding")
+        self.assertEqual(self.process.returncode, 4)
+        self.assertEqual(self.read_state()["updates"], 0)
+
+    def test_admitted_request_remains_subject_to_drain_after_stop(self):
+        """Stop during a retained request keeps the drain pending until settled."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        self.stop_watch()
+        with patch_source(ACTIVE, self.state_path):
+            stopped = self.control("stop", "owner stop")
+        self.assertEqual(stopped["control"]["drain"], "pending")
+        self.assertEqual(stopped["authority"]["update_head"], "a" * 40)
+        self.assertEqual(self.read_state()["updates"], 1)
+
+    def test_conflict_after_retained_request_stops_every_launch(self):
+        """A relaunch on the conflicting retained head exits for the conflict stop again."""
+        self.start_watch(merge_state="DRAFT", conflict_update=True)
+        self.wait_for(lambda: self.process.poll() is not None, "the first conflict stop")
+        self.assertEqual(self.process.returncode, 3)
+        state = self.read_state()
+        state["merge_state"] = "DIRTY"
+        self.write_state(state)
+        self.restart()
+        self.wait_for(lambda: self.process.poll() is not None, "the relaunched conflict stop")
+        self.assertEqual(self.process.returncode, 3)
+        self.assertEqual(self.read_state()["updates"], 1)
+
+    def test_unregistered_or_foreign_worktree_is_refused(self):
+        """Unverifiable registration is a diagnostic, never write permission."""
+        self.start_watch(cwd=self.root)
+        self.wait_for(lambda: self.process.poll() is not None, "the worktree refusal")
+        self.assertEqual(self.process.returncode, 4)
+        self.stop_watch()
+        missing = self.root / "other" / "supervisor.sqlite"
+        self.start_watch(supervisor=missing)
+        self.wait_for(lambda: self.process.poll() is not None, "the missing-store refusal")
+        self.assertEqual(self.process.returncode, 4)
+        self.assertFalse(missing.parent.exists())
+        self.stop_watch()
+        empty = self.root / "empty.sqlite"
+        with closing(ACTIVE.ActiveSupervisor(empty)):
+            pass
+        self.start_watch(supervisor=empty)
+        self.wait_for(lambda: self.process.poll() is not None, "the unregistered refusal")
+        self.assertEqual(self.process.returncode, 4)
+        self.assertEqual(self.read_state()["updates"], 0)
+
+
+def patch_source(module, state_path):
+    """Serve the drain's full observation from the same fixture head."""
+    from unittest.mock import patch
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    class Source:
+        def observe(self):
+            return {"head": state["head"], "base": "release", "base_sha": state["base"], "state": state["state"],
+                    "currency": "update_candidate" if state["stale"] else "current"}
+    return patch.object(module.ActiveSupervisor, "source", lambda _self, _key: Source())
 
 
 if __name__ == "__main__":
