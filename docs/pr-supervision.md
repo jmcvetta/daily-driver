@@ -170,12 +170,17 @@ Registration retains the original owner, actual task worktree, branch and task
 context; another session cannot take control by registering the same identity.
 It starts in shadow mode and does not replace existing maintenance.
 
-The controller reads pinned base/head ancestry separately from complete
-current-head inventories. It updates proven stale, nonconflicting branches
-without waiting for CI, revalidates both commits before GitHub's expected-head
-request, and discards old-head evidence. Unknown comparisons never authorize
-a write. Accepted asynchronous requests remain pending until observed settled.
-It never rebases, force-pushes, marks ready, closes issues or merges PRs.
+The controller compares the PR head with the live tip of its actual base
+branch, not the PR's pinned `base.sha`. It reads
+`branches/<URL-encoded base ref>` in the base repository before and after the
+compare request; matching branch-tip SHAs bracket a stable comparison.
+Before an update it revalidates authority, PR state, head, base ref and live
+tip, then repeats the bracketed comparison. Only unchanged, still-stale
+evidence permits the expected-head request. Currency updates do not wait for
+CI; current-head CI remains an independent readiness requirement.
+Unknown or changed evidence never authorizes a write. Accepted asynchronous
+requests remain pending until observed settled. It never rebases,
+force-pushes, marks ready, closes issues or merges PRs.
 A per-PR drain lock serializes a remote mutation with stop/hold; SQLite
 transactions remain short so other records and heartbeats stay writable.
 

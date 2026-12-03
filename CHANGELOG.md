@@ -87,6 +87,18 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.82.0](https://github.com/jmcvetta/daily-driver/compare/v0.81.0...v0.82.0) (2026-12-03)
+
+
+### Features
+
+* add best-effort Antigravity CLI integration ([#1149](https://github.com/jmcvetta/daily-driver/issues/1149)) ([7ed8678](https://github.com/jmcvetta/daily-driver/commit/7ed867803430a35cbed904509d7bb8209bf50401))
+
+
+### Bug Fixes
+
+* **pr:** compare currency against the live base tip ([#1144](https://github.com/jmcvetta/daily-driver/issues/1144)) ([ccccc18](https://github.com/jmcvetta/daily-driver/commit/ccccc18ca2478f68a9e290d735aeb85f015c8232))
+
 ## [0.81.0](https://github.com/jmcvetta/daily-driver/compare/v0.80.0...v0.81.0) (2026-11-26)
 
 

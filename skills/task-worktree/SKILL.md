@@ -24,8 +24,9 @@ programs can still reach other checkouts and shared Git metadata.
 **The execution routes differ by harness.** Read the reference for the harness
 in use before the first repository read or change:
 [`references/claude.md`](references/claude.md) for Claude Code,
-[`references/omp.md`](references/omp.md) for Oh My Pi, and
-[`references/codex.md`](references/codex.md) for Codex.
+[`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
+and [`references/codex.md`](references/codex.md) for Codex.
 
 
 The gate

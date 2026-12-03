@@ -29,6 +29,7 @@ or discovery visible in a list. It is not an issue kind or readiness proof.
 label and writing one are named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before writing a label.
 

@@ -54,8 +54,9 @@ research stay unchanged and need no class.
 **The routes are per harness, and they live beside this file.** The calls
 that open an issue or replace its body are in
 [`references/claude.md`](references/claude.md),
-[`references/omp.md`](references/omp.md), and
-[`references/codex.md`](references/codex.md). The selected non-task contracts
+[`references/omp.md`](references/omp.md),
+[`references/antigravity.md`](references/antigravity.md),
+and [`references/codex.md`](references/codex.md). The selected non-task contracts
 are in [`references/kind-contracts.md`](references/kind-contracts.md); the
 epic format remains in
 [`epic/SKILL.md`](../epic/SKILL.md#the-epic-body). The class definitions and

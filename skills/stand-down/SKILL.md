@@ -49,8 +49,9 @@ reference names every call.
 **The routes are per harness, and they live beside this file.** Every call
 the steps below need is named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
-[`references/omp.md`](references/omp.md) for Oh My Pi, and
-[`references/codex.md`](references/codex.md) for Codex. Read the one for the
+[`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
+and [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before `Read the fleet`. Where a surface has no primitive a
 step needs, its file says so in words — silence would read as oversight.
 
