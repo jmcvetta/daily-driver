@@ -522,9 +522,12 @@ class ActiveTests(unittest.TestCase):
                         other.close()
                 worker = threading.Thread(target=control)
                 source = Source(snapshot(currency="update_candidate"))
-                observe = source.observe
+                observe = source.observe_currency
+                currency_reads = 0
                 def blocked_read():
-                    if source.reads == 1:
+                    nonlocal currency_reads
+                    currency_reads += 1
+                    if currency_reads == 2:
                         worker.start()
                         self.assertTrue(fenced.wait(5))
                         state = self.actor.status(self.key)
@@ -535,8 +538,9 @@ class ActiveTests(unittest.TestCase):
                         self.actor.reconcile(key, Source())
                         self.actor.db.execute("UPDATE owners SET heartbeat=1")
                     return observe()
-                source.observe = blocked_read
+                source.observe_currency = blocked_read
                 result = self.actor.reconcile(self.key, source)
+                self.assertTrue(fenced.is_set(), "pre-update currency read did not publish the fence")
                 worker.join(5)
                 self.assertFalse(worker.is_alive())
                 self.assertEqual(errors, [])
