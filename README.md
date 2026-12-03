@@ -71,15 +71,18 @@ review. Results depend on the task and the active harness; a request does not
 guarantee success or a merge.
 
 For work that needs research before implementation, use `epic` to coordinate
-a discovery and interactive specification, then `embark` the promoted epic.
+discovery. Use `embark` to run eligible research, then work through the
+specification interactively. After the specification is approved and merged
+and the discovery is promoted to an epic, use `embark` to dispatch implementation.
 
 ## Local maintenance
 
-In this repository, ask Omp to `fix-daily-driver-bugs` to triage open automatic
-reports and dispatch eligible fixes. While coordinating, the session title is
+In this repository, ask Omp to `fix-daily-driver-bugs` to triage open bug
+reports regardless of filing source and dispatch eligible fixes. It also
+picks up qualifying open tasks converted from bug reports. Include issue
+numbers to limit triage. While coordinating, the session title is
 `🐛 Daily Driver bug fixes`; issue implementors keep their issue-based titles.
-Include issue numbers to limit triage. This repository-local skill is not part
-of the published plugin.
+This repository-local skill is not part of the published plugin.
 
 ## Skills
 
