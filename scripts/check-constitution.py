@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Reject missing, duplicated, truncated, or prompt-rewriting core delivery.
 
-The shipped hooks run against offline event fixtures in the existing suite.
+The shipped hooks run against offline event fixtures in the existing suite,
+on every harness wire: Claude Code and Codex `additionalContext`, and
+Antigravity `injectSteps` with the observed model and conversation fields.
 Installed-runtime proofs separately observe whether each harness delivers the
 context. Neither fixture type proves model compliance.
 """
@@ -97,6 +99,30 @@ def codex(hook_event_name: str, **event: object) -> dict:
 CODEX_SESSION_START_EVENT = codex("SessionStart", source="startup")
 CODEX_SUBAGENT_START_EVENT = codex("SubagentStart")
 
+
+def antigravity(**event: object) -> dict:
+    """An Antigravity-shaped hook event: its envelope, then this event's keys.
+
+    The envelope is the documented hook input (antigravity.google/docs/hooks):
+    camelCase `conversationId`, `modelName`, `workspacePaths`, `transcriptPath`,
+    `artifactDirectoryPath` and `lastUserInput`. Built here rather than derived
+    from the Claude Code events, because an Antigravity event carrying a
+    snake_case session key would be a fixture claiming to be documented and
+    not being one.
+    """
+    return {
+        "conversationId": "ec33ebf9-check-constitution",
+        "workspacePaths": [str(ROOT)],
+        "transcriptPath": str(ROOT / "transcript-check.jsonl"),
+        "artifactDirectoryPath": str(ROOT),
+        "modelName": "stub-model",
+        "lastUserInput": "State the production safety rule.",
+        **event,
+    }
+
+
+ANTIGRAVITY_SESSION_START_EVENT = antigravity()
+
 # Every event that carries the constitution as context, and the mode that
 # answers it. Both harnesses, because a route that stops reaching one of them
 # does not fail — it silently delivers nothing on that harness alone.
@@ -113,13 +139,24 @@ class Failed(Exception):
     """A check that did not hold. The message is the report."""
 
 
-def spawn(script: Path, mode: str, stdin: str) -> subprocess.CompletedProcess[str]:
+def spawn(
+    script: Path, mode: str, stdin: str, path_dir: Path | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run a hook script as the harness runs it: argv, stdin, and nothing else.
 
     `CLAUDE_PLUGIN_ROOT` is stripped deliberately. The harness sets it, the
     script must not need it, and clearing it here is the regression test for
     that -- see PLUGIN_ROOT in the script.
+
+    `path_dir` replaces PATH entirely, so a check can supply a named stub
+    `agy` — or an empty directory that supplies none, whatever the host has
+    installed — and assert on the observed version field deterministically.
+    The hook itself is run by absolute path and its shebang is absolute, so
+    an empty PATH costs it nothing.
     """
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"}
+    if path_dir is not None:
+        env["PATH"] = str(path_dir)
     try:
         return subprocess.run(
             [str(script), mode],
@@ -127,7 +164,7 @@ def spawn(script: Path, mode: str, stdin: str) -> subprocess.CompletedProcess[st
             capture_output=True,
             text=True,
             cwd=ROOT,
-            env={k: v for k, v in os.environ.items() if k != "CLAUDE_PLUGIN_ROOT"},
+            env=env,
         )
     except OSError as error:
         raise Failed(
@@ -288,6 +325,175 @@ def check_delivery(errors: list[str]) -> None:
             errors.append(f"{where}: startup context must not rewrite tool input")
 
 
+def injected_message(payload: dict, where: str) -> str:
+    """The single Antigravity injectSteps system message, or a loud failure."""
+    if "hookSpecificOutput" in payload:
+        raise Failed(
+            f"{where}: emitted hookSpecificOutput; Antigravity reads "
+            f"injectSteps and would deliver nothing"
+        )
+    steps = payload.get("injectSteps")
+    if not isinstance(steps, list) or len(steps) != 1:
+        raise Failed(f"{where}: injectSteps is not a one-step list: {steps!r}")
+    step = steps[0]
+    inner = step.get("systemMessage") if isinstance(step, dict) else None
+    message = inner.get("systemMessage") if isinstance(inner, dict) else None
+    if not isinstance(message, str) or not message.strip():
+        raise Failed(f"{where}: no systemMessage string in the inject step")
+    return message
+
+
+def check_antigravity_delivery(errors: list[str]) -> None:
+    """The Antigravity wire carries the same body plus observed provenance.
+
+    The canonical body must appear exactly once, ahead of the harness
+    statement; the statement must route every skill to
+    `references/antigravity.md` and carry the hook-observed `modelName` and
+    `conversationId` verbatim, `Provider: n/a` always, and the observed
+    `agy --version`. A stub `agy` on PATH makes the version assertion
+    deterministic; an empty PATH directory proves the absent-tool field is
+    `n/a`, not an invented version.
+    """
+    body = constitution_body()
+    where = "SessionStart on Antigravity"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        # The hook's shebang is `#!/usr/bin/env python3`, so a replaced PATH
+        # must still resolve the interpreter or the hook cannot run at all.
+        # Symlink the real interpreter into each fixture dir; only `agy`
+        # differs between them.
+        interpreter = Path(sys.executable).resolve()
+        stub_dir = Path(tmp) / "bin"
+        stub_dir.mkdir()
+        (stub_dir / "python3").symlink_to(interpreter)
+        stub = stub_dir / "agy"
+        stub.write_text("#!/bin/sh\nprintf '9.9.9-check\\n'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        empty_dir = Path(tmp) / "empty"
+        empty_dir.mkdir()
+        (empty_dir / "python3").symlink_to(interpreter)
+
+        result = spawn(
+            SCRIPT, "session-start", json.dumps(ANTIGRAVITY_SESSION_START_EVENT),
+            path_dir=stub_dir,
+        )
+        if result.returncode != 0:
+            raise Failed(
+                f"{where}: exited {result.returncode}\n  stderr: "
+                f"{result.stderr.strip() or '(empty)'}"
+            )
+        payload = json.loads(result.stdout)
+        message = injected_message(payload, where)
+        if message.count(body) != 1:
+            errors.append(f"{where}: the constitution body must appear exactly once")
+        else:
+            statement_at = message.find("The active harness is Antigravity CLI")
+            if statement_at < 0 or message.find(body) > statement_at:
+                errors.append(
+                    f"{where}: the constitution body must lead the injection, "
+                    f"ahead of the harness statement"
+                )
+        for phrase in (
+            "references/antigravity.md",
+            "Model: stub-model",
+            "Provider: n/a",
+            "Harness: Antigravity CLI 9.9.9-check",
+            "Session: ec33ebf9-check-constitution",
+        ):
+            if phrase not in message:
+                errors.append(f"{where}: the injection never says {phrase!r}")
+
+        # A provider-looking model name must not become a provider.
+        event = antigravity(modelName="google-antigravity/stub-model")
+        result = spawn(SCRIPT, "session-start", json.dumps(event), path_dir=stub_dir)
+        if result.returncode != 0:
+            raise Failed(f"{where} (provider-looking model): exited {result.returncode}")
+        message = injected_message(
+            json.loads(result.stdout), f"{where} (provider-looking model)"
+        )
+        if "Provider: n/a" not in message:
+            errors.append(f"{where}: a provider was inferred from the model name")
+        if "Model: google-antigravity/stub-model" not in message:
+            errors.append(f"{where}: the observed modelName was not used verbatim")
+
+        # Model the direct --body-file route without a network write. Capture
+        # the body at the gh executable boundary, not just in the hook output.
+        gh = stub_dir / "gh"
+        gh.write_text(
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "args = sys.argv[1:]\n"
+            "if args[:3] != ['issue', 'comment', '123'] or args[3] != '--body-file':\n"
+            "    sys.exit(2)\n"
+            "sys.stdout.write(Path(args[4]).read_text(encoding='utf-8'))\n",
+            encoding="utf-8",
+        )
+        gh.chmod(0o755)
+        body_file = Path(tmp) / "comment.md"
+        fields = message.split("Provenance for body-bearing GitHub writes in this session:\n")[-1]
+        body_file.write_text(f"Fixture comment.\n\n---\n{fields}\n", encoding="utf-8")
+        write = subprocess.run(
+            [str(gh), "issue", "comment", "123", "--body-file", str(body_file)],
+            env={**os.environ, "PATH": str(stub_dir)},
+            capture_output=True, text=True, check=True,
+        )
+        expected = (
+            "Fixture comment.\n\n---\n"
+            "Model: google-antigravity/stub-model\n"
+            "Provider: n/a\n"
+            "Harness: Antigravity CLI 9.9.9-check\n"
+            "Session: ec33ebf9-check-constitution\n"
+        )
+        if write.stdout != expected:
+            errors.append(f"{where}: gh did not receive the expected attributed body")
+
+        # Absent agy: PATH is replaced by an empty directory, so no host
+        # binary can answer; the version field is n/a and the body arrives.
+        result = spawn(
+            SCRIPT, "session-start",
+            json.dumps(ANTIGRAVITY_SESSION_START_EVENT), path_dir=empty_dir,
+        )
+        if result.returncode != 0:
+            raise Failed(f"{where} (no agy on PATH): exited {result.returncode}")
+        message = injected_message(json.loads(result.stdout), f"{where} (no agy on PATH)")
+        if "Harness: Antigravity CLI n/a" not in message:
+            errors.append(f"{where}: absent agy did not yield 'Harness: Antigravity CLI n/a'")
+        if message.count(body) != 1:
+            errors.append(f"{where}: absent agy cost the session its constitution")
+
+    # Absent or non-string hook fields are n/a, never invented.
+    for label, event, absent in (
+        ("no modelName", antigravity(modelName=None), "Model: n/a"),
+        ("no conversationId", antigravity(conversationId=None), "Session: n/a"),
+        ("non-string fields", {"conversationId": 5, "modelName": []}, "Model: n/a"),
+    ):
+        result = spawn(SCRIPT, "session-start", json.dumps(event))
+        if result.returncode != 0:
+            raise Failed(f"{where} ({label}): exited {result.returncode}")
+        payload = json.loads(result.stdout)
+        message = injected_message(payload, f"{where} ({label})")
+        if absent not in message:
+            errors.append(f"{where} ({label}): missing {absent!r}")
+        if "Provider: n/a" not in message:
+            errors.append(f"{where} ({label}): provider is not n/a")
+
+    # Wire separation: the Claude/Codex events must not switch to injectSteps,
+    # and subagent-start never switches even on an Antigravity-shaped event
+    # (Antigravity has no SubagentStart; the converter skips that wiring).
+    for label, mode, event in (
+        ("Claude Code", "session-start", SESSION_START_EVENT),
+        ("Codex", "session-start", CODEX_SESSION_START_EVENT),
+        ("Antigravity-shaped subagent-start", "subagent-start",
+         ANTIGRAVITY_SESSION_START_EVENT),
+    ):
+        payload = run_hook(mode, event)
+        if "injectSteps" in payload:
+            errors.append(
+                f"{label}: {mode} emitted injectSteps; that wire belongs to "
+                f"Antigravity SessionStart alone"
+            )
+
 
 def check_loud_failure(errors: list[str]) -> None:
     """A constitution that cannot be read says so, everywhere it can.
@@ -360,6 +566,32 @@ def check_one_loud_failure(errors: list[str], label: str, content: bytes | None)
                 errors.append(
                     f"{where}: hookEventName is {output.get('hookEventName')!r}"
                 )
+
+        # The Antigravity wire has no top-level systemMessage contract; the
+        # banner rides in the inject step and the reason on stderr, exit 0.
+        where = f"{label} constitution, Antigravity session-start"
+        result = spawn(broken, "session-start", json.dumps(ANTIGRAVITY_SESSION_START_EVENT))
+        if result.returncode != 0:
+            errors.append(
+                f"{where}: exited {result.returncode}; Antigravity ignores a "
+                f"nonzero hook's stdout entirely"
+            )
+            return
+        try:
+            payload = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            errors.append(f"{where}: stdout is not JSON: {result.stdout[:200]!r}")
+            return
+        if "FAILED TO LOAD" not in json.dumps(payload):
+            errors.append(
+                f"{where}: the payload does not say the constitution failed "
+                f"to load, so the session would not know"
+            )
+        if "inject-constitution" not in result.stderr:
+            errors.append(f"{where}: nothing on stderr")
+        steps = payload.get("injectSteps")
+        if not isinstance(steps, list) or not steps:
+            errors.append(f"{where}: no injectSteps carrying the banner")
 
 
 
@@ -447,6 +679,23 @@ def check_bad_input(errors: list[str]) -> None:
             context = output.get("additionalContext")
             if not isinstance(context, str) or "Constitution" not in context:
                 errors.append(f"{mode} on {stdin!r}: no constitution in the output")
+            if mode == "session-start":
+                # An event naming no harness is answered in both shapes, so
+                # an Antigravity session with a glitched empty event still
+                # receives its constitution; subagent-start never switches.
+                steps = payload.get("injectSteps")
+                if not isinstance(steps, list) or len(steps) != 1:
+                    errors.append(
+                        f"{mode} on {stdin!r}: no injectSteps for the "
+                        f"Antigravity wire"
+                    )
+                    continue
+                inner = steps[0].get("systemMessage") if isinstance(steps[0], dict) else None
+                message = inner.get("systemMessage") if isinstance(inner, dict) else None
+                if not isinstance(message, str) or "Constitution" not in message:
+                    errors.append(
+                        f"{mode} on {stdin!r}: no constitution in the inject step"
+                    )
 
 
 
@@ -488,6 +737,7 @@ def main() -> int:
     try:
         check_wiring(errors)
         check_delivery(errors)
+        check_antigravity_delivery(errors)
         check_loud_failure(errors)
         check_omp_metadata(errors)
         check_bad_input(errors)
@@ -502,7 +752,7 @@ def main() -> int:
     print(
         "constitution delivery holds: every injection point carries "
         f"{CONSTITUTION.relative_to(ROOT)}'s body verbatim, identically, on "
-        "both harnesses, and fails loudly when it is missing or malformed"
+        "every harness wire, and fails loudly when it is missing or malformed"
     )
     return 0
 

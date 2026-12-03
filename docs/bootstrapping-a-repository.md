@@ -13,8 +13,8 @@ performed from outside.
 
 ## Install the plugin
 
-Each harness stores and loads its own installation. Add the marketplace and
-install the plugin in the environment where you use that harness:
+Each harness stores and loads its own installation. Install the plugin in the
+environment where you use that harness:
 
 **Omp**
 
@@ -42,6 +42,27 @@ Run `codex plugin list` to confirm installation. Codex writes registration to
 `$CODEX_HOME/config.toml`; preserve its plugin tables when editing the file.
 See [Codex setup](#codex-has-no-stanza-at-all) for the tested configuration
 limits.
+
+**Antigravity CLI**
+
+```sh
+agy plugin install https://github.com/jmcvetta/daily-driver
+agy plugin list
+```
+
+For a local checkout, use `agy plugin install /absolute/path/to/daily-driver`
+instead. Installation converts the existing Claude Code plugin; there is no
+native Antigravity manifest in this repository. The integration is best effort.
+The converted plugin provides the shared skills and hooks, not custom agents:
+the Omp model-tier agent definitions are skipped. Delegation uses the built-in
+`self` subagent with a role contract in its prompt.
+
+The native validator is not expected to give a clean report. It reports the
+skipped Omp-only agents and Omp rule frontmatter, along with other-harness or
+contributor file warnings and informational notes. New diagnostics and skill
+truncation warnings are not expected. See the
+[compatibility checks and bounded runtime smoke](harness-integration.md#antigravity-runtime-smoke)
+before claiming that installation works in a session.
 
 Claude Code's marketplace installation also enables the official Worktrunk
 plugin as `worktrunk@daily-driver`; it does not install the separate `wt` CLI.

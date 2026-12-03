@@ -23,6 +23,7 @@ writer into it.
 operation below is named in words here and resolved to a call there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read only the one for
 the harness in use, before the first call.
 

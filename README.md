@@ -1,7 +1,7 @@
 # daily-driver
 
 Daily Driver gives coding agents a shared engineering constitution, task-specific
-skills, and runtime integrations for Omp, Claude Code and Codex. You direct the
+skills, and runtime integrations for Omp, Claude Code, Codex and Antigravity CLI. You direct the
 task; the agent uses the workflow to plan, implement, verify, and prepare its
 change for review. Harness support levels and their limits are in
 [Runtime integration and compatibility](docs/harness-integration.md#support-levels).
@@ -47,6 +47,17 @@ codex plugin add daily-driver@daily-driver
 Codex stores plugin registration in `$CODEX_HOME/config.toml`; preserve its
 plugin tables when editing that file. See [Codex setup and
 limitations](docs/bootstrapping-a-repository.md#codex-has-no-stanza-at-all).
+
+### Antigravity CLI
+
+Best effort: install by converting the existing Claude Code plugin:
+
+```sh
+agy plugin install https://github.com/jmcvetta/daily-driver
+```
+
+See [Antigravity setup and limitations](docs/bootstrapping-a-repository.md#antigravity-cli)
+and the [runtime smoke procedure](docs/harness-integration.md#antigravity-runtime-smoke).
 
 ## Usage
 

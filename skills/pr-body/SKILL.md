@@ -62,8 +62,9 @@ evidence, the material risk — and say each one once. Length is not detail.
 
 **The call that sets the body is per harness, and it lives beside this
 file.** [`references/claude.md`](references/claude.md) is the route for
-Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi, and
-[`references/codex.md`](references/codex.md) for Codex. Read the one for
+Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
+and [`references/codex.md`](references/codex.md) for Codex. Read the one for
 the harness in use before the first call.
 
 Opening a pull request is the `pr` skill's job. When the body is being written

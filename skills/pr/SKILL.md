@@ -21,8 +21,9 @@ arrived through here.
 
 The GitHub calls behind each step below differ by harness.
 [`references/claude.md`](references/claude.md),
-[`references/omp.md`](references/omp.md) and
-[`references/codex.md`](references/codex.md) name them, operation by
+[`references/omp.md`](references/omp.md),
+[`references/antigravity.md`](references/antigravity.md),
+and [`references/codex.md`](references/codex.md) name them, operation by
 operation, in the order this file raises them.
 
 
