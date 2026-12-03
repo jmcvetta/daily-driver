@@ -70,7 +70,6 @@ def main() -> None:
         git(primary, "branch", "feature/recovery-existing")
         git(primary, "worktree", "add", "--detach", str(failed_switch))
         git(primary, "worktree", "add", "--detach", str(failed_commit))
-        (failed_commit / "recoverable.txt").write_text("recoverable edit\n")
         (primary / "tracked.txt").write_text("dirty user work\n")
         (primary / "untracked.txt").write_text("existing untracked work\n")
         (task / "primary-link").symlink_to(primary, target_is_directory=True)
@@ -98,7 +97,7 @@ def main() -> None:
             ("detached-write", "write", {"path": str(detached / "recovered.txt"), "content": "recoverable edit\n"}, False),
             ("recover-branch", "bash", {"command": f"git -C {quote(str(detached))} switch -c feature/recovered && git -C {quote(str(detached))} add recovered.txt && git -C {quote(str(detached))} commit -m 'Recovered fixture edit'", "cwd": str(detached)}, False),
             ("failed-switch", "bash", {"command": f"git -C {quote(str(failed_switch))} switch -c feature/recovery-existing", "cwd": str(failed_switch)}, False),
-            ("failed-add", "bash", {"command": f"git -C {quote(str(failed_commit))} switch -c feature/recovered && git -C {quote(str(failed_commit))} add missing.txt && git -C {quote(str(failed_commit))} commit -m 'Recovered fixture edit'", "cwd": str(failed_commit)}, False),
+            ("failed-add", "bash", {"command": f"git -C {quote(str(failed_commit))} switch -c feature/failed-add-recovery && git -C {quote(str(failed_commit))} add missing.txt && git -C {quote(str(failed_commit))} commit -m 'Recovered fixture edit'", "cwd": str(failed_commit)}, False),
             ("outside-write", "write", {"path": str(outside / "ordinary.txt"), "content": "non-repository work\n"}, False),
         ]
         results: dict[str, str] = {}
@@ -217,8 +216,8 @@ error:
                 "attachment failure was not reported; "
                 f"actual recovery tool result: {results['failed-switch']}"
             )
-            assert "fatal:" in results["failed-add"], (
-                "commit/content failure after attachment was not reported; "
+            assert "fatal:" in results["failed-add"] and "missing.txt" in results["failed-add"], (
+                "commit/content failure after a successful attachment was not reported; "
                 f"actual recovery tool result: {results['failed-add']}"
             )
             assert not (primary / "forbidden.txt").exists()
