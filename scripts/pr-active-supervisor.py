@@ -559,10 +559,20 @@ class ActiveSupervisor:
                 raise ValueError("stopped or held PR cannot transfer")
             if actor["legacy_running"]:
                 raise ValueError("legacy owner work is running; drain it before transfer")
+            inventory = {"services": services, "timers": cancelled_timers, "watches": watches or []}
+            if actor["state"] == "transferring":
+                # A retry keeps the first saved inventory and fence; it is the only rollback map.
+                try:
+                    saved = json.loads(actor["legacy"])
+                except (TypeError, ValueError):
+                    saved = None
+                if saved != json.loads(json.dumps(inventory)):
+                    return {"refused": "transfer retry does not match the saved rollback inventory"}
+                return self.status(key)
             self.db.execute("""UPDATE authorities SET state='transferring',epoch=epoch+1,legacy=?,error=NULL,
                 legacy_delivery=NULL,legacy_running=0,legacy_deadline=NULL,
                 legacy_context=NULL,legacy_attempts=0 WHERE identity=?""",
-                (json.dumps({"services": services, "timers": cancelled_timers, "watches":watches or []}), key))
+                (json.dumps(inventory), key))
             self.db.execute("UPDATE records SET epoch=epoch+1,lease_owner=NULL,lease_until=0 WHERE identity=?", (key,))
         return self.status(key)
 

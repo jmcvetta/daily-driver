@@ -402,6 +402,42 @@ class ActiveTests(unittest.TestCase):
         self.assertEqual(source.updates, [])
         self.assertIsNone(self.actor.status(self.key)["delivery"])
 
+    def test_transfer_retry_keeps_the_first_rollback_inventory_across_restart(self):
+        services, timers, watches = ["old-a", "old-b"], [{"id": "t1", "x": 1}], [{"id": "w1"}]
+        first = self.actor.prepare_transfer(self.key, services, timers, watches)
+        before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        self.actor.close()
+        self.actor = ACTIVE.ActiveSupervisor(self.path, clock=lambda: self.now)
+        self.addCleanup(self.actor.close)
+        second = self.actor.prepare_transfer(self.key, services, [{"x": 1, "id": "t1"}], watches)
+        after = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        self.assertEqual(first["authority"]["epoch"], second["authority"]["epoch"])
+        self.assertEqual(tuple(before), tuple(after))
+        self.assertEqual(json.loads(after["legacy"]), {"services": services, "timers": timers, "watches": watches})
+
+    def test_transfer_retry_with_a_different_inventory_is_refused_unchanged(self):
+        services, timers, watches = ["old-a"], [{"id": "t1"}], [{"id": "w1"}]
+        self.actor.prepare_transfer(self.key, services, timers, watches)
+        before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        record = tuple(self.actor.ledger.get(self.key))
+        for changed in ((["old-a", "x"], timers, watches), ([], [], None), (services, timers, []),
+                        (services, [{"id": "t2"}], watches), (["old-a"][::-1] + ["old-b"], timers, watches)):
+            self.assertIn("refused", self.actor.prepare_transfer(self.key, *changed))
+        self.assertEqual(tuple(before), tuple(self.actor.db.execute(
+            "SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()))
+        def fail(*_args):
+            raise RuntimeError("stop unavailable")
+        with self.assertRaises(RuntimeError):
+            self.actor.transfer(self.key, services, timers, fail, watches)
+        after = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        self.assertEqual((before["legacy"], before["epoch"]), (after["legacy"], after["epoch"]))
+        self.assertEqual(record, tuple(self.actor.ledger.get(self.key)))
+        with patch.object(self.actor, "source", return_value=Source()):
+            result = self.actor.transfer(self.key, services, timers, lambda *_args: None, watches)
+        self.assertEqual(result["authority"]["state"], "active")
+        self.assertEqual(json.loads(self.actor.db.execute(
+            "SELECT legacy FROM authorities WHERE identity=?", (self.key,)).fetchone()[0])["services"], services)
+
     def test_rollback_fences_delivery_before_restoring_old_route(self):
         self.activate()
         self.actor.reconcile(self.key, Source())
