@@ -45,6 +45,8 @@ else:
  elif endpoint == "/repos/fixture/project/pulls/7":
   print(json.dumps({"head":{"ref":"task","sha":"a"*40},"base":{"ref":"release","sha":"b"*40},
    "state":"open","merged":False,"mergeable":True,"mergeable_state":"clean"}))
+ elif endpoint == "/repos/fixture/project/branches/release":
+  print(json.dumps({"commit":{"sha":"b"*40}}))
  elif "/compare/" in endpoint:
   print(json.dumps({"merge_base_commit":{"sha":"b"*40},"behind_by":0}))
  elif "/check-runs?" in endpoint:
@@ -252,6 +254,8 @@ else:
    sys.exit(7)
   print(json.dumps({"head":{"ref":"task","sha":"a"*40},"base":{"ref":"release","sha":"b"*40},
    "state":"open","merged":False,"mergeable":True,"mergeable_state":"clean"}))
+ elif endpoint == "/repos/fixture/project/branches/release":
+  print(json.dumps({"commit":{"sha":"b"*40}}))
  else:
   raise AssertionError(endpoint)
 `);

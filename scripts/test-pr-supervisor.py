@@ -250,6 +250,7 @@ class GitHubConsumerTests(unittest.TestCase):
         self.pr = {"head": {"sha": "a" * 40}, "base": {"ref": "release", "sha": "b" * 40},
                    "state": "open", "merged": False, "mergeable": True, "mergeable_state": "clean"}
         self.state = {"pr": [self.pr], "calls": [], "responses": {
+            "branches/release": {"commit": {"sha": "b" * 40}},
             f"compare/{'b' * 40}...{'a' * 40}": {"merge_base_commit": {"sha": "b" * 40}, "behind_by": 0},
             f"commits/{'a' * 40}/check-runs?per_page=100": [{"total_count": 1, "check_runs": [check()]}],
             f"commits/{'a' * 40}/statuses?per_page=100": [[]],
@@ -273,7 +274,7 @@ class GitHubConsumerTests(unittest.TestCase):
         self.assertEqual(result["base"], "release")
         self.assertEqual(len(result["inventory"]["checks"]), 2)
         calls = json.loads(self.fixture.read_text())["calls"]
-        self.assertEqual(len(calls), 12)
+        self.assertEqual(len(calls), 14)
         self.assertTrue(any("--paginate" in call and "--slurp" in call for call in calls))
         self.assertFalse(any("update-branch" in call for call in calls))
 
@@ -327,39 +328,63 @@ class GitHubConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(SUPERVISOR.ObservationError, "inconsistent"):
             self.observe()
 
-    def test_currency_uses_pinned_commits_and_rejects_bad_evidence(self):
+    def test_currency_uses_live_tip_and_rejects_bad_evidence(self):
         from unittest.mock import patch
         source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner")
-        endpoint = f"compare/{'b' * 40}...{'a' * 40}"
+        branch = {"commit": {"sha": "d" * 40}}
+        endpoint = f"compare/{'d' * 40}...{'a' * 40}"
         for comparison, expected in (
-            ({"merge_base_commit": {"sha": "b" * 40}, "behind_by": 0}, "current"),
+            ({"merge_base_commit": {"sha": "d" * 40}, "behind_by": 0}, "current"),
             ({"merge_base_commit": {"sha": "c" * 40}, "behind_by": 2}, "update_candidate"),
         ):
-            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, comparison, self.pr]) as api:
-                self.assertEqual(source.observe_currency()["currency"], expected)
-                self.assertEqual(api.call_args_list[1].args[0], endpoint)
-        for comparison in ({}, {"merge_base_commit": {"sha": "b" * 40}, "behind_by": True},
+            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, branch, comparison, self.pr, branch]) as api:
+                result = source.observe_currency()
+                self.assertEqual((result["currency"], result["base_sha"]), (expected, "d" * 40))
+                self.assertEqual([call.args[0] for call in api.call_args_list],
+                                 ["pulls/7", "branches/release", endpoint, "pulls/7", "branches/release"])
+        for comparison in ({}, {"merge_base_commit": {"sha": "d" * 40}, "behind_by": True},
                            {"merge_base_commit": {"sha": "c" * 40}, "behind_by": 0}):
-            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, comparison]):
+            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, branch, comparison]):
                 with self.assertRaises(SUPERVISOR.ObservationError):
                     source.observe_currency()
-        with patch.object(source, "api", side_effect=[self.pr, SUPERVISOR.ObservationError("denied")]):
-            with self.assertRaisesRegex(SUPERVISOR.ObservationError, "denied"):
-                source.observe_currency()
+        for invalid in ({}, {"commit": {"sha": "invalid"}}, SUPERVISOR.ObservationError("denied")):
+            with self.subTest(branch=invalid), patch.object(source, "api", side_effect=[self.pr, invalid]):
+                with self.assertRaises(SUPERVISOR.ObservationError):
+                    source.observe_currency()
 
-    def test_currency_detects_moving_base_and_identical_commits(self):
+    def test_currency_detects_movement_and_encodes_base_ref(self):
         from unittest.mock import patch
         source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner")
+        branch = {"commit": {"sha": "b" * 40}}
         comparison = {"merge_base_commit": {"sha": "b" * 40}, "behind_by": 0}
-        changed = copy.deepcopy(self.pr)
-        changed["base"]["sha"] = "c" * 40
-        with patch.object(source, "api", side_effect=[self.pr, comparison, changed]):
+        for field, value in (("head", {"sha": "c" * 40}), ("base", {"ref": "other", "sha": "b" * 40}), ("state", "closed")):
+            changed = copy.deepcopy(self.pr)
+            changed[field] = value
+            with self.subTest(field=field), patch.object(source, "api", side_effect=[self.pr, branch, comparison, changed]):
+                with self.assertRaisesRegex(SUPERVISOR.ObservationError, "changed"):
+                    source.observe_currency()
+        with patch.object(source, "api", side_effect=[self.pr, branch, comparison, self.pr, {"commit": {"sha": "d" * 40}}]):
             with self.assertRaisesRegex(SUPERVISOR.ObservationError, "changed"):
                 source.observe_currency()
+        for invalid in ({}, {"commit": {"sha": "invalid"}}, SUPERVISOR.ObservationError("denied")):
+            with self.subTest(final_branch=invalid), patch.object(source, "api", side_effect=[self.pr, branch, comparison, self.pr, invalid]):
+                with self.assertRaises(SUPERVISOR.ObservationError):
+                    source.observe_currency()
         identical = copy.deepcopy(self.pr)
         identical["head"]["sha"] = identical["base"]["sha"]
-        with patch.object(source, "api", side_effect=[identical, comparison, identical]):
+        identical["base"]["ref"] = "release/stable"
+        with patch.object(source, "api", side_effect=[identical, branch, comparison, identical, branch]) as api:
             self.assertEqual(source.observe_currency()["currency"], "current")
+            self.assertEqual(api.call_args_list[1].args[0], "branches/release%2Fstable")
+
+    def test_full_observation_returns_live_tip_when_pinned_sha_differs(self):
+        self.state["responses"]["branches/release"] = {"commit": {"sha": "d" * 40}}
+        self.state["responses"][f"compare/{'d' * 40}...{'a' * 40}"] = {
+            "merge_base_commit": {"sha": "c" * 40}, "behind_by": 1}
+        result = self.observe()
+        self.assertEqual((result["base_sha"], result["currency"]), ("d" * 40, "update_candidate"))
+        calls = json.loads(self.fixture.read_text())["calls"]
+        self.assertFalse(any(f"compare/{'b' * 40}..." in call[-1] for call in calls))
 
     def test_cli_registers_and_observes_without_installation_or_wakes(self):
         self.fixture.write_text(json.dumps(self.state))
@@ -373,7 +398,7 @@ class GitHubConsumerTests(unittest.TestCase):
         rows = json.loads(run.stdout)
         self.assertEqual(rows[0]["mode"], "shadow")
         self.assertEqual(json.loads(rows[0]["observed"])["ci"], "success")
-        self.assertEqual(len(json.loads(self.fixture.read_text())["calls"]), 12)
+        self.assertEqual(len(json.loads(self.fixture.read_text())["calls"]), 14)
         repeated = subprocess.run(prefix + ["reconcile"], check=True, capture_output=True, env=self.environment, text=True)
         self.assertEqual(json.loads(repeated.stdout), [])
 

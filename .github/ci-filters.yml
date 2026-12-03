@@ -19,6 +19,8 @@ check-agents:
   - 'agents/**'
 check-manifests:
   - 'scripts/check-manifests.py'
+  - 'scripts/test-check-manifests.py'
+  - 'skills/undertake/references/test-skill-extraction.py'
   - 'scripts/stanza.py'
   - 'skills/**'
   - 'agents/**'
@@ -32,6 +34,13 @@ check-manifests:
   - 'docs/**/*.md'
 check-claude-dependency:
   - 'scripts/check-claude-dependency.sh'
+check-antigravity-install:
+  - 'scripts/check-antigravity-install.py'
+  - '.claude-plugin/**'
+  - 'agents/**'
+  - 'hooks/**'
+  - 'rules/**'
+  - 'skills/**'
 check-constitution:
   - 'scripts/check-constitution.py'
   - 'hooks/inject-constitution.py'

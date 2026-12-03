@@ -38,6 +38,7 @@ const workflowToolConsumers = {
   'Install uv': ['check-checkov', 'check-zizmor', 'check-omp-plugin'],
   'Install zizmor': ['check-zizmor'],
   'Install Omp': ['check-omp-plugin', 'check-omp-embark-title-live'],
+  'Install Antigravity CLI': ['check-antigravity-install'],
 }
 
 function workflowChecks(base, head) {

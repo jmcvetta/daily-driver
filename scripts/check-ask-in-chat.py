@@ -8,12 +8,14 @@ the widget quietly coming back. So the hook is run here exactly as the harness
 runs it — the real script, synthetic event JSON on stdin — and the answer is
 asserted on.
 
-Both harnesses are driven, because one `hooks.json` serves both and the
+Every harness is driven, because one `hooks.json` serves them all and the
 widget has a different name on each: `AskUserQuestion` on Claude Code,
-`request_user_input` on Codex. The Codex envelope is the stdin measured in
-issue #181, not a guess at one. An adapter that quietly stops reaching one
-harness is the failure this half of the file exists to catch — it looks
-exactly like an adapter that was never installed.
+`request_user_input` on Codex, `ask_question` on Antigravity CLI. The Codex
+envelope is the stdin measured in issue #181; the Antigravity envelope is the
+documented hook input (`toolCall`, camelCase conversation metadata), and its
+answer is `decision`/`reason` rather than `hookSpecificOutput`. An adapter
+that quietly stops reaching one harness is the failure this half of the file
+exists to catch — it looks exactly like an adapter that was never installed.
 
 No model is needed for any of it, so it belongs in `make check` and in a CI
 that holds no credentials. There is no live half: unlike the constitution,
@@ -41,19 +43,23 @@ SCRIPT = ROOT / "hooks" / "ask-in-chat.py"
 # One widget, one name per harness. `AskUserQuestion` does not occur anywhere
 # in the Codex binary (measured, issue #181), so a matcher carrying only Claude
 # Code's spelling denies nothing there and the widget this hook exists to close
-# stays open. Both names are asserted on, because a matcher that drops either
-# one is the same silent failure pointed at the other harness.
+# stays open. Antigravity's widget is `ask_question`, and the `agy` converter
+# keeps a PreToolUse entry only when an alternative names an Antigravity tool
+# (measured, issue #1121). Every name is asserted on, because a matcher that
+# drops one is the same silent failure pointed at that harness.
 WIDGETS = {
     "Claude Code": "AskUserQuestion",
     "Codex": "request_user_input",
+    "Antigravity": "ask_question",
 }
 TOOLS = tuple(WIDGETS.values())
 
-# Tool names the matcher must leave alone. The last four are the point: a
-# matcher written without anchors — `AskUserQuestion|request_user_input` rather
-# than `^(AskUserQuestion|request_user_input)$` — matches every one of them, and
-# denying a tool nobody asked about is a failure that reads like a broken
-# session rather than like a wrong hook.
+# Tool names the matcher must leave alone. The suffixed variants are the
+# point: a matcher written without anchors — `AskUserQuestion|request_user_input
+# |ask_question` rather than `^(AskUserQuestion|request_user_input|ask_question)$`
+# — matches every one of them, and denying a tool nobody asked about is a
+# failure that reads like a broken session rather than like a wrong hook. The
+# Antigravity tool names guard the same over-match on the converted matcher.
 NOT_THIS_TOOL = (
     "Bash",
     "Edit",
@@ -63,6 +69,13 @@ NOT_THIS_TOOL = (
     "MyAskUserQuestion",
     "request_user_input_v2",
     "my_request_user_input",
+    "ask_question_v2",
+    "my_ask_question",
+    "run_command",
+    "view_file",
+    "invoke_subagent",
+    "schedule",
+    "ask_permission",
 )
 
 # The two instructions the denial reason carries, named here so that a rewrite
@@ -97,23 +110,43 @@ QUESTIONS = {
             ],
         }
     ],
+    "ask_question": [
+        {
+            "question": "Which retry backoff should the client use?",
+            "options": ["Exponential", "Fixed"],
+            "is_multi_select": False,
+        }
+    ],
 }
 
 
 def event_for(harness: str) -> dict:
     """The `PreToolUse` event `harness` sends when the widget is called.
 
-    Both envelopes are measured rather than invented. Claude Code's is the one
-    this check has always driven; Codex's is the stdin recorded in issue #181
-    — `transcript_path`, `model` and `permission_mode` alongside the common
-    keys, a `turn_id`, and a `call_`-prefixed tool use id.
+    Every envelope is measured or documented rather than invented. Claude
+    Code's is the one this check has always driven; Codex's is the stdin
+    recorded in issue #181 — `transcript_path`, `model` and `permission_mode`
+    alongside the common keys, a `turn_id`, and a `call_`-prefixed tool use
+    id. Antigravity's is the documented hook input: the call in `toolCall`
+    with `name` and `args`, beside camelCase conversation metadata.
 
-    The hook reads `tool_name` and nothing else, so the envelope is not what is
-    under test. What is under test is that an envelope this script has never
+    The hook reads the tool name and nothing else, so the envelope is not what
+    is under test. What is under test is that an envelope this script has never
     seen does not change the answer, which is exactly how a harness-specific
     regression would arrive.
     """
     tool = WIDGETS[harness]
+    if harness == "Antigravity":
+        return {
+            "conversationId": "check-ask-in-chat",
+            "workspacePaths": [str(ROOT)],
+            "transcriptPath": str(ROOT / "transcript-check.jsonl"),
+            "artifactDirectoryPath": str(ROOT),
+            "modelName": "stub-model",
+            "lastUserInput": "Which retry backoff should the client use?",
+            "stepIdx": 3,
+            "toolCall": {"name": tool, "args": {"questions": QUESTIONS[tool]}},
+        }
     event = {
         "session_id": "check-ask-in-chat",
         "cwd": str(ROOT),
@@ -190,15 +223,9 @@ def run_hook(errors: list[str], where: str, stdin: str) -> dict | None:
         errors.append(f"{where}: emitted {type(payload).__name__}, not an object")
         return None
 
-    output = payload.get("hookSpecificOutput")
-    if not isinstance(output, dict):
-        errors.append(f"{where}: no hookSpecificOutput object")
-        return None
-    if output.get("hookEventName") != "PreToolUse":
-        errors.append(
-            f"{where}: hookEventName is {output.get('hookEventName')!r}, "
-            f"expected 'PreToolUse' -- Claude Code keys the output off this"
-        )
+    # The wire shape is asserted where the harness is known (`denial` and
+    # `antigravity_denial`), not here: an Antigravity answer carries
+    # `decision`/`reason` and no `hookSpecificOutput` at all.
     return payload
 
 
@@ -310,7 +337,15 @@ def denial(errors: list[str], where: str, stdin: str) -> None:
     payload = run_hook(errors, where, stdin)
     if payload is None:
         return
-    output = payload["hookSpecificOutput"]
+    output = payload.get("hookSpecificOutput")
+    if not isinstance(output, dict):
+        errors.append(f"{where}: no hookSpecificOutput object")
+        return
+    if output.get("hookEventName") != "PreToolUse":
+        errors.append(
+            f"{where}: hookEventName is {output.get('hookEventName')!r}, "
+            f"expected 'PreToolUse' -- Claude Code keys the output off this"
+        )
 
     if output.get("permissionDecision") != "deny":
         errors.append(
@@ -336,16 +371,53 @@ def denial(errors: list[str], where: str, stdin: str) -> None:
             )
 
 
-def check_denies(errors: list[str]) -> None:
-    """A real call is denied on either harness, and so is one the hook cannot read."""
-    for harness, tool in WIDGETS.items():
-        denial(
-            errors,
-            f"a real {tool} call from {harness}",
-            json.dumps(event_for(harness)),
+def antigravity_denial(errors: list[str], where: str, stdin: str) -> None:
+    """The Antigravity denial is `decision`/`reason`, not hookSpecificOutput.
+
+    Antigravity reads `decision` and `reason` at the top level and ignores a
+    Claude-shaped answer, so a denial that arrives only as
+    `hookSpecificOutput` is a widget that opens. The reason must carry the
+    same chat-routing instructions as on the other harnesses.
+    """
+    payload = run_hook(errors, where, stdin)
+    if payload is None:
+        return
+    if payload.get("decision") != "deny":
+        errors.append(
+            f"{where}: decision is {payload.get('decision')!r}, not 'deny'; "
+            f"the ask_question widget would open"
         )
+        return
+    reason = payload.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        errors.append(
+            f"{where}: the denial carries no reason; the agent is shown this "
+            f"text, so an empty one is a blocked call with no instruction to "
+            f"replace it"
+        )
+        return
+    for word in REQUIRED_IN_REASON:
+        if word not in reason.lower():
+            errors.append(
+                f"{where}: the denial reason never says {word!r}; it has to "
+                f"send the question to the chat reply and stop a retry"
+            )
+
+
+def check_denies(errors: list[str]) -> None:
+    """A real call is denied on every harness, and so is one the hook cannot read."""
+    for harness, tool in WIDGETS.items():
+        stdin = json.dumps(event_for(harness))
+        if harness == "Antigravity":
+            antigravity_denial(errors, f"a real {tool} call from {harness}", stdin)
+        else:
+            denial(errors, f"a real {tool} call from {harness}", stdin)
     for stdin in BAD_STDIN:
         denial(errors, f"unusable stdin {stdin!r}", stdin)
+        # The same unusable input must also deny on the Antigravity wire: an
+        # event with no readable tool name is answered in both shapes, so a
+        # glitched empty event cannot fail open on either harness.
+        antigravity_denial(errors, f"unusable stdin {stdin!r} (Antigravity)", stdin)
 
 
 def check_allows_other_tools(errors: list[str]) -> None:
@@ -368,6 +440,23 @@ def check_allows_other_tools(errors: list[str]) -> None:
         errors.append(
             f"{where}: permissionDecision is {decision!r}; a hook wired to "
             f"the wrong tool must not decide for it"
+        )
+    if SCRIPT.stem not in (payload.get("systemMessage") or ""):
+        errors.append(
+            f"{where}: no systemMessage naming the hook, so a wrong matcher "
+            f"in hooks.json would never be noticed"
+        )
+
+    event = event_for("Antigravity")
+    event["toolCall"] = {"name": "run_command", "args": {"CommandLine": "ls"}}
+    where = "an Antigravity event naming run_command"
+    payload = run_hook(errors, where, json.dumps(event))
+    if payload is None:
+        return
+    if payload.get("decision") != "allow":
+        errors.append(
+            f"{where}: decision is {payload.get('decision')!r}, expected "
+            f"'allow'; a hook wired to the wrong tool must not decide for it"
         )
     if SCRIPT.stem not in (payload.get("systemMessage") or ""):
         errors.append(
