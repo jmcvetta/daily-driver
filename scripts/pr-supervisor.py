@@ -486,7 +486,7 @@ def main():
     register.add_argument("--number", required=True, type=int)
     register.add_argument("--owner", required=True, help="GitHub login of the author")
     register.add_argument("--context", required=True, type=Path, help="nonsecret task context JSON")
-    currency = commands.add_parser("currency", help="read pinned PR ancestry without a ledger")
+    currency = commands.add_parser("currency", help="read live-base PR ancestry without a ledger")
     currency.add_argument("--url", required=True)
     commands.add_parser("reconcile", help="observe each due shadow record once")
     commands.add_parser("list")
