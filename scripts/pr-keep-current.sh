@@ -12,12 +12,15 @@
 # it cannot read is noise, not a watch.
 #
 # `gh` resolves the repository from its working directory, so run this with
-# its working directory set to any checkout of the repository the pull
-# request lives in. `skills/pr/SKILL.md`'s `Keep it current` states the
+# its working directory set to a checkout of the repository the pull request
+# lives in: any checkout without the supervisor configuration below, the
+# registered task worktree with it. `skills/pr/SKILL.md`'s `Keep it current` states the
 # rules; this script is the Omp route's actor.
 #
 # With `DAILY_DRIVER_PR_SUPERVISOR` set to the supervisor's absolute database
-# path, run it from the PR's registered task worktree. Every tick then goes
+# path, register the PR first and run it from that registered task worktree.
+# A configured but unregistered PR is refused, never sent through the
+# in-memory route. Every tick then goes
 # through `pr-active-supervisor.py`'s private legacy entry points, which
 # retain an expected-head request durably across restart and never replay it
 # until fresh evidence settles it. That route exits 4 when the registration
@@ -28,6 +31,7 @@ set -u
 PR="${1:?usage: pr-keep-current.sh <pull-request-number>}"
 INTERVAL="${KEEP_CURRENT_INTERVAL:-120}"
 MAX_READ_FAILURES=30
+UNSETTLED_ALERT=120
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 SUPERVISOR="${DAILY_DRIVER_PR_SUPERVISOR:-}"
 pending_head=
@@ -54,6 +58,10 @@ supervised_watch() {
             exit 4
             ;;
     esac
+    if [ ! -f "$SUPERVISOR" ]; then
+        echo "pr-keep-current: supervisor store $SUPERVISOR does not exist; register the PR first; no update is permitted" >&2
+        exit 4
+    fi
     backend="$SCRIPT_DIR/pr-active-supervisor.py"
     until pr_url=$(gh pr view "$PR" --json url --jq '.url'); do
         read_failed
@@ -94,7 +102,13 @@ supervised_watch() {
                 exit 4
                 ;;
             pending)
-                echo "pr-keep-current: retained update request ($(printf '%s' "$tick" | jq -r '.outcome')) has not settled; observing without replay"
+                outcome=$(printf '%s' "$tick" | jq -r '.outcome')
+                age=$(printf '%s' "$tick" | jq -r '.age | floor')
+                if [ "$age" -gt "$UNSETTLED_ALERT" ]; then
+                    echo "pr-keep-current: retained update request ($outcome) has not settled after ${age}s; diagnose before any retry; observing without replay" >&2
+                else
+                    echo "pr-keep-current: retained update request ($outcome) has not settled; observing without replay"
+                fi
                 ;;
             accepted)
                 echo "pr-keep-current: proven stale; server-side update requested and retained until settled"

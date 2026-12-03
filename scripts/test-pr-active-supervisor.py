@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise active PR authority, fresh work acknowledgment and migration offline."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 import copy
 import fcntl
 import importlib.util
@@ -964,9 +964,47 @@ class ActiveTests(unittest.TestCase):
         self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
         self.actor.control(self.key, "release", "owner release")
         self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        epoch = self.bind()["epoch"]
+        self.actor.prepare_transfer(self.key, [], [])
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
         self.actor.control(self.key, "stop", "owner stop")
-        self.assertEqual(self.actor.legacy_currency(self.key, epoch + 2, source)["result"], "fenced")
+        current = self.actor.status(self.key)["authority"]["epoch"]
+        self.assertEqual(self.actor.legacy_currency(self.key, current, source)["result"], "fenced")
         self.assertEqual(source.updates, [])
+
+    def test_legacy_relaunch_after_conflict_response_still_reports_conflict(self):
+        """A retained request on a conflicting head never hides the conflict stop."""
+        epoch = self.bind()["epoch"]
+        source = Source(snapshot(currency="update_candidate"))
+        source.update = lambda _head: (_ for _ in ()).throw(ACTIVE.UpdateConflict("conflict"))
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "conflict")
+        dirty = Source(snapshot(currency="conflict"))
+        self.assertEqual(self.actor.legacy_currency(self.key, self.bind()["epoch"], dirty)["result"], "conflict")
+        self.assertEqual(self.actor.status(self.key)["authority"]["update_head"], "a" * 40)
+
+    def test_legacy_accounting_observation_is_taken_under_the_mutation_guard(self):
+        """Evidence read before another writer's admission cannot settle its request."""
+        epoch = self.bind()["epoch"]
+        guarded = threading.local()
+        original = self.actor.mutation_guard
+        @contextmanager
+        def guard(key, timeout=None):
+            with original(key, timeout):
+                guarded.held = True
+                try:
+                    yield
+                finally:
+                    guarded.held = False
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        def observe():
+            self.assertTrue(getattr(guarded, "held", False), "currency observed outside the mutation guard")
+            return copy.deepcopy(stale)
+        source.observe_currency = observe
+        with patch.object(self.actor, "mutation_guard", guard):
+            self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "accepted")
+            self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "pending")
+        self.assertEqual(source.updates, [stale["head"]])
 
     def test_legacy_fence_during_pre_update_observation_prevents_put(self):
         """A hold committed while the revalidating read runs blocks admission."""

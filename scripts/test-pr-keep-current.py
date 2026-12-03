@@ -353,6 +353,7 @@ class ConfiguredKeepCurrentTests(KeepCurrentTests):
             database.commit()
         self.launch(self.store, self.worktree)
         self.wait_for(lambda: "(admitted) has not settled" in self.read_log(self.output_path), "the gap report")
+        self.assertIn("diagnose before any retry", self.read_log(self.output_path))
         self.ticks(5)
         self.assertEqual(self.read_state()["updates"], 0)
         state = self.read_state()
@@ -413,13 +414,35 @@ class ConfiguredKeepCurrentTests(KeepCurrentTests):
         self.assertEqual(stopped["authority"]["update_head"], "a" * 40)
         self.assertEqual(self.read_state()["updates"], 1)
 
+    def test_conflict_after_retained_request_stops_every_launch(self):
+        """A relaunch on the conflicting retained head exits for the conflict stop again."""
+        self.start_watch(merge_state="DRAFT", conflict_update=True)
+        self.wait_for(lambda: self.process.poll() is not None, "the first conflict stop")
+        self.assertEqual(self.process.returncode, 3)
+        state = self.read_state()
+        state["merge_state"] = "DIRTY"
+        self.write_state(state)
+        self.restart()
+        self.wait_for(lambda: self.process.poll() is not None, "the relaunched conflict stop")
+        self.assertEqual(self.process.returncode, 3)
+        self.assertEqual(self.read_state()["updates"], 1)
+
     def test_unregistered_or_foreign_worktree_is_refused(self):
         """Unverifiable registration is a diagnostic, never write permission."""
         self.start_watch(cwd=self.root)
         self.wait_for(lambda: self.process.poll() is not None, "the worktree refusal")
         self.assertEqual(self.process.returncode, 4)
         self.stop_watch()
-        self.start_watch(supervisor=self.root / "other" / "supervisor.sqlite")
+        missing = self.root / "other" / "supervisor.sqlite"
+        self.start_watch(supervisor=missing)
+        self.wait_for(lambda: self.process.poll() is not None, "the missing-store refusal")
+        self.assertEqual(self.process.returncode, 4)
+        self.assertFalse(missing.parent.exists())
+        self.stop_watch()
+        empty = self.root / "empty.sqlite"
+        with closing(ACTIVE.ActiveSupervisor(empty)):
+            pass
+        self.start_watch(supervisor=empty)
         self.wait_for(lambda: self.process.poll() is not None, "the unregistered refusal")
         self.assertEqual(self.process.returncode, 4)
         self.assertEqual(self.read_state()["updates"], 0)

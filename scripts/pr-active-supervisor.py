@@ -371,16 +371,13 @@ class ActiveSupervisor:
     def legacy_currency(self, key, epoch, source=None):
         """Run one configured legacy currency tick through durable request accounting.
 
-        A retained request is accounted on a fresh observation before any new
-        admission. Only the bound shadow epoch, unstopped and unheld, may admit.
-        Returns a result of terminal, fenced, pending, conflict, current,
-        changed, accepted, unknown or unavailable.
+        A retained request is accounted on an observation taken under the
+        per-PR mutation guard, so evidence older than another writer's
+        admission never settles it. Only the bound shadow epoch, unstopped and
+        unheld, may admit. Returns a result of terminal, fenced, pending,
+        conflict, current, changed, accepted, unknown or unavailable.
         """
         source = source or self.source(key)
-        try:
-            snapshot = source.observe_currency()
-        except SHADOW.ObservationError as error:
-            return {"result": "unavailable", "diagnostic": str(error)}
         def admissible():
             record = self.ledger.get(key)
             actor = self.db.execute("SELECT state,epoch FROM authorities WHERE identity=?", (key,)).fetchone()
@@ -391,6 +388,10 @@ class ActiveSupervisor:
             return self.db.execute("SELECT update_head,update_started,update_evidence FROM authorities WHERE identity=?",
                                    (key,)).fetchone()
         with self.mutation_guard(key):
+            try:
+                snapshot = source.observe_currency()
+            except SHADOW.ObservationError as error:
+                return {"result": "unavailable", "diagnostic": str(error)}
             if retained()["update_head"]:
                 self._account_update(key, snapshot)
             pending = retained()
@@ -401,6 +402,9 @@ class ActiveSupervisor:
                     admissible()
             except SHADOW.Fenced as error:
                 return {"result": "fenced", "diagnostic": str(error), "pending": bool(pending["update_head"])}
+            if pending["update_head"] and snapshot["currency"] == "conflict":
+                # A conflict on the retained head stays a conflict stop on every launch.
+                return {"result": "conflict", "head": snapshot["head"], "pending": True}
             if pending["update_head"]:
                 evidence = json.loads(pending["update_evidence"] or "{}")
                 return {"result": "pending", "head": pending["update_head"], "outcome": evidence.get("outcome"),
