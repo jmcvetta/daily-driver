@@ -92,6 +92,20 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		return record && !record.stopped && !record.held && actor?.state === "active";
 	}
 
+	// Earliest eligible due delivery for one exact session. Every eligibility
+	// condition filters before ORDER BY ... LIMIT 1, so an ineligible row never hides another.
+	function selectDue(session) {
+		return database.query(`SELECT d.* FROM deliveries d WHERE d.session=?
+			AND d.status IN ('pending','admitted') AND d.held IS NULL
+			AND (d.running IS NULL OR d.running='') AND d.attempts<5 AND d.next_attempt<=?
+			AND json_valid(d.payload) AND json_type(d.payload)='object'
+			AND (json_extract(d.payload,'$.kind') IS NOT 'pr-supervisor-work' OR EXISTS (
+				SELECT 1 FROM records r JOIN authorities a ON a.identity=r.identity
+				WHERE r.identity=d.identity AND COALESCE(r.stopped,0)=0 AND COALESCE(r.held,0)=0
+				AND a.state='active'))
+			ORDER BY d.next_attempt,d.identity LIMIT 1`).get(session, now());
+	}
+
 	function valid(delivery, admittedOnly = false) {
 		if (!database || !delivery) return false;
 		try {
@@ -134,10 +148,8 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		// delivery-time guard below still covers a busy transition after this test.
 		if (active || !ctx.isIdle() || ctx.hasPendingMessages()) return;
 		const delivery = database.transaction(() => {
-			const row = database.query(`SELECT * FROM deliveries WHERE session=?
-				AND status IN ('pending','admitted') AND held IS NULL
-				AND attempts<5 AND next_attempt<=? ORDER BY next_attempt,identity LIMIT 1`).get(owner, now());
-			if (!row || !authorityAllows(row) || row.running) return;
+			const row = selectDue(owner);
+			if (!row) return;
 			row.admission = randomUUID();
 			const delay = Math.min(120, 2 ** (row.attempts + 1));
 			database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,
@@ -304,11 +316,8 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 				return {block:true,reason:"Recovery carrier may only dispatch the exact recorded child or wait"};
 			}
 			const delivery = database.transaction(() => {
-				const row = database.query(`SELECT * FROM deliveries WHERE session=?
-					AND status IN ('pending','admitted') AND held IS NULL AND attempts<5
-					ORDER BY next_attempt,identity LIMIT 1`).get(target);
+				const row = selectDue(target);
 				if (!row) return;
-				if (!authorityAllows(row) || row.running) return;
 				row.admission = randomUUID();
 				database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,next_attempt=?
 					WHERE identity=?`).run(row.admission,now()+120,row.identity);

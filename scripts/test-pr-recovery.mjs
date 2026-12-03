@@ -225,6 +225,80 @@ try {
 			}
 		} finally { await f.close(); }
 	}
+	// Selection admits the earliest eligible due row, never one hidden behind an ineligible row.
+	{
+		const insert = (f, id, { payload = { kind: "transport-fixture" }, running = null, next = 0, attempts = 0, held = null } = {}) =>
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt,running,attempts,held) VALUES (?,'owner',1,1,?,'pending',?,?,?,?)")
+				.run(id, typeof payload === "string" ? payload : JSON.stringify(payload), next, running, attempts, held);
+		const state = (f, id) => f.database.query("SELECT status,attempts,admission,running FROM deliveries WHERE identity=?").get(id);
+		const blockers = [["running", { running: "busy" }], ["unauthorized", { payload: { kind: "pr-supervisor-work" } }],
+			["malformed", { payload: "{not json" }], ["held", { held: "hold" }], ["exhausted", { attempts: 5 }], ["future", { next: 9e9 }]];
+		const carrierWorld = async () => {
+			const f = fixture();
+			const parent = f.start({ session: "parent" }); await parent.startup(); await parent.close();
+			writeFileSync(f.file("owner"), JSON.stringify({ type: "session", id: "owner", parentSession: f.file("parent") }) + "\n");
+			const child = f.start({ agent: childAgent }); await child.startup(); await child.close();
+			const environment = { DAILY_DRIVER_PR_INBOX_PARENT: "parent", DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER: "owner",
+				DAILY_DRIVER_PR_INBOX_EXPECTED_AGENT: JSON.stringify(childAgent),
+				DAILY_DRIVER_PR_INBOX_PARENT_ROUTE: JSON.stringify({ agent: parentAgent, model: "old-model", provider: "old-provider", effort: "low", authentication: "oauth" }) };
+			const carrier = f.start({ session: "parent", environment }); await carrier.startup();
+			return { f, carrier };
+		};
+		for (const [name, blocker] of blockers) {
+			const f = fixture();
+			try {
+				const live = f.start(); await live.startup();
+				insert(f, "a-blocked", { ...blocker, next: blocker.next ?? -1 }); insert(f, "b-eligible", { next: 1 });
+				live.tick();
+				assert.match(live.messages[0] ?? "", /DAILY_DRIVER_PR_DELIVERY b-eligible/, `live ${name}`);
+				assert.equal(state(f, "b-eligible").attempts, 1);
+				assert.equal(state(f, "a-blocked").attempts, blocker.attempts ?? 0);
+				assert.equal(state(f, "a-blocked").status, "pending");
+				assert.equal(state(f, "a-blocked").admission, null);
+			} finally { await f.close(); }
+			const { f: g, carrier } = await carrierWorld();
+			try {
+				insert(g, "a-blocked", { ...blocker, next: blocker.next ?? -1 }); insert(g, "b-eligible", { next: 1 });
+				const result = await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } });
+				assert.match(result.input.content, /DAILY_DRIVER_PR_DELIVERY b-eligible/, `carrier ${name}`);
+				assert.equal(state(g, "a-blocked").attempts, blocker.attempts ?? 0);
+				assert.equal(state(g, "a-blocked").admission, null);
+			} finally { await g.close(); }
+		}
+		// A supervisor-work row needs a record that is not stopped or held and an active authority.
+		for (const [name, mutate, allowed] of [
+			["shadow authority", f => f.database.query("UPDATE authorities SET state='shadow' WHERE identity=?").run(identity), false],
+			["stopped record", f => f.database.query("UPDATE records SET stopped=1 WHERE identity=?").run(identity), false],
+			["held record", f => f.database.query("UPDATE records SET held='hold' WHERE identity=?").run(identity), false],
+			["active authority", f => f.database.query("UPDATE authorities SET state='active' WHERE identity=?").run(identity), true]]) {
+			const f = fixture();
+			try {
+				const live = f.start(); await live.startup();
+				f.database.query("UPDATE records SET stopped=NULL,held=NULL WHERE identity=?").run(identity);
+				f.database.query("UPDATE authorities SET state='shadow' WHERE identity=?").run(identity);
+				mutate(f);
+				insert(f, identity, { payload: { kind: "pr-supervisor-work" } }); insert(f, "b-receipt", { next: 1 });
+				live.tick();
+				assert.match(live.messages[0] ?? "", new RegExp(`DAILY_DRIVER_PR_DELIVERY ${allowed ? identity : "b-receipt"}`), name);
+				assert.equal(state(f, allowed ? "b-receipt" : identity).attempts, 0, name);
+			} finally { await f.close(); }
+		}
+		// Future-only work is declined by the carrier, ties follow identity, and a standalone receipt needs no PR record.
+		const { f, carrier } = await carrierWorld();
+		try {
+			insert(f, "z-future", { next: Date.now() / 1000 + 60 });
+			assert.equal((await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } })).block, true);
+			assert.equal(state(f, "z-future").attempts, 0);
+			f.database.query("UPDATE deliveries SET next_attempt=0").run();
+			f.database.query("UPDATE deliveries SET next_attempt=1 WHERE identity='z-future'").run();
+			insert(f, "b-tie"); insert(f, "a-tie");
+			const first = await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } });
+			assert.match(first.input.content, /DAILY_DRIVER_PR_DELIVERY a-tie/);
+			f.database.query("UPDATE deliveries SET status='received' WHERE identity IN ('a-tie','b-tie')").run();
+			assert.match((await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } })).input.content,
+				/DAILY_DRIVER_PR_DELIVERY z-future/);
+		} finally { await f.close(); }
+	}
 	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers passed");
 } finally {
 	for (const [key, value] of Object.entries(originalEnvironment)) {
