@@ -60,14 +60,10 @@ Execution policy outside the issue sequence
 ===========================================
 
 Read [`references/execution-policy.md`](references/execution-policy.md)
-before delegation or an unfinished stop, including ordinary work without an
-issue; reading it starts no sequence. **Delegation**: plan the objective,
-context, boundaries, expected result and owner; one clear writer per branch
-or file; preserve the original approval boundaries in every handoff; quota
-is the user's money. **Errors and unfinished stops**: diagnose, repair
-within scope, continue permitted work; a failed command alone is not a
-blocker; finish independent permitted work before an unfinished stop; never
-probe a prohibited operation to prove a blocker.
+before delegation or an unfinished stop. **Delegation:** prefer one bounded
+`routine` worker for a coherent, settled slice when it lowers total execution
+and coordination cost; avoid handoffs for commands, tiny edits, or findings.
+The owner retains scope, authorization, and the result.
 
 
 The sequence
@@ -213,6 +209,12 @@ route.
 Read [`references/implement.md`](references/implement.md) before
 implementation decisions, delegation, evaluation, deployment provisioning,
 or answer-only research completion — the complete contract. What binds here:
+
+- **Prefer one `routine` worker for an economical settled slice.** The owner
+  retains requirements, design, decomposition, risky proof, scope,
+  authorization, integration, and acceptance. `references/implement.md`
+  defines the brief and return boundary. The worker does not verify its own
+  behavior.
 
 - **The undertaking owner remains accountable for the agreed result**, through
   a pause as well; the author of a behavioral change is not its sole verifier.
