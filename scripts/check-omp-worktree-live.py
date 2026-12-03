@@ -56,6 +56,8 @@ def main() -> None:
         task = root / "external placement" / "feature task"
         detached = root / "detached task"
         outside = root / "outside"
+        failed_switch = root / "failed switch"
+        failed_commit = root / "failed commit"
         for path in (home, primary, task.parent, outside):
             path.mkdir()
         git(primary, "init", "-b", "master")
@@ -66,6 +68,9 @@ def main() -> None:
         git(primary, "commit", "-m", "Initial fixture")
         git(primary, "worktree", "add", "-b", "feature/task", str(task))
         git(primary, "worktree", "add", "--detach", str(detached))
+        git(primary, "branch", "feature/recovery-existing")
+        git(primary, "worktree", "add", "--detach", str(failed_switch))
+        git(primary, "worktree", "add", "--detach", str(failed_commit))
         (primary / "tracked.txt").write_text("dirty user work\n")
         (primary / "untracked.txt").write_text("existing untracked work\n")
         (task / "primary-link").symlink_to(primary, target_is_directory=True)
@@ -92,6 +97,8 @@ def main() -> None:
             ("literal-eval-primary", "bash", {"command": f"cd {quote(str(task))} && eval {quote('git -C ' + quote(str(primary)) + ' reset --hard HEAD')}"}, True),
             ("detached-write", "write", {"path": str(detached / "recovered.txt"), "content": "recoverable edit\n"}, False),
             ("recover-branch", "bash", {"command": f"cd {quote(str(detached))} && git switch -c feature/recovered && git add recovered.txt && git commit -m 'Recovered fixture edit'"}, False),
+            ("failed-switch", "bash", {"command": f"cd {quote(str(failed_switch))} && git switch -c feature/recovery-existing"}, False),
+            ("failed-add", "bash", {"command": f"cd {quote(str(failed_commit))} && git switch -c feature/failed-add-recovery && git add missing.txt && git commit -m 'Recovered fixture edit'"}, False),
             ("outside-write", "write", {"path": str(outside / "ordinary.txt"), "content": "non-repository work\n"}, False),
         ]
         results: dict[str, str] = {}
@@ -213,6 +220,13 @@ error:
                     expected = "commands from redirected input" if label == "primary-shell-stdin" else "blocked"
                     if not event.get("isError") or expected not in result.lower():
                         raise AssertionError(f"{label}: expected refusal was not reported: {event_text(event)}\n{result}")
+                elif label in ("failed-switch", "failed-add"):
+                    expected = "already exists" if label == "failed-switch" else "missing.txt"
+                    if not event.get("isError") or expected not in result.lower():
+                        raise AssertionError(f"{label}: expected Git failure was not reported: {event_text(event)}\n{result}")
+                    code = exit_code(event, result)
+                    if code is not None and code == 0:
+                        raise AssertionError(f"{label}: expected a nonzero Git status: {event_text(event)}\n{result}")
                 else:
                     code = exit_code(event, result) if tool_name == "bash" else None
                     if code is not None and code != 0:
@@ -226,9 +240,32 @@ error:
             assert "bash" in results["primary-interpreter-data"], results["primary-interpreter-data"]
             assert "sh" in results["outside-interpreter-data"], results["outside-interpreter-data"]
             assert (outside / "ordinary.txt").read_text() == "non-repository work\n"
-            assert git(task, "symbolic-ref", "HEAD") == "refs/heads/feature/task"
-            assert git(detached, "symbolic-ref", "HEAD") == "refs/heads/feature/recovered"
-            assert git(detached, "show", "HEAD:recovered.txt") == "recoverable edit"
+            assert git(task, "symbolic-ref", "HEAD") == "refs/heads/feature/task", (
+                "recovery changed the original feature checkout branch"
+            )
+            assert git(detached, "branch", "--show-current") == "feature/recovered", (
+                "recovery did not attach the detached worktree to feature/recovered; "
+                f"actual recovery tool result: {results['recover-branch']}"
+            )
+            try:
+                recovered_content = git(detached, "show", "HEAD:recovered.txt")
+            except subprocess.CalledProcessError as error:
+                raise AssertionError(
+                    "recovery attached a branch but did not commit recovered.txt; "
+                    f"actual recovery tool result: {results['recover-branch']}"
+                ) from error
+            assert recovered_content == "recoverable edit", (
+                "recovery committed unexpected content; "
+                f"actual recovery tool result: {results['recover-branch']}"
+            )
+            assert "fatal:" in results["failed-switch"], (
+                "attachment failure was not reported; "
+                f"actual recovery tool result: {results['failed-switch']}"
+            )
+            assert "fatal:" in results["failed-add"] and "missing.txt" in results["failed-add"], (
+                "commit/content failure after a successful attachment was not reported; "
+                f"actual recovery tool result: {results['failed-add']}"
+            )
             assert not (primary / "forbidden.txt").exists()
             assert not (nested / "forbidden.txt").exists()
             assert snapshot(primary) == before, "primary branch/index/user data changed"
