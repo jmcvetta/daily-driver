@@ -39,7 +39,7 @@ workflows.
 | `ask-in-chat.py` | `PreToolUse` on `AskUserQuestion`/`request_user_input` | Blocks the question widget and directs questions to chat. |
 | `title-gate.py` | Issue-comment and session-creation events | On Claude Code cloud sessions, holds the first issue comment and dispatch until the session is titled. |
 
-Omp uses `extensions/daily-driver.js`. It blocks the `ask` tool, holds issue and pull-request comments and task dispatch until the session is titled, and provides session-title, reminder, session-info, and attributed GitHub-write tools. `daily_driver_gh_write` attaches live provenance — model, harness-reported provider, harness/version and session — to body-bearing `gh` writes and denies direct Bash writes that bypass it; read-only and non-body GitHub calls keep their existing routes. Explicit `embark` requests require a canonical issue read before dispatch; while startup is pending, only the documented literal title-recovery forms and bounded issue-reporting routes are admitted, and they do not release the barrier. Omp loads constitution files with `alwaysApply: true` frontmatter.
+Omp uses `extensions/daily-driver.js`. It blocks the `ask` tool, holds issue and pull-request comments and task dispatch until the session is titled, and provides session-title, reminder, session-info, and attributed GitHub-write tools. `daily_driver_gh_write` attaches live provenance — model, harness-reported provider, harness/version and session — to body-bearing `gh` writes and denies direct Bash writes that bypass it; read-only and non-body GitHub calls keep their existing routes. Explicit `embark` requests require authoritative issue identity and the epic title before dispatch; read-only research remains available while that barrier is pending. Omp loads constitution files with `alwaysApply: true` frontmatter.
 
 The exact calls and per-skill differences live in the active harness's reference file. The [architecture notes](notes/0011-two-harnesses-one-skill-tree.md) and [Codex integration note](notes/0016-three-harnesses-one-skill-tree.md) record why the adapters differ.
 
@@ -182,6 +182,12 @@ non-primary task worktrees allow expanded executables, nonliteral `eval` and
 shell input. Primary/unknown directories and unplaceable Git targets remain
 conservative. Arbitrary programs, eval kernels and extension code are not
 filesystem-contained; this is not a sandbox.
+Interpreter analysis follows actual executable positions, including supported
+`command`, `builtin`, `exec`, `env`, `timeout`, `nohup`, `nice`, `setsid`, `sudo`
+and `xargs` wrappers. Ordinary arguments, wrapper option values and redirection
+targets do not become shell invocations because they name an interpreter.
+Literal nested shell strings retain primary Git checks; unreadable interpreter
+input remains conservative outside a verified non-primary worktree.
 File tools resolve against the session directory, not an earlier shell cwd;
 use absolute task paths. The user-initiated `/move <path>` may move an idle
 session. The [task-worktree reference](../skills/task-worktree/references/omp.md)

@@ -98,10 +98,11 @@ check-pr-keep-current:
   - 'scripts/pr-active-supervisor.py'
   - 'scripts/test-pr-active-supervisor.py'
   - 'scripts/test-pr-supervisor-tools.mjs'
+  - 'scripts/test-pr-recovery.mjs'
   - 'extensions/pr-supervisor-tools.mjs'
   - 'extensions/daily-driver.js'
 check-model-telemetry:
-  - 'scripts/check-model-telemetry.py'
+  - 'scripts/check-model-pr-metrics.py'
   - 'scripts/model-telemetry.py'
   - 'scripts/fixtures/model-telemetry-*.txt'
 check-labels:
