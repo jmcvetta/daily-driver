@@ -265,6 +265,24 @@ try {
 				assert.equal(state(g, "a-blocked").admission, null);
 			} finally { await g.close(); }
 		}
+		// A supervisor-work row needs a record that is not stopped or held and an active authority.
+		for (const [name, mutate, allowed] of [
+			["shadow authority", f => f.database.query("UPDATE authorities SET state='shadow' WHERE identity=?").run(identity), false],
+			["stopped record", f => f.database.query("UPDATE records SET stopped=1 WHERE identity=?").run(identity), false],
+			["held record", f => f.database.query("UPDATE records SET held='hold' WHERE identity=?").run(identity), false],
+			["active authority", f => f.database.query("UPDATE authorities SET state='active' WHERE identity=?").run(identity), true]]) {
+			const f = fixture();
+			try {
+				const live = f.start(); await live.startup();
+				f.database.query("UPDATE records SET stopped=NULL,held=NULL WHERE identity=?").run(identity);
+				f.database.query("UPDATE authorities SET state='shadow' WHERE identity=?").run(identity);
+				mutate(f);
+				insert(f, identity, { payload: { kind: "pr-supervisor-work" } }); insert(f, "b-receipt", { next: 1 });
+				live.tick();
+				assert.match(live.messages[0] ?? "", new RegExp(`DAILY_DRIVER_PR_DELIVERY ${allowed ? identity : "b-receipt"}`), name);
+				assert.equal(state(f, allowed ? "b-receipt" : identity).attempts, 0, name);
+			} finally { await f.close(); }
+		}
 		// Future-only work is declined by the carrier, ties follow identity, and a standalone receipt needs no PR record.
 		const { f, carrier } = await carrierWorld();
 		try {
@@ -272,9 +290,13 @@ try {
 			assert.equal((await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } })).block, true);
 			assert.equal(state(f, "z-future").attempts, 0);
 			f.database.query("UPDATE deliveries SET next_attempt=0").run();
+			f.database.query("UPDATE deliveries SET next_attempt=1 WHERE identity='z-future'").run();
 			insert(f, "b-tie"); insert(f, "a-tie");
 			const first = await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } });
 			assert.match(first.input.content, /DAILY_DRIVER_PR_DELIVERY a-tie/);
+			f.database.query("UPDATE deliveries SET status='received' WHERE identity IN ('a-tie','b-tie')").run();
+			assert.match((await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } })).input.content,
+				/DAILY_DRIVER_PR_DELIVERY z-future/);
 		} finally { await f.close(); }
 	}
 	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers passed");

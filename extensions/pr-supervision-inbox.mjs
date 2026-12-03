@@ -149,7 +149,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		if (active || !ctx.isIdle() || ctx.hasPendingMessages()) return;
 		const delivery = database.transaction(() => {
 			const row = selectDue(owner);
-				if (!row) return;
+			if (!row) return;
 			row.admission = randomUUID();
 			const delay = Math.min(120, 2 ** (row.attempts + 1));
 			database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,
@@ -317,7 +317,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			}
 			const delivery = database.transaction(() => {
 				const row = selectDue(target);
-					if (!row) return;
+				if (!row) return;
 				row.admission = randomUUID();
 				database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,next_attempt=?
 					WHERE identity=?`).run(row.admission,now()+120,row.identity);
