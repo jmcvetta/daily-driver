@@ -72,6 +72,26 @@ the session trailer alone. Never infer an address from Git author settings,
 model or provider names, or historical commits, and never change configuration
 to obtain one. Invalid or multiline values fail preparation.
 
+**A helper identity failure has one narrow recovery.** If native
+`draft.commit` fails because it reports the committer or author identity as
+not configured, run `git var GIT_AUTHOR_IDENT` and `git var
+GIT_COMMITTER_IDENT` in the same task worktree. Do not copy the identity they
+return into a report or GitHub write. If either fails, stop the commit and report that the
+repository has no resolvable Git identity. If both succeed, Git can make the
+commit that the helper refused: stage each intended path with
+`git add -- <path>`, never `git add .`, `git add -A` or `git commit -a`, and
+confirm with `git diff --cached --name-only` that the index contains only
+those paths. Preserve unrelated staged or unstaged work and coordinate rather
+than commit or reset it. Write a private temporary message file with the
+subject, a blank line and the same prepared body, run
+`git commit --file <message-file>`, and remove the file after success or
+failure. Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other
+identity options. Never set, change or export Git configuration, identity
+environment variables or credentials to make either route succeed. Other
+helper failures do not use this route. The
+[`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
+is the precedent for this plain-Git exception.
+
 For an amendment, prepare the existing commit body again, preserving its
 substantive content and trailers; the tool does not accumulate duplicate
 attribution. Use native `draft.commit` with `amend: true` only when its
