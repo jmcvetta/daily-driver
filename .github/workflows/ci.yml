@@ -59,6 +59,15 @@ jobs:
         run: |
           curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://omp.sh/install | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Antigravity CLI
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-antigravity-install')
+        run: |
+          set -euo pipefail
+          installer="$RUNNER_TEMP/antigravity-installer.sh"
+          curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors \
+            --output "$installer" https://antigravity.google/cli/install.sh
+          HOME="$RUNNER_TEMP" bash "$installer" --dir "$RUNNER_TEMP/antigravity-bin"
+          echo "$RUNNER_TEMP/antigravity-bin" >> "$GITHUB_PATH"
       - name: Install uv
         id: install-uv
         if: ${{ !cancelled() && steps.plan.outcome == 'success' && (contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') || contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin')) }}
@@ -84,6 +93,9 @@ jobs:
       - name: Validate Claude dependency
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-claude-dependency')
         run: make check-claude-dependency
+      - name: Validate Antigravity conversion
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-antigravity-install')
+        run: make check-antigravity-install
       - name: Validate constitution hooks
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-constitution')
         run: make check-constitution

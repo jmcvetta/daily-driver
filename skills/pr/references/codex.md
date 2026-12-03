@@ -23,16 +23,20 @@ Start this route immediately after creating or editing a PR and on every
 owner turn that returns to it. Codex has no durable wake, process, or
 subscription; do not claim autonomous maintenance.
 
-Read the PR's state, actual base ref and SHA, head SHA, repository and conflict
-state. Stop on terminal state, user stop or conflict. Compare pinned base and
-head using GitHub's compare endpoint in the PR base repository. A validated
-merge base equal to the base SHA proves currency; a consistent positive
-`behind_by` proves staleness. Unavailable or inconsistent comparison is unknown
-and permits no write. Immediately before updating, revalidate authority,
-state, base ref and SHA, head SHA, conflict and comparison. Only the same
-proven stale pair permits an expected-head update-branch request, regardless
-of CI. Treat 202 as pending and observe without replay until settled; compare
-again after any later base advance.
+Read the PR's state, actual base ref, head SHA, repository and conflict state.
+The PR's `base.sha` is pinned; it does not identify the live base branch tip.
+In the base repository, read `branches/<URL-encoded base ref>` before and
+after the compare request. Matching branch-tip SHAs bracket a stable
+comparison; compare the head with that live tip. A valid compare proves
+currency or staleness. An unavailable, changed or inconsistent comparison is
+unknown and permits no write. Stop on terminal state, user stop or conflict.
+Immediately before updating, revalidate authority, state, head, base ref and
+live tip, then repeat the bracketed comparison. Only unchanged head/ref and
+matching live-tip reads around a still-stale comparison permit an
+expected-head update-branch request, regardless of CI. Current-head CI remains
+independent and must be assessed after an update. Treat 202 as pending and
+observe without replay until settled; compare again after any later base
+advance.
 
 After an update that can move the head, read `gh pr view <number> --json
 headRefOid,statusCheckRollup` and both check and status endpoints again.

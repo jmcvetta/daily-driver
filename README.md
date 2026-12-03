@@ -1,7 +1,7 @@
 # daily-driver
 
 Daily Driver gives coding agents a shared engineering constitution, task-specific
-skills, and runtime integrations for Omp, Claude Code and Codex. You direct the
+skills, and runtime integrations for Omp, Claude Code, Codex and Antigravity CLI. You direct the
 task; the agent uses the workflow to plan, implement, verify, and prepare its
 change for review. Harness support levels and their limits are in
 [Runtime integration and compatibility](docs/harness-integration.md#support-levels).
@@ -48,6 +48,17 @@ Codex stores plugin registration in `$CODEX_HOME/config.toml`; preserve its
 plugin tables when editing that file. See [Codex setup and
 limitations](docs/bootstrapping-a-repository.md#codex-has-no-stanza-at-all).
 
+### Antigravity CLI
+
+Best effort: install by converting the existing Claude Code plugin:
+
+```sh
+agy plugin install https://github.com/jmcvetta/daily-driver
+```
+
+See [Antigravity setup and limitations](docs/bootstrapping-a-repository.md#antigravity-cli)
+and the [runtime smoke procedure](docs/harness-integration.md#antigravity-runtime-smoke).
+
 ## Usage
 
 In a repository with a task issue, ask:
@@ -60,15 +71,18 @@ review. Results depend on the task and the active harness; a request does not
 guarantee success or a merge.
 
 For work that needs research before implementation, use `epic` to coordinate
-a discovery and interactive specification, then `embark` the promoted epic.
+discovery. Use `embark` to run eligible research, then work through the
+specification interactively. After the specification is approved and merged
+and the discovery is promoted to an epic, use `embark` to dispatch implementation.
 
 ## Local maintenance
 
-In this repository, ask Omp to `fix-daily-driver-bugs` to triage open automatic
-reports and dispatch eligible fixes. While coordinating, the session title is
+In this repository, ask Omp to `fix-daily-driver-bugs` to triage open bug
+reports regardless of filing source and dispatch eligible fixes. It also
+picks up qualifying open tasks converted from bug reports. Include issue
+numbers to limit triage. While coordinating, the session title is
 `🐛 Daily Driver bug fixes`; issue implementors keep their issue-based titles.
-Include issue numbers to limit triage. This repository-local skill is not part
-of the published plugin.
+This repository-local skill is not part of the published plugin.
 
 ## Skills
 

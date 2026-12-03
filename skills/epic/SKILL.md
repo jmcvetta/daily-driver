@@ -24,6 +24,7 @@ graph writes, `undertake` for delivery, and `judgement-call` for scope agreement
 steps below need is named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before `Size the work`, which is the first step with a route in
 either table.

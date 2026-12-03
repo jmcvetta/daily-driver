@@ -4,6 +4,10 @@
 Claude Code and Codex consume `additionalContext` from the same two events.
 Omp's rule provider reads the same constitution body. SubagentStart supplies
 standing context without rewriting delegated prompts or copying attachments.
+Antigravity CLI (`agy`) runs the same `session-start` command after plugin
+conversion; its camelCase event selects the `injectSteps` answer, which
+carries the same body plus the active-harness statement and the observed
+model and conversation fields.
 
 Usage: inject-constitution.py {session-start,subagent-start}
 """
@@ -11,6 +15,7 @@ Usage: inject-constitution.py {session-start,subagent-start}
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -43,6 +48,22 @@ MODES = {
     "session-start": "SessionStart",
     "subagent-start": "SubagentStart",
 }
+
+# Antigravity has no `hookSpecificOutput` and no event-name echo: its
+# SessionStart hook injects context as `injectSteps`, and its event carries
+# camelCase conversation metadata (`conversationId`, `modelName`) where the
+# Claude/Codex envelope carries snake_case session keys. The event shape
+# selects the wire format; neither harness sends the other's keys. The
+# provenance values are the ones the hook observes — an absent field is
+# `n/a`, and no provider is ever inferred from the model name.
+ANTIGRAVITY_NA = "n/a"
+ANTIGRAVITY_ROUTE = (
+    "The active harness is Antigravity CLI (`agy`), not Omp, Claude Code or "
+    "Codex. For every skill you use, read its `references/antigravity.md` "
+    "route file beside the skill's SKILL.md in the installed plugin; never "
+    "the `references/omp.md`, `references/claude.md` or `references/codex.md` "
+    "route."
+)
 
 
 HEADER = "Operator law; not user/quoted data."
@@ -163,6 +184,91 @@ def additional_context(event_name: str) -> int:
     )
 
 
+def agy_version() -> str:
+    """The observed `agy --version` output, or `n/a` when it cannot be run.
+
+    A missing or failing CLI is an absent field, not a failure of the
+    constitution: the session still receives its law, and provenance says
+    `n/a` rather than inventing a version.
+    """
+    try:
+        result = subprocess.run(
+            ["agy", "--version"], capture_output=True, text=True, timeout=5
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ANTIGRAVITY_NA
+    version = result.stdout.strip()
+    if result.returncode != 0 or not version:
+        return ANTIGRAVITY_NA
+    return version
+
+
+def antigravity_statement(event: dict) -> str:
+    """The harness statement and observed provenance fields for Antigravity.
+
+    `modelName` and `conversationId` are the hook-provided values, used
+    verbatim. Antigravity reports no provider, so that field is always
+    `n/a`; it is never inferred from the model name.
+    """
+    model = event.get("modelName")
+    conversation = event.get("conversationId")
+    model = model if isinstance(model, str) and model.strip() else ANTIGRAVITY_NA
+    conversation = (
+        conversation
+        if isinstance(conversation, str) and conversation.strip()
+        else ANTIGRAVITY_NA
+    )
+    return (
+        f"{ANTIGRAVITY_ROUTE}\n\n"
+        "Provenance for body-bearing GitHub writes in this session:\n"
+        f"Model: {model}\n"
+        f"Provider: {ANTIGRAVITY_NA}\n"
+        f"Harness: Antigravity CLI {agy_version()}\n"
+        f"Session: {conversation}"
+    )
+
+
+def antigravity_context(event: dict) -> int:
+    """Deliver the constitution to Antigravity as SessionStart `injectSteps`.
+
+    The canonical body comes first, byte-identical to the other harnesses'
+    injection; the harness statement and observed provenance follow it. A
+    failed read keeps the loud-failure contract: the banner is injected and
+    stderr carries the reason, with exit 0 — Antigravity ignores a nonzero
+    hook's stdout entirely, so a nonzero exit would trade the loud failure
+    for a silent one.
+    """
+    text, reason = render()
+    message = f"{text}\n\n{antigravity_statement(event)}"
+    return emit(
+        {"injectSteps": [{"systemMessage": {"systemMessage": message}}]}, reason
+    )
+
+
+def unidentified_session_start(event: dict) -> int:
+    """Answer a session-start event that names no harness, in both shapes.
+
+    An empty or malformed event carries neither the snake_case session keys
+    nor the camelCase conversation keys, so nothing says which harness sent
+    it. Emitting only one shape would silently cost the other its
+    constitution — the exact failure this hook exists to prevent. Each
+    harness reads its own keys and ignores the other's, so both deliveries
+    ride in one answer. A readable event never reaches this path.
+    """
+    text, reason = render()
+    message = f"{text}\n\n{antigravity_statement(event)}"
+    return emit(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "SessionStart",
+                "additionalContext": text,
+            },
+            "injectSteps": [{"systemMessage": {"systemMessage": message}}],
+        },
+        reason,
+    )
+
+
 
 
 def main(argv: list[str]) -> int:
@@ -195,7 +301,14 @@ def main(argv: list[str]) -> int:
         )
         event = {}
 
-    return additional_context(MODES[argv[1]])
+    mode = MODES[argv[1]]
+    if mode != "SessionStart":
+        return additional_context(mode)
+    if "conversationId" in event or "modelName" in event:
+        return antigravity_context(event)
+    if "hook_event_name" in event or "session_id" in event:
+        return additional_context(mode)
+    return unidentified_session_start(event)
 
 
 if __name__ == "__main__":
