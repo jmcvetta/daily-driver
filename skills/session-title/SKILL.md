@@ -16,8 +16,9 @@ constraint.
 
 **The call that sets the title is per harness, and it lives beside this
 file.** [`references/claude.md`](references/claude.md) is the route for
-Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi, and
-[`references/codex.md`](references/codex.md) for Codex. Read the one for the
+Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
+and [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before the first call.
 
 

@@ -9,7 +9,7 @@ SHELL := /bin/bash
 
 .PHONY: __git_sync_run check-git-sync omp-update-daily-driver check check-plugin check-skills check-agents check-scripts \
 	check-manifests check-release-paths check-constitution check-ask-in-chat check-title-gate \
-	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles \
+	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
 	check-omp-cache-clean check-omp-embark-title-live check-step-names \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor \
@@ -174,6 +174,12 @@ check-agents:
 # nothing else catches it. See the docstring in the script.
 check-manifests:
 	python3 scripts/check-manifests.py
+	python3 scripts/test-check-manifests.py
+	python3 skills/undertake/references/test-skill-extraction.py
+
+# Conversion validation needs the Antigravity CLI but does not run inference.
+check-antigravity-install:
+	python3 scripts/check-antigravity-install.py
 
 # check-release-paths: every tracked top-level directory is either shipped or
 # named in release-please's `exclude-paths`, and every excluded entry is a real

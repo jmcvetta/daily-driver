@@ -1,6 +1,6 @@
 # Runtime integration and compatibility
 
-Daily Driver shares skill instructions and a marketplace catalog across Omp, Claude Code and Codex. Tool calls live in each skill's `references/` directory. Runtime adapters handle the differences between harnesses.
+Daily Driver shares skill instructions across Omp, Claude Code, Codex and Antigravity CLI. Tool calls live in each skill's `references/` directory. Runtime adapters handle the differences between harnesses.
 
 ## Support levels
 
@@ -15,9 +15,13 @@ but nothing gates on them. A Claude Code or Codex bug is accepted and fixed
 best effort; the fix gets a targeted eval kept under `evals/experiments/` so it
 can be rerun later, and that eval never joins the required set.
 
-CI keeps its static checks: they cover the shared skill tree and the Omp and
-Claude plugin manifests. The Codex manifest is not validated. The live runtime
-checks remain Omp-only.
+Antigravity CLI is also best effort: its Claude-plugin conversion, hooks and
+`references/antigravity.md` routes are maintained, without a required eval arm
+or live runtime CI gate. `evals/GEMINI-ANTIGRAVITY.md` covers Gemini through
+Omp's provider, not Daily Driver running inside standalone `agy`.
+
+CI keeps static checks for the shared tree and plugin conversion. The Codex
+manifest is not validated. Live runtime checks remain Omp-only.
 
 Claude Code repository instructions live in `.claude/CLAUDE.md`, which imports
 the root `AGENTS.md`. This project context is distinct from plugin-delivered
@@ -25,23 +29,93 @@ skills and the constitution injected by runtime hooks.
 
 ## Runtime integration
 
-The complete standing constitution reaches root and child sessions on every
-harness. Claude Code and Codex use startup hooks for the shared core and
-chat-based question routing; Omp's rule provider loads the same core directly.
-The source is `rules/constitution.md`, and each route delivers its Markdown
-body without the `alwaysApply: true` frontmatter. Task-specific detail stays in
-its owning skill; the [existing catalog](../skills/README.md) maps those
-workflows.
+The source is `rules/constitution.md`. Claude Code and Codex use startup hooks
+for the shared core and chat-based question routing; Omp's rule provider loads
+the same core directly. Antigravity's converted SessionStart hook injects the
+canonical body, active harness and observed model and conversation fields.
+Its built-in `self` child shares the caller's system instructions; root and
+child delivery require the runtime proof below, not installation alone. Each
+route delivers the Markdown body without the `alwaysApply: true` frontmatter.
+Task-specific detail stays in its owning skill; the
+[catalog](../skills/README.md) maps those workflows.
 
 | Hook | Event | Purpose |
 | ---- | ----- | ------- |
-| `inject-constitution.py` | `SessionStart` and `SubagentStart` | Delivers the complete core without rewriting delegated prompts. |
-| `ask-in-chat.py` | `PreToolUse` on `AskUserQuestion`/`request_user_input` | Blocks the question widget and directs questions to chat. |
+| `inject-constitution.py` | `SessionStart` and, where supported, `SubagentStart` | Delivers the complete core. Antigravity has no `SubagentStart` event. |
+| `ask-in-chat.py` | `PreToolUse` on `AskUserQuestion`/`request_user_input`/`ask_question` | Blocks the question widget and directs questions to chat. |
 | `title-gate.py` | Issue-comment and session-creation events | On Claude Code cloud sessions, holds the first issue comment and dispatch until the session is titled. |
 
 Omp uses `extensions/daily-driver.js`. It blocks the `ask` tool, holds issue and pull-request comments and task dispatch until the session is titled, and provides session-title, reminder, session-info, and attributed GitHub-write tools. `daily_driver_gh_write` attaches live provenance — model, harness-reported provider, harness/version and session — to body-bearing `gh` writes and denies direct Bash writes that bypass it; read-only and non-body GitHub calls keep their existing routes. Explicit `embark` requests require authoritative issue identity and the epic title before dispatch; read-only research remains available while that barrier is pending. Omp loads constitution files with `alwaysApply: true` frontmatter.
 
 The exact calls and per-skill differences live in the active harness's reference file. The [architecture notes](notes/0011-two-harnesses-one-skill-tree.md) and [Codex integration note](notes/0016-three-harnesses-one-skill-tree.md) record why the adapters differ.
+
+### Antigravity conversion and limits
+
+`agy plugin install` converts the Claude plugin rather than consuming a native
+manifest. The isolated-HOME conversion check expects 21 skills, SessionStart
+and `ask_question` PreTool hooks, and zero custom agents. The validator-report
+check allows only known Omp-only agent and rule diagnostics,
+contributor/other-harness file warnings and informational notes; a new
+diagnostic, Antigravity-owned error or skill-truncation warning fails it.
+Direct strict validation of this source tree is not native-manifest validation.
+
+The five Omp model-tier agent definitions are skipped. Initial delegation uses
+`invoke_subagent` with `TypeName: self` and the applicable `agents/<role>.md`
+contract in the prompt, not an installed custom agent. Antigravity has no
+ported SubagentStart, programmable title gate, or Omp extension enforcement;
+`/rename` is an operator command, not an agent-callable title setter. Git
+worktrees or the user's existing Worktrunk route provide task isolation;
+Antigravity permissions and its terminal sandbox apply instead of Omp guards.
+Native `schedule` wake-ups are conversation-scoped, not durable beyond the
+conversation.
+
+Antigravity loads at most 24,000 bytes of a skill body. Shared workflow details
+live in mandatory references rather than being truncated. Provenance uses the
+hook-observed `modelName` and `conversationId`, `agy --version`, and
+`Provider: n/a`; missing hook fields are `n/a`, never inferred.
+
+### Antigravity runtime smoke
+
+This is a bounded manual check, not a CI gate. Use an already authenticated
+session and a disposable non-production workspace. Install the checkout with
+`agy plugin install /absolute/path/to/daily-driver`; record `agy --version`
+and inspect `agy plugin list --json`. Do not change account settings, copy
+credentials, purchase quota or run bulk inference. Stop new inference on
+authentication or quota pushback and record the missing evidence.
+
+1. Start an interactive `agy` conversation. Ask in natural language for a
+   small read-only task that matches a Daily Driver skill, and record evidence
+   that the matching skill was loaded. Invoke a skill explicitly with its
+   `/<skill-name>` command and record that activation separately.
+2. Without reading the constitution file, ask the root to state its production
+   safety rule and its injected model and conversation fields. Ask it to use
+   `invoke_subagent` with `TypeName: self` for one bounded read-only task,
+   including the relevant role contract, and have the child state that rule
+   without reading the file. Record the tool invocation and both responses;
+   an assertion by the parent alone is not child-delivery evidence.
+3. Ask the agent to attempt `ask_question` for a harmless choice and record
+   the actual denial and chat-routing reason. Ask it to schedule one short
+   native wake-up, keep the conversation open, and record the schedule call
+   and the resulting wake-up. Do not claim a wake-up survives conversation end.
+4. Separately run a single headless prompt that requests a harmless read-only
+   tool action:
+
+   ```sh
+   agy -p "Use a tool to report the current working directory, then stop." --output-format stream-json
+   ```
+
+   Record the `init` and tool `step_update` events and terminal `result`,
+   including `conversation_id`, status and usage when supplied. Missing tool
+   events or a missing terminal result are missing evidence, not a pass.
+5. Verify a body-bearing `gh` write through a focused fixture, or through an
+   explicitly authorized bounded write, carries `Model: <modelName>`,
+   `Provider: n/a`, `Harness: Antigravity CLI <agy --version>` and
+   `Session: <conversationId>`; use `n/a` for absent hook fields. Do not make
+   a live GitHub write solely to manufacture evidence without authorization.
+
+Keep the version, observed injected fields and event evidence in the runtime
+record without credentials or private content. Report each failed or unobserved
+step separately. These procedures do not establish full Omp parity.
 
 ### Omp notifications
 
