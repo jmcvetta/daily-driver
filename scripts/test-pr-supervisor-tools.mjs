@@ -236,6 +236,25 @@ db.commit()
 		}
 		assert.equal(aborted,2,"the recovered queued timer also cannot start work after retransfer");
 		assert.equal(timers.size,0,"retransfer also fences the restored structured fallback");
+		// A retry that differs from the saved rollback inventory is refused before
+		// the owner's timers and watches are stopped.
+		const retryState = join(root,"force-transferring.py");
+		writeFileSync(retryState, `import json,sqlite3,sys
+db=sqlite3.connect(sys.argv[1])
+assert db.execute("UPDATE authorities SET state='transferring',legacy=? WHERE identity=?",
+ (json.dumps({"services":["saved"],"timers":[],"watches":[]}),"isolated.example/fixture/project/7")).rowcount==1
+db.commit()
+`);
+		const priorAuthority = JSON.parse(execFileSync("python3",["-c",`import json,sqlite3,sys
+print(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT state,legacy FROM authorities").fetchone()))`,
+			process.env.DAILY_DRIVER_PR_SUPERVISOR],{encoding:"utf8"}));
+		execFileSync("python3",[retryState,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
+		const timersBefore = timers.size;
+		await assert.rejects(invoke("transfer"),/saved rollback inventory/);
+		assert.equal(timers.size,timersBefore,"a refused retry stops no legacy timer or watch");
+		execFileSync("python3",["-c",`import json,sqlite3,sys
+db=sqlite3.connect(sys.argv[1]);db.execute("UPDATE authorities SET state=?,legacy=?",json.loads(sys.argv[2]));db.commit()`,
+			process.env.DAILY_DRIVER_PR_SUPERVISOR,JSON.stringify(priorAuthority)]);
 	writeFileSync(fake, `#!/usr/bin/env python3
 import json, os, sys
 args = sys.argv[1:]
