@@ -88,8 +88,9 @@ failures do not use it.
    not this task's, stop and coordinate: staging the path would commit them.
    Then stage each intended path with `git add -- <path>`, never `git add .`,
    `git add -A` or `git commit -a`, and confirm with
-   `git diff --cached --name-only` that the index contains only those paths. If it does not, stop and coordinate. Preserve unrelated
-   staged or unstaged work; do not commit or reset it.
+   `git diff --cached --name-only` that the index contains only those paths.
+   If it does not, stop and coordinate. Preserve unrelated staged or unstaged
+   work; do not commit or reset it.
 3. Create a private message file outside the worktree with `mktemp`. Write the
    subject, a blank line and the same prepared body to it. Run this one
    command, so the commit takes the configured identity and not an inherited
@@ -103,9 +104,9 @@ failures do not use it.
    A failed hook keeps the file for a retry after the fix.
 
 Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
-options. Apart from the `env -u` removal in step 3, never set, change or
-export Git configuration, identity environment variables or credentials to
-make either route succeed. The
+options. Apart from the `env -u` removal in the commit command above, never
+set, change or export Git configuration, identity environment variables or
+credentials to make either route succeed. The
 [`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
 is the precedent for this plain-Git exception.
 
