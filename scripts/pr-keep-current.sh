@@ -3,7 +3,7 @@
 #
 # Usage: pr-keep-current.sh <pull-request-number>
 #
-# Each tick compares the actual pinned base and head, then revalidates before
+# Each tick compares the live base tip and head, then revalidates before
 # the server-side update. It never checks out a worktree or judges a review.
 #
 # Exits 0 when the pull request is merged or closed, 3 on a merge conflict

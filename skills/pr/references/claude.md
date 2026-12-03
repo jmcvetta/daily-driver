@@ -35,16 +35,19 @@ pending trigger or schedule the same prompt two minutes out before taking the
 reads below. Retain the new identifier. A wake with no successor loses
 maintenance after one tick.
 
-Read the PR's state, repository, actual base ref and SHA, head SHA and conflict
-state. Stop on terminal state, user stop or conflict. Compare the pinned base
-and head through GitHub's compare endpoint in the PR base repository. A
-validated merge base equal to the base SHA proves currency; a consistent
-positive `behind_by` proves staleness. An unavailable or inconsistent
-comparison is unknown, never permission to write. Immediately before a stale
-update, re-read authority, state, both SHAs, base ref, conflict and comparison.
-Only the same proven stale pair permits an expected-head update-branch request;
-CI is not a prerequisite. A 202 is pending, not completion: observe without
-replaying until settled, and compare again after any later base advance.
+Read the PR's state, repository, actual base ref, head SHA and conflict state.
+The PR's `base.sha` is pinned; it does not identify the live base branch tip.
+In the base repository, read `branches/<URL-encoded base ref>` before and
+after the compare request. Matching branch-tip SHAs bracket a stable
+comparison; compare the head with that live tip. A valid compare proves
+currency or staleness. An unavailable, changed or inconsistent comparison is
+unknown, never permission to write. Stop on terminal state, user stop or
+conflict. Immediately before a stale update, re-read authority, state, head,
+base ref and live tip, then repeat the bracketed comparison. Only unchanged
+head/ref and matching live-tip reads around a still-stale comparison permit an
+expected-head update-branch request. CI is independent and is not a
+prerequisite. A 202 is pending, not completion: observe without replaying until
+settled, and compare again after any later base advance.
 
 After an update that can move the head, read `head.sha`, `get_check_runs`, and
 `get_status` again. The CI wait and result assessment use `review-cycle`'s

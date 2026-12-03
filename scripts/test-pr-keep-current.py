@@ -53,6 +53,9 @@ elif args[:3] == ["api", "--hostname", "github.com"]:
         state["head"] = "c" * 40
         save(state)
         print("fixture update accepted")
+    elif endpoint.endswith("/branches/release"):
+        log("branch")
+        print(json.dumps({"commit": {"sha": state["base"]}}))
     elif "/compare/" in endpoint:
         log("compare")
         if state.get("deny_compare"):
@@ -162,6 +165,12 @@ class KeepCurrentTests(unittest.TestCase):
         self.assertTrue(state["run_in_flight"])
         self.assertFalse(state["stale"])
         self.assertEqual(1, self.read_log(self.log_path).splitlines().count("update"))
+        calls = self.read_log(self.log_path).splitlines()
+        first_pull = calls.index("pull")
+        self.assertEqual(
+            ["pull", "branch", "compare", "pull", "branch"] * 2 + ["update"],
+            calls[first_pull:first_pull + 11],
+        )
         self.assertNotIn("view:statusCheckRollup", self.read_log(self.log_path))
 
     def test_stale_masked_currency_updates_during_in_flight_ci(self):
