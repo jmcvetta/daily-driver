@@ -25,8 +25,32 @@ Frontier does not mean difficult, underspecified, unavailable, or retrying.
 Those conditions do not authorize its use. A frontier assignment states why the
 four ordinary classes are insufficient.
 
+## Class the remaining work
+
+Classify the handoff after planning, not the original request's apparent
+difficulty. Identify what drives a provisional class upward, then resolve the
+repository-answerable uncertainty and substantive choices that issue authoring
+can settle. Name the relevant components and existing patterns, define
+contracts and edge cases, and supply the applicable checks. Reassess the class
+from the discoveries, decisions, and verification that still remain.
+
+For example, work that initially appears `intermediate` because its interacting
+components are unknown may become `routine` once the planner names those
+components, settles their contracts, and identifies an established
+implementation pattern. A bounded transformation is `mechanical` only when its
+explicit rule, scope, example, and direct check leave no substantive choice or
+diagnosis. Detailed instructions do not make an undiagnosed bug or a research
+question mechanical, and they do not remove the difficult correctness reasoning
+that makes concurrency or data-integrity work `complex`.
+
 Improve the task specification before raising its class. A stronger model does
-not make an underspecified task ready.
+not make an underspecified task ready. Never omit necessary checks, hide
+uncertainty, or narrow the requested behavior to obtain a cheaper class.
+
+The rationale describes the remaining work and the settled handoff that makes
+the selected class sufficient. Where the next cheaper class is plausible but
+inadequate, name the capability it lacks. Do not base the rationale on the
+author's own capability or on the problem's difficulty before planning.
 
 A frontier assignment's `## Model class` section and rationale carry its
 capability decision; no separate approval record is required.
