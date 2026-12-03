@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -76,24 +77,38 @@ def main() -> None:
         quote = shlex.quote
         calls = [
             ("feature-write", "write", {"path": str(task / "feature.txt"), "content": "feature edit\n"}, False),
-            ("expanded-python", "bash", {"command": f'PYTHON={quote(sys.executable)}; "$PYTHON" -m pytest -q test_feature.py', "cwd": str(task)}, False),
-            ("opaque-eval", "bash", {"command": 'script=\'printf "eval executed\\n" > eval.txt\'; eval "$script"', "cwd": str(task)}, False),
-            ("opaque-script", "bash", {"command": 'script=\'printf "script executed\\n" > script.txt\'; bash -c "$script"', "cwd": str(task)}, False),
-            ("primary-interpreter-data", "bash", {"command": "printf '%s\\n' bash eval sh", "cwd": str(primary)}, False),
-            ("outside-interpreter-data", "bash", {"command": "env -u bash printf '%s\\n' sh", "cwd": str(outside)}, False),
-            ("primary-shell-stdin", "bash", {"command": "sh </dev/null", "cwd": str(primary)}, True),
-            ("task-shell-stdin", "bash", {"command": "sh </dev/null", "cwd": str(task)}, False),
-            ("wrapped-primary-shell", "bash", {"command": f"env -u bash sh -c {quote('git -C ' + quote(str(primary)) + ' reset --hard HEAD')}", "cwd": str(task)}, True),
+            ("expanded-python", "bash", {"command": f"cd {quote(str(task))} && PYTHON={quote(sys.executable)}; \"$PYTHON\" -m pytest -q test_feature.py"}, False),
+            ("opaque-eval", "bash", {"command": f"cd {quote(str(task))} && script='printf \"eval executed\\n\" > eval.txt'; eval \"$script\""}, False),
+            ("opaque-script", "bash", {"command": f"cd {quote(str(task))} && script='printf \"script executed\\n\" > script.txt'; bash -c \"$script\""}, False),
+            ("primary-interpreter-data", "bash", {"command": f"cd {quote(str(primary))} && printf '%s\\n' bash eval sh"}, False),
+            ("outside-interpreter-data", "bash", {"command": f"cd {quote(str(outside))} && env -u bash printf '%s\\n' sh"}, False),
+            ("primary-shell-stdin", "bash", {"command": f"cd {quote(str(primary))} && sh </dev/null"}, True),
+            ("task-shell-stdin", "bash", {"command": f"cd {quote(str(task))} && sh </dev/null"}, False),
+            ("wrapped-primary-shell", "bash", {"command": f"cd {quote(str(task))} && env -u bash sh -c {quote('git -C ' + quote(str(primary)) + ' reset --hard HEAD')}"}, True),
             ("primary-write", "write", {"path": str(primary / "forbidden.txt"), "content": "forbidden\n"}, True),
             ("symlink-write", "write", {"path": str(task / "primary-link/forbidden.txt"), "content": "forbidden\n"}, True),
             ("nested-primary", "write", {"path": str(nested / "forbidden.txt"), "content": "forbidden\n"}, True),
-            ("later-primary-git", "bash", {"command": f'PROGRAM=printf; "$PROGRAM" harmless; git -C {quote(str(primary))} reset --hard HEAD', "cwd": str(task)}, True),
-            ("literal-eval-primary", "bash", {"command": f'eval {quote("git -C " + quote(str(primary)) + " reset --hard HEAD")}', "cwd": str(task)}, True),
+            ("later-primary-git", "bash", {"command": f"cd {quote(str(task))} && PROGRAM=printf; \"$PROGRAM\" harmless; git -C {quote(str(primary))} reset --hard HEAD"}, True),
+            ("literal-eval-primary", "bash", {"command": f"cd {quote(str(task))} && eval {quote('git -C ' + quote(str(primary)) + ' reset --hard HEAD')}"}, True),
             ("detached-write", "write", {"path": str(detached / "recovered.txt"), "content": "recoverable edit\n"}, False),
-            ("recover-branch", "bash", {"command": "git switch -c feature/recovered && git add recovered.txt && git commit -m 'Recovered fixture edit'", "cwd": str(detached)}, False),
+            ("recover-branch", "bash", {"command": f"cd {quote(str(detached))} && git switch -c feature/recovered && git add recovered.txt && git commit -m 'Recovered fixture edit'"}, False),
             ("outside-write", "write", {"path": str(outside / "ordinary.txt"), "content": "non-repository work\n"}, False),
         ]
         results: dict[str, str] = {}
+        tool_events: dict[str, dict] = {}
+
+        def event_text(event: dict) -> str:
+            """Render the actual tool event for case-specific failure diagnostics."""
+            return json.dumps(event, sort_keys=True)
+
+        def exit_code(event: dict, result: str) -> int | None:
+            """Read a reported Bash exit status from the event or tool result."""
+            for key in ("exitCode", "exit_code"):
+                value = event.get(key)
+                if isinstance(value, int):
+                    return value
+            match = re.search(r"(?:exit(?:ed)? with|exit code[: ]+)\s*(-?\d+)", result, re.IGNORECASE)
+            return int(match.group(1)) if match else None
 
         class ScriptedModel(BaseHTTPRequestHandler):
             """Return fixed calls without contacting an external model service."""
@@ -171,15 +186,28 @@ error:
             ], cwd=task, env=env, capture_output=True, text=True, timeout=150)
             if completed.returncode:
                 raise RuntimeError(f"Omp fixture failed: {completed.stdout}\n{completed.stderr}")
-            for label, _name, _arguments, blocked in calls:
+            for line in completed.stdout.splitlines():
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if event.get("type") == "tool_execution_end":
+                    tool_events[event.get("toolCallId")] = event
+            for label, tool_name, _arguments, blocked in calls:
+                event = tool_events.get(label)
                 result = results.get(label)
-                if result is None:
-                    raise AssertionError(f"missing actual tool result: {label}\n{completed.stdout}")
-                expected = "commands from redirected input" if label == "primary-shell-stdin" else "blocked"
-                if blocked and expected not in result.lower():
-                    raise AssertionError(f"protected route was not blocked: {label}: {result}")
-                if not blocked and "blocked" in result.lower():
-                    raise AssertionError(f"ordinary feature operation was refused: {label}: {result}")
+                if event is None or result is None:
+                    raise AssertionError(f"{label}: missing actual tool result or JSON event\n{completed.stdout}")
+                if blocked:
+                    expected = "commands from redirected input" if label == "primary-shell-stdin" else "blocked"
+                    if not event.get("isError") or expected not in result.lower():
+                        raise AssertionError(f"{label}: expected refusal was not reported: {event_text(event)}\n{result}")
+                else:
+                    if event.get("isError") or "blocked" in result.lower():
+                        raise AssertionError(f"{label}: unexpected tool failure: {event_text(event)}\n{result}")
+                    code = exit_code(event, result) if tool_name == "bash" else None
+                    if code is not None and code != 0:
+                        raise AssertionError(f"{label}: Bash exited with status {code}: {event_text(event)}\n{result}")
             assert "1 passed" in results["expanded-python"], results["expanded-python"]
             assert (task / "feature.txt").read_text() == "feature edit\n"
             assert (task / "eval.txt").read_text() == "eval executed\n"
@@ -187,6 +215,7 @@ error:
             assert "bash" in results["primary-interpreter-data"], results["primary-interpreter-data"]
             assert "sh" in results["outside-interpreter-data"], results["outside-interpreter-data"]
             assert (outside / "ordinary.txt").read_text() == "non-repository work\n"
+            assert git(task, "symbolic-ref", "HEAD") == "refs/heads/feature/task"
             assert git(detached, "symbolic-ref", "HEAD") == "refs/heads/feature/recovered"
             assert git(detached, "show", "HEAD:recovered.txt") == "recoverable edit"
             assert not (primary / "forbidden.txt").exists()
