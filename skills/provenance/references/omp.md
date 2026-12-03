@@ -83,24 +83,29 @@ failures do not use it.
    not show or record the identity. These reads include conditional and
    system configuration. If either fails, stop the commit and report that the
    repository has no configured Git identity.
-2. Before staging, read `git diff -- <path>` for each intended path. If a
-   path also holds changes that are not this task's, stop and coordinate:
-   staging the path would commit them. Then stage each intended path with
-   `git add -- <path>`, never `git add .`, `git add -A` or `git commit -a`,
-   and confirm with `git diff --cached --name-only` that the index contains
-   only those paths. Preserve unrelated staged or unstaged work; do not commit
-   or reset it.
+2. Before staging, read `git diff HEAD -- <path>` for each intended path; it
+   shows staged and unstaged changes. If a path also holds changes that are
+   not this task's, stop and coordinate: staging the path would commit them.
+   Then stage each intended path with `git add -- <path>`, never `git add .`,
+   `git add -A` or `git commit -a`, and confirm with
+   `git diff --cached --name-only` that the index contains only those paths. If it does not, stop and coordinate. Preserve unrelated
+   staged or unstaged work; do not commit or reset it.
 3. Create a private message file outside the worktree with `mktemp`. Write the
-   subject, a blank line and the same prepared body to it. Run
-   `env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME
-   -u GIT_COMMITTER_EMAIL -u EMAIL git commit --file <message-file>`, so the
-   commit takes the configured identity and not an inherited environment
-   value. Remove the file after the commit succeeds or the route is abandoned.
+   subject, a blank line and the same prepared body to it. Run this one
+   command, so the commit takes the configured identity and not an inherited
+   environment value:
+
+   ```sh
+   env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL -u EMAIL git commit --file <message-file>
+   ```
+
+   Remove the file after the commit succeeds or the route is abandoned.
    A failed hook keeps the file for a retry after the fix.
 
 Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
-options. Never set, change or export Git configuration, identity environment
-variables or credentials to make either route succeed. The
+options. Apart from the `env -u` removal in step 3, never set, change or
+export Git configuration, identity environment variables or credentials to
+make either route succeed. The
 [`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
 is the precedent for this plain-Git exception.
 
