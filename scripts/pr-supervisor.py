@@ -17,7 +17,7 @@ import sqlite3
 import subprocess
 import time
 import uuid
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 INTERVAL = 120
 LEASE_SECONDS = 110
@@ -349,7 +349,7 @@ class GitHub:
             raise ObservationError("review-thread inventory unavailable") from error
 
     def observe_currency(self):
-        """Read pinned ancestry independently of CI and bracket it with PR reads."""
+        """Read live-base ancestry independently of CI and bracket the comparison."""
         try:
             pr = self.api(f"pulls/{self.number}")
             def fields(value):
@@ -362,8 +362,9 @@ class GitHub:
                         or not re.fullmatch(r"[0-9a-fA-F]{40}", base["sha"])
                         or not isinstance(base["ref"], str) or not base["ref"]):
                     raise ObservationError("invalid PR identity/state")
-                return state, head, base["ref"], base["sha"]
-            state, head, base, base_sha = fields(pr)
+                return state, head, base["ref"]
+            state, head, base = fields(pr)
+            base_sha = pr["base"]["sha"]
             ancestry = None
             currency = None
             if state == "OPEN":
@@ -372,6 +373,10 @@ class GitHub:
                 elif pr["mergeable"] is not True:
                     raise ObservationError("PR conflict state is unavailable")
                 else:
+                    branch_endpoint = f"branches/{quote(base, safe='')}"
+                    base_sha = self.api(branch_endpoint)["commit"]["sha"]
+                    if not isinstance(base_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", base_sha):
+                        raise ObservationError("invalid live base tip")
                     comparison = self.api(f"compare/{base_sha}...{head}")
                     merge_base = comparison["merge_base_commit"]["sha"]
                     behind = comparison["behind_by"]
@@ -384,8 +389,14 @@ class GitHub:
                     ancestry = {"merge_base_sha": merge_base, "behind_by": behind}
                     currency = "current" if behind == 0 else "update_candidate"
             final = self.api(f"pulls/{self.number}")
-            if fields(final) != (state, head, base, base_sha):
+            if fields(final) != (state, head, base):
                 raise ObservationError("PR changed during ancestry comparison")
+            if ancestry is not None:
+                final_tip = self.api(branch_endpoint)["commit"]["sha"]
+                if not isinstance(final_tip, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", final_tip):
+                    raise ObservationError("invalid live base tip")
+                if final_tip.lower() != base_sha.lower():
+                    raise ObservationError("base tip changed during ancestry comparison")
             if state == "OPEN" and (final["mergeable"] is False or final["mergeable_state"] == "dirty"):
                 currency, ancestry = "conflict", None
             elif state == "OPEN" and final["mergeable"] is not True:
@@ -402,9 +413,8 @@ class GitHub:
             pr = self.api(f"pulls/{self.number}")
             head, base = pr["head"]["sha"], pr["base"]
             state = "MERGED" if pr["merged"] else str(pr["state"]).upper()
-            if (head, base["ref"], base["sha"], state) != (
-                    currency_snapshot["head"], currency_snapshot["base"],
-                    currency_snapshot["base_sha"], currency_snapshot["state"]):
+            if (head, base["ref"], state) != (
+                    currency_snapshot["head"], currency_snapshot["base"], currency_snapshot["state"]):
                 raise ObservationError("PR changed before inventory")
             checks, statuses, workflows, feedback = [], [], [], []
             if state == "OPEN":
@@ -430,7 +440,7 @@ class GitHub:
                                 hashlib.sha256(item.get("body", "").encode()).hexdigest()])
                 feedback.extend(self.threads())
             final = self.api(f"pulls/{self.number}")
-            if (final["head"]["sha"] != head or final["base"] != base
+            if (final["head"]["sha"] != head or final["base"]["ref"] != base["ref"]
                     or final["state"] != pr["state"] or final["merged"] != pr["merged"]):
                 raise ObservationError("PR changed during observation; discard inventory")
             inventory = {
@@ -439,7 +449,7 @@ class GitHub:
                 "workflows": sorted([[run["id"], run["run_attempt"], run["status"], run["conclusion"]]
                                      for run in workflows]),
             }
-            return {"head": head, "base": base["ref"], "base_sha": base["sha"], "state": state,
+            return {"head": head, "base": base["ref"], "base_sha": currency_snapshot["base_sha"], "state": state,
                     "currency": currency_snapshot["currency"], "ancestry": currency_snapshot["ancestry"],
                     "ci": ci_state(checks, statuses, workflows),
                     "inventory": inventory,
