@@ -181,8 +181,10 @@ CI; current-head CI remains an independent readiness requirement.
 Unknown or changed evidence never authorizes a write. Accepted asynchronous
 requests remain pending until observed settled. It never rebases,
 force-pushes, marks ready, closes issues or merges PRs.
-A per-PR drain lock serializes a remote mutation with stop/hold; SQLite
-transactions remain short so other records and heartbeats stay writable.
+
+Stop and hold first commit a durable fence in a short SQLite transaction, then
+wait on a per-PR mutation lock. Remote work never holds a database transaction;
+other PRs, owner heartbeats and management reads remain usable during drain.
 
 Changed actionable observations coalesce into one generation. The owner tool
 `daily_driver_pr_supervisor_acknowledge` makes a complete authoritative GitHub
