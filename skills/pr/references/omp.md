@@ -65,24 +65,29 @@ remains authoritative. Do not install their wakes alongside an active supervisor
   <path>] })`. If both are stale, one body-bearing wrapper call may carry
   both `--title` and `--body-file`. Keep any necessary PR label update separate.
 
-
 Base currency checkpoint
 ========================
 
+
 Resolve the exact PR URL in its repository and invoke the loaded plugin's
 `scripts/pr-supervisor.py currency --url <exact-PR-URL>`. It reads the actual
-base ref and SHA and remote head SHA, compares pinned commits, and brackets
-the comparison with PR reads. Terminal and conflict states stop updates;
-unavailable or inconsistent evidence is unknown, not permission to write.
-Draft, blocked and unknown merge-state labels are not ancestry evidence.
+base ref and head. The PR's `base.sha` is pinned and is not the live branch
+tip: read `branches/<URL-encoded base ref>` in the base repository before and
+after the compare request. Matching live-tip SHAs bracket a stable comparison;
+a valid compare against that tip proves currency or staleness. Terminal and
+conflict states stop updates; unavailable, changed or inconsistent evidence
+is unknown, not permission to write. Draft, blocked and unknown merge-state
+labels are not ancestry evidence.
 
-For a proven stale nonconflicting open PR, revalidate authority and repeat the
-currency observation immediately before a server-side update. Only the same
-head, base ref and base SHA with a still-stale comparison permits the
+For a proven stale nonconflicting open PR, revalidate authority, PR state,
+head, base ref and live branch tip, then repeat the bracketed comparison
+immediately before a server-side update. Only the same head and base ref with
+matching live-tip reads around a still-stale comparison permits the
 expected-head update-branch request. Do not wait for CI, rebase, force-push,
-or locally merge. A 202 is accepted, not completed: retain its head identity
-and observe without replay until settled. GitHub has no expected-base
-precondition, so compare again after a later base advance.
+or locally merge. Current-head CI remains independent and must be assessed
+after any head change. A 202 is accepted, not completed: retain its head
+identity and observe without replay until settled; compare again after a later
+base advance.
 
 After a head change, read check runs, commit statuses and matching workflow
 runs for the resulting SHA before assessing the PR. Old-head CI is not current
