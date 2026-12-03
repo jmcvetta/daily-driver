@@ -39,7 +39,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, takeWa
 	function publicResult(result) {
 		if (!result.authority) return result;
 		return {identity:result.identity, stopped:result.stopped, held:result.held,
-			generation:result.generation, degraded:result.degraded,
+			generation:result.generation, degraded:result.degraded, control:result.control,
 			authority:{state:result.authority.state,epoch:result.authority.epoch,acknowledged:result.authority.acknowledged,error:result.authority.error},
 			delivery:result.delivery ? {generation:result.delivery.generation,status:result.delivery.status,
 				attempts:result.delivery.attempts,last_error:result.delivery.last_error} : null};
@@ -79,7 +79,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, takeWa
 	pi.registerTool({
 		name: "daily_driver_pr_supervisor_control",
 		label: "Control PR supervision",
-		description: "Read, rebind, hold, release, stop, transfer or roll back one registered PR. Rebind updates execution metadata for the same recorded owner, never approval or control fences. Transfer never installs a host.",
+		description: "Read, rebind, hold, release, stop, transfer or roll back one registered PR. Rebind changes execution metadata for the same owner, not approval or fences. Stop/hold records a durable fence before draining prior work. Only control.drain=complete permits a stop-time push; pending/failed retains the fence. Already-issued requests cannot be undone. Transfer never installs a host. A readiness-only hold is not a supervision hold.",
 		parameters: z.object({identity: z.string(), operation: z.enum(["status", "rebind", "stop", "hold", "release", "transfer", "rollback"]),
 			reason: z.string().optional(), services: z.array(z.string()).optional(), timerIds: z.array(z.string()).optional()}),
 		execute: async (_id, params, signal, _onUpdate, ctx) => {
@@ -127,7 +127,8 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, takeWa
 			}
 			const details = publicResult(result);
 			details.recovery = recovery.state;
-			return {content: [{type: "text", text: `Supervisor ${params.operation} recorded; no readiness or merge decision was made`}], details};
+			const outcome = details.control ? `fence=${details.control.fence}; drain=${details.control.drain}` : "recorded";
+			return {content: [{type: "text", text: `Supervisor ${params.operation}: ${outcome}; no readiness or merge decision was made`}], details};
 		},
 	});
 
