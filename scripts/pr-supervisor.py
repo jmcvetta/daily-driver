@@ -73,7 +73,8 @@ class Ledger:
         self.db.execute("PRAGMA synchronous=FULL")
         with self.transaction():
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1):
+            # Version 2 is the managed active store; its records table is unchanged.
+            if version not in (0, 1, 2):
                 raise ValueError("unsupported supervisor ledger schema")
             self.db.execute("""CREATE TABLE IF NOT EXISTS records (
                 identity TEXT PRIMARY KEY, host TEXT NOT NULL, repository TEXT NOT NULL,
@@ -85,7 +86,8 @@ class Ledger:
                 proposal TEXT, last_observed REAL, next_due REAL NOT NULL,
                 degraded TEXT, gap_start REAL, gap_end REAL
             )""")
-            self.db.execute("PRAGMA user_version=1")
+            if version == 0:
+                self.db.execute("PRAGMA user_version=1")
 
     @contextmanager
     def transaction(self):
