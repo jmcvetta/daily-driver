@@ -102,14 +102,15 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 	}
 
 	/** Enumerate this PR's legacy actors in the bound owner runtime; any doubt is incomplete. */
-	function inventory(ctx, identity, worktree) {
+	function inventory(ctx, identity, worktree, recordedServices = []) {
 		const gaps = [];
 		const timers = prTimers ? prTimers(ctx, identity) : {tagged:[], possible:[]};
 		if (timers.possible.length) gaps.push("a queued or untagged reminder may belong to this PR");
 		if (ctx.hasPendingMessages?.()) gaps.push("owner messages are queued");
 		const watches = inspectWatches ? inspectWatches(ctx, identity) : {active:[], suspended:[]};
 		if (watches.suspended.length) gaps.push("a damaged watch registration is unresolved");
-		const known = new Set(watches.active.flatMap(record => record.state?.services ?? [])
+		// A fenced transfer's saved services stay known after its watches stopped.
+		const known = new Set([...recordedServices, ...watches.active.flatMap(record => record.state?.services ?? [])]
 			.map(service => typeof service === "string" ? service : service?.key).filter(Boolean));
 		const services = [];
 		try {
@@ -164,7 +165,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 		const request = {services:saved.services, cancelled_timers:saved.timers, watches:saved.watches ?? []};
 		// Live state must still be within the saved inventory: an actor started
 		// after the fence would become a second wake owner.
-		const live = inventory(ctx, identity, JSON.parse(recorded.context).worktree);
+		const live = inventory(ctx, identity, JSON.parse(recorded.context).worktree, saved.services);
 		const savedTimers = new Set(saved.timers.map(timer => timer.id));
 		const savedWatches = new Set((saved.watches ?? []).map(watch => watch.key));
 		if (!live.complete || live.timers.some(id => !savedTimers.has(id)) ||

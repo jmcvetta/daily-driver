@@ -395,8 +395,8 @@ class ActiveSupervisor:
                 return
             kind = obligation["wait_kind"]
             self._write_obligation(key, obligation["session"], obligation["revision"] + 1, "actionable",
-                                   action=f"reassess {kind} wait: {reason}",
-                                   evidence=obligation["evidence"], scope=obligation["scope"],
+                                   action=f"reassess {kind} wait: {reason}", evidence=obligation["evidence"],
+                                   scope=self.scope(observed) if reason == "scope_moved" else obligation["scope"],
                                    pinned=obligation["pinned"], observation=obligation["observation"])
             obligation = self.obligation(key)
             # One eligible wake: a new generation even when the poll itself was unchanged.

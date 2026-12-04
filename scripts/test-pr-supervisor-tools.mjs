@@ -70,7 +70,11 @@ if marker:
  with open(marker) as calls:
   if len(calls.read().split()) == 2:
    sys.exit(1)
-print("[]")
+import json
+listed = []
+if os.environ.get("DD_OMP_SERVICE"):
+ listed.append({"key": "keep-current-7", "owner": "fixture-owner", "cwd": os.environ["DD_OMP_SERVICE"]})
+print(json.dumps(listed))
 `);
 	chmodSync(join(bin, "omp"), 0o755);
 	process.env.PATH = bin + delimiter + priorPath;
@@ -243,6 +247,21 @@ print("[]")
 		assert.match(fenced.details.handoffResult.refused,/changed after the fence/);
 		assert.equal(backendStatus(result.details.identity).authority.state,"transferring");
 		assert.equal(timers.size,3,"a reminder for PR #70 does not block PR #7, and nothing was cancelled yet");
+		// A saved service still running after the watches stopped is known on resume.
+		const setLegacy = services => execFileSync("python3",["-c",`import json,sqlite3,sys
+db=sqlite3.connect(sys.argv[1]);legacy=json.loads(db.execute("SELECT legacy FROM authorities").fetchone()[0])
+legacy["services"]=json.loads(sys.argv[2]);db.execute("UPDATE authorities SET legacy=?",(json.dumps(legacy),));db.commit()`,
+			process.env.DAILY_DRIVER_PR_SUPERVISOR,JSON.stringify(services)]);
+		setLegacy(["keep-current-7"]);
+		process.env.DD_OMP_SERVICE = worktree;
+		const withService = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
+		delete process.env.DD_OMP_SERVICE;
+		assert.doesNotMatch(withService.details.handoffResult.refused ?? "",/not a recorded PR actor|outside the saved inventory/,
+			"a saved service is not an unknown actor on resume");
+		setLegacy([]);
+		execFileSync("python3",["-c",`import sqlite3,sys
+db=sqlite3.connect(sys.argv[1]);db.execute("DELETE FROM handoff_effects WHERE actor LIKE 'service:%'");db.execute("UPDATE authorities SET error=NULL");db.commit()`,
+			process.env.DAILY_DRIVER_PR_SUPERVISOR]);
 		const late = (await schedule.execute("timer",{delaySeconds:60,message:"Started after the fence",prUrl:url},undefined,undefined,timerContext)).details.triggerId;
 		const refusedResume = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
 		assert.match(refusedResume.details.handoffResult.refused,/outside the saved inventory/);
