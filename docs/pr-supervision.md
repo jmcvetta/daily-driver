@@ -63,8 +63,8 @@ before delivery and caused no provider request. Only the localhost scripted
 model ran. The probe also exercises dropped-receipt redelivery.
 
 This resolves the basic host/live-owner delivery primitive, not active PR
-supervision. `daily_driver_pr_inbox_receipt` records transport receipt only;
-it is not the accepted fresh-GitHub work acknowledgment, readiness, or CI.
+supervision. `daily_driver_pr_inbox_receipt` records transport receipt for a
+standalone inbox only; it is not accepted fresh-GitHub work, readiness, or CI.
 The bridge must still be integrated with authoritative PR reconciliation,
 atomic transfer and stop-time actor cancellation. No live service is installed
 or enabled; no real PR is changed by either capability proof.
@@ -79,7 +79,9 @@ This is separate from the shadow ledger; do not enqueue real work without its
 task authority or use it as a second wake owner beside existing maintenance.
 
 The host command is `scripts/pr-inbox-host.py --database <path>`; `--once`
-performs one bounded pass. It holds an exclusive file lock across host work.
+performs one bounded pass. It selects work with the same eligibility statement
+as the owner extension and the active controller
+([`extensions/pr-inbox-statements.json`](../extensions/pr-inbox-statements.json)). It holds an exclusive file lock across host work.
 The extension registers owner metadata, refreshes its route/heartbeat, admits
 one generation, and retries an unreceived delivery at most five times with
 bounded exponential backoff. Duplicate and older generations do not reset
@@ -152,7 +154,7 @@ the existing authoritative maintenance route; use that route's stop procedure
 before a stop-time push. Never use a shadow stop as evidence that live actors
 were stopped.
 
-## Active controller and owner tools
+## Active controller and the supervision operation
 
 `scripts/pr-active-supervisor.py` shares the ledger and inbox database.
 `run` holds one controller file lease, reconciles due records, and dispatches
@@ -163,12 +165,37 @@ the next read earlier, but cannot move the periodic outage deadline.
 Missed deadlines and access failures remain durable degraded evidence.
 
 Set `DAILY_DRIVER_PR_SUPERVISOR` to an absolute owner-only database path in an
-authorized owner profile. The runtime registers PR creation/body-update results
-through `daily_driver_gh_write`. For adoption or another creation route, call
-`daily_driver_pr_supervisor_register` with the exact PR URL and task worktree.
-Registration retains the original owner, actual task worktree, branch and task
-context; another session cannot take control by registering the same identity.
-It starts in shadow mode and does not replace existing maintenance.
+authorized owner profile. The Omp runtime then exposes one public operation,
+`daily_driver_pr_supervise({url, operation?, worktree?, continuation?, reason?, ownerSession?})`.
+`url` is the exact PR URL; the identity is parsed without GitHub.
+
+```mermaid
+flowchart LR
+  W[PR create/edit or adoption] --> S[daily_driver_pr_supervise]
+  S --> R[(SQLite store v2: records, authorities, obligations, deliveries)]
+  C[Controller run] --> R
+  R --> D[One eligible delivery]
+  D --> O[Recorded owner turn]
+  O --> S
+  S --> F[Stop or terminal fence]
+```
+
+| Operation | Effect |
+| --- | --- |
+| `reconcile` (default) | Ensures the registration (also run after an attributed PR create/edit), performs an authorized handoff for the recorded owner, accepts the runtime's own bound delivery with one fresh read, and applies an optional continuation. Another session only observes. |
+| `inspect` | Reads stored state without GitHub, including a damaged record. |
+| `hold`, `release`, `stop` | Controls below; each needs a nonempty reason. `stop` also works on a damaged record whose owner is unknown. |
+| `rebind` | Deliberate recovery rebinding below. |
+
+The result reports `outcome` (`observed`, `unknown`, `fenced` or `degraded`),
+actual `coverage` (`managed-active`, a legacy route verified in the owner
+runtime, or a concrete `gap`), observation time, interval and outage, `fresh`
+or `historical` evidence (head, base ref, live base tip, ancestry, the full
+normalized CI inventory, feedback and metadata, never under one shared key),
+the obligation, the next unmet action, control drain and sanitized
+diagnostics. Callers never supply generation, admission, expected head or
+fence values. A completed PR write whose registration fails reports the write
+and its URL separately; only registration is retried.
 
 The controller compares the PR head with the live tip of its actual base
 branch, not the PR's pinned `base.sha`. It reads
@@ -186,24 +213,77 @@ Stop and hold first commit a durable fence in a short SQLite transaction, then
 wait on a per-PR mutation lock. Remote work never holds a database transaction;
 other PRs, owner heartbeats and management reads remain usable during drain.
 
-Changed actionable observations coalesce into one generation. The owner tool
-`daily_driver_pr_supervisor_acknowledge` makes a complete authoritative GitHub
-read and rechecks admission transactionally before it accepts the current
-generation. Its returned `observed` evidence is the work input: the owner must
-not inventory GitHub first, or act and acknowledge afterward. Each accepted
-read also gets an immutable private row in `accepted_observations`, and the
-ACK returns its `observationId`. The internal
-`ActiveSupervisor.accepted_observation` lookup resolves that reference, for
-the same PR identity only, to the exact snapshot with its authority epoch,
-generation and read/accept times after later polling, acceptances or restart;
-no owner tool or CLI command reads it yet. Rows are kept; this slice adds no
-retention rule. `ack_evidence` keeps only the latest accepted read. Rejection
-grants no authority and stores no evidence. An accepted read is not
-completion, independent review, green CI or readiness; a later decision or
-mutation boundary still needs applicable fresh evidence. Changed heads,
-stopped/held actors and superseded admissions reject stale work. Delivery
-attempts and failures before admission share a bounded retry budget; missing
-context or activation failures cannot spawn a new process forever.
+### Owner obligation
+
+The store keeps one obligation per PR under its recorded owner: a revision and
+a state of `actionable`, `waiting`, `terminal` or `stopped`, with a semantic
+next action or a wait `{kind, ref}` and normalized evidence references.
+Attempts, next-attempt time and admission stay on the delivery row.
+Observation generation, obligation revision and admission identity are
+separate values.
+
+A delivery asks the owner to call the operation first. Acceptance captures
+the admission, obligation revision and ledger evidence, makes one fresh read,
+then rechecks in one short transaction: authority epoch, stop and hold, owner,
+unresolved expected-head update, revision, and the delivery's generation,
+fence, admission and running marker. The fresh open state, head, base ref,
+live base tip and currency must match the delivery's pinned evidence; a moved
+scope asks the controller to reconcile and runs no obsolete action. Ledger
+evidence that changed during the read and disagrees with the fresh result is
+rejected; an identical repeated poll is not a conflict. The commit pins the
+snapshot as an immutable row in `accepted_observations`, marks the delivery
+received and creates or updates the obligation, seeded from the plan
+(`owner_gate` when unspecified). A new head or base reseeds it.
+
+A continuation has exactly one `nextAction` or `waitFor` and nonempty
+`evidenceRefs`. An `observationId` must resolve for the same PR and head. A
+`toolCallId` must name a successful native result in the recorded owner's
+persisted Omp branch whose content names this PR or worktree; the store keeps
+only a normalized reference and digest. A receipt, bare result ID, free text
+or unverified flag is not progress. In the delivery's turn the pinned read is
+reused; outside a delivery only the bound live owner, with no competing
+running admission, may continue after its own fresh read. Identical reports,
+extra reads and polls never advance the revision. A new revision starts a new
+retry budget; a newer observation of the same obligation keeps it.
+
+| Obligation | Trigger | Result |
+| --- | --- | --- |
+| Actionable | Terminal turn end or proven-dead owner | Due again with the same revision and budget. |
+| Waiting `ci` | Changed terminal or failing current-head CI, or invalidated usable evidence | One reassessment; an unchanged pending poll is silent. |
+| Waiting `feedback` | Relevant feedback changed | One reassessment. |
+| Waiting `human` | The owner's continuation with evidence | Replaced by the new action; observations never wake it. |
+| Waiting `merge` | New actionable evidence, or merge/close | Reassessment, or terminal. Ready is not terminal. |
+| Any wait | Moved head or base | One reassessment. |
+| Any nonterminal | Verified merge/close or explicit stop | Terminal or stopped, fenced. |
+
+An unavailable read never satisfies a wait, and an outage does not repeat
+unchanged owner turns. A hold suspends without terminating.
+
+Only a terminal `agent_end` settles a turn. One shared conditional statement
+clears the exact running marker and, for unfinished actionable managed work,
+returns the delivery to pending with a new fence and the same attempts and
+next-attempt time. A late end cannot clear a replacement marker; fenced,
+waiting and terminal work is never rescheduled. A stale owner heartbeat only
+triggers inspection: the host requeues running work only after every session
+in the recorded owner chain has a free native lease, no owned activation is
+unresolved, and the owner process and marker are unchanged on recheck.
+Otherwise the marker stays with a concrete diagnostic. An RPC activation ends
+after its current turn even when a retry is scheduled later. The limit of five
+attempts and its backoff apply; exhausted work stays diagnosable and
+nonterminal.
+
+### Store version
+
+The managed store is SQLite `user_version` 2 and its delivery payload carries
+`version: 2`; consumers never admit another payload version. A version-1
+managed store is not opened by normal use. The private `upgrade` command
+migrates it offline only after it holds the controller and standalone host
+locks, every per-PR mutation guard and owner activation guard, finds no owned
+activation, and reads a free native lease for every recorded owner. One
+transaction rotates fences, rewrites queued managed payloads, clears old
+admission tokens and running markers, and keeps generations, references,
+retries, holds and stops. If exclusion cannot be established, nothing is
+migrated. A standalone receipt inbox keeps its own behavior.
 
 ### Cold child recovery
 
@@ -234,6 +314,10 @@ parent's queued/in-flight turn prevents native child dispatch, a child
 provider request and acknowledgment of the stopped generation. This is not
 proof that an arbitrary already-running provider request can be undone.
 The probe uses isolated `gh` response fixtures, not a real PR.
+That recorded run used the earlier acknowledgment tool. The probes now drive
+`daily_driver_pr_supervise` and a `merge` wait continuation; they have not
+been rerun on that protocol, so the lifecycle claims above are unverified for
+it until they are.
 The bounded `scripts/probe-omp-child-resumption.py` proof also exercises
 legacy authorization on the inbox's real SQLite connection. A current queued
 or running token allows its next tool; a separate connection that stops or
@@ -243,12 +327,14 @@ a supervised legacy token receives no guard.
 
 ### Deliberate recovery rebinding
 
-The recorded live owner uses `daily_driver_pr_supervisor_control` with
-operation `rebind`, the exact PR identity and a nonempty reason. The control
-verifies the saved session header, agent binding and live process before
-updating execution metadata. A parent carrier must also prove the full saved
+The recorded live owner uses `daily_driver_pr_supervise` with operation
+`rebind`, the exact PR URL and a nonempty reason. `ownerSession` is accepted
+only for the verified parent-carrier case. The rebind verifies the saved
+session header, agent binding and live process before updating execution
+metadata. A parent carrier must also prove the full saved
 parent/child chain; it updates its own route, not the child's identity or route.
-While degraded, the inbox retains its process heartbeat but admits no work.
+While degraded, the inbox retains its process heartbeat but admits only
+`inspect` and `rebind`.
 
 A directory change requires the same repository, branch and registered
 non-primary worktree Git directory recorded at registration. An explicit
@@ -265,16 +351,45 @@ idempotent stopped tombstone for that registration, without rewriting the
 damaged entry. Later valid entries, damaged entries and history rewinds cannot
 revive it. A new authorized run needs its own registration.
 
-### Transfer, rollback and stop
+### Handoff, rollback and stop
 
-After the authorized controller is running, use
-`daily_driver_pr_supervisor_control` with operation `transfer`, the exact
-identity, every owned legacy service name and the live owner-reminder IDs.
-Drain queued owner work first. The tool persists rollback identity before
-cancelling timers, fences old pending wakes, verifies/stops the old services,
-takes fresh GitHub state and activates the new authority. A missing controller,
-unknown timer, stop, hold or running admitted legacy wake prevents activation.
-An incomplete transfer retains the recovery record; do not start a second owner.
+The `shadow`, `transferring`, `active` and `rollback` authorities are private.
+A route changes only after an operator records an authorized handoff for the
+recorded owner (`scripts/pr-active-supervisor.py authorize-handoff <identity>
+--direction active|shadow --reason <reason>`). A PR write, a `worktree`
+argument or the presence of a database is not that authorization. The owner's
+next `reconcile` performs it:
+
+1. **Inventory.** In the bound owner runtime, enumerate PR-bound reminders
+   (bind them with `daily_driver_schedule`'s `prUrl`), this PR's structured
+   watches including damaged registrations, and `omp ps list --json` actors
+   in the recorded worktree cross-checked against the watches' recorded
+   services. A queued or unbound reminder naming the PR, an unknown service, a
+   damaged registration or an unavailable listing makes the inventory
+   incomplete: nothing is cancelled and authority is unchanged.
+2. **Save and fence.** One short transaction saves the rollback inventory
+   once, advances the fences and records the transition and control epoch. An
+   exact retry keeps the first inventory; a different one is refused. The
+   owner rechecks the inventory after the fence; a change leaves a fenced
+   transition for diagnosis.
+3. **Drain.** The shared drain helper accounts for expected-head requests,
+   owned activations and running turns, outside SQLite.
+4. **Effects.** Each service stop or restart and each owner-side timer or
+   watch change records an intent under the current transition and control
+   fence with no stop or hold, then its verified completion. A retry verifies
+   first and skips completed effects; an outcome no supported read proves is
+   recorded as ambiguous and never repeated.
+5. **Publish.** After a fresh observation, a compare-and-set on the
+   transition epoch, source state and control epoch, with no stop or hold,
+   publishes the new authority. Active publication rechecks the controller.
+   Terminal PR evidence fences instead of activating either route.
+
+Rollback saves its restoration plan before the target commit, publishes
+`shadow` by the same compare-and-set, and only then restarts saved services
+and restores saved timers and watches. It reports `restored` only after every
+required effect is verified; an interrupted restoration resumes from the saved
+plan, never a second authority switch. Managed work stays fenced. A rollback
+on a PR already in shadow changes nothing.
 
 Transferred and restored legacy timers carry an authority-epoch admission.
 A timer that fires before transfer but delivers afterwards cannot run.
@@ -301,7 +416,7 @@ that restored fallback as well.
 Retransfer creates a new fenced transport incarnation from fresh evidence.
 Stops and holds are never cleared by rollback or re-registration.
 
-Use operation `stop` before any stop-time push. Accepted stop/hold commits the
+Use the `stop` operation before any stop-time push. Accepted stop/hold commits the
 control intent and advances observation, delivery and legacy-admission fences
 **before** waiting for prior remote work. The next durable admission and
 supervised tool boundary rejects the old authority. A readiness-only hold is
@@ -362,9 +477,12 @@ claim follows from the transient restart proof; outages remain gaps.
 
 The existing `make check-pr-keep-current` target covers the legacy, shadow,
 inbox, active-controller and runtime-tool consumers. Coverage includes lease
-expiry, concurrent registration, hints and missed deadlines, fresh ACKs,
-stop/hold races, head changes, workflow-only CI, conflicts, terminal cleanup,
-bounded activation failures, legacy timer restoration and retransfer.
+expiry, concurrent registration, hints and missed deadlines, fresh acceptance
+with in-flight observations, obligation transitions and quiet waits, turn
+settlement and dead-owner reclaim, stop/hold races, head changes,
+workflow-only CI, conflicts, terminal cleanup, bounded activation failures,
+the offline store upgrade, handoff effects, legacy timer restoration and
+retransfer. The Omp probes need an installed Omp and are run by hand.
 Manual lifecycle proofs do not add recurring CI checks.
 
 An identical deterministic trace compares the active consumer with an explicitly

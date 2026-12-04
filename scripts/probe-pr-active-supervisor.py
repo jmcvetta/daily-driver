@@ -31,6 +31,7 @@ def worker(base):
         with open(str(actor.ledger.path) + ".actor-lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if phase["starts"] == 0:
+                actor.authorize_handoff(IDENTITY, "active", "isolated probe handoff")
                 actor.transfer(IDENTITY, [], [])
             result = actor.reconcile(IDENTITY)
             assert not result["degraded"], result["degraded"]
@@ -107,6 +108,10 @@ else:
  assert endpoint.startswith("/repos/fixture/active/"), "wrong fixture identity"
  if endpoint.endswith("pulls/8"):
   print(json.dumps({"head":{"sha":head},"base":{"ref":"release","sha":"d"*40},"state":"open","merged":False,"mergeable":True,"mergeable_state":"clean"}))
+ elif endpoint.endswith("branches/release"):
+  print(json.dumps({"commit":{"sha":"d"*40}}))
+ elif "/compare/" in endpoint:
+  print(json.dumps({"merge_base_commit":{"sha":"d"*40},"behind_by":0}))
  elif "/check-runs?" in endpoint:
   print(json.dumps([{"total_count":1,"check_runs":[{"id":1,"status":"completed","conclusion":"success"}]}]))
  elif "/actions/runs?" in endpoint:

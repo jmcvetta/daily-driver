@@ -129,15 +129,29 @@ class Provider(BaseHTTPRequestHandler):
             call = ("wait", {"i":"Waiting for reattached child"})
         elif phase == "ack" and index == 0:
             call = ("write", {"i":"Acknowledging resumed child work", "path":str(ACK_PATH), "content":"CHILD_WORK_ACK\n"})
-        elif phase == "receipt" and index == 0:
+        elif phase == "receipt" and index in (0, 1):
             import re
             token = re.search(r"DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)", prompt)
-            DELIVERIES.append((token[1],int(token[2])))
-            name = "daily_driver_pr_supervisor_acknowledge" if "pr-supervisor-work" in prompt else "daily_driver_pr_inbox_receipt"
-            call = (name, {"identity":token[1],"generation":int(token[2]),"fence":int(token[3]),"admission":token[4]})
+            host, owner, repository, number = token[1].split("/")
+            url = f"https://{host}/{owner}/{repository}/pull/{number}"
+            call_id = f"receipt-{token[2]}-{index}"
+            if "pr-supervisor-work" not in prompt:
+                if index == 0:
+                    DELIVERIES.append((token[1],int(token[2])))
+                    call = ("daily_driver_pr_inbox_receipt", {"identity":token[1],"generation":int(token[2]),
+                                                              "fence":int(token[3]),"admission":token[4]})
+            elif index == 0:
+                # The one supervision operation accepts the bound delivery with a fresh read.
+                DELIVERIES.append((token[1],int(token[2])))
+                call = ("daily_driver_pr_supervise", {"url":url})
+            else:
+                # Record progress citing the persisted native result, so the turn end does not requeue.
+                call = ("daily_driver_pr_supervise", {"url":url,"continuation":{
+                    "waitFor":{"kind":"merge","ref":"isolated proof settled"},
+                    "evidenceRefs":[{"toolCallId":f"receipt-{token[2]}-0"}]}})
         if call:
             name, parameters = call
-            message = {"role":"assistant", "tool_calls":[{"index":0,"id":f"{phase}-{index}","type":"function",
+            message = {"role":"assistant", "tool_calls":[{"index":0,"id":call_id if phase == "receipt" else f"{phase}-{index}","type":"function",
                 "function":{"name":name,"arguments":json.dumps(parameters)}}]}
             finish = "tool_calls"
         else:
