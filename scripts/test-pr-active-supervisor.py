@@ -1665,6 +1665,18 @@ class ObligationTests(ActiveFixture):
         self.assertEqual((self.actor.handoff(self.key)["direction"], self.actor.handoff(self.key)["phase"]),
                          ("shadow", "authorized"))
 
+    def test_a_wait_woken_by_a_moved_head_bumps_its_revision_once(self):
+        self.wait("ci")
+        moved = snapshot(head="c" * 40, ci="in_flight",
+                         inventory={"checks": [[1, "in_progress", None]], "statuses": [], "workflows": []})
+        revisions = []
+        for minute in range(1, 4):
+            self.now = minute * 10
+            self.actor.reconcile(self.key, Source(moved))
+            revisions.append(self.actor.obligation(self.key)["revision"])
+        self.assertEqual(revisions, [3, 3, 3])
+        self.assertEqual(self.actor.obligation(self.key)["scope"], {"head": "c" * 40, "base": "release"})
+
     def test_stop_fences_a_record_with_damaged_evidence(self):
         self.accepted()
         self.actor.db.execute("UPDATE records SET observed='{damaged' WHERE identity=?", (self.key,))
