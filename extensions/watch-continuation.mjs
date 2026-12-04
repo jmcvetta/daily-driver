@@ -465,6 +465,15 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 
 	return {
 		stopOwner, stopWorkflow,
+		/** Inventory this PR's watches; any damaged registration may match it and is reported. */
+		inspectPr(ctx, identity) {
+			bind(ctx);
+			const facts = journal(ctx);
+			return {
+				active: active(facts).filter(record => matchesPr(record,identity)).map(record => structuredClone(record)),
+				suspended: [...facts.suspended.values()].map(({key,registrationId,diagnostic}) => ({key,registrationId,diagnostic})),
+			};
+		},
 		snapshotPr(ctx, identity) {
 			bind(ctx);
 			return active(journal(ctx)).filter(record => matchesPr(record,identity)).map(record => structuredClone(record));

@@ -1441,6 +1441,11 @@ class ActiveSupervisor:
                 resuming = actor["state"] == "shadow" and handoff and handoff["phase"] == "restoring"
                 if not resuming:
                     self._require_handoff(key, "shadow")
+                    if actor["state"] == "shadow":
+                        # Already on the legacy route: nothing to fence or restore twice.
+                        self.db.execute("UPDATE handoffs SET phase='complete',diagnostic=NULL WHERE identity=?", (key,))
+                        return {"restored": True, "phase": "complete", "reason": "legacy route already authoritative",
+                                "timers": [], "watches": []}
                     if actor["state"] != "rollback":
                         self.db.execute("UPDATE authorities SET state='rollback',epoch=epoch+1 WHERE identity=?", (key,))
                         self.db.execute("UPDATE records SET epoch=epoch+1,lease_owner=NULL,lease_until=0 WHERE identity=?", (key,))
@@ -1723,7 +1728,11 @@ def main():
             output = actor.upgrade()
         elif args.command == "supervise":
             request = json.loads(sys.stdin.read() if str(args.request) == "-" else args.request.read_text())
-            output = supervise_request(actor, request)
+            try:
+                output = supervise_request(actor, request)
+            except (ValueError, PermissionError, SHADOW.Fenced, SHADOW.ObservationError) as error:
+                # Refusals are this program's own fixed text, never server or credential output.
+                output = {"refused": str(error)}
         elif args.command == "authorize-handoff":
             output = actor.authorize_handoff(args.identity, args.direction, args.reason)
         elif args.command == "effect":

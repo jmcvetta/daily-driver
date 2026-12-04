@@ -58,6 +58,13 @@ else:
   print("[[]]")
 `);
 	chmodSync(fake, 0o755);
+	// The fixture owner runs no Omp services in its task worktree.
+	writeFileSync(join(bin, "omp"), `#!/usr/bin/env python3
+import sys
+assert sys.argv[1:4] == ["ps","list","--json"], sys.argv
+print("[]")
+`);
+	chmodSync(join(bin, "omp"), 0o755);
 	process.env.PATH = bin + delimiter + priorPath;
 	process.env.PR_SUPERVISOR_TEST_PYTHON_LOG = pythonLog;
 	process.env.DAILY_DRIVER_PR_SUPERVISOR = join(root, "private", "supervisor.sqlite");
@@ -77,28 +84,54 @@ else:
 	assert.deepEqual(await service.legacyWake("isolated.example/fixture/7", "check", "token", 1),
 		{authorized:false,reason:"Legacy admission reader is not bound"});
 	assert.equal(readFileSync(pythonLog, "utf8"), unboundCalls, "an unbound check fails closed without Python");
-	const register = tools.get("daily_driver_pr_supervisor_register");
-	const result = await register.execute("register", {url}, undefined, undefined, ctx);
-	assert.equal(result.details.authority.state, "shadow");
+	for (const retired of ["daily_driver_pr_supervisor_register","daily_driver_pr_supervisor_control","daily_driver_pr_supervisor_acknowledge"]) {
+		assert.equal(tools.get(retired), undefined, `${retired} is retired by the one supervision operation`);
+	}
+	const supervise = tools.get("daily_driver_pr_supervise");
+	const call = (params, context = ctx) => supervise.execute("supervise", {url, ...params}, undefined, undefined, context);
+	const backendStatus = key => JSON.parse(execFileSync("python3", [new URL("./pr-active-supervisor.py", import.meta.url).pathname,
+		"--database", process.env.DAILY_DRIVER_PR_SUPERVISOR, "status", key], {encoding:"utf8"}));
+	const authorize = direction => execFileSync("python3", [new URL("./pr-active-supervisor.py", import.meta.url).pathname,
+		"--database", process.env.DAILY_DRIVER_PR_SUPERVISOR, "authorize-handoff", "isolated.example/fixture/project/7",
+		"--direction", direction, "--reason", `fixture ${direction} handoff`], {encoding:"utf8"});
+	await assert.rejects(call({url:"https://isolated.example/fixture/project/issues/7"}), /exact GitHub PR URL/);
+	await assert.rejects(call({operation:"hold"}), /nonempty reason/);
+	await assert.rejects(call({operation:"inspect",continuation:{nextAction:"x",evidenceRefs:[{observationId:1}]}}), /only to reconcile/);
+	await assert.rejects(call({operation:"hold",reason:"r",worktree}), /only to reconcile/);
+	const result = await call({});
 	assert.equal(result.details.identity, "isolated.example/fixture/project/7");
-	assert.equal(result.details.delivery, null);
+	assert.equal(result.details.outcome, "observed");
+	assert.equal(result.details.fresh.head, "a".repeat(40));
+	assert.equal(result.details.fresh.baseTip, "b".repeat(40));
+	assert.equal(result.details.coverage.kind, "gap", "no verified legacy actor is not reported as supervision");
+	assert.equal(result.details.obligation, null);
+	assert.equal(backendStatus(result.details.identity).authority.state, "shadow");
 	await service.afterWrite(["pr","create"], url + "\n", ctx);
 	await service.afterWrite(["pr","edit","7"], url + "\n", ctx);
-	const control = tools.get("daily_driver_pr_supervisor_control");
-	const status = await control.execute("status", {operation:"status",identity:result.details.identity}, undefined, undefined, ctx);
-	assert.equal(status.details.authority.state, "shadow");
-	assert.equal(status.details.authority.legacy, undefined);
-	await assert.rejects(control.execute("transfer", {operation:"transfer",identity:result.details.identity}, undefined, undefined, ctx), /No active lifecycle controller/);
-	assert.equal(timersTaken, 0, "host absence must not cancel existing owner continuation");
 	const other = {...ctx,sessionManager:{...ctx.sessionManager,getSessionId:()=>"another-owner"}};
-	await assert.rejects(control.execute("hold", {operation:"hold",identity:result.details.identity,reason:"wrong owner"}, undefined, undefined, other), /recorded live owner/);
-	const held = await control.execute("hold", {operation:"hold",identity:result.details.identity,reason:"explicit hold"}, undefined, undefined, ctx);
+	const observed = await call({}, other);
+	assert.match(observed.details.diagnostics.at(-1), /observation only/);
+	assert.equal(JSON.parse(backendStatus(result.details.identity).context).session, "fixture-owner",
+		"a repeated ensure by another session keeps the recorded owner");
+	await assert.rejects(call({worktree:primary}), /cannot replace an existing task binding/);
+	const status = await call({operation:"inspect"});
+	assert.equal(status.details.outcome, "unknown");
+	assert.equal(status.details.fresh, undefined, "inspect makes no GitHub read and claims no fresh evidence");
+	assert.equal(status.details.historical, undefined, "an uncommitted direct read is not stored as history");
+	assert.equal(status.details.authority, undefined);
+	authorize("active");
+	const noRuntime = await call({});
+	assert.match(noRuntime.details.handoffResult.refused, /full owner runtime/);
+	assert.equal(timersTaken, 0, "an unverifiable handoff must not cancel existing owner continuation");
+	assert.equal(backendStatus(result.details.identity).authority.state, "shadow");
+	await assert.rejects(call({operation:"hold",reason:"wrong owner"}, other), /recorded owner/);
+	const held = await call({operation:"hold",reason:"explicit hold"});
 	assert.equal(held.details.control.operation, "hold");
 	assert.equal(held.details.control.drain, "complete");
 	assert.equal(typeof held.details.control.fence, "number");
 	assert.equal(held.details.control.diagnostic, undefined);
 	assert.equal(await service.allowsLegacy(result.details.identity), false);
-	await control.execute("release", {operation:"release",identity:result.details.identity,reason:"explicit release"}, undefined, undefined, ctx);
+	await call({operation:"release",reason:"explicit release"});
 	assert.equal(await service.allowsLegacy(result.details.identity), true);
 	const identity = result.details.identity;
 	const admitted = await service.legacyWake(identity, "admit", undefined, undefined,
@@ -173,7 +206,7 @@ else:
 			setTimeout(fn,delay) {timers.set(++nextTimer,{fn,delay});return nextTimer;},
 			clearTimer:id=>timers.delete(id),abort:async()=>{aborted++;}};
 		const schedule = runtimeTools.get("daily_driver_schedule");
-		const original = (await schedule.execute("timer",{delaySeconds:60,message:"Original owner continuation"},undefined,undefined,timerContext)).details.triggerId;
+		const original = (await schedule.execute("timer",{delaySeconds:60,message:"Original owner continuation",prUrl:url},undefined,undefined,timerContext)).details.triggerId;
 		const watchState = {workflow:"pr",host:"isolated.example",repository:"fixture/project",number:7,
 			ownerIssue:7,branch:"task",worktree,nextAction:"Read current fixture evidence",authorityRefs:["issue://7"],
 			holds:[],workers:[],services:[],observations:[]};
@@ -181,16 +214,27 @@ else:
 		const watched = await watch.execute("watch",{action:"register",key:"pr:isolated.example/fixture/project#7",
 			delaySeconds:60,state:watchState},undefined,undefined,timerContext);
 		assert.equal(watched.details.registered,true);
-		let runtimeControl = runtimeTools.get("daily_driver_pr_supervisor_control");
-		const invoke = (operation,timerIds=[]) => runtimeControl.execute(operation,
-			{operation,identity:result.details.identity,timerIds,services:[]},undefined,undefined,timerContext);
-		await invoke("transfer",[original]);
+		let runtimeSupervise = runtimeTools.get("daily_driver_pr_supervise");
+		const invoke = async operation => {
+			authorize(operation === "transfer" ? "active" : "shadow");
+			const outcome = await runtimeSupervise.execute(operation,{url},undefined,undefined,timerContext);
+			if (outcome.details.handoffResult?.refused) throw new Error(outcome.details.handoffResult.refused);
+			return outcome;
+		};
+		// A reminder that names the PR without a binding makes the inventory incomplete.
+		const unbound = (await schedule.execute("timer",{delaySeconds:60,message:`Check ${url}`},undefined,undefined,timerContext)).details.triggerId;
+		await assert.rejects(invoke("transfer"),/untagged reminder/);
+		assert.equal(timers.size,3,"an incomplete inventory cancels nothing");
+		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:unbound});
+		await invoke("transfer");
 		assert.equal(timers.size,0,"transfer cancels the original timer");
-		const rollback = await invoke("rollback");
-		assert.equal(rollback.details.timerIds.length,1);
-		assert.equal(rollback.details.watchKeys.length,1);
+		assert.equal(backendStatus(result.details.identity).authority.state,"active");
+		void original;
+		const rollback = (await invoke("rollback")).details.handoffResult;
+		assert.equal(rollback.timerIds.length,1);
+		assert.equal(rollback.watchKeys.length,1);
 		assert.equal(timers.size,2,"rollback restores the generic timer and structured PR watch");
-		const restoredWatch = entries.find(entry=>entry.data.key===rollback.details.watchKeys[0]);
+		const restoredWatch = entries.find(entry=>entry.data.key===rollback.watchKeys[0]);
 		assert.deepEqual(restoredWatch.data.state,watchState,"structured context survives rollback unchanged");
 		await invoke("rollback");
 		assert.equal(timers.size,2,"repeated rollback cannot duplicate either wake owner");
@@ -217,7 +261,7 @@ db.commit()
 		events.clear();
 		runtimeTools.clear();
 		dailyDriverExtension(runtime,{notificationDependencies:{lookup:()=>({override(){}})}});
-		runtimeControl = runtimeTools.get("daily_driver_pr_supervisor_control");
+		runtimeSupervise = runtimeTools.get("daily_driver_pr_supervise");
 		for (const handler of events.get("session_switch")??[]) await handler({},timerContext);
 		const recoveredRetry = [...timers.entries()].find(([,entry])=>entry.delay<=1);
 		assert.ok(recoveredRetry,"owner rebind recovers an expired queued admission from the database");
@@ -250,7 +294,10 @@ print(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT state,legacy FROM 
 			process.env.DAILY_DRIVER_PR_SUPERVISOR],{encoding:"utf8"}));
 		execFileSync("python3",[retryState,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
 		const timersBefore = timers.size;
-		await assert.rejects(invoke("transfer"),/saved rollback inventory/);
+		execFileSync("python3",["-c",`import sqlite3,sys
+db=sqlite3.connect(sys.argv[1]);db.execute("UPDATE handoffs SET phase='authorized'");db.commit()`,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
+		const refusedRetry = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
+		assert.match(refusedRetry.details.handoffResult.refused,/saved rollback inventory/);
 		assert.equal(timers.size,timersBefore,"a refused retry stops no legacy timer or watch");
 		execFileSync("python3",["-c",`import json,sqlite3,sys
 db=sqlite3.connect(sys.argv[1]);db.execute("UPDATE authorities SET state=?,legacy=?",json.loads(sys.argv[2]));db.commit()`,
@@ -306,6 +353,9 @@ else:
 	assert.equal(unregisteredWrite.details.exitCode, 0);
 	assert.match(unregisteredWrite.details.stdout,/pull\/9/u);
 	assert.match(unregisteredWrite.content.map(item=>item.text).join("\n"),/supervision registration failed/u);
+	assert.deepEqual(unregisteredWrite.details.supervision,{url:"https://isolated.example/fixture/project/pull/9",registered:false},
+		"the completed write's PR URL is reported with the separate registration failure");
+	assert.match(unregisteredWrite.content.map(item=>item.text).join("\n"),/pull\/9.*do not repeat the write/su);
 	assert.equal(readFileSync(ghWriteCount,"utf8").trim().split("\n").length,2,"the failed registration does not retry the GitHub write");
 
 	process.env.DD_WRITE_URL = "https://isolated.example/fixture/project/pull/10";
@@ -322,13 +372,13 @@ else:
 		host.kill("SIGTERM");
 		await new Promise(resolveExit=>host.once("exit",resolveExit));
 	}
-	const stopResult = await control.execute("stop", {operation:"stop",identity:result.details.identity,reason:"explicit stop"}, undefined, undefined, ctx);
+	const stopResult = await call({operation:"stop",reason:"explicit stop"});
 	assert.equal(stopResult.details.control.operation, "stop");
 	assert.equal(stopResult.details.control.drain, "complete");
 	assert.match(stopResult.content[0].text, /drain=complete/);
 	assert.equal(await service.allowsLegacy(result.details.identity), false);
-	await register.execute("adopt", {url}, undefined, undefined, other);
-	const stopped = await control.execute("status", {operation:"status",identity:result.details.identity}, undefined, undefined, ctx);
+	await call({}, other);
+	const stopped = await call({operation:"inspect"});
 	assert.equal(stopped.details.stopped, "explicit stop");
 	assert.deepEqual(stopped.details.control, stopResult.details.control);
 	await assert.rejects(service.afterWrite(["pr","create"], "", ctx), /no registration identity/);
