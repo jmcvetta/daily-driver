@@ -409,9 +409,10 @@ class ActiveSupervisor:
                     and self.scope(observed) != obligation["scope"]):
                 # New head or base makes the recorded work obsolete: reassess under a
                 # new revision, which starts a new retry budget.
+                # The new scope is stored with the bump, so later polls of it do not bump again.
                 self._write_obligation(key, obligation["session"], obligation["revision"] + 1, "actionable",
                                        action="reassess after head or base change", evidence=obligation["evidence"],
-                                       scope=obligation["scope"], pinned=obligation["pinned"],
+                                       scope=self.scope(observed), pinned=obligation["pinned"],
                                        observation=obligation["observation"])
                 obligation = self.obligation(key)
             reasons = list(proposal["reasons"]) if proposal else []
@@ -1445,6 +1446,10 @@ class ActiveSupervisor:
                     self._persist(self.ledger.get(key))
                     self.db.execute("UPDATE handoffs SET phase='terminal' WHERE identity=?", (key,))
                     return self.status(key)
+                current = self.handoff(key)
+                if not current or current["direction"] != "active" or current["transition"] != transition:
+                    # A rollback authorized while this transfer ran supersedes it.
+                    raise SHADOW.Fenced("the handoff was superseded before publication")
                 published = self.db.execute("""UPDATE authorities SET state='active',epoch=epoch+1
                     WHERE identity=? AND state='transferring' AND epoch=? AND update_head IS NULL
                     AND control_epoch IS ?""", (key, transition, handoff["control_epoch"])).rowcount

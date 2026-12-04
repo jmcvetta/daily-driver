@@ -1637,6 +1637,34 @@ class ObligationTests(ActiveFixture):
         self.assertEqual((obligation["revision"], obligation["action"]), (2, "reassess after head or base change"))
         self.assertEqual(self.actor.inbox.get(self.key)["attempts"], 0)
 
+    def test_a_moved_head_bumps_the_revision_once(self):
+        self.accepted()
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        moved = snapshot(head="c" * 40)
+        revisions = []
+        for minute in range(1, 5):
+            self.now = minute * 10
+            self.actor.reconcile(self.key, Source(moved))
+            revisions.append(self.actor.obligation(self.key)["revision"])
+        self.assertEqual(revisions, [2, 2, 2, 2])
+        delivery = self.actor.inbox.get(self.key)
+        self.actor.db.execute("UPDATE deliveries SET status='admitted',admission='delivery-token',running='delivery-token'")
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                               Source(moved))["acknowledged"])
+
+    def test_rollback_authorized_during_a_transfer_supersedes_its_publication(self):
+        source = Source()
+        observe = source.observe
+        def authorize_rollback():
+            self.actor.authorize_handoff(self.key, "shadow", "operator rollback during transfer")
+            return observe()
+        source.observe = authorize_rollback
+        with patch.object(self.actor, "source", return_value=source), self.assertRaises(ACTIVE.SHADOW.Fenced):
+            self.authorized("active").transfer(self.key, [], [], lambda *_args: None)
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "transferring")
+        self.assertEqual((self.actor.handoff(self.key)["direction"], self.actor.handoff(self.key)["phase"]),
+                         ("shadow", "authorized"))
+
     def test_stop_fences_a_record_with_damaged_evidence(self):
         self.accepted()
         self.actor.db.execute("UPDATE records SET observed='{damaged' WHERE identity=?", (self.key,))

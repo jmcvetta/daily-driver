@@ -162,6 +162,16 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 			return {refused:"saved rollback inventory is missing or unreadable; the transition stays fenced"};
 		}
 		const request = {services:saved.services, cancelled_timers:saved.timers, watches:saved.watches ?? []};
+		// Live state must still be within the saved inventory: an actor started
+		// after the fence would become a second wake owner.
+		const live = inventory(ctx, identity, JSON.parse(recorded.context).worktree);
+		const savedTimers = new Set(saved.timers.map(timer => timer.id));
+		const savedWatches = new Set((saved.watches ?? []).map(watch => watch.key));
+		if (!live.complete || live.timers.some(id => !savedTimers.has(id)) ||
+			live.services.some(service => !saved.services.includes(service)) ||
+			live.watches.some(watch => !savedWatches.has(watch.key))) {
+			return {refused:`legacy actors outside the saved inventory: ${live.gaps.join("; ") || "new PR-bound actor"}; the transition stays fenced`};
+		}
 		return finishTransfer(identity, row.transition, saved.timers.map(timer => timer.id),
 			(saved.watches ?? []).length > 0, request, ctx, signal);
 	}

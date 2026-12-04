@@ -243,6 +243,11 @@ print("[]")
 		assert.match(fenced.details.handoffResult.refused,/changed after the fence/);
 		assert.equal(backendStatus(result.details.identity).authority.state,"transferring");
 		assert.equal(timers.size,3,"a reminder for PR #70 does not block PR #7, and nothing was cancelled yet");
+		const late = (await schedule.execute("timer",{delaySeconds:60,message:"Started after the fence",prUrl:url},undefined,undefined,timerContext)).details.triggerId;
+		const refusedResume = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
+		assert.match(refusedResume.details.handoffResult.refused,/outside the saved inventory/);
+		assert.equal(backendStatus(result.details.identity).authority.state,"transferring");
+		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:late});
 		const resumed = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
 		assert.equal(resumed.details.handoffResult.completed,true,JSON.stringify(resumed.details.handoffResult));
 		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:otherPr});
