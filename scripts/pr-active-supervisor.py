@@ -64,48 +64,56 @@ class ActiveSupervisor:
                 # A version field cannot fence an old process that already has the
                 # file open, so the upgrade is never a side effect of normal use.
                 raise UpgradeRequired("managed PR supervision store version 1 requires the explicit offline upgrade")
-            self.db.execute("""CREATE TABLE IF NOT EXISTS authorities (
-                identity TEXT PRIMARY KEY, state TEXT NOT NULL
-                CHECK(state IN ('shadow','transferring','active','rollback')),
-                epoch INTEGER NOT NULL DEFAULT 0, legacy TEXT NOT NULL DEFAULT '{}',
-                acknowledged INTEGER NOT NULL DEFAULT 0, ack_evidence TEXT, update_head TEXT,
-                update_started REAL, error TEXT)""")
-            if "hint_due" not in {row[1] for row in self.db.execute("PRAGMA table_info(authorities)")}:
-                self.db.execute("ALTER TABLE authorities ADD COLUMN hint_due REAL")
-            columns = {row[1] for row in self.db.execute("PRAGMA table_info(authorities)")}
-            for name, declaration in (("legacy_delivery","TEXT"),("legacy_running","INTEGER NOT NULL DEFAULT 0"),
-                                      ("legacy_deadline","REAL"),("legacy_context","TEXT"),
-                                      ("legacy_attempts","INTEGER NOT NULL DEFAULT 0"),("legacy_active","TEXT"),
-                                      ("control_operation","TEXT"),("control_epoch","INTEGER"),
-                                      ("control_drain","TEXT"),("control_diagnostic","TEXT"),
-                                      ("update_evidence","TEXT"),("control_next","REAL NOT NULL DEFAULT 0")):
-                if name not in columns:
-                    self.db.execute(f"ALTER TABLE authorities ADD COLUMN {name} {declaration}")
-            # Each accepted fresh read is kept immutably; ack_evidence keeps only the latest.
-            self.db.execute("""CREATE TABLE IF NOT EXISTS accepted_observations (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, identity TEXT NOT NULL,
-                epoch INTEGER NOT NULL, generation INTEGER NOT NULL,
-                observation_started REAL NOT NULL, accepted REAL NOT NULL, snapshot TEXT NOT NULL)""")
-            # One owner obligation per PR. Attempts and admission stay on the
-            # delivery row; this table holds only the semantic work state.
-            self.db.execute("""CREATE TABLE IF NOT EXISTS obligations (
-                identity TEXT PRIMARY KEY, session TEXT NOT NULL, revision INTEGER NOT NULL,
-                state TEXT NOT NULL CHECK(state IN ('actionable','waiting','terminal','stopped')),
-                action TEXT, wait_kind TEXT, wait_ref TEXT, evidence TEXT NOT NULL DEFAULT '[]',
-                scope TEXT, pinned TEXT, observation INTEGER, updated REAL NOT NULL)""")
-            # A recorded, authorized route change and its per-actor effects.
-            self.db.execute("""CREATE TABLE IF NOT EXISTS handoffs (
-                identity TEXT PRIMARY KEY, direction TEXT NOT NULL CHECK(direction IN ('active','shadow')),
-                reason TEXT NOT NULL, authorized REAL NOT NULL, transition INTEGER, control_epoch INTEGER,
-                phase TEXT NOT NULL, plan TEXT, diagnostic TEXT)""")
-            self.db.execute("""CREATE TABLE IF NOT EXISTS handoff_effects (
-                identity TEXT NOT NULL, transition INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
-                state TEXT NOT NULL CHECK(state IN ('intent','complete','ambiguous')), updated REAL NOT NULL,
-                PRIMARY KEY(identity, transition, actor, action))""")
-        self.inbox = INBOX.Inbox(path, connection=self.db)
-        if not (version == 1 and managed):
-            with self.ledger.transaction():
-                self.db.execute(f"PRAGMA user_version={MANAGED_SCHEMA}")
+            if version == 1 and managed:
+                # Upgrade mode changes nothing until upgrade() holds every lock.
+                self.inbox = None
+                return
+            self._create_schema()
+            # The managed tables and the version commit in one transaction, so no
+            # opener can ever see managed tables under version 1 from this path.
+            self.inbox = INBOX.Inbox(path, connection=self.db)
+            self.db.execute(f"PRAGMA user_version={MANAGED_SCHEMA}")
+
+    def _create_schema(self):
+        """Create or extend the managed tables inside the caller's transaction."""
+        self.db.execute("""CREATE TABLE IF NOT EXISTS authorities (
+            identity TEXT PRIMARY KEY, state TEXT NOT NULL
+            CHECK(state IN ('shadow','transferring','active','rollback')),
+            epoch INTEGER NOT NULL DEFAULT 0, legacy TEXT NOT NULL DEFAULT '{}',
+            acknowledged INTEGER NOT NULL DEFAULT 0, ack_evidence TEXT, update_head TEXT,
+            update_started REAL, error TEXT)""")
+        if "hint_due" not in {row[1] for row in self.db.execute("PRAGMA table_info(authorities)")}:
+            self.db.execute("ALTER TABLE authorities ADD COLUMN hint_due REAL")
+        columns = {row[1] for row in self.db.execute("PRAGMA table_info(authorities)")}
+        for name, declaration in (("legacy_delivery","TEXT"),("legacy_running","INTEGER NOT NULL DEFAULT 0"),
+                                  ("legacy_deadline","REAL"),("legacy_context","TEXT"),
+                                  ("legacy_attempts","INTEGER NOT NULL DEFAULT 0"),("legacy_active","TEXT"),
+                                  ("control_operation","TEXT"),("control_epoch","INTEGER"),
+                                  ("control_drain","TEXT"),("control_diagnostic","TEXT"),
+                                  ("update_evidence","TEXT"),("control_next","REAL NOT NULL DEFAULT 0")):
+            if name not in columns:
+                self.db.execute(f"ALTER TABLE authorities ADD COLUMN {name} {declaration}")
+        # Each accepted fresh read is kept immutably; ack_evidence keeps only the latest.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS accepted_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, identity TEXT NOT NULL,
+            epoch INTEGER NOT NULL, generation INTEGER NOT NULL,
+            observation_started REAL NOT NULL, accepted REAL NOT NULL, snapshot TEXT NOT NULL)""")
+        # One owner obligation per PR. Attempts and admission stay on the
+        # delivery row; this table holds only the semantic work state.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS obligations (
+            identity TEXT PRIMARY KEY, session TEXT NOT NULL, revision INTEGER NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('actionable','waiting','terminal','stopped')),
+            action TEXT, wait_kind TEXT, wait_ref TEXT, evidence TEXT NOT NULL DEFAULT '[]',
+            scope TEXT, pinned TEXT, observation INTEGER, updated REAL NOT NULL)""")
+        # A recorded, authorized route change and its per-actor effects.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS handoffs (
+            identity TEXT PRIMARY KEY, direction TEXT NOT NULL CHECK(direction IN ('active','shadow')),
+            reason TEXT NOT NULL, authorized REAL NOT NULL, transition INTEGER, control_epoch INTEGER,
+            phase TEXT NOT NULL, plan TEXT, diagnostic TEXT)""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS handoff_effects (
+            identity TEXT NOT NULL, transition INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('intent','complete','ambiguous')), updated REAL NOT NULL,
+            PRIMARY KEY(identity, transition, actor, action))""")
 
     def close(self):
         """Release the local database without releasing or stopping durable actors."""
@@ -350,29 +358,33 @@ class ActiveSupervisor:
         key = record["identity"]
         actor = self.db.execute("SELECT * FROM authorities WHERE identity=?", (key,)).fetchone()
         delivery = self.db.execute("SELECT * FROM deliveries WHERE identity=?", (key,)).fetchone()
-        obligation = self.obligation(key)
-        observed = json.loads(record["observed"]) if record["observed"] else None
-        if record["stopped"]:
+        if record["stopped"] or record["held"]:
+            # Fence first and decode nothing that may be damaged: a stop must
+            # work on a record whose stored evidence is unreadable.
             if delivery:
-                self.inbox.stop(key)
+                if record["stopped"]:
+                    self.inbox.stop(key)
+                else:
+                    self.inbox.hold(key, record["held"])
             self.db.execute("""UPDATE authorities SET epoch=epoch+1,
                 legacy_delivery=NULL,legacy_running=0,legacy_deadline=NULL,legacy_context=NULL,legacy_attempts=0
                 WHERE identity=?""", (key,))
-            if obligation and obligation["state"] not in ("terminal", "stopped"):
-                terminal = (record["stopped"] in ("merged", "closed") and observed is not None
-                            and observed["state"] != "OPEN")
-                self.db.execute("UPDATE obligations SET state=?,updated=? WHERE identity=?",
-                                ("terminal" if terminal else "stopped", self.clock(), key))
-            return
-        if record["held"]:
-            # A hold suspends; it neither terminates nor satisfies the obligation.
-            if delivery:
-                self.inbox.hold(key, record["held"])
-            self.db.execute("""UPDATE authorities SET epoch=epoch+1,legacy_delivery=NULL,legacy_running=0,
-                legacy_deadline=NULL,legacy_context=NULL,legacy_attempts=0 WHERE identity=?""", (key,))
+            if record["stopped"]:
+                # A hold suspends; it neither terminates nor satisfies the obligation.
+                try:
+                    observed = json.loads(record["observed"]) if record["observed"] else None
+                    terminal = (record["stopped"] in ("merged", "closed") and isinstance(observed, dict)
+                                and observed.get("state") != "OPEN")
+                except ValueError:
+                    terminal = False
+                self.db.execute("""UPDATE obligations SET state=?,updated=? WHERE identity=?
+                    AND state NOT IN ('terminal','stopped')""",
+                    ("terminal" if terminal else "stopped", self.clock(), key))
             return
         if not actor or actor["state"] != "active":
             return
+        obligation = self.obligation(key)
+        observed = json.loads(record["observed"]) if record["observed"] else None
         if obligation and obligation["state"] in ("terminal", "stopped"):
             return
         if obligation and obligation["state"] == "waiting":
@@ -393,11 +405,38 @@ class ActiveSupervisor:
             proposal = {"reasons": [reason], "head": observed["head"], "next_action": f"reassess_{kind}"}
         else:
             proposal = json.loads(record["proposal"]) if record["proposal"] else None
-            if not proposal or not proposal["reasons"]:
+            if (obligation and observed and not record["degraded"] and obligation["scope"]
+                    and self.scope(observed) != obligation["scope"]):
+                # New head or base makes the recorded work obsolete: reassess under a
+                # new revision, which starts a new retry budget.
+                self._write_obligation(key, obligation["session"], obligation["revision"] + 1, "actionable",
+                                       action="reassess after head or base change", evidence=obligation["evidence"],
+                                       scope=obligation["scope"], pinned=obligation["pinned"],
+                                       observation=obligation["observation"])
+                obligation = self.obligation(key)
+            reasons = list(proposal["reasons"]) if proposal else []
+            if not reasons and observed and delivery and delivery["status"] in ("pending", "admitted"):
+                # An outstanding delivery pinned to moved evidence (for example the
+                # live base tip) can never be accepted: replace it once.
+                try:
+                    pinned = json.loads(delivery["payload"]).get("observed") or {}
+                except ValueError:
+                    pinned = {}
+                if any(pinned.get(field) != observed.get(field)
+                       for field in ("head", "base", "base_sha", "currency", "state")):
+                    reasons = ["pinned_scope_moved"]
+                    if delivery["generation"] >= record["generation"]:
+                        self.db.execute("UPDATE records SET generation=generation+1 WHERE identity=?", (key,))
+                        record = self.ledger.get(key)
+            if not reasons:
                 return
+            proposal = {**(proposal or {"head": observed["head"] if observed else None,
+                                        "next_action": SHADOW.plan(None, observed)["next_action"] if observed else "diagnose_access"}),
+                        "reasons": sorted(set(reasons))}
         context = json.loads(record["context"])
+        # Before any obligation exists every changed generation starts a new budget.
         self.inbox.enqueue(key, context["session"], record["generation"], self._payload(record, proposal, obligation),
-                           self.clock(), revision=obligation["revision"] if obligation else 0)
+                           self.clock(), revision=obligation["revision"] if obligation else None)
 
     @contextmanager
     def mutation_guard(self, key, timeout=None):
@@ -966,6 +1005,8 @@ class ActiveSupervisor:
                 if probe(session) != {"held": [], "unknown": []}:
                     raise RuntimeError("an owner session is held or its lease is unknown")
             with self.ledger.transaction():
+                self._create_schema()
+                self.inbox = INBOX.Inbox(self.ledger.path, connection=self.db)
                 for row in list(self.db.execute("SELECT identity,payload FROM deliveries")):
                     try:
                         payload = json.loads(row["payload"])
@@ -1026,7 +1067,7 @@ class ActiveSupervisor:
         except ValueError:
             result["obligation"] = None
             result["diagnostics"].append("recorded obligation is damaged")
-        handoff = self.db.execute("SELECT direction,phase,diagnostic FROM handoffs WHERE identity=?", (key,)).fetchone()
+        handoff = self.db.execute("SELECT direction,phase,transition,diagnostic FROM handoffs WHERE identity=?", (key,)).fetchone()
         result["handoff"] = dict(handoff) if handoff else None
         result["host_running"] = self.host_running()
         return result
@@ -1247,7 +1288,11 @@ class ActiveSupervisor:
             if record["stopped"]:
                 raise ValueError("a stopped PR cannot change route")
             current = self.db.execute("SELECT * FROM handoffs WHERE identity=?", (key,)).fetchone()
-            if current and current["phase"] not in ("authorized", "complete", "terminal"):
+            # A fenced, unfinished transfer may be rolled back; nothing else may
+            # replace a handoff that is still in progress.
+            recoverable = (current and direction == "shadow" and current["direction"] == "active"
+                           and current["phase"] == "fenced")
+            if current and current["phase"] not in ("authorized", "complete", "terminal") and not recoverable:
                 raise ValueError("an earlier handoff is still in progress; finish or diagnose it first")
             self.db.execute("""INSERT INTO handoffs(identity,direction,reason,authorized,phase)
                 VALUES (?,?,?,?,'authorized') ON CONFLICT(identity) DO UPDATE SET direction=excluded.direction,

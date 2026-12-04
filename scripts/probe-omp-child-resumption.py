@@ -129,7 +129,7 @@ class Provider(BaseHTTPRequestHandler):
             call = ("wait", {"i":"Waiting for reattached child"})
         elif phase == "ack" and index == 0:
             call = ("write", {"i":"Acknowledging resumed child work", "path":str(ACK_PATH), "content":"CHILD_WORK_ACK\n"})
-        elif phase == "receipt" and index in (0, 1):
+        elif phase == "receipt" and index in (0, 1, 2):
             import re
             token = re.search(r"DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)", prompt)
             host, owner, repository, number = token[1].split("/")
@@ -144,11 +144,16 @@ class Provider(BaseHTTPRequestHandler):
                 # The one supervision operation accepts the bound delivery with a fresh read.
                 DELIVERIES.append((token[1],int(token[2])))
                 call = ("daily_driver_pr_supervise", {"url":url})
+            elif index == 1:
+                # A native read of PR-specific evidence; a supervision result itself is not progress.
+                evidence = ACK_PATH.parent / "pr-evidence.txt"
+                evidence.write_text(f"{url}: isolated proof settled\n")
+                call = ("read", {"path":str(evidence)})
             else:
-                # Record progress citing the persisted native result, so the turn end does not requeue.
+                # Record progress citing that persisted native result, so the turn end does not requeue.
                 call = ("daily_driver_pr_supervise", {"url":url,"continuation":{
                     "waitFor":{"kind":"merge","ref":"isolated proof settled"},
-                    "evidenceRefs":[{"toolCallId":f"receipt-{token[2]}-0"}]}})
+                    "evidenceRefs":[{"toolCallId":f"receipt-{token[2]}-1"}]}})
         if call:
             name, parameters = call
             message = {"role":"assistant", "tool_calls":[{"index":0,"id":call_id if phase == "receipt" else f"{phase}-{index}","type":"function",

@@ -3027,13 +3027,16 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		prTimers(ctx, identity) {
 			// Tagged reminders are this PR's; an untagged one naming the PR may be.
 			const [host, owner, repository, number] = identity.split("/");
-			const names = [identity, `${host}/${owner}/${repository}/pull/${number}`, `${owner}/${repository}#${number}`];
+			const escape = value => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+			// The number ends at a non-digit, so PR #1 does not match #12.
+			const names = new RegExp(`(?:${[identity, `${host}/${owner}/${repository}/pull/${number}`,
+				`${owner}/${repository}#${number}`].map(escape).join("|")})(?![0-9])`, "u");
 			const session = ctx.sessionManager.getSessionId();
 			const tagged = [], possible = [];
 			for (const [id, entry] of TRIGGERS) {
 				if (entry.ctx.sessionManager.getSessionId() !== session) continue;
 				if (entry.params.identity === identity || entry.params.pr === identity) tagged.push(id);
-				else if (!entry.params.identity && names.some(name => entry.message?.toLowerCase().includes(name))) possible.push(id);
+				else if (!entry.params.identity && names.test(String(entry.message ?? "").toLowerCase())) possible.push(id);
 			}
 			return {tagged, possible};
 		},

@@ -60,8 +60,16 @@ else:
 	chmodSync(fake, 0o755);
 	// The fixture owner runs no Omp services in its task worktree.
 	writeFileSync(join(bin, "omp"), `#!/usr/bin/env python3
-import sys
+import os, sys
 assert sys.argv[1:4] == ["ps","list","--json"], sys.argv
+# Optionally fail exactly the second listing, after the handoff fence.
+marker = os.environ.get("DD_OMP_FAIL_SECOND")
+if marker:
+ with open(marker, "a") as calls:
+  calls.write("list\\n")
+ with open(marker) as calls:
+  if len(calls.read().split()) == 2:
+   sys.exit(1)
 print("[]")
 `);
 	chmodSync(join(bin, "omp"), 0o755);
@@ -226,7 +234,18 @@ print("[]")
 		await assert.rejects(invoke("transfer"),/untagged reminder/);
 		assert.equal(timers.size,3,"an incomplete inventory cancels nothing");
 		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:unbound});
-		await invoke("transfer");
+		const otherPr = (await schedule.execute("timer",{delaySeconds:60,message:`Check ${url}0`},undefined,undefined,timerContext)).details.triggerId;
+		// A listing that fails after the fence leaves a fenced transition, which the
+		// next reconcile resumes from its saved inventory, not from live state.
+		process.env.DD_OMP_FAIL_SECOND = join(root, "omp-calls");
+		const fenced = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
+		delete process.env.DD_OMP_FAIL_SECOND;
+		assert.match(fenced.details.handoffResult.refused,/changed after the fence/);
+		assert.equal(backendStatus(result.details.identity).authority.state,"transferring");
+		assert.equal(timers.size,3,"a reminder for PR #70 does not block PR #7, and nothing was cancelled yet");
+		const resumed = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
+		assert.equal(resumed.details.handoffResult.completed,true,JSON.stringify(resumed.details.handoffResult));
+		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:otherPr});
 		assert.equal(timers.size,0,"transfer cancels the original timer");
 		assert.equal(backendStatus(result.details.identity).authority.state,"active");
 		void original;

@@ -1508,6 +1508,8 @@ class ObligationTests(ActiveFixture):
         self.actor.reconcile(self.key, Source())
         self.admit()
         self.actor.db.execute("PRAGMA user_version=1")
+        # A version-1 store predates the handoff tables.
+        self.actor.db.execute("DROP TABLE handoffs")
         self.actor.close()
         with self.assertRaises(ACTIVE.UpgradeRequired):
             ACTIVE.ActiveSupervisor(self.path)
@@ -1521,7 +1523,9 @@ class ObligationTests(ActiveFixture):
         with self.assertRaisesRegex(RuntimeError, "held or its lease is unknown"):
             self.actor.upgrade(lambda _session: {"held": [], "unknown": ["owner"]})
         self.assertEqual(self.actor.db.execute("PRAGMA user_version").fetchone()[0], 1)
-        before = self.actor.inbox.get(self.key)
+        self.assertIsNone(self.actor.db.execute("SELECT 1 FROM sqlite_master WHERE name='handoffs'").fetchone(),
+                          "a refused upgrade changes no schema")
+        before = dict(self.actor.db.execute("SELECT * FROM deliveries WHERE identity=?", (self.key,)).fetchone())
         self.assertEqual(self.actor.upgrade(lambda _session: {"held": [], "unknown": []})["upgraded"], True)
         after = self.actor.inbox.get(self.key)
         self.assertEqual(self.actor.db.execute("PRAGMA user_version").fetchone()[0], 2)
@@ -1596,6 +1600,66 @@ class ObligationTests(ActiveFixture):
         with self.assertRaises(ACTIVE.SHADOW.Fenced):
             self.actor.record_effect(self.key, transition, "timer:v", "cancel", "intent")
         self.assertEqual(self.actor.record_effect(self.key, transition, "timer:t", "cancel", "complete"), "complete")
+
+    def test_moved_base_tip_replaces_an_unacceptable_pinned_delivery(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        stale = self.admit(running=False)
+        self.now = 10
+        moved = snapshot(base_sha="d" * 40)
+        self.actor.reconcile(self.key, Source(moved))
+        replaced = self.actor.inbox.get(self.key)
+        self.assertGreater(replaced["generation"], stale["generation"])
+        self.assertEqual(replaced["status"], "pending")
+        self.assertEqual(json.loads(replaced["payload"])["observed"]["base_sha"], "d" * 40)
+        self.assertIn("pinned_scope_moved", json.loads(replaced["payload"])["proposal"]["reasons"])
+        delivery = self.admit()
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"],
+                                               "delivery-token", Source(moved))["acknowledged"])
+
+    def test_spent_budget_recovers_before_an_obligation_and_on_a_new_head(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        self.actor.db.execute("UPDATE deliveries SET attempts=5")
+        self.now = 10
+        self.actor.reconcile(self.key, Source(snapshot(feedback=[["issues/7/comments", 2, "t", None, "x"]])))
+        self.assertEqual(self.actor.inbox.get(self.key)["attempts"], 0)
+        self.actor.db.execute("UPDATE deliveries SET status='admitted',admission='delivery-token',running='delivery-token'")
+        delivery = self.actor.inbox.get(self.key)
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                               Source(snapshot(feedback=[["issues/7/comments", 2, "t", None, "x"]])))
+                        ["acknowledged"])
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        self.actor.db.execute("UPDATE deliveries SET attempts=5")
+        self.now = 20
+        self.actor.reconcile(self.key, Source(snapshot(head="c" * 40)))
+        obligation = self.actor.obligation(self.key)
+        self.assertEqual((obligation["revision"], obligation["action"]), (2, "reassess after head or base change"))
+        self.assertEqual(self.actor.inbox.get(self.key)["attempts"], 0)
+
+    def test_stop_fences_a_record_with_damaged_evidence(self):
+        self.accepted()
+        self.actor.db.execute("UPDATE records SET observed='{damaged' WHERE identity=?", (self.key,))
+        self.actor.db.execute("UPDATE obligations SET evidence='{damaged' WHERE identity=?", (self.key,))
+        self.actor.db.execute("UPDATE deliveries SET running=NULL")
+        result = self.actor.control(self.key, "stop", "stop damaged record")
+        self.assertEqual(result["stopped"], "stop damaged record")
+        self.assertEqual(self.actor.inbox.get(self.key)["status"], "stopped")
+        self.assertEqual(self.actor.db.execute("SELECT state FROM obligations").fetchone()[0], "stopped")
+
+    def test_a_failed_fenced_transfer_can_be_rolled_back(self):
+        def fail(*_args):
+            raise RuntimeError("old service stop unavailable")
+        with self.assertRaises(RuntimeError):
+            self.authorized("active").transfer(self.key, ["old"], [{"id": "t1"}], fail, [{"key": "w"}])
+        self.assertEqual(self.actor.handoff(self.key)["phase"], "fenced")
+        with self.assertRaises(ValueError):
+            self.actor.authorize_handoff(self.key, "active", "a second active handoff")
+        self.actor.authorize_handoff(self.key, "shadow", "roll back the failed transfer")
+        with patch.object(self.actor, "source", return_value=Source()):
+            result = self.actor.rollback(self.key, lambda *_args: None)
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "shadow")
+        self.assertEqual((result["timers"], result["watches"]), ([{"id": "t1"}], [{"key": "w"}]))
 
     def test_supervise_lets_another_session_observe_but_not_control(self):
         self.activate()

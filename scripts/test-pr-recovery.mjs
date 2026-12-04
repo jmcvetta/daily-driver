@@ -368,6 +368,8 @@ else:
 			process.env.PATH = bin + delimiter + priorPath;
 			const branch = [{ type: "message", message: { role: "toolResult", toolCallId: "ci-read", toolName: "bash",
 				content: [{ type: "text", text: `${url}: checks in progress` }] } },
+			{ type: "message", message: { role: "toolResult", toolCallId: "own-supervise", toolName: "daily_driver_pr_supervise",
+				content: [{ type: "text", text: `${url}: outcome observed` }] } },
 			{ type: "message", message: { role: "toolResult", toolCallId: "unrelated", toolName: "bash",
 				content: [{ type: "text", text: "another repository" }] } }];
 			const live = f.start({ branch }); await live.startup();
@@ -387,6 +389,8 @@ else:
 				/persisted branch/);
 			await assert.rejects(supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "unrelated" }] } }),
 				/does not establish a fact/);
+			await assert.rejects(supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "own-supervise" }] } }),
+				/not evidence of progress/);
 			const waiting = await supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "ci-read" }] } });
 			assert.deepEqual(waiting.details.next, { kind: "wait", waitFor: { kind: "ci", ref: "head" } });
 			assert.equal(waiting.details.obligation.revision, 2);

@@ -239,12 +239,16 @@ A continuation has exactly one `nextAction` or `waitFor` and nonempty
 `evidenceRefs`. An `observationId` must resolve for the same PR and head. A
 `toolCallId` must name a successful native result in the recorded owner's
 persisted Omp branch whose content names this PR or worktree; the store keeps
-only a normalized reference and digest. A receipt, bare result ID, free text
-or unverified flag is not progress. In the delivery's turn the pinned read is
+only a normalized reference and digest. A supervision or receipt result, bare
+result ID, free text or unverified flag is not progress. In the delivery's turn the pinned read is
 reused; outside a delivery only the bound live owner, with no competing
 running admission, may continue after its own fresh read. Identical reports,
 extra reads and polls never advance the revision. A new revision starts a new
-retry budget; a newer observation of the same obligation keeps it.
+retry budget; a newer observation of the same obligation keeps it. Before an
+obligation exists, each changed generation starts a new budget, and a moved
+head or base gives an actionable obligation a new revision. A pending delivery
+whose pinned evidence moved, such as the live base tip, is replaced once with
+a new generation.
 
 | Obligation | Trigger | Result |
 | --- | --- | --- |
@@ -364,14 +368,15 @@ next `reconcile` performs it:
    (bind them with `daily_driver_schedule`'s `prUrl`), this PR's structured
    watches including damaged registrations, and `omp ps list --json` actors
    in the recorded worktree cross-checked against the watches' recorded
-   services. A queued or unbound reminder naming the PR, an unknown service, a
+   services. An actor in the worktree owned by another session is unknown. A queued or unbound reminder naming the PR, an unknown service, a
    damaged registration or an unavailable listing makes the inventory
    incomplete: nothing is cancelled and authority is unchanged.
 2. **Save and fence.** One short transaction saves the rollback inventory
    once, advances the fences and records the transition and control epoch. An
    exact retry keeps the first inventory; a different one is refused. The
    owner rechecks the inventory after the fence; a change leaves a fenced
-   transition for diagnosis.
+   transition. The next `reconcile` resumes it from the saved inventory, not
+   from live state, and an operator may instead authorize a rollback of it.
 3. **Drain.** The shared drain helper accounts for expected-head requests,
    owned activations and running turns, outside SQLite.
 4. **Effects.** Each service stop or restart and each owner-side timer or

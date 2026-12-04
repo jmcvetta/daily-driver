@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const script = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts/pr-active-supervisor.py");
 const OPERATIONS = ["reconcile", "inspect", "hold", "release", "stop", "rebind"];
 const MUTATING = new Set(["hold", "release", "stop", "rebind"]);
+// A supervision or receipt result restates the PR; it never establishes progress.
+const NON_EVIDENCE_TOOLS = new Set(["daily_driver_pr_supervise", "daily_driver_pr_inbox_receipt"]);
 
 /** Parse an exact GitHub PR URL into its normalized identity without contacting GitHub. */
 export function pullRequestIdentity(url) {
@@ -85,6 +87,9 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 				item.message?.role === "toolResult" && item.message.toolCallId === ref.toolCallId);
 			if (!entry) throw new Error("The referenced tool result is not in the recorded owner's persisted branch");
 			if (entry.message.isError) throw new Error("A failed tool result does not establish progress");
+			if (NON_EVIDENCE_TOOLS.has(entry.message.toolName)) {
+				throw new Error("A supervision or receipt result is not evidence of progress");
+			}
 			const body = JSON.stringify({details:entry.message.details ?? null,content:entry.message.content ?? null});
 			if (![url, target, worktree].filter(Boolean).some(fact => body.includes(fact))) {
 				throw new Error("The referenced tool result does not establish a fact for this PR or worktree");
@@ -114,9 +119,11 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 			// Raw process metadata includes environment: keep only key, owner and directory.
 			for (const actor of actors) {
 				const key = actor?.key ?? actor?.name ?? actor?.unit;
-				if (typeof key !== "string" || actor.owner !== ctx.sessionManager.getSessionId() || actor.cwd !== worktree) continue;
-				if (known.has(key)) services.push(key);
-				else gaps.push(`service ${JSON.stringify(key)} in the task worktree is not a recorded PR actor`);
+				if (actor?.cwd !== worktree) continue;
+				// Any actor in the task worktree that is not this owner's recorded
+				// PR service could be a second wake owner.
+				if (typeof key === "string" && actor.owner === ctx.sessionManager.getSessionId() && known.has(key)) services.push(key);
+				else gaps.push(`service ${JSON.stringify(key ?? "unnamed")} in the task worktree is not a recorded PR actor of this owner`);
 			}
 		} catch {
 			gaps.push("the owner's services cannot be enumerated");
@@ -129,12 +136,43 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 		await backend("effect", [identity], {transition, effects:items.map(item => ({...item, phase}))}, signal);
 	}
 
+	/** Cancel owner-side actors with recorded intents, verify them, then publish the transfer. */
+	async function finishTransfer(identity, transition, timerIds, watches, request, ctx, signal) {
+		const owned = [...timerIds.map(id => ({actor:`timer:${id}`,action:"cancel"})),
+			...(watches ? [{actor:"watches",action:"stop"}] : [])];
+		await effects(identity, transition, owned, "intent", signal);
+		// Cancelling is idempotent: a timer already gone is verified, not re-cancelled.
+		const live = new Set(prTimers(ctx, identity).tagged);
+		takeTimers(timerIds.filter(id => live.has(id)), ctx);
+		if (watches) stopWatches(ctx, identity);
+		const remaining = prTimers(ctx, identity).tagged.filter(id => timerIds.includes(id));
+		if (remaining.length || inspectWatches(ctx, identity).active.length) {
+			await effects(identity, transition, owned, "ambiguous", signal);
+			return {refused:"a legacy timer or watch did not stop; the transition stays fenced"};
+		}
+		await effects(identity, transition, owned, "complete", signal);
+		return backend("transfer", [identity], request, signal);
+	}
+
+	/** Resume a fenced transfer from its saved inventory; live state is no longer the source. */
+	async function resumeTransfer(row, recorded, ctx, identity, signal) {
+		let saved;
+		try { saved = JSON.parse(recorded.authority.legacy); } catch { saved = undefined; }
+		if (!saved || !Array.isArray(saved.timers) || !Array.isArray(saved.services)) {
+			return {refused:"saved rollback inventory is missing or unreadable; the transition stays fenced"};
+		}
+		const request = {services:saved.services, cancelled_timers:saved.timers, watches:saved.watches ?? []};
+		return finishTransfer(identity, row.transition, saved.timers.map(timer => timer.id),
+			(saved.watches ?? []).length > 0, request, ctx, signal);
+	}
+
 	/** Perform an authorized handoff for the recorded owner; legacy actors stay until the fence holds. */
 	async function handoff(row, recorded, ctx, identity, signal) {
 		const worktree = JSON.parse(recorded.context).worktree;
 		if (row.direction === "active") {
 			if (!takeTimers || !inspectWatches || !prTimers) return {refused:"handoff requires the full owner runtime"};
 			if (!recorded.host_running) return {refused:"no active lifecycle controller holds this ledger; prior maintenance stays authoritative"};
+			if (row.phase === "fenced") return resumeTransfer(row, recorded, ctx, identity, signal);
 			const before = inventory(ctx, identity, worktree);
 			if (!before.complete) return {refused:`legacy inventory is incomplete: ${before.gaps.join("; ")}`};
 			const request = {services:before.services, cancelled_timers:takeTimers(before.timers, ctx, {cancel:false,identity}),
@@ -149,16 +187,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 			}
 			const owned = [...before.timers.map(id => ({actor:`timer:${id}`,action:"cancel"})),
 				...(before.watches.length ? [{actor:"watches",action:"stop"}] : [])];
-			await effects(identity, transition, owned, "intent", signal);
-			takeTimers(before.timers, ctx);
-			if (before.watches.length) stopWatches(ctx, identity);
-			const remaining = prTimers(ctx, identity).tagged.filter(id => before.timers.includes(id));
-			if (remaining.length || inspectWatches(ctx, identity).active.length) {
-				await effects(identity, transition, owned, "ambiguous", signal);
-				return {refused:"a legacy timer or watch did not stop; the transition stays fenced"};
-			}
-			await effects(identity, transition, owned, "complete", signal);
-			return backend("transfer", [identity], request, signal);
+			return finishTransfer(identity, transition, before.timers, before.watches.length > 0, request, ctx, signal);
 		}
 		const result = await backend("rollback", [identity], undefined, signal);
 		if (result.phase === "restoring" && (result.timers.length || result.watches.length)) {
