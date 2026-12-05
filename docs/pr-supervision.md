@@ -65,6 +65,11 @@ check ends the wait, leaves the owner unbound and notifies; a transient
 failure is retried. A missing file is never accepted for an owner that already
 has a row.
 
+A delivery's `running` evidence clears only on the run's final extension
+`agent_end`. A paused loop (`willContinue`) keeps it. Omp writes the RPC
+`agent_end` frame before it runs extension `agent_end` handlers, so
+`probe-pr-inbox.py` waits a bounded time for that drain after the frame.
+
 The bounded `python3 scripts/probe-pr-inbox.py` proof uses an actual transient
 systemd user service with `Restart=on-failure`, not an installed watch. It
 delivered generation 1 to the already-live owner, then automatically restarted

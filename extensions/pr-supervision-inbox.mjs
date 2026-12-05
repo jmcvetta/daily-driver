@@ -409,7 +409,9 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	pi.on("turn_end", (_event, ctx) => bindWhenPersisted(ctx));
 	pi.on("agent_end", (event, ctx) => {
 		bindWhenPersisted(ctx);
-		if (event.isTerminal !== false) endWork();
+		// Omp's extension agent_end marks a paused loop with willContinue; only the
+		// run's final agent_end ends the delivery turn and its running evidence.
+		if (!event.willContinue && event.isTerminal !== false) endWork();
 	});
 	pi.registerTool({
 		name: "daily_driver_pr_inbox_receipt",

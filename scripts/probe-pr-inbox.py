@@ -223,7 +223,13 @@ def main():
                     assert stopped["running"] == running, "fencing falsely reported the turn as ended"
                     server.release_request.set()
                     rpc.terminal()
+                    # Omp writes the RPC agent_end frame before it runs extension
+                    # agent_end handlers, so the drain may land just after the frame.
+                    deadline = time.monotonic() + 5
                     fenced = inbox.get(FENCED_IDENTITY)
+                    while fenced["running"] is not None and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                        fenced = inbox.get(FENCED_IDENTITY)
                     assert fenced["status"] == "stopped" and fenced["receipt"] is None, fenced
                     assert fenced["running"] is None, "terminal owner turn did not finish its drain evidence"
                 finally:

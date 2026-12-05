@@ -144,6 +144,25 @@ try {
 			assert.match(resumed.messages[0], /DAILY_DRIVER_PR_DELIVERY/);
 		} finally { await f.close(); }
 	}
+	// A paused loop keeps the delivery's running evidence; only the run's final agent_end drains it.
+	{
+		const f = fixture();
+		try {
+			const live = f.start(); await live.startup();
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt) VALUES (?,'owner',1,1,?,'pending',0)")
+				.run(identity, JSON.stringify({ kind: "transport-fixture" }));
+			live.tick();
+			await live.fire("before_agent_start", { prompt: live.messages[0] });
+			const running = () => f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running;
+			assert.ok(running(), "the admitted turn must record its running identity");
+			await live.fire("agent_end", { willContinue: true });
+			assert.ok(running(), "a paused loop must not drain the running delivery");
+			await live.fire("agent_end", { willContinue: true, awaitingAsyncWork: true });
+			assert.ok(running());
+			await live.fire("agent_end", {});
+			assert.equal(running(), null);
+		} finally { await f.close(); }
+	}
 	// Even a valid repository, branch name, and owner cannot substitute another worktree.
 	{
 		const f = fixture();
