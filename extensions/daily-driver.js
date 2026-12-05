@@ -51,7 +51,7 @@ import {
 import { installNotificationPolicy } from "./notification-policy.mjs";
 import { installUndertakingRouting } from "./undertaking-routing.mjs";
 import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
-import { installPrSupervisorTools } from "./pr-supervisor-tools.mjs";
+import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
 
 /**
@@ -2856,7 +2856,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		pi,
 		settingsFor,
 		async (ctx, issue) => {
-			await watchContinuations.stopOwner(ctx, issue);
+			watchContinuations.stopOwnerNonPr(ctx, issue);
 			await notificationPolicy.notify(ctx, {
 				reason: "work_complete",
 				key: `undertaking-${issue}-complete`,
@@ -2865,6 +2865,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 			});
 		},
 		(ctx, issue) => watchContinuations.stopOwner(ctx, issue),
+		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
 	);
 	pi.on("session_start", async (_event, ctx) => {
 		invalidateStartupState();
@@ -3023,7 +3024,23 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		return triggerId;
 	}
 	const prSupervisor = installPrSupervisorTools(pi, {
-		takeWatches: (ctx,identity) => watchContinuations.snapshotPr(ctx,identity),
+		inspectWatches: (ctx,identity) => watchContinuations.inspectPr(ctx,identity),
+		prTimers(ctx, identity) {
+			// Tagged reminders are this PR's; an untagged one naming the PR may be.
+			const [host, owner, repository, number] = identity.split("/");
+			const escape = value => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+			// The number ends at a non-digit, so PR #1 does not match #12.
+			const names = new RegExp(`(?:${[identity, `${host}/${owner}/${repository}/pull/${number}`,
+				`${owner}/${repository}#${number}`].map(escape).join("|")})(?![0-9])`, "u");
+			const session = ctx.sessionManager.getSessionId();
+			const tagged = [], possible = [];
+			for (const [id, entry] of TRIGGERS) {
+				if (entry.ctx.sessionManager.getSessionId() !== session) continue;
+				if (entry.params.identity === identity || entry.params.pr === identity) tagged.push(id);
+				else if (!entry.params.identity && names.test(String(entry.message ?? "").toLowerCase())) possible.push(id);
+			}
+			return {tagged, possible};
+		},
 		stopWatches: (ctx,identity) => {
 			cancelLegacyRetry(identity);
 			return watchContinuations.stopPr(ctx,identity);
@@ -3302,9 +3319,17 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 				};
 				const result = await runGitHubWrite(params.args, params.stdin, ctx, signal, reviewer);
 				let supervisionError;
+				let registration;
 				if (result.code === 0 && prSupervisor) {
-					try { await prSupervisor.afterWrite(params.args, result.stdout, ctx, signal); }
-					catch { supervisionError = "PR write succeeded, but supervision registration failed; use daily_driver_pr_supervisor_register before claiming supervision."; }
+					try {
+						const url = await prSupervisor.afterWrite(params.args, result.stdout, ctx, signal);
+						if (url) registration = {url, registered:true};
+					} catch (error) {
+						// The external write completed; only registration is retried, never the write.
+						registration = {url:error.url, registered:false};
+						supervisionError = `PR write succeeded${error.url ? ` (${error.url})` : ""}, but supervision registration failed. ` +
+							"Retry registration only with daily_driver_pr_supervise and the exact PR URL; do not repeat the write.";
+					}
 				}
 				const content = [];
 				if (result.stdout) content.push({ type: "text", text: result.stdout });
@@ -3317,6 +3342,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 						signal: result.signal,
 						stdout: result.stdout,
 						stderr: result.stderr,
+						...(registration ? { supervision: registration } : {}),
 					},
 					...(result.code === 0 ? {} : { isError: true }),
 				};
@@ -3457,9 +3483,13 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 				.max(86400)
 				.describe("Seconds until the reminder fires, 1 to 86400"),
 			message: z.string().describe("The reminder text to deliver"),
+			prUrl: z.string().optional().describe("Exact PR URL this reminder maintains, so a supervision handoff can account for it"),
 		}),
 		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
-			const triggerId = scheduleReminder(ctx, params);
+			const {prUrl, ...reminder} = params;
+			// The binding only identifies the reminder; it does not change how it fires.
+			if (prUrl !== undefined) reminder.pr = pullRequestIdentity(prUrl).identity;
+			const triggerId = scheduleReminder(ctx, reminder);
 			return {
 				content: [
 					{

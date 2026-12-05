@@ -120,11 +120,12 @@ The wait
 For a PR transferred to the [opt-in active supervisor](../../pr/references/omp.md#opt-in-active-supervision),
 that actor owns the single durable observation/delivery route. Do not start the
 legacy CI service or owner fallback below alongside it. Handle a supervisor
-delivery, acknowledge only through its fresh-read work tool, use that result's
-`observed` evidence as the work input without a prerequisite GitHub inventory,
-and retain the same three-source current-head verdict and independent-review
-requirements.
-These transport operations do not establish readiness.
+delivery through `daily_driver_pr_supervise` first, use its fresh evidence as
+the work input without a prerequisite GitHub inventory, and record a CI wait
+as a `waitFor: {kind: "ci"}` continuation with its supporting evidence. Retain
+the same three-source current-head verdict and independent-review
+requirements; fingerprints in the evidence do not replace reading review
+bodies. These transport operations do not establish readiness.
 
 **A bounded service observes CI; a live owner handles its result.** Use named
 Bash services for `gh pr checks --watch` and, where needed, `gh run watch`.
@@ -298,10 +299,18 @@ ancestry admits an update; unknown evidence and merge-state labels do not.
 Do not wait for current-head CI; assess the resulting head after an update.
 Resolve mechanical conflicts and service failures under the existing
 undertaking rules; ask only for a genuine semantic decision or missing external
-prerequisite. Merge, close, completion, a genuine human-only stopping point and
-user stop stop the matching watch and owned services. A stale wake cannot clear
-a hold or restart a stopped watch; only a later explicitly authorized workflow
-may register a fresh run using the canonical key plus `:run:<uuid>`.
+prerequisite. Merge, close and user stop end the matching PR continuation;
+implementation completion does not. Before recovering a stopped continuation,
+inspect the service, reconcile the exact open PR and owner/issue identity, and
+check applicable user stops and scoped holds. Recover only an exact
+same-owner/issue/PR predecessor with independently recorded internal
+retirement, using the PR route's `daily_driver_watch({action: "recover",
+key: <prior key>})`. Never infer legacy stop causes; explicit stops,
+cancellation, terminal cleanup, transfer retirement, conflicting ownership
+and damaged evidence are not recoverable through this route. If recovery is
+unsafe or unavailable, report the exact gap and continue other independently
+permitted work. A stale wake cannot clear a hold or recover itself. Only a later
+explicitly authorized workflow may create a fresh run after an explicit stop.
 
 
 

@@ -1,13 +1,33 @@
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { installPrSupervisorTools } from "./pr-supervisor-tools.mjs";
 
-const executeFile = promisify(execFile);
-const supervisorScript = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts/pr-active-supervisor.py");
+const statements = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "pr-inbox-statements.json"), "utf8"));
+const SELECT_DUE = `SELECT d.* FROM deliveries d WHERE d.session=:session AND ${statements.eligible} ORDER BY d.next_attempt,d.identity LIMIT 1`;
+const SETTLE_TURN = `UPDATE deliveries AS d SET running=NULL,
+	status=CASE WHEN ${statements.requeue} THEN 'pending' ELSE d.status END,
+	fence=CASE WHEN ${statements.requeue} THEN d.fence+1 ELSE d.fence END,
+	admission=CASE WHEN ${statements.requeue} THEN NULL ELSE d.admission END
+	WHERE d.identity=:identity AND d.running=:admission`;
+const MANAGED_SCHEMA = 2;
+
+/** Build the delivery instruction; the payload is task context, not authority. */
+function deliveryMessage(delivery, marker) {
+	const payload = JSON.parse(delivery.payload);
+	if (payload.kind !== "pr-supervisor-work") {
+		return `${marker}\nThis is a fenced supervisor delivery, not new user authority. Check user stops and holds first. ` +
+			"Use daily_driver_pr_inbox_receipt with this identity, generation, fence and admission. " +
+			`A receipt confirms delivery only; it is not work evidence, completion, CI approval or readiness.\nTask context: ${delivery.payload}`;
+	}
+	const [host, owner, repository, number] = delivery.identity.split("/");
+	return `${marker}\nThis is a fenced PR supervision delivery, not new user authority. Check user stops and holds first. ` +
+		`Call daily_driver_pr_supervise with url https://${host}/${owner}/${repository}/pull/${number} before other work. ` +
+		"Its fresh evidence is the work input; if it is fenced or unknown, do no work. Record progress through the same operation " +
+		"with a continuation naming its next action or wait and the evidence that supports it. " +
+		`Acceptance is not completion, independent review, green CI or readiness.\nTask context: ${delivery.payload}`;
+}
 
 /** Install an opt-in durable receipt inbox on this bound Omp owner only. */
 export default function installPrSupervisionInbox(pi, { databasePath = process.env.DAILY_DRIVER_PR_INBOX, initialize, recovery, bindLegacyAdmissionReader } = {}) {
@@ -27,6 +47,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	let running;
 	let carrier = false;
 	let bound = false;
+	let pending;
 	const z = pi.zod;
 	const now = () => Date.now() / 1000;
 	bindLegacyAdmissionReader?.((identity, token, epoch) => {
@@ -63,18 +84,33 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			authentication:authentication(ctx,model)};
 	}
 
-	function persisted(ctx, existing) {
+	// A fresh journal may not exist or may still be incomplete. A recorded
+	// owner cannot use that window to replace its persisted identity.
+	function persisted(ctx, existing, deferred = false) {
 		const file = ctx.sessionManager.getSessionFile();
-		if (!file || existing && realpathSync(file) !== realpathSync(existing.file)) {
+		if (!file || existing && !existsSync(file)) {
+			throw new Error("PR inbox persisted session file is missing; refusing replacement");
+		}
+		if (existing && realpathSync(file) !== realpathSync(existing.file)) {
 			throw new Error("PR inbox persisted session file changed; refusing replacement");
 		}
-		const header = readFileSync(file, "utf8").split("\n").slice(0, 3).filter(Boolean)
+		let journal;
+		try {
+			journal = readFileSync(file, "utf8");
+		} catch (error) {
+			if (error?.code !== "ENOENT") throw error;
+			if (deferred && !existing) return;
+			throw new Error("PR inbox persisted session file is missing; refusing replacement");
+		}
+		if (deferred && journal.indexOf("\n") <= 0) return;
+		const header = journal.split("\n", 3).filter(Boolean)
 			.map(line => JSON.parse(line)).find(entry => entry.type === "session");
 		if (header?.id !== owner) throw new Error("PR inbox persisted session identity changed");
 		return file;
 	}
 
 	recovery.request = ctx => {
+		if (pending) throw new Error("PR inbox owner session is not yet persisted; supervision is not bound");
 		if (!bound || !database || ctx.sessionManager.getSessionId() !== owner) throw new Error("PR inbox live owner differs");
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (!existing || JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
@@ -84,26 +120,85 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			file:persisted(ctx,existing),agent:binding(ctx),process:processIdentity,...route(ctx)};
 	};
 	recovery.accept = () => { recovery.state = "ready"; };
+	recovery.process = processIdentity;
+	// The runtime's own current delivery binds supervise calls; text is not authority.
+	recovery.currentDelivery = ctx => {
+		if (running && valid(running)) return {...running};
+		return ctx ? bindFromBranch(ctx) : undefined;
+	};
+
+	function deliveryToken(text) {
+		return text?.match(/^DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)(?:\r?\n|$)/);
+	}
+
+	// Revived children receive their parent's input as a native IRC journal
+	// entry, even when before_agent_start has an empty prompt. The latest input
+	// may supply a candidate; only the exact owner's admitted store row binds it.
+	function bindFromBranch(ctx) {
+		if (!database || recovery.state !== "ready") return undefined;
+		const session = ctx.sessionManager.getSessionId();
+		if (session !== owner) return undefined;
+		const branch = ctx.sessionManager.getBranch?.() ?? [];
+		// Only the newest input counts: a later prompt without a marker ends the
+		// search, so an old delivery never re-binds an unrelated turn.
+		let token;
+		for (let index = branch.length - 1; index >= 0; index--) {
+			const entry = branch[index];
+			if (entry?.type === "custom_message") {
+				if (entry.customType === "irc:incoming") {
+					const relay = entry.details;
+					if (ctx.agent.kind === "sub" && relay?.fromParent === true && relay.from === ctx.agent.parentId &&
+						typeof relay.message === "string") token = deliveryToken(relay.message);
+					break;
+				}
+				// Native user-attributed custom prompts also supersede older input.
+				if (entry.attribution === "user") break;
+				continue;
+			}
+			if (entry?.type !== "message" || entry.message?.role !== "user") continue;
+			const {content} = entry.message;
+			// Empty revive input does not hide the relay; an image-only prompt does.
+			if (typeof content === "string") {
+				if (!content.trim()) continue;
+				token = deliveryToken(content);
+			} else if (Array.isArray(content)) {
+				if (content.every(part => part?.type === "text" && !String(part.text ?? "").trim())) continue;
+				token = deliveryToken(content.map(part => typeof part?.text === "string" ? part.text : "").join("\n"));
+			}
+			break;
+		}
+		if (!token) return undefined;
+		const candidate = {identity: token[1], generation: Number(token[2]), fence: Number(token[3]), admission: token[4]};
+		const bound = database.transaction(() => {
+			// Only a still-admitted row binds; an accepted (received) delivery is done.
+			if (!valid(candidate, true)) return false;
+			const row = database.query("SELECT running FROM deliveries WHERE identity=?").get(candidate.identity);
+			if (row.running && row.running !== candidate.admission) return false;
+			database.query("UPDATE deliveries SET running=? WHERE identity=? AND admission=?")
+				.run(candidate.admission, candidate.identity, candidate.admission);
+			return true;
+		}).immediate();
+		if (!bound) return undefined;
+		running = active = candidate;
+		return {...candidate};
+	}
+	recovery.noteRevision = (identity, revision) => {
+		if (running?.identity === identity && Number.isSafeInteger(revision)) running.revision = revision;
+	};
 
 	function authorityAllows(row) {
-		if (JSON.parse(row.payload).kind !== "pr-supervisor-work") return true;
+		const payload = JSON.parse(row.payload);
+		if (payload.kind !== "pr-supervisor-work") return true;
+		if (payload.version !== 2) return false;
 		const record = database.query("SELECT stopped,held FROM records WHERE identity=?").get(row.identity);
 		const actor = database.query("SELECT state FROM authorities WHERE identity=?").get(row.identity);
 		return record && !record.stopped && !record.held && actor?.state === "active";
 	}
 
-	// Earliest eligible due delivery for one exact session. Every eligibility
-	// condition filters before ORDER BY ... LIMIT 1, so an ineligible row never hides another.
+	// Earliest eligible due delivery for one exact session, under the predicate
+	// the Python hosts share. Every condition filters before LIMIT 1.
 	function selectDue(session) {
-		return database.query(`SELECT d.* FROM deliveries d WHERE d.session=?
-			AND d.status IN ('pending','admitted') AND d.held IS NULL
-			AND (d.running IS NULL OR d.running='') AND d.attempts<5 AND d.next_attempt<=?
-			AND json_valid(d.payload) AND json_type(d.payload)='object'
-			AND (json_extract(d.payload,'$.kind') IS NOT 'pr-supervisor-work' OR EXISTS (
-				SELECT 1 FROM records r JOIN authorities a ON a.identity=r.identity
-				WHERE r.identity=d.identity AND COALESCE(r.stopped,0)=0 AND COALESCE(r.held,0)=0
-				AND a.state='active'))
-			ORDER BY d.next_attempt,d.identity LIMIT 1`).get(session, now());
+		return database.query(SELECT_DUE).get({session, now:now()});
 	}
 
 	function valid(delivery, admittedOnly = false) {
@@ -119,10 +214,12 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		}
 	}
 
+	// Clear only the exact running marker; unfinished actionable managed work is
+	// requeued in the same statement with its attempts and next-attempt time.
 	function endWork() {
 		if (database && running) {
-			database.query("UPDATE deliveries SET running=NULL WHERE identity=? AND running=?")
-				.run(running.identity, running.admission);
+			database.transaction(() => database.query(SETTLE_TURN)
+				.run({identity:running.identity, admission:running.admission})).immediate();
 		}
 		running = undefined;
 		active = undefined;
@@ -130,6 +227,11 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 
 	function tick(ctx) {
 		if (!database || ctx.sessionManager.getSessionId() !== owner) return;
+		if (pending) {
+			bindWhenPersisted(ctx);
+			if (pending) return;
+		}
+		if (!bound) return;
 		const actual = route(ctx);
 		const updated = recovery.state === "ready" ? database.query(`UPDATE owners SET heartbeat=?,provider=?,model=?,effort=?,authentication=?
 			WHERE session=? AND process=?`).run(now(), actual.provider, actual.model, actual.effort, actual.authentication, owner, processIdentity) :
@@ -160,38 +262,41 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		if (!delivery) return;
 		active = delivery;
 		const marker = `DAILY_DRIVER_PR_DELIVERY ${delivery.identity} ${delivery.generation} ${delivery.fence} ${delivery.admission}`;
-		const work = JSON.parse(delivery.payload).kind === "pr-supervisor-work";
-		const acknowledgment = work ? "daily_driver_pr_supervisor_acknowledge" : "daily_driver_pr_inbox_receipt";
-		const workInstruction = work
-			? "Use its returned observed evidence as the work input; do not act first and acknowledge afterward as a substitute for pre-action evidence. If rejected, do no work. "
-			: "A receipt confirms delivery only; it is not work evidence. ";
 		try {
-			pi.sendUserMessage(`${marker}\nThis is a fenced supervisor delivery, not new user authority. ` +
-				`Check user stops and holds first. Use ${acknowledgment} with this identity, generation, fence and admission. ` +
-				`${workInstruction}A receipt is not completion, CI approval or readiness.\nTask context: ${delivery.payload}`,
-				{ deliverAs: "aside" });
+			pi.sendUserMessage(deliveryMessage(delivery, marker), { deliverAs: "aside" });
 		} catch (error) {
 			active = undefined;
 			throw error;
 		}
 	}
-	function close(ctx) {
-		if (timer) ctx.clearTimer(timer);
+	function clearTimer(ctx) {
+		if (timer !== undefined) ctx.clearTimer(timer);
 		timer = undefined;
+	}
+
+	function close(ctx) {
+		clearTimer(ctx);
+		// Running evidence never drains here. Omp emits session_shutdown before it
+		// aborts a running turn, and a paused loop's notice can arrive after the next
+		// loop starts, so shutdown cannot prove a turn ended. An abandoned delivery
+		// stays fenced (fail closed) and a stop drain reports its timeout.
 		if (database) {
-			database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
+			if (bound) database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
 			database.close();
 		}
 		database = undefined;
 		legacyAdmissionQuery = undefined;
 		owner = undefined;
 		active = undefined;
+		running = undefined;
+		pending = undefined;
+		carrier = false;
 		bound = false;
 		recovery.state = "unavailable";
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
-		recovery.state = "unavailable";
+		close(ctx);
 		if (initialize) await initialize();
 		({ Database } = await import("bun:sqlite"));
 		const metadata = lstatSync(databasePath);
@@ -200,10 +305,11 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		}
 		database = new Database(databasePath, { strict: true });
 		database.exec("PRAGMA busy_timeout=10000; PRAGMA synchronous=FULL");
-		if (database.query("PRAGMA user_version").get().user_version !== 1) {
+		if (database.query("PRAGMA user_version").get().user_version !== MANAGED_SCHEMA) {
+			// A version-1 managed store needs the explicit offline upgrade; never reset it here.
 			database.close();
 			database = undefined;
-			throw new Error("Unsupported PR inbox schema");
+			throw new Error("Unsupported PR inbox schema; a version-1 managed store requires the explicit offline upgrade");
 		}
 		try {
 			legacyAdmissionQuery = database.query(`SELECT 1 AS authorized
@@ -229,10 +335,30 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			throw new Error("PR inbox agent binding changed; refusing replacement");
 		}
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
+		if (!existing && !carrier && ctx.sessionManager.getSessionFile()) {
+			pending = {target, expected};
+			recovery.state = "pending-persistence";
+			bindWhenPersisted(ctx);
+			if (pending) timer = ctx.setInterval(() => tick(ctx), 1000);
+			return;
+		}
+		bind(ctx, target, expected);
+	});
+
+	// Every identity, binding, takeover and stop check throws a "PR ..." error.
+	// Anything else, such as a busy database or a partial line, is transient.
+	function refusal(error) {
+		return error instanceof Error && /^(PR |Stopped PR )/.test(error.message);
+	}
+
+	/** Bind the live owner after every persisted-identity and binding check holds. */
+	function bind(ctx, target, expected, deferred = false) {
+		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (existing && JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
 			throw new Error("PR inbox recorded agent binding changed; refusing replacement");
 		}
-		const sessionFile = persisted(ctx,existing);
+		const sessionFile = persisted(ctx, existing, deferred);
+		if (!sessionFile) return;
 		const actual = route(ctx);
 		if (!actual.provider || !actual.model) throw new Error("PR inbox requires a persisted routed owner");
 		if (carrier) {
@@ -278,16 +404,35 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 					actual.effort,processIdentity,now(),actual.authentication,JSON.stringify(binding(ctx)));
 			}
 		}).immediate();
+		pending = undefined;
 		bound = true;
 		recovery.state = recoveryState;
-		timer = ctx.setInterval(() => tick(ctx), 1000);
+		timer ??= ctx.setInterval(() => tick(ctx), 1000);
 		if (recovery.state === "ready") recovery.accept(ctx);
-		else ctx.ui?.notify?.("PR inbox rebind-required: use supervisor status and explicit rebind; no work is admitted", "warning");
-	});
+		else ctx.ui?.notify?.("PR inbox rebind-required: use supervision inspect and explicit rebind; no work is admitted", "warning");
+	}
+
+	/**
+	 * Bind a pending fresh owner once its session file exists; otherwise keep
+	 * waiting. A refusal ends the wait and leaves the owner unbound; a transient
+	 * failure, such as a busy database, is retried on the next event or tick.
+	 */
+	function bindWhenPersisted(ctx) {
+		if (!pending || !database || ctx.sessionManager.getSessionId() !== owner) return;
+		try {
+			bind(ctx, pending.target, pending.expected, true);
+		} catch (error) {
+			if (!refusal(error)) return;
+			pending = undefined;
+			clearTimer(ctx);
+			recovery.state = "unavailable";
+			ctx.ui?.notify?.(`PR inbox owner was not bound: ${error.message}`, "error");
+		}
+	}
 	pi.on("session_shutdown", (_event, ctx) => close(ctx));
 	pi.on("before_agent_start", (event, ctx) => {
 		if (recovery.state !== "ready" && event.prompt?.includes("DAILY_DRIVER_PR_DELIVERY")) { ctx.abort(); return; }
-		const token = event.prompt?.match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+		const token = deliveryToken(event.prompt);
 		if (!token) { active = undefined; return; }
 		active = {identity: token[1], generation: Number(token[2]), fence: Number(token[3]), admission: token[4]};
 		const admitted = database?.transaction(() => {
@@ -303,10 +448,20 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			running = active;
 		}
 	});
-	pi.on("tool_call", (event) => {
+	pi.on("tool_call", (event, ctx) => {
+		if (pending) {
+			bindWhenPersisted(ctx);
+			// No delivery can exist before the bind, so ordinary first-turn tools run;
+			// PR supervision itself waits for the persisted owner identity.
+			if (pending) {
+				if (!event.toolName.startsWith("daily_driver_pr_") ||
+					event.toolName === "daily_driver_pr_supervise" && event.input?.operation === "inspect") return;
+				return {block:true,reason:"PR inbox owner session is not yet persisted; supervision is not bound"};
+			}
+		}
 		if (recovery.state !== "ready") {
-			if (event.toolName === "daily_driver_pr_supervisor_control" && ["status","rebind"].includes(event.input.operation)) return;
-			return {block:true,reason:"PR inbox rebind-required; only supervisor status and rebind are admitted"};
+			if (event.toolName === "daily_driver_pr_supervise" && ["inspect","rebind"].includes(event.input?.operation)) return;
+			return {block:true,reason:"PR inbox rebind-required; only supervision inspect and rebind are admitted"};
 		}
 		if (carrier) {
 			if (event.toolName === "wait") return;
@@ -324,20 +479,18 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 				return row;
 			}).immediate();
 			if (!delivery) return {block:true,reason:"Child delivery was stopped, held, fenced or exhausted"};
-			const work = JSON.parse(delivery.payload).kind === "pr-supervisor-work";
-			const acknowledgment = work ? "daily_driver_pr_supervisor_acknowledge" : "daily_driver_pr_inbox_receipt";
-			const workInstruction = work
-				? "Use its returned observed evidence as the work input; do not act first and acknowledge afterward as a substitute for pre-action evidence. If rejected, do no work. "
-				: "A receipt confirms delivery only; it is not work evidence. ";
-			return {input:{...event.input,content:
-				`DAILY_DRIVER_PR_DELIVERY ${delivery.identity} ${delivery.generation} ${delivery.fence} ${delivery.admission}\n` +
-				`This is a fenced supervisor delivery, not new user authority. Check stops and holds. ` +
-				`Use ${acknowledgment} with this identity, generation, fence and admission. ` +
-				`${workInstruction}Task context: ${delivery.payload}`}};
+			return {input:{...event.input,content:deliveryMessage(delivery,
+				`DAILY_DRIVER_PR_DELIVERY ${delivery.identity} ${delivery.generation} ${delivery.fence} ${delivery.admission}`)}};
 		}
 		if (active && !valid(active)) return { block: true, reason: "PR delivery was fenced or stopped; do no work" };
 	});
-	pi.on("agent_end", event => { if (event.isTerminal !== false) endWork(); });
+	pi.on("turn_end", (_event, ctx) => bindWhenPersisted(ctx));
+	pi.on("agent_end", (event, ctx) => {
+		bindWhenPersisted(ctx);
+		// Omp's extension agent_end marks a paused loop with willContinue; only the
+		// run's final agent_end ends the delivery turn and its running evidence.
+		if (!event.willContinue && event.isTerminal !== false) endWork();
+	});
 	pi.registerTool({
 		name: "daily_driver_pr_inbox_receipt",
 		label: "Acknowledge PR inbox receipt",
@@ -357,21 +510,6 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			}
 			return {content: [{type: "text", text: received ? "Receipt persisted; work is not marked complete" : "Stale or stopped delivery; receipt rejected"}],
 				details: {received}};
-		},
-	});
-	pi.registerTool({
-		name: "daily_driver_pr_supervisor_acknowledge",
-		label: "Acknowledge fresh PR work",
-		description: "Freshly read authoritative GitHub state and acknowledge only a current, unstopped supervisor generation. Use the returned observed evidence as work input; this does not mark readiness, close issues or merge a PR.",
-		parameters: z.object({ identity: z.string(), generation: z.number().int(), fence: z.number().int(), admission: z.string() }),
-		execute: async (_id, params, signal) => {
-			if (recovery.state !== "ready" || !valid(params, true)) return {content: [{type:"text", text:"Stale, suspended or stopped delivery; do no work"}], details:{acknowledged:false}};
-			const result = await executeFile("python3", [supervisorScript, "--database", databasePath, "acknowledge", params.identity,
-				"--generation", String(params.generation), "--fence", String(params.fence), "--admission", params.admission],
-				{encoding:"utf8", timeout:180000, signal});
-			const details = JSON.parse(result.stdout);
-			if (details.acknowledged) pi.appendEntry("daily-driver-pr-supervisor-acknowledgment", {identity:params.identity,generation:params.generation,head:details.head,observationId:details.observationId});
-			return {content:[{type:"text",text:JSON.stringify(details)}],details};
 		},
 	});
 }

@@ -134,6 +134,7 @@ function fakeApi(overrides = {}) {
 		string: () => schemaNode({ type: "string" }),
 		array: (item) => schemaNode({ type: "array", item }),
 		number: () => schemaNode({ type: "number" }),
+		boolean: () => schemaNode({ type: "boolean" }),
 		// No `z.integer` — intentional, so an `.integer()` misuse is caught.
 	};
 
@@ -4297,7 +4298,7 @@ function guardWithPath(binDir, target, env = {}, call = null) {
 				`const mod = await import(${JSON.stringify(pathToFileURL(EXTENSION).href)});`,
 				"const handlers = new Map();",
 				"const node = (m) => ({ describe: () => node(m), min: () => node(m), max: () => node(m), int: () => node(m), optional: () => node(m) });",
-				"const pi = { zod: { object: (s) => Object.defineProperty(s, 'optional', { value: () => node({}) }), string: () => node({}), array: () => node({}), number: () => node({}) },",
+				"const pi = { zod: { object: (s) => Object.defineProperty(s, 'optional', { value: () => node({}) }), string: () => node({}), array: () => node({}), number: () => node({}), boolean: () => node({}) },",
 				"  on: (e, h) => { const registered = handlers.get(e) ?? []; registered.push(h); handlers.set(e, registered); }, registerTool: () => {}, registerCommand: () => {}, setSessionName: async () => {},",
 				"  sendMessage: () => {}, setTimeout: () => 1, clearTimer: () => {} };",
 				"mod.default(pi);",

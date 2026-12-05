@@ -104,7 +104,7 @@ function ownedBy(state, owner) {
 }
 
 /** Install undertaking routing and invoke lifecycle callbacks on completion and cancellation. */
-export function installUndertakingRouting(pi, getSettings, onCompleted = () => {}, onStopping = () => {}) {
+export function installUndertakingRouting(pi, getSettings, onCompleted = () => {}, onStopping = () => {}, hasOwnerPr = () => false) {
 	const states = new Map();
 	const owners = new Map();
 	function history(sessionId) {
@@ -151,6 +151,11 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 		ctx.ui?.notify?.(`Undertaking request rejected: ${reason}. Use /undertaking status; cancel with /undertaking cancel <issue>.`, "warning");
 	}
 
+	function cancellable(ctx, owner) {
+		return (!owner.cancelled || !owner.cancellationSaved) &&
+			(!owner.completed || owner.cancelPending || hasOwnerPr(ctx, owner.issue));
+	}
+
 	function inspect(ctx) {
 		const state = current(ctx);
 		const saved = savedEntry(ctx)?.data;
@@ -169,7 +174,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			lastRejection: rejections.get(ctx.sessionManager.getSessionId()) ?? state?.reason ?? null,
 			cancelOwner: state ? String(state.issue ?? "invalid") : null,
 			owners: [...history(ctx.sessionManager.getSessionId()).values()]
-				.filter(owner => !owner.completed && !owner.cancelled)
+				.filter(owner => cancellable(ctx, owner))
 				.map(owner => owner.issue),
 		};
 	}
@@ -188,8 +193,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			}
 			const sessionId = ctx.sessionManager.getSessionId();
 			const state = [...history(sessionId).values()].find(owner =>
-				String(owner.issue ?? "invalid") === parts[1] && !owner.completed &&
-				(!owner.cancelled || !owner.cancellationSaved));
+				String(owner.issue ?? "invalid") === parts[1] && cancellable(ctx, owner));
 			if (!state) {
 				if (selecting.has(ctx.sessionManager.getSessionId())) {
 					ctx.ui.notify("Cancellation refused: route selection is in progress and ownership is not yet established. Use /undertaking status after selection stops.", "warning");
@@ -211,15 +215,9 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 				return;
 			}
 			state.cancelling = true;
+			state.cancelPending = true;
 			try {
 				await onStopping(ctx, state.issue);
-				if (current(ctx) === state) {
-					ctx.abort();
-					await ctx.waitForIdle();
-					if (ctx.sessionManager.getSessionId() !== sessionId || !ctx.isIdle()) {
-						throw new Error("Ownership changed or in-flight work is not quiescent; cancellation was not completed");
-					}
-				}
 				const children = [...(scope(ctx)?.values() ?? [])].filter(record => ownedBy(record.state, state));
 				for (const record of children) {
 					record.state.cancelled = true;
@@ -227,6 +225,13 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 					record.state.status = "blocked";
 					record.state.reason = "The owning undertaking was cancelled; this child cannot resume execution";
 					record.ctx.abort();
+				}
+				if (current(ctx) === state) {
+					ctx.abort();
+					await ctx.waitForIdle();
+					if (ctx.sessionManager.getSessionId() !== sessionId || !ctx.isIdle()) {
+						throw new Error("Ownership changed or in-flight work is not quiescent; cancellation was not completed");
+					}
 				}
 				await Promise.all(children.map(record => record.ctx.waitForIdle()));
 				for (const record of children) await record.persistCancellation();
@@ -242,7 +247,9 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 					state.reason = "This child was cancelled and cannot resume execution";
 					publish(ctx, state);
 				}
-				ctx.ui.notify("Undertaking cancelled, not completed. Transcript, worktree, and unfinished state are unchanged. A new undertaking requires a fresh initial selection.", "info");
+				ctx.ui.notify(state.completed
+					? "PR obligation cancelled; implementation completion remains recorded."
+					: "Undertaking cancelled, not completed. Transcript, worktree, and unfinished state are unchanged. A new undertaking requires a fresh initial selection.", "info");
 			} catch (error) {
 				reportRejection(ctx, state, error);
 			} finally {
@@ -254,11 +261,12 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 	function serialized(state) {
 		return {
 			lifecycle: state.cancelled ? "cancelled" : state.completed ? "completed" : "active",
+			completed: Boolean(state.completed),
 			issue: state.issue, modelClass: state.modelClass, selectedModel: state.selectedModel,
 			selectedEffort: state.selectedEffort, attemptedModel: state.attemptedModel,
 			invokingModel: state.invokingModel, invokingEffort: state.invokingEffort,
 			observedModel: state.observedModel, observedEffort: state.observedEffort,
-			status: state.status, reason: state.reason, retired: state.retired,
+			status: state.status, capability: state.capability, reason: state.reason, retired: state.retired,
 		};
 	}
 
@@ -294,8 +302,8 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 				for (const record of records.owners) {
 					if (!Number.isSafeInteger(record?.issue) || record.issue < 1) continue;
 					history(sessionId).set(record.issue, {
-						...record, sessionId, completed: record.lifecycle === "completed",
-						cancelled: record.lifecycle === "cancelled",
+						...record, sessionId, completed: record.completed === true || record.lifecycle === "completed",
+						cancelled: record.lifecycle === "cancelled", cancellationSaved: record.lifecycle === "cancelled",
 					});
 				}
 			}
@@ -340,11 +348,12 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 
 	pi.registerTool({
 		name: "daily_driver_route_undertaking",
-		label: "Select undertaking model class",
-		description: "Apply the effective Omp class role once for a new undertaking. Selection failures are informational; later operator choices remain authoritative.",
+		label: "Initialize undertaking model route",
+		description: "Initialize undertaking ownership and either retain the invoking route or apply the effective Omp class role once. Later operator choices remain authoritative.",
 		parameters: pi.zod.object({
 			issue: pi.zod.number().int().min(1),
 			modelClass: pi.zod.string(),
+			retain: pi.zod.boolean().optional(),
 		}),
 		execute: async (_id, params, signal, _update, ctx) => {
 			const sessionId = ctx.sessionManager.getSessionId();
@@ -357,8 +366,9 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			if (!selectionInFlight) selecting.delete(sessionId);
 			if (signal?.aborted || isCancelled(previous)) return result("Undertaking selection is cancelled.", true);
 			if (selectionInFlight) return result("Initial selection is already in progress. Ordinary work can continue.");
-			if (!Number.isSafeInteger(params.issue) || params.issue < 1 || !CLASSES.includes(params.modelClass)) {
-				return result("A valid issue and required model class are mandatory.", true);
+			if (!Number.isSafeInteger(params.issue) || params.issue < 1 || !CLASSES.includes(params.modelClass) ||
+				(params.retain !== undefined && typeof params.retain !== "boolean")) {
+				return result("A valid issue, required model class, and optional retain boolean are mandatory.", true);
 			}
 			const existing = history(sessionId).get(params.issue);
 			if (existing?.cancelled) return result("This undertaking was cancelled and cannot restart.", true);
@@ -388,6 +398,19 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			selecting.add(sessionId);
 			publish(ctx, state);
 			try {
+				if (params.retain) {
+					state.status = "retained";
+					state.capability = "retained";
+					state.selectedModel = selector(invoking);
+					state.selectedEffort = invokingEffort ?? null;
+					state.observedModel = selector(modelNow());
+					state.observedEffort = effortNow() ?? null;
+					await save(state);
+					check();
+					return result(state.selectedModel && invokingEffort !== undefined
+						? "Invoking model and effort retained; no class selection was attempted."
+						: "Class selection skipped; invoking model or effort metadata is unavailable.");
+				}
 				const settings = await getSettings(ctx);
 				check();
 				state.attemptedModel = settings?.getModelRole(params.modelClass) ?? null;

@@ -104,11 +104,26 @@ is pushed, resume maintenance and use `review-cycle` for the changed content.
 Never merge the PR itself or change its readiness just because currency is
 settled.
 
-The watch ends on merge, close, or the user's instruction to stop. Cancel its
-actor before any stop-time push and do not restart it on a stale wake. A new
-user instruction may resume it. Report a failed watch or unavailable durable
-route and the actual owner-resume requirement; do not claim unattended
-maintenance on a harness that cannot provide it.
+The watch ends on merge, close, or the user's instruction to stop. Completing
+implementation does not end supervision of its open PR. Before any stop-time
+push, cancel the actor; a stale wake cannot clear a hold or restart a stopped
+actor. Recover only a continuation with independently recorded internal
+retirement, after reconciling current PR state and restrictions. Never infer a
+legacy stop cause. An explicit stop remains controlling. Report a failed watch,
+unsafe or unavailable recovery, or unavailable durable route with the actual
+recovery or owner-resume requirement; do not claim unattended maintenance on a
+harness that cannot provide it. Continue other permitted repair and readiness
+work under the original assignment; ordinary recovery does not require a new
+request.
+
+Landing a pull request
+----------------------
+
+When an invoking workflow and user authority permit landing, read the shared
+[`landing contract`](references/land-the-pull-request.md) before its gate or
+merge. It supplies the ordered PR-level reads, exact-head squash procedure,
+and active-harness routes. It grants no merge authority by itself; ordinary PR
+maintenance and readiness never imply permission to merge.
 
 After the merge
 ---------------

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise active fresh-read ACK, host restart and queued-stop without a real PR.
+"""Exercise native supervision acceptance, host restart and queued stop with a fixture PR.
 
 The child-resumption probe seeds real isolated owner sessions and calls run().
 Only its disposable local fixture and transient systemd user unit are used.
@@ -23,6 +23,22 @@ SPEC.loader.exec_module(ACTIVE)
 IDENTITY = "isolated.example/fixture/active/8"
 
 
+def native_supervision_results(path, generation):
+    """Read the two native supervision results from the exact saved owner journal."""
+    ids = (f"receipt-{generation}-0", f"receipt-{generation}-2")
+    results = {}
+    with open(path, encoding="utf-8") as journal:
+        for line in journal:
+            entry = json.loads(line)
+            message = entry.get("message", {})
+            call_id = message.get("toolCallId")
+            if (entry.get("type") == "message" and message.get("role") == "toolResult"
+                    and message.get("toolName") == "daily_driver_pr_supervise" and call_id in ids):
+                assert call_id not in results, "duplicate native supervision result"
+                results[call_id] = message.get("details")
+    return tuple(results.get(call_id) for call_id in ids)
+
+
 def worker(base):
     """Resume actual child work under a restarting, bounded service manager."""
     phase = json.loads((base / "active-phase.json").read_text())
@@ -31,38 +47,50 @@ def worker(base):
         with open(str(actor.ledger.path) + ".actor-lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if phase["starts"] == 0:
+                actor.authorize_handoff(IDENTITY, "active", "isolated probe handoff")
                 actor.transfer(IDENTITY, [], [])
             result = actor.reconcile(IDENTITY)
             assert not result["degraded"], result["degraded"]
+            generation = result["generation"]
+            previous = phase.get("generation", 0)
+            assert result["delivery"]["status"] == "pending" and generation > previous
+            head = ("a" if phase["starts"] == 0 else "b") * 40
             owner = dict(actor.db.execute("SELECT * FROM owners WHERE session=?", (phase["session"],)).fetchone())
             outcome = ACTIVE.HOST.activate(actor.inbox, owner, shutil.which("omp"), timeout=40)
-            assert outcome == "received", outcome
-            acknowledged = actor.status(IDENTITY)["authority"]
-            evidence = json.loads(acknowledged["ack_evidence"])
-            assert acknowledged["acknowledged"] == phase["starts"] + 1, acknowledged["acknowledged"]
-            assert evidence["head"] == ("a" if phase["starts"] == 0 else "b") * 40
+            accepted, continued = native_supervision_results(owner["file"], generation)
+            state = actor.status(IDENTITY)
+            assert outcome == "received", (outcome, state["delivery"]["status"],
+                                            (accepted or {}).get("diagnostics"))
+            assert state["authority"]["acknowledged"] == generation, (state["authority"]["acknowledged"], generation)
+            assert accepted and accepted.get("observationId") and accepted["fresh"]["head"] == head, accepted
+            observation = actor.accepted_observation(IDENTITY, accepted["observationId"])
+            assert observation and observation["generation"] == generation and observation["observed"]["head"] == head
+            assert continued and continued["continuation"]["continued"], continued
+            assert continued["next"] == {"kind":"wait","waitFor":{"kind":"merge","ref":"isolated proof settled"}}
+            assert state["delivery"]["status"] == "received" and state["delivery"]["running"] is None
             if phase["starts"] == 0:
                 (base / "active-head.json").write_text(json.dumps({"head":"b" * 40}))
                 actor.hint(IDENTITY)
-                (base / "active-phase.json").write_text(json.dumps({**phase,"starts":1}))
+                (base / "active-phase.json").write_text(json.dumps({**phase,"starts":1,"generation":generation}))
                 return 75  # The service manager, not this worker, restarts it.
             # Stop while the cold parent's turn is queued/in flight, before its
             # native child write. The dispatch guard must reject that stale
             # wake without making a child provider request or acknowledging it.
             (base / "active-head.json").write_text(json.dumps({"head":"c" * 40}))
             result = actor.reconcile(IDENTITY)
-            assert result["generation"] == 3, result["generation"]
+            stopped_generation = result["generation"]
+            assert result["delivery"]["status"] == "pending" and stopped_generation > generation
             (base / "stop-before-child-dispatch").touch()
             outcome = ACTIVE.HOST.activate(actor.inbox, owner, shutil.which("omp"), timeout=40)
             assert outcome == "stopped-or-idle", outcome
             result = actor.status(IDENTITY)
             assert result["stopped"] == "isolated queued stop"
             assert result["delivery"]["status"] == "stopped"
-            assert result["authority"]["acknowledged"] == 2
+            assert result["authority"]["acknowledged"] == generation
             assert actor.due() == []
             (base / "active-result.json").write_text(json.dumps({
-                "active_host_starts":2,"fresh_work_acknowledgments":[1,2],
-                "acknowledged_heads":["a" * 40,"b" * 40],"queued_stopped_generation":3,
+                "active_host_starts":2,"native_work_acceptances":[previous,generation],
+                "acknowledged_heads":["a" * 40,"b" * 40],"queued_stopped_generation":stopped_generation,
                 "task_context_retained":json.loads(result["context"])["session"] == phase["session"]}))
             return 0
     finally:
@@ -107,6 +135,11 @@ else:
  assert endpoint.startswith("/repos/fixture/active/"), "wrong fixture identity"
  if endpoint.endswith("pulls/8"):
   print(json.dumps({"head":{"sha":head},"base":{"ref":"release","sha":"d"*40},"state":"open","merged":False,"mergeable":True,"mergeable_state":"clean"}))
+ elif endpoint == "/repos/fixture/active/branches/release":
+  # The live base tip is the PR's base commit, and every fixture head is current on it.
+  print(json.dumps({"commit":{"sha":"d"*40}}))
+ elif endpoint == "/repos/fixture/active/compare/" + "d"*40 + "..." + head:
+  print(json.dumps({"merge_base_commit":{"sha":"d"*40},"behind_by":0}))
  elif "/check-runs?" in endpoint:
   print(json.dumps([{"total_count":1,"check_runs":[{"id":1,"status":"completed","conclusion":"success"}]}]))
  elif "/actions/runs?" in endpoint:
@@ -130,7 +163,10 @@ else:
     command += [sys.executable,str(Path(__file__).resolve()),"--worker",str(base)]
     try:
         result = subprocess.run(command,capture_output=True,text=True,timeout=120)
-        assert result.returncode == 0, result.stdout + result.stderr
+        if result.returncode:
+            logs = subprocess.run(["journalctl","--user","-u",unit,"--no-pager","-n","35"],
+                                  capture_output=True,text=True,timeout=10,check=False)
+            raise AssertionError(result.stdout + result.stderr + logs.stdout + logs.stderr)
         return json.loads((base / "active-result.json").read_text())
     finally:
         subprocess.run(["systemctl","--user","stop",unit],capture_output=True,timeout=15,check=False)

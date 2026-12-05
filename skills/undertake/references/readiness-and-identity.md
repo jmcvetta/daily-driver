@@ -57,9 +57,13 @@ tests, not the task template. A standalone `bug` or `research` with no story
 role and no class section uses its kind-specific readiness test alone.
 Class guides routing; it is not an approval gate.
 
-**Attempt initial class selection once before the worktree or claim when the
-class is grounded.** This covers classed `task`, `research` and `bug`
-assignments. If the capability need is unclear, report it and continue on an
+**Unless `retain` was requested, attempt initial class selection once before
+the worktree or claim when the class is grounded.** This covers classed `task`,
+`research` and `bug` assignments. `retain` still requires readiness and class
+assessment, but skips class-driven selection and handoff; preserve the invoking
+model, provider and effort. Omp initializes ownership with `retain: true` through
+its route. This is not evidence of class suitability or a lock on later operator
+choices. If the capability need is unclear, report it and continue on an
 available route without inventing a class. Use the active harness's
 configuration authority and supported selection route, not a second policy
 map. Matching model and effort need no setters. Do not change shared roles or

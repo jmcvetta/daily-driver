@@ -108,70 +108,10 @@ The watch
 | `Watch the wave` | Preserve a pull request CI watch | `review-cycle`'s persistent named Bash service |
 | `Watch the wave` | Find a pull request for an issue when one exists | `issue://<number>` — `closed_by_pull_requests` |
 | `Watch the wave` | Read a child issue's body and comments | `issue://<number>` |
-| `Land the pull request` | Read draft, merge state, head SHA, labels, and body | `gh pr view <number> --json isDraft,mergeStateStatus,headRefOid,labels,body` |
-| `Land the pull request` | Diagnose a blocked gate | `gh pr view <number> --json headRefOid,reviewDecision,statusCheckRollup`; current-head checks, statuses, and workflow runs through `review-cycle`'s `references/omp.md` |
-| `Land the pull request` | Read review threads | `review-cycle`'s `references/omp.md` thread read |
-| `Land the pull request` | Read relevant review evidence and finding dispositions | `review-cycle`'s `references/omp.md` review and conversation routes |
-| `Land the pull request` | Squash merge the gated head | Prepare the paginated source messages and call `gh pr merge <number> --squash --body-file <path> --match-head-commit <headRefOid>` as below |
+| `Land the pull request` | Read and conditionally merge the gated PR | `pr`'s shared [landing contract](../../pr/references/land-the-pull-request.md#harness-routes) |
 | `Close the epic` | Comment with the landed pull requests or missing claim | `daily_driver_gh_write({ args: ["issue", "comment", <number>, "--body-file", <path>] })` |
 | `Close the epic` | Close as completed | `gh issue close <number> --reason completed` |
 
-Apply `undertake`'s `Review evidence` predicate to the relevant records and
-the gated `headRefOid`; read more history only when needed to establish it.
-
-When the gate holds and landing is authorized, prepare the squash body from
-the PR body read with that gate and **all** PR commit messages, not GitHub's
-default squash body. The following JavaScript Eval route uses GraphQL cursor
-pagination (the REST pull-request commit list is limited to 250 commits).
-Run it in the PR repository with `owner`, `repo`, `number`, `gatedHead`,
-and `gatedBody` set from the gated reads. Do not run it for by-hand landing.
-
-```js
-const query = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
-  repository(owner: $owner, name: $repo) {
-    pullRequest(number: $number) {
-      commits(first: 100, after: $endCursor) {
-        totalCount
-        pageInfo { hasNextPage endCursor }
-        nodes { commit { oid message } }
-      }
-    }
-  }
-}`;
-const pages = JSON.parse(await sh`gh api graphql --paginate --slurp -f query=${query} -f owner=${owner} -f repo=${repo} -F number=${number}`);
-const connections = pages.map(p => p.data.repository.pullRequest.commits);
-const nodes = connections.flatMap(c => c.nodes);
-if (!nodes.length || connections.some(c => c.totalCount !== nodes.length) ||
-    connections.at(-1).pageInfo.hasNextPage ||
-    new Set(nodes.map(n => n.commit.oid)).size !== nodes.length ||
-    nodes.at(-1).commit.oid !== gatedHead) {
-  throw new Error("Incomplete or changed PR commit list; repeat the gate");
-}
-const result = await tool.daily_driver_commit_message({
-  body: gatedBody,
-  sourceMessages: nodes.map(n => n.commit.message),
-});
-const current = JSON.parse(await sh`gh pr view ${number} --json headRefOid,body`);
-if (current.headRefOid !== gatedHead || current.body !== gatedBody) {
-  throw new Error("PR changed; repeat the gate and prepare again");
-}
-const path = (await sh`mktemp`).trim();
-try {
-  await Bun.write(path, result.details.body);
-  await sh`gh pr merge ${number} --squash --body-file ${path} --match-head-commit ${gatedHead}`;
-} finally {
-  await sh`rm -- ${path}`;
-}
-```
-
-If a verified configured Omp co-author exists, supply it as `coAuthor` under
-[`provenance`](../../provenance/references/omp.md#commits); never invent one.
-Fail closed on unavailable pages, GraphQL errors, inconsistent counts, or a
-changed head or body. Repeat the entire gate and preparation for a changed
-head, never reuse a stale body. The conditional merge protects the remaining
-head race; it leaves GitHub's PR-title-based squash subject unchanged. Keep
-the merge authorization, CI and review gates; do not use the GitHub body-write
-wrapper for this commit message.
 `Close the epic` posts its evidence comment before `gh issue close`, and never
 calls the latter when a child outcome is unsupported or landing is by hand.
 Read the delivered outcome against the story's own completion contract: a
@@ -216,11 +156,12 @@ PR evidence; do not claim cross-shutdown recovery.
 Register one `daily_driver_watch` backstop with action `register`, delaySeconds
 `600`, and key `embark:<host>/<owner>/<repo>#<epic>` (host and repository
 normalized to lowercase). Supply state with workflow `embark`, host, repository,
-epic number, `nextAction`, `authorityRefs`, `holds`, `workers`, `services`,
-and `observations`; include branch, worktree, ownerIssue and lastReported where
-applicable. Record worker issue/job IDs, relevant PRs and exact compared
-values, not policy dumps or credentials. Authority references are not approval;
-holds persist until the user releases them.
+epic number, `nextAction` and `authorityRefs`; `holds`, `workers`, `services`,
+and `observations` may be omitted for a new registration and default to empty
+arrays. Supply branch, worktree, ownerIssue, lastReported and any recorded
+operational facts where applicable. Record worker issue/job IDs, relevant PRs
+and exact compared values, not policy dumps or credentials. Authority
+references are not approval; holds persist until the user releases them.
 
 Use `get` to recover the current record. After relevant current reads or
 permitted work, `checkpoint` the latest snapshot and 600-second delay; an

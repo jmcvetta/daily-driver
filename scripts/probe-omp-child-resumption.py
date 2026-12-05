@@ -77,10 +77,13 @@ class Provider(BaseHTTPRequestHandler):
                         if mode == "queued":
                             with actor.ledger.transaction():
                                 actor.db.execute("UPDATE authorities SET legacy_running=0 WHERE identity=?",(identity,))
-                        elif mode == "hold":
-                            actor.control(identity,"hold","fixture hold before supervised tool boundary")
-                        elif mode == "stop":
-                            actor.control(identity,"stop","fixture stop before supervised tool boundary")
+                        elif mode in ("hold","stop"):
+                            # This callback runs inside the legacy turn the drain waits for, so a
+                            # blocking drain here would wait on itself. Publish the fence and let
+                            # the drain report the still-running turn at once.
+                            fenced = actor.control(identity,mode,f"fixture {mode} before supervised tool boundary",timeout=0)
+                            assert fenced["control"]["operation"] == mode, fenced["control"]
+                            assert fenced["control"]["drain"] != "complete", fenced["control"]
                         elif mode == "transfer":
                             with actor.ledger.transaction():
                                 actor.db.execute("UPDATE authorities SET state='active' WHERE identity=?",(identity,))
@@ -129,15 +132,34 @@ class Provider(BaseHTTPRequestHandler):
             call = ("wait", {"i":"Waiting for reattached child"})
         elif phase == "ack" and index == 0:
             call = ("write", {"i":"Acknowledging resumed child work", "path":str(ACK_PATH), "content":"CHILD_WORK_ACK\n"})
-        elif phase == "receipt" and index == 0:
+        elif phase == "receipt" and index in (0, 1, 2):
             import re
             token = re.search(r"DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)", prompt)
-            DELIVERIES.append((token[1],int(token[2])))
-            name = "daily_driver_pr_supervisor_acknowledge" if "pr-supervisor-work" in prompt else "daily_driver_pr_inbox_receipt"
-            call = (name, {"identity":token[1],"generation":int(token[2]),"fence":int(token[3]),"admission":token[4]})
+            host, owner, repository, number = token[1].split("/")
+            url = f"https://{host}/{owner}/{repository}/pull/{number}"
+            call_id = f"receipt-{token[2]}-{index}"
+            if "pr-supervisor-work" not in prompt:
+                if index == 0:
+                    DELIVERIES.append((token[1],int(token[2])))
+                    call = ("daily_driver_pr_inbox_receipt", {"identity":token[1],"generation":int(token[2]),
+                                                              "fence":int(token[3]),"admission":token[4]})
+            elif index == 0:
+                # The one supervision operation accepts the bound delivery with a fresh read.
+                DELIVERIES.append((token[1],int(token[2])))
+                call = ("daily_driver_pr_supervise", {"url":url})
+            elif index == 1:
+                # A native read of PR-specific evidence; a supervision result itself is not progress.
+                evidence = ACK_PATH.parent / "pr-evidence.txt"
+                evidence.write_text(f"{url}: isolated proof settled\n")
+                call = ("read", {"path":str(evidence)})
+            else:
+                # Record progress citing that persisted native result, so the turn end does not requeue.
+                call = ("daily_driver_pr_supervise", {"url":url,"continuation":{
+                    "waitFor":{"kind":"merge","ref":"isolated proof settled"},
+                    "evidenceRefs":[{"toolCallId":f"receipt-{token[2]}-1"}]}})
         if call:
             name, parameters = call
-            message = {"role":"assistant", "tool_calls":[{"index":0,"id":f"{phase}-{index}","type":"function",
+            message = {"role":"assistant", "tool_calls":[{"index":0,"id":call_id if phase == "receipt" else f"{phase}-{index}","type":"function",
                 "function":{"name":name,"arguments":json.dumps(parameters)}}]}
             finish = "tool_calls"
         else:
@@ -279,7 +301,8 @@ export default function(pi) {
             active_proof = importlib.util.module_from_spec(active_spec)
             active_spec.loader.exec_module(active_proof)
             active_summary = active_proof.run(base, env, inbox, owner)
-            assert ("isolated.example/fixture/active/8",3) not in DELIVERIES, DELIVERIES
+            assert [generation for identity, generation in DELIVERIES if identity == active_proof.IDENTITY] == \
+                active_summary["native_work_acceptances"], DELIVERIES
             LEGACY_ACTIVE = active_proof.ACTIVE
             LEGACY_DATABASE = inbox.path
             LEGACY_FILE = base / "legacy-tool-input.txt"
@@ -287,8 +310,10 @@ export default function(pi) {
             legacy_actor = LEGACY_ACTIVE.ActiveSupervisor(LEGACY_DATABASE)
             try:
                 for number, mode in enumerate(("valid","queued","hold","stop","transfer","token","epoch","missing"), start=10):
-                    context = {"session":"legacy-fixture-owner","worktree":str(base / "sandbox"),
-                        "branch":"legacy-proof","task":"bounded legacy admission query proof"}
+                    # Registration requires a registered non-primary task worktree; reuse the
+                    # linked fixture worktree the active proof provisioned, on its own branch.
+                    context = {"session":"legacy-fixture-owner","worktree":str(base / "active-task"),
+                        "branch":"isolated-proof","task":"bounded legacy admission query proof"}
                     registered = legacy_actor.register("isolated.example","fixture/legacy",number,"fixture-author",context)
                     identity = registered["identity"]
                     admitted = legacy_actor.legacy_wake(identity,"admit",context={
@@ -321,17 +346,31 @@ export default function(pi) {
                 ordinary.close()
             assert len(ORDINARY_RESULTS) == 1, ORDINARY_RESULTS
             assert "legacy-fixture-content" in ORDINARY_RESULTS[0], ORDINARY_RESULTS
+            recorded_child = dict(inbox.db.execute("SELECT * FROM owners WHERE session=?", (child["session"],)).fetchone())
             inbox.close()
-            direct = FIXTURE.Rpc(base, env, extensions=extensions, extra_args=["--resume",child["file"]],tools="read,write")
+            # A child reopened directly runs as a main session. The inbox must refuse that
+            # replacement of the recorded sub binding; the parent-mediated resume above is the
+            # supported recovery route.
+            refusal = None
+            direct = None
             try:
+                direct = FIXTURE.Rpc(base, env, extensions=extensions, extra_args=["--resume",child["file"]],tools="read,write")
                 direct.send({"id":"direct","type":"prompt","message":"CHILD_COLD_DIRECT: return the bounded constant."})
                 direct.terminal()
-                direct_state = state(direct, "direct-state", "get_state")
+            except AssertionError as error:
+                refusal = str(error)
             finally:
-                direct.close()
-            after_direct = [json.loads(line) for line in metadata_path.read_text().splitlines()][-1]
-            print(json.dumps({"original_child_agent":child["agent"],"direct_resumed_agent":after_direct["agent"],
-                "same_session_id":direct_state["sessionId"] == child["session"],
+                if direct:
+                    direct.close()
+            assert refusal and "PR inbox recorded agent binding changed; refusing replacement" in refusal, refusal
+            reopened = FIXTURE.INBOX.Inbox(base / "inbox.sqlite")
+            try:
+                after = dict(reopened.db.execute("SELECT * FROM owners WHERE session=?", (child["session"],)).fetchone())
+            finally:
+                reopened.close()
+            assert after == recorded_child, "a refused direct resume changed the recorded child owner"
+            print(json.dumps({"original_child_agent":child["agent"],
+                "direct_child_resume":"refused: recorded sub binding retained",
                 "child_header_has_parent":bool(child_header and child_header.get("parentSession")),
                 "original_children":len(agents(before)),"root_recovery":attempts,
                 "parent_adapter_receipt":host_result,
