@@ -102,7 +102,9 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, takeWa
 				if (!state.host_running) throw new Error("No active lifecycle controller holds this ledger; prior maintenance stays authoritative");
 				const timers = takeTimers(params.timerIds ?? [], ctx, {cancel:false,identity:params.identity});
 				const request = {services:params.services ?? [],cancelled_timers:timers,watches:takeWatches(ctx,params.identity)};
-				await backend("prepare-transfer", [params.identity], request, signal);
+				const prepared = await backend("prepare-transfer", [params.identity], request, signal);
+				// A refused retry must leave every legacy timer and watch running.
+				if (prepared.refused) throw new Error(prepared.refused);
 				stopWatches(ctx,params.identity);
 				if (ctx.hasPendingMessages()) throw new Error("Legacy watch work queued during transfer; drain it before activation");
 				takeTimers(params.timerIds ?? [], ctx);

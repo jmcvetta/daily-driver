@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise active PR authority, fresh work acknowledgment and migration offline."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 import copy
 import fcntl
 import importlib.util
@@ -326,6 +326,9 @@ class ActiveTests(unittest.TestCase):
         self.assertTrue(result["acknowledged"])
         self.assertEqual(self.actor.status(self.key)["authority"]["acknowledged"], delivery["generation"])
         self.assertEqual(json.loads(self.actor.status(self.key)["authority"]["ack_evidence"])["head"], result["head"])
+        pinned = self.actor.accepted_observation(self.key, result["observationId"])
+        self.assertEqual(pinned["observed"], result["observed"])
+        self.assertEqual(pinned["generation"], delivery["generation"])
 
     def test_changed_head_or_failed_read_cannot_acknowledge_old_work(self):
         self.activate()
@@ -338,6 +341,89 @@ class ActiveTests(unittest.TestCase):
             self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
                                    Source(ACTIVE.SHADOW.ObservationError("credentials unavailable")))
         self.assertEqual(self.actor.inbox.get(self.key)["status"], "admitted")
+
+    def timed(self, source):
+        """Advance the clock during each fresh read so start and acceptance times differ."""
+        observe = source.observe
+        def read():
+            self.now += 1
+            return observe()
+        source.observe = read
+        return source
+
+    def accepted_count(self):
+        return self.actor.db.execute("SELECT COUNT(*) FROM accepted_observations").fetchone()[0]
+
+    def test_accepted_observations_stay_pinned_after_polling_reacceptance_and_restart(self):
+        self.activate()
+        first_state = snapshot()
+        second_state = snapshot(head="c" * 40, ci="pending",
+                                inventory={"checks": [[2, "in_progress", None]], "statuses": [], "workflows": []})
+        self.now = 10
+        self.actor.reconcile(self.key, Source(first_state))
+        delivery = self.admit()
+        first = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                       self.timed(Source(first_state)))
+        self.assertTrue(first["acknowledged"])
+        self.now = 130
+        self.actor.reconcile(self.key, Source(second_state))
+        delivery = self.admit()
+        self.assertGreater(delivery["generation"], first["generation"])
+        second = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                        self.timed(Source(second_state)))
+        self.assertTrue(second["acknowledged"])
+        self.assertNotEqual(first["observationId"], second["observationId"])
+        self.now = 260
+        self.actor.reconcile(self.key, Source(second_state))
+        self.actor.close()
+        self.actor = ACTIVE.ActiveSupervisor(self.path, clock=lambda: self.now)
+        self.addCleanup(self.actor.close)
+        older = self.actor.accepted_observation(self.key, first["observationId"])
+        self.assertEqual(older["observed"], first_state)
+        self.assertEqual(older["generation"], first["generation"])
+        self.assertEqual((older["observation_started"], older["accepted"]), (10, 11))
+        newer = self.actor.accepted_observation(self.key, second["observationId"])
+        self.assertEqual(newer["observed"], second_state)
+        self.assertEqual((newer["observation_started"], newer["accepted"]), (130, 131))
+        self.assertEqual(json.loads(self.actor.status(self.key)["authority"]["ack_evidence"]), second_state)
+
+    def test_store_keeps_distinct_snapshots_of_one_generation_separately(self):
+        self.activate()
+        pending = snapshot(ci="pending")
+        with self.actor.ledger.transaction():
+            one = self.actor._accept_observation(self.key, 1, 4, 0, pending)
+            two = self.actor._accept_observation(self.key, 1, 4, 0, snapshot())
+        self.assertNotEqual(one, two)
+        self.assertEqual(self.actor.accepted_observation(self.key, one)["observed"], pending)
+        self.assertEqual(self.actor.accepted_observation(self.key, two)["observed"], snapshot())
+
+    def test_observation_reference_cannot_resolve_under_another_pr_or_when_missing(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", Source())
+        other = self.actor.register("github.com", "example/project", 8, "author", self.context)["identity"]
+        self.assertIsNone(self.actor.accepted_observation(other, result["observationId"]))
+        self.assertIsNone(self.actor.accepted_observation(self.key, result["observationId"] + 1))
+        self.assertIsNotNone(self.actor.accepted_observation(self.key, result["observationId"]))
+
+    def test_rejected_or_failed_fresh_reads_store_no_accepted_observation(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        arguments = (self.key, delivery["generation"], delivery["fence"], "delivery-token")
+        self.assertFalse(self.actor.acknowledge(*arguments, Source(snapshot(head="c" * 40)))["acknowledged"])
+        with self.assertRaises(ACTIVE.SHADOW.ObservationError):
+            self.actor.acknowledge(*arguments, Source(ACTIVE.SHADOW.ObservationError("credentials unavailable")))
+        source = Source()
+        observe = source.observe
+        def held_read():
+            self.actor.control(self.key, "hold", "hold")
+            return observe()
+        source.observe = held_read
+        self.assertFalse(self.actor.acknowledge(*arguments, source)["acknowledged"])
+        self.assertEqual(self.accepted_count(), 0)
+        self.assertIsNone(self.actor.inbox.get(self.key)["receipt"])
 
     def test_stop_atomically_fences_delivery_and_all_future_actions(self):
         self.activate()
@@ -401,6 +487,52 @@ class ActiveTests(unittest.TestCase):
         self.actor.reconcile(self.key, source)
         self.assertEqual(source.updates, [])
         self.assertIsNone(self.actor.status(self.key)["delivery"])
+
+    def test_transfer_retry_keeps_the_first_rollback_inventory_across_restart(self):
+        services, timers, watches = ["old-a", "old-b"], [{"id": "t1", "x": 1}], [{"id": "w1"}]
+        first = self.actor.prepare_transfer(self.key, services, timers, watches)
+        before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        self.actor.close()
+        self.actor = ACTIVE.ActiveSupervisor(self.path, clock=lambda: self.now)
+        self.addCleanup(self.actor.close)
+        second = self.actor.prepare_transfer(self.key, services, [{"x": 1, "id": "t1"}], watches)
+        after = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        self.assertEqual(first["authority"]["epoch"], second["authority"]["epoch"])
+        self.assertEqual(tuple(before), tuple(after))
+        self.assertEqual(json.loads(after["legacy"]), {"services": services, "timers": timers, "watches": watches})
+
+    def test_transfer_retry_with_a_different_inventory_is_refused_unchanged(self):
+        services, timers, watches = ["old-a", "old-b"], [{"id": "t1"}], [{"id": "w1"}]
+        self.actor.prepare_transfer(self.key, services, timers, watches)
+        before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        record = tuple(self.actor.ledger.get(self.key))
+        for changed in ((["old-a", "x"], timers, watches), ([], [], None), (services, timers, []),
+                        (services, [{"id": "t2"}], watches), (["old-b", "old-a"], timers, watches)):
+            self.assertIn("refused", self.actor.prepare_transfer(self.key, *changed))
+        self.assertEqual(tuple(before), tuple(self.actor.db.execute(
+            "SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()))
+        calls = []
+        self.assertIn("refused", self.actor.transfer(self.key, ["other"], timers,
+                                                     lambda *args: calls.append(args), watches))
+        self.assertEqual(calls, [])
+        def fail(*_args):
+            raise RuntimeError("stop unavailable")
+        with self.assertRaises(RuntimeError):
+            self.actor.transfer(self.key, services, timers, fail, watches)
+        after = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
+        self.assertEqual((before["legacy"], before["epoch"]), (after["legacy"], after["epoch"]))
+        self.assertEqual(record, tuple(self.actor.ledger.get(self.key)))
+        with patch.object(self.actor, "source", return_value=Source()):
+            result = self.actor.transfer(self.key, services, timers, lambda *_args: None, watches)
+        self.assertEqual(result["authority"]["state"], "active")
+        self.assertEqual(json.loads(self.actor.db.execute(
+            "SELECT legacy FROM authorities WHERE identity=?", (self.key,)).fetchone()[0])["services"], services)
+
+    def test_transfer_retry_with_an_unreadable_saved_inventory_is_refused_distinctly(self):
+        self.actor.prepare_transfer(self.key, ["old-a"], [], [])
+        self.actor.db.execute("UPDATE authorities SET legacy='not json' WHERE identity=?", (self.key,))
+        result = self.actor.prepare_transfer(self.key, ["old-a"], [], [])
+        self.assertIn("missing or unreadable", result["refused"])
 
     def test_rollback_fences_delivery_before_restoring_old_route(self):
         self.activate()
@@ -636,6 +768,7 @@ class ActiveTests(unittest.TestCase):
         result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", source)
         self.assertFalse(result["acknowledged"])
         self.assertEqual(self.actor.inbox.get(self.key)["status"], "stopped")
+        self.assertEqual(self.accepted_count(), 0)
 
     def test_owned_activation_drains_after_fence_without_replacement(self):
         self.activate()
@@ -886,6 +1019,158 @@ class ActiveTests(unittest.TestCase):
         self.activate()
         self.assertFalse(self.actor.legacy_wake(self.key,"retry",fresh["token"],fresh["epoch"])["authorized"])
         self.assertEqual(self.actor.recover_legacy("owner"),[])
+
+    def bind(self, actor=None):
+        return (actor or self.actor).legacy_bind("https://github.com/example/project/pull/7", self.worktree)
+
+    def test_legacy_bind_verifies_registration_worktree_and_shadow_authority(self):
+        """Only the registered task worktree under shadow authority receives an epoch."""
+        binding = self.bind()
+        self.assertEqual(binding, {"identity": self.key, "epoch": self.actor.status(self.key)["authority"]["epoch"]})
+        with self.assertRaises(ValueError):
+            self.actor.legacy_bind("https://github.com/example/project/pull/8", self.worktree)
+        with self.assertRaises(ValueError):
+            self.actor.legacy_bind("https://github.com/example/project/pull/7?x=1", self.worktree)
+        with self.assertRaises(ValueError):
+            self.actor.legacy_bind("https://github.com/example/project/pull/7", Path(self.temporary.name) / "repository")
+        self.actor.control(self.key, "hold", "owner hold")
+        with self.assertRaises(ValueError):
+            self.bind()
+        self.actor.control(self.key, "release", "owner release")
+        self.activate()
+        with self.assertRaises(ValueError):
+            self.bind()
+
+    def test_legacy_request_is_retained_across_restart_until_settled(self):
+        """Unchanged, unavailable and aged evidence never settle or replay a request."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "accepted")
+        with closing(ACTIVE.ActiveSupervisor(self.path, clock=lambda: 10_000)) as restarted:
+            for evidence in (stale, SHADOW_ERROR, stale):
+                result = restarted.legacy_currency(self.key, restarted.legacy_bind(
+                    "https://github.com/example/project/pull/7", self.worktree)["epoch"], Source(evidence))
+                self.assertIn(result["result"], ("pending", "unavailable"))
+            self.assertEqual(restarted.status(self.key)["authority"]["update_head"], stale["head"])
+            newer = Source(snapshot(head="c" * 40, currency="update_candidate"))
+            self.assertEqual(restarted.legacy_currency(self.key, epoch, newer)["result"], "accepted")
+            self.assertEqual(newer.updates, ["c" * 40])
+        self.assertEqual(source.updates, [stale["head"]])
+
+    def test_legacy_interrupted_admission_or_failure_is_not_replayed(self):
+        """A crash before issue or a failed response stays unknown and non-authorizing."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        class Crash(BaseException):
+            pass
+        crashing = Source(stale)
+        crashing.update = lambda _head: (_ for _ in ()).throw(Crash())
+        with self.assertRaises(Crash):
+            self.actor.legacy_currency(self.key, epoch, crashing)
+        evidence = json.loads(self.actor.status(self.key)["authority"]["update_evidence"])
+        self.assertEqual(evidence["outcome"], "unknown")
+        retry = Source(stale)
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, retry)["result"], "pending")
+        self.assertEqual(retry.updates, [])
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, Source(snapshot()))["result"], "current")
+        self.assertIsNone(self.actor.status(self.key)["authority"]["update_head"])
+
+    def test_legacy_conflict_response_is_retained_and_managed_label_is_unchanged(self):
+        """A server conflict ends the watch without proving the request had no effect."""
+        epoch = self.bind()["epoch"]
+        source = Source(snapshot(currency="update_candidate"))
+        def conflict(head):
+            source.updates.append(head)
+            raise ACTIVE.UpdateConflict("server update-branch reported a base conflict")
+        source.update = conflict
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "conflict")
+        evidence = json.loads(self.actor.status(self.key)["authority"]["update_evidence"])
+        self.assertEqual((evidence["outcome"], evidence["response"]), ("unknown", "conflict"))
+
+    def test_legacy_epoch_hold_stop_and_transfer_fence_admission(self):
+        """Stop, hold or any authority epoch change before admission prevents the PUT."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        self.actor.control(self.key, "hold", "owner hold")
+        source = Source(stale)
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        self.actor.control(self.key, "release", "owner release")
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        epoch = self.bind()["epoch"]
+        self.actor.prepare_transfer(self.key, [], [])
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        self.actor.control(self.key, "stop", "owner stop")
+        current = self.actor.status(self.key)["authority"]["epoch"]
+        self.assertEqual(self.actor.legacy_currency(self.key, current, source)["result"], "fenced")
+        self.assertEqual(source.updates, [])
+
+    def test_legacy_relaunch_after_conflict_response_still_reports_conflict(self):
+        """A retained request on a conflicting head never hides the conflict stop."""
+        epoch = self.bind()["epoch"]
+        source = Source(snapshot(currency="update_candidate"))
+        source.update = lambda _head: (_ for _ in ()).throw(ACTIVE.UpdateConflict("conflict"))
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "conflict")
+        dirty = Source(snapshot(currency="conflict"))
+        self.assertEqual(self.actor.legacy_currency(self.key, self.bind()["epoch"], dirty)["result"], "conflict")
+        self.assertEqual(self.actor.status(self.key)["authority"]["update_head"], "a" * 40)
+
+    def test_legacy_accounting_observation_is_taken_under_the_mutation_guard(self):
+        """Evidence read before another writer's admission cannot settle its request."""
+        epoch = self.bind()["epoch"]
+        guarded = threading.local()
+        original = self.actor.mutation_guard
+        @contextmanager
+        def guard(key, timeout=None):
+            with original(key, timeout):
+                guarded.held = True
+                try:
+                    yield
+                finally:
+                    guarded.held = False
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        def observe():
+            self.assertTrue(getattr(guarded, "held", False), "currency observed outside the mutation guard")
+            return copy.deepcopy(stale)
+        source.observe_currency = observe
+        with patch.object(self.actor, "mutation_guard", guard):
+            self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "accepted")
+            self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "pending")
+        self.assertEqual(source.updates, [stale["head"]])
+
+    def test_legacy_fence_during_pre_update_observation_prevents_put(self):
+        """A hold committed while the revalidating read runs blocks admission."""
+        epoch = self.bind()["epoch"]
+        stale = snapshot(currency="update_candidate")
+        source = Source(stale)
+        reads = []
+        def observe():
+            reads.append(1)
+            if len(reads) == 2:
+                # The control fence commits through another connection; the
+                # mutation guard is held here, so the full control drain cannot run.
+                with closing(ACTIVE.SHADOW.Ledger(self.path)) as other:
+                    other.control(self.key, "hold", "late hold", 0)
+            return copy.deepcopy(stale)
+        source.observe_currency = observe
+        self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
+        self.assertEqual(source.updates, [])
+
+    def test_update_client_classifies_only_the_conflict_response(self):
+        source = ACTIVE.GitHub("github.com", "example/project", 7, "author")
+        failure = subprocess.CalledProcessError(1, ["gh"], output="", stderr="Cannot update PR branch due to conflicts")
+        with patch.object(ACTIVE.subprocess, "run", side_effect=failure):
+            with self.assertRaises(ACTIVE.UpdateConflict):
+                source.update("a" * 40)
+        failure = subprocess.CalledProcessError(1, ["gh"], output="", stderr="server error")
+        with patch.object(ACTIVE.subprocess, "run", side_effect=failure):
+            with self.assertRaises(ACTIVE.SHADOW.ObservationError) as raised:
+                source.update("a" * 40)
+            self.assertNotIsInstance(raised.exception, ACTIVE.UpdateConflict)
+
+
+SHADOW_ERROR = ACTIVE.SHADOW.ObservationError("fixture read unavailable")
 
 
 if __name__ == "__main__":

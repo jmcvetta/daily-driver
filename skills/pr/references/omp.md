@@ -126,6 +126,17 @@ restart. When the user stops maintenance, kill `proc://<name>` and do not
 restart it on a stale wake. Stop any separate CI watcher through
 `review-cycle`'s route.
 
+With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first and set
+the service `cwd` to its registered task worktree. The script then binds the
+record's current shadow authority epoch and sends every update through the
+supervisor store. An accepted, failed or interrupted request is retained
+across restart and is never sent again until a changed head, current ancestry
+or terminal PR settles it. Exit 4 means the registration or worktree could not
+be verified, or a stop, hold or epoch change fenced the watcher. Inspect the
+supervisor status; a release needs a new launch, which still honors any
+retained request. Killing the service does not prove that GitHub settled a
+request; use the supervisor's `stop` control before a stop-time push.
+
 The detached service supplies mechanical updates across client exits. It does
 not replace `review-cycle`'s bounded CI watcher or the owner continuation below.
 
@@ -259,11 +270,27 @@ deadlines, but no watch runs across shutdown. If registration or checkpoint
 fails, diagnose and report the exact continuation gap; do not claim an armed
 owner. Keep supervising an existing CI service where possible.
 
-On merge, close, completion, a genuine human-only stopping point, or user stop,
-stop the matching `daily_driver_watch` record and owned services. Stop before
-a stop-time push. A stale wake cannot clear a hold, do work or register again.
-A stopped key stays stopped; only a later explicitly authorized invocation may
-use the canonical key plus `:run:<uuid>` for a fresh run.
+On merge, close or user stop, stop the matching `daily_driver_watch` record
+and owned services; completion of implementation is not terminal PR cleanup.
+Stop before a stop-time push. A stale wake cannot clear a hold, do work or
+recover itself. Before any recovery, inspect the service, reconcile the exact
+PR's current state and owner/issue identity, and check applicable user stops
+and scoped holds. Use `daily_driver_watch({action: "recover", key: <prior key>})`
+only for the exact same owner/issue/PR continuation whose journal records an
+internal retirement cause. Recovery takes the stopped key and validated
+snapshot, not caller-supplied state, cause or authority; it keeps prior
+tombstones and scoped holds. An already-active exact continuation is reused.
+Explicit stop, cancellation, terminal cleanup, transfer retirement, conflicting
+ownership, damaged or incomplete evidence, and a legacy stopped row without
+independent cause evidence cannot be recovered through this route. Do not
+infer why an old actor stopped. Report the exact recovery gap, then continue
+independent work permitted by the original assignment, including readiness
+when its existing gate holds. Recovery does not supply CI, review or readiness
+evidence and does not create new task authority.
+
+Only a later explicitly authorized invocation may create a fresh run after an
+explicit stop or cancellation. The active supervisor's transfer/rollback route
+remains separate and authoritative; generic recovery cannot replace it.
 
 The catch-up look
 -----------------

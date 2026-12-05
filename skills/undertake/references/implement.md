@@ -9,6 +9,33 @@ may implement directly, delegate implementation, or share it with a worker.
 Keep ownership clear, prevent overlapping edits, and retain the required
 independent review; the author of a behavioral change is not its sole verifier.
 
+**Settled slices and routine workers.** Once the owner has settled requirements,
+design, and decomposition and can state acceptance precisely, prefer one
+bounded `routine` handoff for a coherent slice when it costs less overall than
+the owner's long mundane execution loop plus coordination and review. The owner
+retains requirements interpretation, design, decomposition, risky integration
+proof, scope and authorization control, integration, and final acceptance.
+
+The worker brief states required behavior, acceptance criteria, settled design,
+owned files, explicit non-goals and scope limits, applicable authorization
+conditions, meaningful test scenarios and named verification commands,
+single-writer ownership, the owner's integration responsibility, and the
+requested result: changes, observed verification, and unresolved exceptions.
+The worker may implement scoped code, tests and documentation, run named
+focused checks, and correct ordinary local failures inside the contract. It
+returns to the owner on a requirements contradiction, unsettled design choice,
+authorization boundary, or failure outside scope; it never expands scope
+silently.
+
+Use one coherent implementation worker by default. Parallelize only genuinely
+independent slices with disjoint file ownership. Implement directly when
+judgment remains dense, the slice is too small to repay handoff, or
+requirements and acceptance are not yet precise. `intermediate` remains
+available for a bounded slice that needs local judgment beyond routine
+execution; it is not the default for ordinary tests, documentation, checks, or
+mechanical corrections. A worker's implementation is not independent review of
+its behavior.
+
 **Own the agreed result through a pause.** A review-ready pull request is the
 result when the assignment stops there; ownership does not add deployment or
 first-use acceptance. A component worker may finish its own work before an

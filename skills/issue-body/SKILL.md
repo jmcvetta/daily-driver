@@ -95,10 +95,21 @@ each requirement its named section.
    details on unrelated work.
 6. **Model class.** Choose the lowest class in
    [`references/model-classes.md`](references/model-classes.md) that can
-   reliably implement the settled work. Improve the specification before
-   raising the class; do not weaken scope or checks to choose a cheaper route.
-   For research, frontier is the only class exception and does not add the task
-   template.
+   reliably implement the settled work. Before selecting a higher class,
+   complete the planning pass below and reassess the improved handoff. Do not
+   weaken scope or checks to choose a cheaper route. For research, frontier is
+   the only class exception and does not add the task template.
+
+**Assess, improve, reassess.** Make a provisional class assessment and name
+the uncertainties, discoveries, or decisions that drive it above the cheapest
+class. Resolve each one the author can answer without implementing the task:
+inspect the relevant repository context, choose established patterns, settle
+contracts and edge cases, and identify the applicable checks. Put the results
+in the body, then assess the class again from the work that remains. Repeat
+only while further planning can lower the class or materially reduce execution
+risk. Stop when the remaining difficulty is intrinsic or additional detail
+would not change the handoff. This planning is part of issue authoring; it
+neither starts implementation nor requires an exhaustive specification.
 
 **Write for the assigned worker, not for the author.** The planning agent is
 ordinarily more capable than the worker its class selection routes to, and
@@ -225,12 +236,17 @@ an unstated product or architecture decision?
 - For `epic`, use both decomposition gates and the current graph, respecting
   explicit scheduling constraints not represented by edges.
 
-Before presenting a task as ready or dispatching it, assess the handoff from
-the assigned worker's class using the question above. Resolve repository-
-answerable gaps and preserve actual decisions and constraints. Name relevant
-files, symbols, tests and gates where needed for the worker; do not manufacture
-detail for a simple task. Meaningful acceptance and verification remain
-required. Routine local choices stay with the implementer.
+Before presenting a task as ready or dispatching it, challenge the handoff from
+the assigned worker's perspective using the question above. Ask what that
+worker would still need to discover or decide, whether the remaining work fits
+its class, which findings or decisions from planning are absent, and whether
+the worker can verify completion without inventing the test strategy. Resolve
+repository-answerable gaps, record actual decisions and constraints, and
+reassess the class after improving the body. Where the remaining difficulty is
+intrinsic, retain the necessary higher class and explain it rather than hiding
+the gap. Name relevant files, symbols, tests and gates where needed for the
+worker; do not manufacture detail for a simple task. Meaningful acceptance and
+verification remain required. Routine local choices stay with the implementer.
 
 For an executable evaluation command, resolve the subject and semantic judge
 independently from the actual target, experiment, task defaults and explicit

@@ -3,13 +3,16 @@
 Read these policies before their action, including ordinary work without an
 issue. Reading them does not start the sequence in `SKILL.md`.
 
-**Delegation.** Plan enough to state the objective, relevant context,
-boundaries, expected result, and owner. Use delegation when parallelism,
-specialization, or a bounded handoff helps; a useful handoff may be sequential,
-or a worker may implement while the owner retains responsibility. Keep one
-clear writer per branch or file at a time. Avoid duplicated work, excess
-capability and unnecessary workers. Preserve the original approval boundaries,
-limits and conditions in every handoff. Quota is the user's money.
+**Delegation.** Choose a bounded handoff when its expected reduction in
+execution and coordination cost exceeds handoff and review overhead. Prefer
+one `routine` worker for a coherent, settled slice that would otherwise make
+the owner run a long mundane implementation loop. Keep requirements
+interpretation, design, decomposition, risky integration proof, scope and
+authorization control, integration, and acceptance with the owner. Use one
+substantial worker by default; parallelize only genuinely independent slices
+with disjoint files. Do not delegate isolated commands, tiny edits, or
+individual findings. The `Implement` and `Fix, answer, resolve, push` stages
+carry the complete brief, worker boundary, and review rules.
 
 **Errors and unfinished stops.** Diagnose errors, repair within scope, revise
 the plan, and continue permitted work. A failed command or approach alone is
