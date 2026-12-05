@@ -140,6 +140,11 @@ The pull request
 | `Keep it current` | Merge the base branch in | `gh pr update-branch <number>` |
 | `A round after ready goes back to draft` | Return it to draft | `gh pr ready <number> --undo` |
 
+If a normal push is rejected after a maintenance update, use the
+[`pr` owner recovery route](../../pr/references/omp.md#recovering-an-unpublished-task-commit)
+before continuing this sequence. It does not override a higher-priority
+restriction or replace the current-head review and CI gate.
+
 `Review the head`, `Fix, answer, resolve, push`, and `Verify the fix delta` are
 `review-cycle`'s. Its `references/omp.md` names the reviewer task, durable
 record, and bounded delta-pass contract.
