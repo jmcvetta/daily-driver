@@ -158,7 +158,7 @@ are others. The rest stay review-only.
 | Implementation | Repository | Status |
 | --- | --- | --- |
 | Opengrep rules in `.opengrep/rules/` (for example no `npx`, no `git add -A`, no `terraform_remote_state`) | PG | `gate` |
-| Repository checks under `scripts/` (for example `check-step-names.py`, `check-manifests.py`, `check-labels.py`, `check-release-paths.py`, and `check-constitution.py`) | DD | `gate` |
+| Repository checks under `scripts/` (for example `check-manifests.py`, `check-labels.py`, `check-release-paths.py`, and `check-constitution.py`) | DD | `gate` |
 | Candidate-boundary sweep (`make test-python-boundary`): candidate-owned values stay out of shipped sources and prose, and `CLAUDE.md`'s budget and links stay consistent | CA | `gate` |
 
 ### QC-SAST — static analysis for defects and security

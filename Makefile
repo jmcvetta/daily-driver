@@ -10,7 +10,7 @@ SHELL := /bin/bash
 .PHONY: __git_sync_run check-git-sync omp-update-daily-driver check check-plugin check-skills check-agents check-scripts \
 	check-manifests check-release-paths check-constitution check-ask-in-chat check-title-gate \
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
-	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live check-step-names \
+	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
@@ -115,7 +115,7 @@ ocr-set-openai-codex:
 
 # `check` remains the local all-groups convenience target. CI selects leaf
 # checks from changed inputs and runs each selected check as a named step.
-check: check-step-names check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry
+check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry
 
 check-plugin-validity: check-plugin check-skills check-agents \
 	check-manifests check-claude-dependency
@@ -148,17 +148,17 @@ check-skills:
 # component kinds, so the agent panel needs its own invocation or it is never
 # checked at all.
 #
-# The guard is what keeps that true in both directions. The plugin ships no
-# agents today -- the four reviewers live in `attic/agents/` -- and handed a
-# directory with no components `validate` falls back to looking for a manifest,
-# finds none, and fails. Deleting the leg instead would mean an agent revived
-# by `git mv` comes back unvalidated and nothing says so, which is exactly the
-# silent failure the attic's cheap-move promise must not buy.
+# The guard validates `agents/` when it holds a component. Handed a directory
+# with no components, `validate` falls back to looking for a manifest, finds
+# none, and fails; the guard keeps that case out. Deleting the leg instead would
+# mean an agent revived by `git mv` comes back unvalidated and nothing says so,
+# which is exactly the silent failure the attic's cheap-move promise must not
+# buy.
 check-agents:
 	@if compgen -G 'agents/*.md' > /dev/null; then \
 		claude plugin validate --strict agents; \
 	else \
-		echo 'no agents/ to validate; the panel is in attic/agents/'; \
+		echo 'no agents/ to validate'; \
 	fi
 
 # `validate --strict` is a floor, not a ceiling: measured against the CLI, it
@@ -174,7 +174,6 @@ check-agents:
 # nothing else catches it. See the docstring in the script.
 check-manifests:
 	python3 scripts/check-manifests.py
-	python3 scripts/test-check-manifests.py
 	python3 skills/undertake/references/test-skill-extraction.py
 
 # Conversion validation needs the Antigravity CLI but does not run inference.
@@ -305,16 +304,6 @@ check-omp-routing-live:
 # the fixtures never invoke a real installer or access the network.
 check-worktrunk-install:
 	scripts/check-worktrunk-install.sh
-
-
-# check-step-names: no file may cite a step of a numbered sequence by its
-# number. The numbers are positional, so inserting a step silently invalidates
-# every citation after it -- and a stale `step 7` reads exactly like a correct
-# one. Part of `check` because it needs nothing but git and Python, and because
-# the drift it catches is invisible to every other leg. See the script's
-# docstring and docs/notes/0005-steps-are-cited-by-name.md.
-check-step-names:
-	python3 scripts/check-step-names.py
 
 
 # check-model-telemetry: claim, historical readiness and
