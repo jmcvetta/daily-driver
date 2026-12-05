@@ -111,13 +111,8 @@ The backstop
   arms nothing, and a turn whose slot is empty arms one before it ends.
   Re-arming on every wake regardless puts a timer in flight per check that
   reports, each of which wakes and re-arms again, and a wait that spends more
-  turns than the poll it replaced has replaced nothing.
-  [`0034`](../../../docs/notes/0034-the-wake-slot-is-never-empty.md) is the
-  decision, and the report behind it is a session that emptied the slot and
-  slept through a green run.
-  [`0011`](../../../docs/notes/0011-two-harnesses-one-skill-tree.md) scopes it
-  to Claude Code, which is why the rule lives in this file: a harness without a
-  durable wake has no slot to fill.
+  turns than a poll gains nothing. An empty slot leaves the session asleep
+  through a green run.
 **A slot already occupied is the backstop.** A wait entered while the PR
 maintenance timer is in flight — `pr`'s `Keep it current`, which holds one
 for the life of the PR — arms nothing: that timer is two minutes out too, and
@@ -154,8 +149,7 @@ blocker or user stop requires it:
   rule, before the turn ends, so a check-in cannot fire into the round this
   cancel was clearing the way for. What this bullet forbids is standing down
   instead — no timer and no subscription, on a pull request `pr` is still
-  driving, which is the session asleep through a green run that
-  [`0034`](../../../docs/notes/0034-the-wake-slot-is-never-empty.md) records.
+  driving, which leaves the session asleep through a green run.
   **A wait with no active PR-maintenance watch arms nothing.** A round run on
   its own — without a `pr` watch — has no cadence to resume and no step that
   would ever end one, so a check-in armed here would wake a session that has

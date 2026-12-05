@@ -3,7 +3,7 @@
 `SKILL.md` names each operation in words. This file names the call, for a
 session running in Oh My Pi. Claude Code's routes are in
 [`claude.md`](claude.md); [`codex.md`](codex.md) carries the same fallback as
-this one, on a surface measured less.
+this one.
 
 **Omp has no session-opening client, so the web route has no calls here.** The
 wave goes out through the harness-local subagent fallback `SKILL.md`'s

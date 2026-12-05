@@ -17,32 +17,10 @@ into a minor version, a breaking change into a major one, and everything else
 into a patch or nothing. So the type is decided from the change's **effect**,
 never from what the diff looks like or how the work felt.
 
-Three titles this toolkit reached for, and why each was the wrong word:
-
-- *"refactor: move the Terraform-shop review rules to project memory"* — the
-  title #55 was written with, and corrected to `fix:` before it merged.
-  Moving is what the author did; what the change **does** is stop a reviewer
-  applying Terraform rules in every repository it is loaded in. A reviewer
-  that behaves differently after the merge has not been refactored.
-- *"fix(agents): inline the planning severity rubric into
-  planning-fitness-reviewer"* — the title #54 merged with, where a `feat:`
-  was warranted. A broken pointer prompted it, but the rubric it named was
-  unreachable on every run, so no review had ever applied it. After the
-  merge one does.
-- *"fix(check): declare pyyaml as a dev dependency of the check legs"* —
-  the title #215 was opened with, and since retitled `test(dev-deps): …`.
-  PyYAML entered as a dev dependency of the `make check` legs: nothing a
-  session loading the plugin observes moved, yet the title claimed a bug
-  fix, and release-please would have cut one under *Bug Fixes* for a
-  defect nobody had. `test(dev-deps): …` is the honest shape; the
-  ships-versus-verifies boundary under *The question* is why.
-
-The first two reached for the smaller word; the third reached for the
-louder one. Both directions misread the same way — from what the diff looks
-like or how the work felt, not from the effect. An over-typed change cuts a
-version one size too large or files a bug fix nobody's bug belongs under;
-an under-typed one hides from the changelog section and the version where
-the people it matters to would look for it.
+Misreading the effect goes both ways. An over-typed change cuts a version one
+size too large or files a bug fix nobody's bug belongs under; an under-typed
+one hides from the changelog section and the version where the people it
+matters to would look for it.
 
 
 The question
@@ -54,14 +32,13 @@ The question
 "The thing" is whatever the repository ships, seen by whoever consumes it: a
 caller of a library, a user of a CLI, CI running a workflow the repository
 publishes, a session loading a plugin. **In a plugin whose product is prose,
-prose is code.** What
-an agent reads and acts on is `skills/`, `agents/`, `rules/` and `hooks/`, so
-a change there goes to the tests below exactly as code would, and one that
+prose is code.** What an agent reads and acts on — skills, agents, rules and
+hooks — goes to the tests below exactly as code would, and a change that
 changes agent behavior is never `docs` however much it reads as writing. A
-typo or a rewording there that changes nothing still is. Outside those
-directories — `README.md`, `docs/` and their kind — prose is documentation.
+typo or a rewording there that changes nothing still is. Elsewhere — a
+README, a `docs/` tree and their kind — prose is documentation.
 The consumer list has a boundary: **ships versus verifies**. What the
-repository uses to verify itself — tests, check legs, fixtures, eval tooling,
+repository uses to verify itself — tests, checks, fixtures, eval tooling,
 and the dev dependencies of any of them — is seen by the people working on the
 repository, not by a consumer of its shipped product. A change whose whole
 effect is there changes nothing anyone observes, and test 3 below types it
@@ -76,37 +53,6 @@ decides the type; the diff's shape does not. Repository settings administer
 the project, not its shipped product. A change whose only effect is such
 administration is `chore`, even when it changes a live setting. When a change
 also affects the shipped product, type it from that shipped effect.
-
-
-
-Repository-local product boundary
----------------------------------
-
-This repository keeps `omp_configs/` only as personal convenience
-configuration. It is not part of the software product that this repository
-versions. A pull request whose changes are confined to `omp_configs/` is
-therefore always `chore:`, even when an overlay changes which model Omp uses.
-If a pull request also changes shipped files, type the whole pull request from
-the shipped effect under the rules below.
-
-Evals are tests
----------------
-
-**An evals-only pull request MUST use `test`, NEVER `feat` or `fix`.** Apply
-this boundary before asking whether a capability is new or broken. New eval
-cases, datasets, fixtures, scorers, judges, runners, adapters, model routes,
-and result reporting still verify the product. A new capability in that
-tooling is not a new capability in the shipped product; correcting it is not
-a product bug fix. For example, use `test(evals): add a model comparison
-runner`, not `feat(evals): …`.
-
-Read the whole diff to establish that it is evals-only. The word `evals` in a
-scope or path is not proof. A change confined to a CI workflow definition or
-packaging/build tooling still uses `ci` or `build` under gate 3; it does not
-become a feature because it supports evals. A mixed pull request that changes
-shipped behavior and adds evals takes its type from the shipped effect.
-Neither the number of eval files nor their novelty overrides that effect.
-
 
 The tests
 =========
@@ -133,7 +79,8 @@ and nothing below it runs.
    of the silent types: `refactor` for code restructured to do the same
    thing, `perf` for the same thing done faster, `chore` for housekeeping,
    `style` for formatting, and `docs`, `test`, `build`, `ci`. A routine
-   dependency batch uses its repository convention, `build(deps): …` here;
+   dependency batch uses the repository's convention, commonly
+   `build(deps): …`;
    an update that patches a qualifying vulnerability in the shipped product
    is the `fix` exception described in *Dependency security fixes*. Speed,
    formatting and internal shape are not behaviour here — that is what lets
@@ -143,15 +90,15 @@ and nothing below it runs.
    still gets a section there, as the table below shows.
 
 3. **Does anything the repository ships change?** Where the change's whole
-   effect is on the repository's own verification — the tests, the `make
-   check` legs, fixtures, eval tooling, or the dev dependencies of any of
-   them — no consumer observes anything, and the type is `test`: `build`
-   where the change is to the packaging or build tooling itself, `ci`
-   where it is a workflow leg's definition. Declaring a dependency of the
-   check legs is a `test` change, as the #215 example shows. A broken check
-   leg is not a defect in the shipped thing, and titling it `fix` cuts a
-   bug-fix release for a change nobody consuming the repository can
-   observe — the shape of #215. The gate fires on the *whole effect*: a
+   effect is on the repository's own verification — the tests, check
+   scripts, fixtures, eval cases and their tooling (judges, runners, model
+   routes, result reporting), or the dev dependencies of any of them — no
+   consumer observes anything, and the type is `test`: `build` where the
+   change is to the packaging or build tooling itself, `ci` where it is a
+   workflow's definition. A new capability in verification tooling is not a
+   new capability in the shipped product, and a broken check is not a defect
+   in it. Titling either `feat` or `fix` cuts a release for a change nobody
+   consuming the repository can observe. The gate fires on the *whole effect*: a
    `fix` to shipped code with its tests alongside changes what the thing
    does, and test 4 below types it, tests and all.
 
@@ -177,16 +124,15 @@ question left is `fix` or `feat`. One test settles it:
      do not change that: a bug report that ends in a capability ends in a
      `feat`.
 
-The trap sits between the two, and it is what got #54 wrong: **a capability
-that was specified but never once worked has not regressed.** The agent's own
-text named a rubric, which reads like a promise broken — but no run had ever
-applied it, so nothing was restored and something arrived for the first time.
-Ask what a consumer *observed*, never what a document promised. Where even
-that cannot settle it, prefer `feat`, for the reason the examples above
-give.
+The trap sits between the two: **a capability that was specified but never
+once worked has not regressed.** A document that names a behavior no run ever
+performed reads like a promise broken, but nothing is restored when it starts
+working; something arrives for the first time. Ask what a consumer
+*observed*, never what a document promised. Where even that cannot settle
+it, prefer `feat`.
 
 A check on the answer: write the changelog line. *"Bug Fixes: reviewers no
-longer apply Terraform-shop rules in every repository"* reads true;
+longer apply one repository's rules in every repository"* reads true;
 *"Features: …"* for the same change reads absurd. Whichever heading the line
 belongs under is the type.
 
@@ -201,8 +147,8 @@ What does not decide it
   change's whole effect is on the verification itself, that is not a
   proportion question — test 3 above decides.
 - **What the author called it** in the issue, the branch name, the commit
-  messages or the conversation. Commit messages here are prose by rule and
-  carry no type at all.
+  messages or the conversation. Commit messages are prose by rule and carry
+  no type at all.
 - **How the work felt.** A move, a cleanup, a tidy-up — all descriptions of
   the doing, none of them of the effect.
 
@@ -232,8 +178,8 @@ corrected if the tests show it was wrong; a title known to be user-set may not.
 One type for the whole pull request
 ===================================
 
-Squash-merge makes the title the one commit master receives, so the type
-describes everything merged. Where a pull request carries more than one kind
+A squash merge makes the title the one commit the base branch receives, so
+the type describes everything merged. Where a pull request carries more than one kind
 of change, the highest-impact one decides: breaking over `feat`, `feat` over
 `fix`, `fix` over the silent types. A `feat` that includes a refactor is a
 `feat`.
@@ -295,14 +241,14 @@ under which a breaking change bumps the minor and only an explicit
 `release-please-config.json`, and for the pull request at hand the *Projected
 Releases* comment is the answer. The rest of the table is unaffected.
 
-The list is release-please's, checked by the *PR Title Check* workflow; a
-type outside it (`wip`, `hotfix`) is rejected there, and a miscased one
-(`Feat:`) is worse — it passes the changelog and bumps a patch. `feature` is
-accepted as a synonym for `feat`; write `feat`.
+The list is release-please's. A title check, where the repository runs one,
+rejects a type outside it (`wip`, `hotfix`); a miscased one (`Feat:`) is
+worse — it passes the changelog and bumps a patch. `feature` is accepted as a
+synonym for `feat`; write `feat`.
 
-What a given title will actually cut is not worth reasoning out. In this
-repository the *Projected Releases* check comments it on every pull request
-but release-please's own, and that comment is the test: read it against what
+What a given title will actually cut is not worth reasoning out. Where a
+*Projected Releases* check comments on the pull request, that comment is the
+test: read it against what
 the change warrants, and treat a bug fix that projects a minor version, or a
 new capability that projects a patch, as a title to correct — unless the type
 is the user's, where *What ends the question* applies instead. Where the check

@@ -75,13 +75,10 @@ Addressing a session
 `create_session` returned. That id is already in the fleet mapping's
 `Worker` cell, so a send costs no lookup. Nothing on this route loads
 `ListAgents` or `SendMessage`: they are a different transport, addressed by
-name, and they do not reach a cloud session.
-
-Measured 2026-10-05, Claude Code 2.1.289: `ListAgents` returned "No reachable
-agents" while `get_session` showed two implementors running and connected.
-`SendMessage` to a session id failed to resolve. `send_message` with that id
-and `priority: later` succeeded and queued an event with `inbound_origin:
-mcp_send_message`.
+name, and they do not reach a cloud session: `ListAgents` reports no
+reachable agents while implementors are running, and `SendMessage` to a
+session id fails to resolve. `send_message` with that id and
+`priority: later` queues the message.
 
 
 Route assessment
@@ -129,9 +126,8 @@ undertake's `Reporting to an orchestrator`.
 ```
 
 `undertake`'s `references/claude.md` names the call the implementor makes.
-[`0028`](../../../docs/notes/0028-the-report-is-a-scheduled-routine.md) is the
-measurement behind this route, and it records why the poke-only Routine this
-session could have created, and passed an id for, is not the route.
+A poke-only Routine created by this session, with its id passed along, is not
+the route.
 
 **The address goes in `append_system_prompt`, not in `prompt`.** One
 implementor handed its report route in the prompt stopped and asked its user
@@ -195,9 +191,8 @@ The backstop, and the one slot
 
 `mcp__Claude_Code_Remote__send_later` survives the session that armed it, which
 is what makes a watch across turns possible at all. Keep the `trigger_id` it
-returns: that is this session's one wake slot, and
-[`0034`](../../../docs/notes/0034-the-wake-slot-is-never-empty.md) is the rule
-it is held under. The test is whether the slot is empty rather than what woke
+returns: that is this session's one wake slot, and it is never left empty.
+The test is whether the slot is empty rather than what woke
 the turn.
 
 Ten minutes rather than `undertake`'s two, and `SKILL.md` says why. A shorter

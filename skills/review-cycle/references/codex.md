@@ -31,7 +31,7 @@ constitution without printing either instruction set, and starts a separate
 review thread. It computes the Git merge base and uses a native custom review
 target to request the committed three-dot comparison. Review history is
 user-role reference data, not developer instructions.
-This custom target is needed because Codex 0.160.0's base-branch review drops
+This custom target is needed because Codex's base-branch review drops
 preloaded user history. The helper does not modify Codex configuration.
 
 The base branch must be a local ref. A commit or uncommitted review is not a
@@ -138,8 +138,8 @@ what the next session will reach for.
 - **`gh pr checks --watch <number>` in the shell.** A blocking foreground watch,
   bounded by the shell tool's own timeout rather than by the checks. It is the
   same case `claude.md` calls *a laptop with neither*, and it is allowed on the
-  same condition: **a person is watching the terminal.** Unattended it is the
-  shape [`0006`](../../../docs/notes/0006-waiting-for-ci.md) rejects.
+  same condition: **a person is watching the terminal.** Unattended it is an
+  unmanaged shell wait, which `SKILL.md` rules out.
 - **`codex queue --thread <id> --message <text>`.** It injects a message into a
   saved session, which is most of a durable wake and not the part that matters:
   something outside Codex has to fire it at a time. A wake built on `at` or on
@@ -149,13 +149,10 @@ what the next session will reach for.
 There is no wake slot
 ---------------------
 
-[`0034`](../../../docs/notes/0034-the-wake-slot-is-never-empty.md)'s
-never-empty wake slot is Claude Code's rule and not this harness's, for the
-reason [`0011`](../../../docs/notes/0011-two-harnesses-one-skill-tree.md)
-scoped it there: a harness with no durable wake has no slot to fill. Codex is
-the second harness that is true of, and it is true here more sharply than on
-Omp — Omp at least blocks on the Actions runs, so its wait completes inside the
-turn. This one does not wait at all.
+The never-empty wake slot is Claude Code's rule, not this harness's: a
+harness with no durable wake has no slot to fill. Omp at least blocks on the
+Actions runs, so its wait completes inside the turn. Codex does not wait at
+all.
 
 `undertake` has no cadence or wake slot on this harness. Its owner-resume
 catch-up obligation starts at `Open the draft` and continues before and after
@@ -219,14 +216,3 @@ The identifier trap `SKILL.md` states applies to the last two: the mutation
 takes the thread's `PRRT_…` node ID, while reply takes the comment's numeric
 ID. Keep returned review or comment links with the covered revision and
 dispositions so later rounds can find the evidence without republishing it.
-
-
-Provenance
-==========
-
-Codex 0.160.0: isolated loopback scripted-provider experiments with a non-empty
-committed diff exercised `config/read`, `thread/start`, and `review/start`.
-The custom review request carried synthetic operator instructions and the
-complete constitution in developer context, with review history in user
-context. The complete scripted review text returned to the caller. This proves
-transport, not the quality or correctness of a model review.

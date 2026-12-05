@@ -23,8 +23,7 @@ with truthful speech and effective action:
 > things. If language be not in accordance with the truth of things, affairs
 > cannot be carried on to success."
 >
-> — *Analects* 13.3, wording preserved from
-> [Pagoda #318](https://github.com/Green-Pagoda/pagoda/issues/318).
+> — *Analects* 13.3
 
 The original concern includes social roles and conduct. Here the engineering
 application is narrower: a name makes a claim about a domain concept, a
@@ -219,9 +218,7 @@ finished.
 Compatibility is specific to each candidate, whether or not the correction is
 bounded. Identify internal and externally observable names, consumers,
 supported links, package and release effects, automation, persisted state and
-migration authority. Pagoda #318 is a practical example of these distinct
-boundaries, not an instruction to change Pagoda or a universal compatibility
-policy. Do not silently drop supported consumers, introduce unapproved aliases,
+migration authority. Do not silently drop supported consumers, introduce unapproved aliases,
 or hand-edit package manifests or lockfiles; follow the package manager. A
 naming audit grants no deployment, production or state-migration authority. If
 required authority is unavailable, leave that correction unready and report

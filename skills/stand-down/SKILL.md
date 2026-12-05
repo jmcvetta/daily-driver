@@ -55,8 +55,6 @@ and [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before `Read the fleet`. Where a surface has no primitive a
 step needs, its file says so in words — silence would read as oversight.
 
-**Cite steps by their stable names**, not their sequence numbers.
-
 
 The sequence
 ============

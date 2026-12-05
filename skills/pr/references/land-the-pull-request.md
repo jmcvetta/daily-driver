@@ -43,8 +43,7 @@ ready transition or earlier CI or review read is not a substitute.
 ## Conditional merge
 
 When the gate holds and landing is authorized, squash merge the recorded head
-in the same turn. The repository is squash-only and the PR title is the squash
-subject, load-bearing for release-please. Do not ask again for already granted
+in the same turn. The PR title becomes the squash commit's subject. Do not ask again for already granted
 merge authority, post a summary first, end on an intention to merge later, or
 use GitHub auto-merge. The direct merge must condition on the recorded head SHA;
 a changed head fails closed and requires the entire gate again. A denied or

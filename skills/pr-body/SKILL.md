@@ -5,8 +5,8 @@ description: >-
   the agent's own initiative while opening or updating one. Supplies the
   required structure: summary, salutation in verse, optional blockers and
   issue-reference sections, executive summary, and reviewer-relevant detail,
-  including the Tofu apply-and-state blocker and PR `human` label while that
-  requirement is outstanding. Not for the title (`pr-title`).
+  including the human-action blocker and PR `human` label while a person's
+  action is owed. Not for the title (`pr-title`).
 ---
 
 # PR Body
@@ -20,8 +20,8 @@ The body of a pull request, whether it is being opened or rewritten. In order:
   separated by a blank line. A brief poem, in classical style, conveying the
   gist of the PR. Formatted in italics.
 - **Blockers**: Include only merge prerequisites that belong in durable
-  human-facing metadata: human actions, Tofu apply/state requirements, linked
-  issue dependencies, and non-obvious external prerequisites. Do not mirror
+  human-facing metadata: human actions, linked issue dependencies, and
+  non-obvious external prerequisites. Do not mirror
   live CI/check or review state in the body; GitHub owns that state. Read it
   from GitHub when assessing readiness. Omit the section when there are no
   durable blockers.
@@ -30,11 +30,9 @@ The body of a pull request, whether it is being opened or rewritten. In order:
   appears, otherwise immediately after the salutation, and above the prose.
   The section below has the format and the rule that decides whether it appears
   at all.
-- **Human-Action Blocker**: A pull request whose diff changes the
-  infrastructure Tofu stack — the OpenTofu configuration, not the provider
-  lockfile alone — carries its apply-and-state requirement as a `Blockers`
-  bullet and the PR `human` label while the action is outstanding. The
-  section below has the wording and the rule that decides when it appears.
+- **Human-Action Blocker**: A pull request that waits on a person's action
+  carries it as a `Blockers` bullet and the PR `human` label while the action
+  is owed. The section below has the rule.
 - **Executive Summary**: Next, under heading "Summary", give a
   concise high level executive summary of the PR.  If you understand the
   importance of the PR for the larger software development or business
@@ -104,8 +102,7 @@ add a `Blockers` section directly below the salutation and above `Issues` or
 
 - Link an issue that blocks the pull request, without making it a closing
   reference unless it belongs in `Issues`.
-- Name the concrete human action, Tofu apply-and-state requirement, or
-  non-obvious external prerequisite.
+- Name the concrete human action or non-obvious external prerequisite.
 
 CI/check results and review status are live GitHub state, not body blockers.
 They can still prevent readiness, but the body must not echo routine failed
@@ -113,8 +110,8 @@ checks or unresolved review requirements.
 Preserve valid blockers and closing references when revising a body. Update
 the section only when a durable prerequisite changes. `undertake` owns
 investigation, operational escalation and revalidation on resume; use current
-evidence rather than an old body, label, missing tool or infrastructure diff
-to decide whether a human contribution is still owed.
+evidence rather than an old body, label or missing tool to decide whether a
+human contribution is still owed.
 
 A current agent's missing credential, network route, tool or permission is not
 by itself evidence that the work is human-only. Where verification remains
@@ -134,37 +131,12 @@ body update alone.
 The human-action blocker
 ------------------------
 
-A pull request whose diff changes the infrastructure Tofu stack must have the
-changes applied and the updated state committed before the branch lands. Only
-a person can run the apply. While that requirement is outstanding, its
-`Blockers` section carries this bullet:
+When a person must act before the pull request merges, such as an apply only
+they can run, the `Blockers` section names that action and the pull request
+carries the `human` label. Add both together while the action is owed. When
+current evidence shows the action is done, remove both and keep any other
+valid blocker and unrelated label. The PR label is a temporary state, not the
+issue `human` kind from `issue-labels`.
 
-```
-- **Waits on a human apply.** This pull request changes the Tofu stack. The
-  changes must be applied and the updated state committed before it merges.
-```
-
-The PR `human` label accompanies that blocker while the apply-and-state
-requirement is outstanding; it is a temporary PR state, not the issue
-`human` kind from `issue-labels`. Add the blocker and label together. On
-resume, `undertake` revalidates the actual dependency against current evidence.
-When the apply and updated-state commit are present, remove this blocker and
-the PR `human` label; keep any other valid blocker and unrelated label. The
-fact that the diff still contains Tofu changes does not make a satisfied
-requirement outstanding again.
-
-The test is the diff plus the current evidence of whether the action remains
-owed. When a body is revised, add a missing apply blocker if its requirement
-is still outstanding. Do not retain a blocker solely because it was present
-before: a stale blocker misstates the merge condition just as a missing one
-does.
-
-**The stack is the configuration, not the lockfile.** The stack is what the
-OpenTofu configuration declares: the `.tf` files under `infra/` and the
-resources they define. A diff that touches only the provider lockfile —
-`.terraform.lock.hcl`, wherever it sits — records which provider builds the
-next init selects for a configuration it does not change. It applies nothing
-and alters no stack resource, so it is not a change to the infrastructure Tofu
-stack: it carries no apply-and-state blocker and no PR `human` label. A diff
-that changes a `.tf` file under `infra/` is a stack change, and the blocker and
-label go on together while the apply remains owed.
+A repository's own instructions may name the changes that always need such an
+action and the exact blocker wording. Follow them.

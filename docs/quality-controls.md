@@ -207,7 +207,7 @@ difference fails the check.
 | `npm run build`, then `git diff --quiet -- dist` (bundled action) | PRA | `gate` |
 | `terramate generate`, then `git diff --exit-code` (`make -C infra check-generated-code`) | PG | `gate` |
 | `scripts/evals-render-results.py` rewrites the committed `evals/RESULTS.md`; there is no freshness check | DD | `none` |
-| The `Measured routes` table that `scripts/evals-render-routes.py` writes into `skills/issue-body/references/omp.md` has no freshness check | DD | `none` |
+| The measured-routes table that `scripts/evals-render-routes.py` writes into `evals/ROUTES.md` has no freshness check | DD | `none` |
 | `cflow/src/artifact.test.ts` byte-compares the committed workflow artifact with a fresh build, in the TypeScript suite that runs only locally | CA | `local` |
 
 ### QC-SUPPLY-CHAIN — controlled installation

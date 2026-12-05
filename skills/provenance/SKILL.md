@@ -12,11 +12,8 @@ description: >-
 # Provenance
 
 One shape for the record every write leaves: which model wrote it, which
-provider served it, on which harness and version, in which session.
-`undertake`'s claim comment carried a version of this; every other writing
-skill carried nothing, or only a harness's own generic footer. This skill is
-the one owner of that record, cited rather than restated wherever a body, a
-comment, a review reply, or a commit is written.
+provider served it, on which harness and version, in which session. It
+applies wherever a body, a comment, a review reply, or a commit is written.
 
 **The routes are per harness, and they live beside this file.** Every
 operation below is named in words here and resolved to a route there:
@@ -140,9 +137,8 @@ Non-goals
   what to write and when. This skill supplies attribution; reading it does not
   authorize a GitHub write.
 - **Does not gate anything on the block's presence.** No readiness test,
-  review finding, or merge gate gains a new condition from this skill — a
-  write made before this skill existed carries no block, and that is
-  history, not a defect to fix retroactively.
+  review finding, or merge gate gains a new condition from this skill. An
+  older write without a block is not a defect to fix.
 - **Does not touch a task issue's `Model class` section.** That section is
   implementation metadata about the required capability, not concrete-model
   provenance, and `issue-body` owns its shape and its own trailing-field

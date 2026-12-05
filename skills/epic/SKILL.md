@@ -29,8 +29,6 @@ steps below need is named in words here and resolved to a route there:
 harness in use before `Size the work`, which is the first step with a route in
 either table.
 
-**Cite steps by their stable names**, not their sequence numbers.
-
 Discovery and specification-backed delivery
 ===========================================
 

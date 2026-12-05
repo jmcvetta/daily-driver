@@ -1026,10 +1026,7 @@ inline classifier self-test.
 
 Every record also carries a `cases` list, one row per task per repeat.
 `scripts/evals-render-routes.py` reads every committed record's `cases` and
-writes the `Measured routes` table in
-[`omp.md`](../skills/issue-body/references/omp.md) -- the harness-specific
-reference, since every route it names is a concrete Omp model or overlay --
-from them; a model and settings pair with no case row is listed `unmeasured`.
+writes the measured-routes table in [`ROUTES.md`](ROUTES.md) from them; a model and settings pair with no case row is listed `unmeasured`.
 
 [`RESULTS.md`](RESULTS.md) lists every committed record on one page: pass
 rate, price and wall time per run. `make evals-render-results` writes it, and
@@ -2933,7 +2930,7 @@ under ignored `evals/runs/2026-11-19_22-24-52/`. The Global-region setting was
 not read, and these 429 responses do not verify it. No second round or later
 Iceman/LongCat request was made.
 
-The generated [Measured routes table](../skills/issue-body/references/omp.md#measured-routes)
+The generated [measured-routes table](ROUTES.md)
 shows only scored case rows: Beam's 5/5 mechanical and 3/3 routine
 entries correspond to `career-462` and `career-475`. The other four cases
 ended in turn caps and are omitted by that renderer's scored-outcome rule, so

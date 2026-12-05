@@ -141,12 +141,9 @@ the local execution branch separately. Otherwise the task-worktree branch
 must agree with the designation, or with the adopted resume branch.
 
 **A resume branch differing from the designation is not a collision.** The
-adopted remote branch is the task's push/PR head. The user's standing decision
-in [#719](https://github.com/jmcvetta/daily-driver/issues/719), reconfirmed in
-[#817](https://github.com/jmcvetta/daily-driver/issues/817), is explicit
-authorization: invoking `undertake` on an issue whose record names a resume
-branch gives permission to push that branch and open or update its pull
-request. A linked open PR, a `stand-down` handoff's `Branch:` line, or a
+adopted remote branch is the task's push/PR head. Invoking `undertake` on an
+issue whose record names a resume branch gives permission to push that branch
+and open or update its pull request. A linked open PR, a `stand-down` handoff's `Branch:` line, or a
 claim's branch link supplies the branch identity. The invocation supplies
 consent; no permission sentence needs to be repeated in the prompt.
 
@@ -211,8 +208,6 @@ available route; do not undo readiness or retry.
 Routine bound to the orchestrator returns success and delivers nothing.
 `send_later` fires into the calling session only, so it reaches the
 implementor, not the orchestrator.
-[`0028`](../../../docs/notes/0028-the-report-is-a-scheduled-routine.md) has
-the measurements.
 
 **This Routine is not the cadence's slot.** It is bound to another session,
 so `The cadence` below neither reuses it nor counts it.

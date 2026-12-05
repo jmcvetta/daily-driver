@@ -2,15 +2,11 @@
 
 `SKILL.md` names each operation in words. This file names the call, for a
 session running in Codex. Claude Code's routes are in [`claude.md`](claude.md);
-Omp's — the same fallback, on a surface measured further — is
-[`omp.md`](omp.md).
+Omp's, the same fallback, are in [`omp.md`](omp.md).
 
 
 Why the web route has no calls here
 ===================================
-
-The recorded facts stand, and they are now the reason the fallback runs
-rather than the reason the skill stops.
 
 **Codex has a session-opening client this skill cannot reach.** Nine tools in
 the `agent_tasks` namespace, whose own description is *"Manage Codex tasks
@@ -34,10 +30,9 @@ None of that matters, because:
   in one harbour.
 
 So `Open the sessions` takes the harness-local subagent fallback on this
-harness, and the delegation surface is **`multi_agent_v1`** — the namespace
-[`0016`](../../../docs/notes/0016-three-harnesses-one-skill-tree.md) records
-as how Codex delegates, and the one the constitution's `SubagentStart` hook
-exists to reach.
+harness, and the delegation surface is **`multi_agent_v1`**, the namespace
+Codex delegates through and the one the constitution's `SubagentStart` hook
+reaches.
 
 | Step | Operation | Call |
 | ---- | --------- | ---- |
@@ -89,9 +84,9 @@ fallback choices are not restricted.
   and a question that could not travel is caught there. That catch is the
   second reason the strong-model review exists, so a silent implementor is
   the review's finding even where the messaging fails.
-- **A wait.** No durable wake exists on Codex, measured in `review-cycle`'s
-  [`codex.md`](../../review-cycle/references/codex.md) and unchanged by the
-  fallback: `sleep_tool` is still a sleep, and a wake built on `at` or cron is
+- **A wait.** No durable wake exists on Codex (see `review-cycle`'s
+  [`codex.md`](../../review-cycle/references/codex.md)), and the fallback does
+  not change that: `sleep_tool` is still a sleep, and a wake built on `at` or cron is
   still a workaround. The wave is supervised through the delegation lifecycle
   where the namespace offers a wait; where the turn must end with ships still
   out, the pulls are the next watcher's entry, and that is said once rather
@@ -113,28 +108,3 @@ round runs it once per diff rather than once per push.
 
 A repair authored by the orchestrator is reviewed by the shared advisor or
 another independent reviewer, never by its author.
-
-
-What would have to become true
-==============================
-
-1. `agent_tasks` reachable from an unattended run — which would make the
-   web-session route the road back, not the fallback.
-2. A durable wake, for the watch and for the `Keep it current` cadence every
-   implementor would be holding.
-3. The delegation namespace driven: its tool names, a model argument, and an
-   agent-to-agent messaging route measured. #181's wall stands until then.
-4. A fleet that outlives one local daemon, or a deliberate decision that a
-   wave may sink with the machine it was launched from.
-
-
-Provenance
-==========
-
-`codex-cli 0.154.0`, read on 2026-09-12; the `agent_tasks` table, its
-terminal-UI-only finding, and `sleep_tool` are from that reading. **The
-delegation namespace has never been driven**:
-[#181](https://github.com/jmcvetta/daily-driver/issues/181) established that
-the delegation path could not be reached from the eval harness, and nothing
-since has measured it. This file specifies the fallback against the namespace
-rather than against its tools for that reason.

@@ -65,14 +65,10 @@ The round
 | 3 | `Verify the fix delta` | an independent reviewer |
 | 4 | `Does it go again?` | this skill |
 
-**Every stage has a name, and the name is how it is cited** — here and in
-`undertake`, whose `Review the head` and `Fix, answer, resolve, push` steps are
-the first two of these and carry the same names for that reason. `Verify the
-fix delta` is independent verification, not another full review. Its outcome
-is part of `Ready for review`'s gate. The numbers order the round and do
-nothing else, because a number moves when a stage is inserted and a name does
-not. [`0005`](../../docs/notes/0005-steps-are-cited-by-name.md) is the
-decision.
+`undertake`'s `Review the head` and `Fix, answer, resolve, push` steps are
+the first two of these stages. `Verify the fix delta` is independent
+verification, not another full review. Its outcome is part of `Ready for
+review`'s gate.
 
 **A round entered on findings that already exist starts at `Fix, answer,
 resolve, push`.** Half the register arrives that way — *"address the review
@@ -164,9 +160,7 @@ discipline each mechanism needs. What follows holds whichever one is in use.
 **Never a `sleep`, in the foreground or in the background.** A sleep is a
 timer, not a test of the thing waited on — it expires while the checks are
 still queued as readily as it expires long after they went green. Backgrounded,
-it is also the failure this mechanism was written for: a job named *"Wait ~3
-minutes for CI"* that sits until it times out and never brings the session back
-to the loop.
+it sits until it times out and never brings the session back to the loop.
 
 **No unmanaged shell wait where the session is unattended**, regardless of
 which command-line clients are installed. A foreground watch is bounded by
@@ -175,8 +169,6 @@ as a process the session can inspect and stop. Use the harness's supervised
 process service when its reference documents one; a service is not an
 unmanaged shell job. `sleep` remains forbidden as a substitute for observing
 CI.
-[`0006`](../../docs/notes/0006-waiting-for-ci.md) records the original
-decision; this rule clarifies the supervised-service boundary.
 
 **A surface that can neither block nor wake itself cannot wait.** Read the
 checks once and apply the absence-evidence rule above. If CI is still unknown
@@ -302,8 +294,7 @@ identifiers below are GitHub's, so the trap is the same whichever client makes
 the call.
 
 **The two calls take different identifiers, and only one of them is a field.**
-Measured 2026-09-06: resolve wants the thread's `id`, a `PRRT_…` node ID, read
-directly. Reply wants a number that appears nowhere as a field — the
+Resolve wants the thread's `id`, a `PRRT_…` node ID, read directly. Reply wants a number that appears nowhere as a field — the
 `#discussion_r…` suffix of the comment's `html_url`, so
 `…/pull/25#discussion_r3943994364` means `commentId: 3943994364`. Do not
 substitute the thread ID into the reply: it is the identifier that *is*
@@ -414,6 +405,5 @@ Non-goals
   and a skill that answered its own review is the wrong judge of it.
 - **Does not fire on reading a review.** "What did the reviewer say about the
   retry loop" is a question; answer it, and do not start a round.
-- **Does not minimise superseded comments.** That is `pr-threads`' other half,
-  retired to the attic rather than shipped: it is a GraphQL mutation the GitHub
-  MCP does not expose, reachable only from a laptop on a personal token.
+- **Does not minimise superseded comments.** It is a GraphQL mutation the
+  GitHub MCP does not expose.

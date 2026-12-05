@@ -538,7 +538,7 @@ evals-record:
 		--experiment "$(EXPERIMENT)" --output evals/provenance \
 		$(if $(filter 1,$(POST_COMMENTS)),--post-comments)
 
-# evals-render-routes: rewrite the `Measured routes` table in model-classes.md
+# evals-render-routes: rewrite the measured-routes table in evals/ROUTES.md
 # from every committed record under evals/provenance/. Reads no run directory.
 evals-render-routes:
 	uv run --frozen python3 scripts/evals-render-routes.py
