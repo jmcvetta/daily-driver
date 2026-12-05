@@ -136,9 +136,13 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			const entry = branch[index];
 			if (entry?.type !== "message" || ["assistant", "toolResult"].includes(entry.message?.role)) continue;
 			// An empty input, such as a persisted empty revive prompt, is not a new prompt.
-			const text = messageText(entry.message);
-			if (!text.trim()) continue;
-			token = text.match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+			const content = entry.message?.content;
+			// Only content that is literally empty text is skipped; an image or other
+			// non-text input is a new prompt and ends the search.
+			const empty = typeof content === "string" ? !content.trim() : Array.isArray(content) &&
+				content.every(part => part?.type === "text" && !String(part.text ?? "").trim());
+			if (empty) continue;
+			token = messageText(entry.message).match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
 			break;
 		}
 		if (!token) return undefined;

@@ -455,6 +455,9 @@ else:
 				{ type: "message", message: { role: "user", content: "An unrelated newer prompt" } });
 			assert.equal((await supervise({})).details.observationId, undefined);
 			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
+			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
+				{ type: "message", message: { role: "user", content: [{ type: "image", data: "", mimeType: "image/png" }] } });
+			assert.equal((await supervise({})).details.observationId, undefined, "an image-only prompt is a new prompt");
 			// A persisted empty revive prompt after the delivery input does not hide it.
 			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
 				{ type: "message", message: { role: "user", content: "" } });
