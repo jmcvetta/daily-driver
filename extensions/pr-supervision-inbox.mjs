@@ -28,7 +28,6 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	let carrier = false;
 	let bound = false;
 	let pending;
-	let paused = false;
 	const z = pi.zod;
 	const now = () => Date.now() / 1000;
 	bindLegacyAdmissionReader?.((identity, token, epoch) => {
@@ -196,11 +195,10 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	function close(ctx) {
 		if (timer) ctx.clearTimer(timer);
 		timer = undefined;
-		// A paused run can be abandoned without a final agent_end; nothing of it
-		// still runs, so its evidence drains here. Omp emits session_shutdown before
-		// it aborts a running turn, so an unpaused turn keeps its evidence (fail closed).
-		if (paused) endWork();
-		paused = false;
+		// Running evidence never drains here. Omp emits session_shutdown before it
+		// aborts a running turn, and a paused loop's notice can arrive after the next
+		// loop starts, so shutdown cannot prove a turn ended. An abandoned delivery
+		// stays fenced (fail closed) and a stop drain reports its timeout.
 		if (database) {
 			database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
 			database.close();
@@ -413,13 +411,10 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		if (active && !valid(active)) return { block: true, reason: "PR delivery was fenced or stopped; do no work" };
 	});
 	pi.on("turn_end", (_event, ctx) => bindWhenPersisted(ctx));
-	pi.on("agent_start", () => { paused = false; });
-	pi.on("turn_start", () => { paused = false; });
 	pi.on("agent_end", (event, ctx) => {
 		bindWhenPersisted(ctx);
 		// Omp's extension agent_end marks a paused loop with willContinue; only the
 		// run's final agent_end ends the delivery turn and its running evidence.
-		paused = Boolean(event.willContinue);
 		if (!event.willContinue && event.isTerminal !== false) endWork();
 	});
 	pi.registerTool({

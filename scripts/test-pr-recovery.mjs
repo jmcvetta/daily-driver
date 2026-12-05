@@ -161,23 +161,17 @@ try {
 			assert.ok(running());
 			await live.fire("agent_end", {});
 			assert.equal(running(), null);
-			// A paused turn abandoned at shutdown, with no final agent_end, still drains.
-			f.database.query("UPDATE deliveries SET status='pending',next_attempt=0 WHERE identity=?").run(identity);
-			live.tick();
-			await live.fire("before_agent_start", { prompt: live.messages.at(-1) });
-			assert.ok(running());
-			await live.fire("agent_end", { willContinue: true, awaitingAsyncWork: true });
+			// Shutdown cannot prove a turn ended: a paused, resumed or in-flight turn keeps its
+			// running evidence, so a stop drain waits or times out rather than passing early.
 			await live.close();
-			assert.equal(running(), null);
-			// A turn still running at shutdown, or one resumed after a pause, keeps its evidence:
-			// Omp aborts it only after session_shutdown, so the stop drain must still wait for it.
-			for (const resume of [undefined, "agent_start", "turn_start"]) {
+			for (const shape of ["in-flight", "paused", "resumed"]) {
 				f.database.query("UPDATE deliveries SET status='pending',next_attempt=0,running=NULL WHERE identity=?").run(identity);
 				const turn = f.start(); await turn.startup(); turn.tick();
 				await turn.fire("before_agent_start", { prompt: turn.messages.at(-1) });
-				if (resume) { await turn.fire("agent_end", { willContinue: true }); await turn.fire(resume); }
+				if (shape !== "in-flight") await turn.fire("agent_end", { willContinue: true });
+				if (shape === "resumed") await turn.fire("agent_start");
 				await turn.close();
-				assert.ok(running(), `in-flight turn (${resume ?? "never paused"}) must keep its running evidence`);
+				assert.ok(running(), `${shape} turn must keep its running evidence at shutdown`);
 			}
 		} finally { await f.close(); }
 	}
