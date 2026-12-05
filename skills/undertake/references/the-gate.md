@@ -5,12 +5,6 @@ later round, and whenever `embark`'s `Land the pull request` applies the
 `Review evidence` predicate. `SKILL.md` states that ready is a gate, not a
 step; this file carries every condition, its order, and the evidence rules.
 
-The hand-typed prompt this skill replaces got three things wrong. Two of them
-were about the round rather than the sequence and left with it — `review-cycle`
-carries *review once per diff* and *a briefed reviewer with a publication
-contract, not a bare dispatch*. The third is this skill's, and it is the one
-`Ready for review` turns on.
-
 Ready is a gate, not a step
 ---------------------------
 
@@ -70,9 +64,8 @@ approval that must be renewed.
 
    **The other values are not this gate's business, and reading them as
    stops is what jams it shut.** A draft reports `draft` or, where the
-   repository requires a review, `blocked` — measured on a draft of this
-   toolkit with every check green and the branch current, 2026-09-18, which
-   answered `blocked`. Neither establishes a branch-currency failure:
+   repository requires a review, `blocked`, even with every check green and
+   the branch current. Neither establishes a branch-currency failure:
    `draft` is the state this gate exists to change, and `blocked` does not
    identify its cause. Read CI and actual review requirements separately;
    do not infer required approval from the enum. Holding a draft until approval
@@ -95,12 +88,11 @@ approval that must be renewed.
 - **The independent review evidence covers the head.** Apply `Review evidence`
   below. Missing or stale evidence returns to the applicable `review-cycle`
   stage and keeps the PR draft.
-- **The pull request waits on no human action.** The `Blockers` section's human-action
-   bullet marks a pull request whose Tofu changes must be applied, and the
-   updated state committed, before it merges — a bar only a person clears,
+- **The pull request waits on no human action.** `pr-body`'s human-action
+   blocker and the PR `human` label mark an action only a person can take,
    and unlike a pending check nothing will ever report it. `Ready for review`
    pauses on it; this condition is what the sequence returns to once the
-   branch carries the result.
+   action is done.
 
 Review evidence
 ---------------
@@ -148,10 +140,9 @@ owed, or an issue item the diff does not carry, means it **stays a draft**,
 and the reason is stated in one line. A red pull request marked ready is a
 claim about the work that is not true, and so is a ready one that does not
 merge. **A partial pull request marked ready is that false claim in its
-plainest form.** It says the work is done, and a person merges a ready pull
-request without reading the round's record, so the claim is acted on: #558
-passed every other read, was marked ready at 16:29 UTC on 2026-10-06 and was
-merged two minutes later without the fixture #555 required. **So is a draft that satisfies every
+plainest form.** It says the work is done, and a person may merge a ready
+pull request within minutes without reading the round's record, so the claim
+is acted on. **So is a draft that satisfies every
 condition**: it tells a reviewer there is nothing to read yet, which is the
 same false claim pointing the other way, and "left in draft to be safe" is
 the sentence it gets written in.
@@ -160,8 +151,3 @@ The gate is also what a round at `Keep it current` returns through. That round
 sends the pull request back to draft, and these conditions are what let it out
 again — the same ones, read again, rather than a second gate written for the
 second round.
-
-[`0021`](../../../docs/notes/0021-the-gate-is-a-read.md) is the decision, and the
-two stalls that prompted it.
-[`0031`](../../../docs/notes/0031-ready-means-the-work-is-whole.md) adds the
-completeness read, and the draft before a content push.

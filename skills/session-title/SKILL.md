@@ -26,11 +26,9 @@ Budget: 30 characters
 =====================
 
 Every harness's title tool accepts far more than thirty. Thirty is this skill's
-own cap, chosen rather than measured — short enough to survive the mobile list
-at the width it is read on, long enough to say which session this is. A
-measurement, when someone takes one, is what may move it. The cap is this
-skill's and not the tool's, so it holds on every harness, whatever that
-harness's own limit turns out to be.
+own cap: short enough to survive the mobile list at the width it is read on,
+long enough to say which session this is. It holds on every harness, whatever
+that harness's own limit is.
 
 - **Hard cap, 30 characters**, counting the whole string, `#123 ` prefix
   included. Past that the title is cut where the renderer reaches rather than
@@ -50,8 +48,7 @@ browser tab.
 
 Shortening is deletion, one word or phrase at a time, in this order —
 re-checking the fit after each and stopping the moment the whole thing fits.
-Capitalise whatever word ends up first. Each cut is named, and the name is how
-it is cited below: the numbers order them and nothing else.
+Capitalise whatever word ends up first.
 
 1. **Tracker prefix.** Drop a leading prefix written for the tracker rather
    than the reader: a Conventional Commits type (`feat:`, `fix(api):`), or a
@@ -108,11 +105,8 @@ A short noun phrase naming what the session is actually doing.
 - **Nouns, not narration.** `Flaky auth test triage`, not
   `Working on fixing the flaky auth test`.
 - **Specific over generic.** `Postgres pool leak`, not `Debugging`.
-- **No repository name**, except when a repository-local workflow explicitly
-  owns its coordinator title. The local `fix-daily-driver-bugs` workflow in
-  this repository owns that narrow exception; other sessions keep this rule.
-  `undertake` still owns issue-based titles for implementors and single-issue
-  work.
+- **No repository name**, unless the workflow in use prescribes its own
+  title.
 
 
 Setting it

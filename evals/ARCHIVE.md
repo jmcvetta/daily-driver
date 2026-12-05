@@ -1305,7 +1305,7 @@ under ignored `evals/runs/2026-11-19_22-24-52/`. The Global-region setting was
 not read, and these 429 responses do not verify it. No second round or later
 Iceman/LongCat request was made.
 
-The generated [Measured routes table](../skills/issue-body/references/omp.md#measured-routes)
+The generated [measured-routes table](ROUTES.md)
 shows only scored case rows: Beam's 5/5 mechanical and 3/3 routine
 entries correspond to `career-462` and `career-475`. The other four cases
 ended in turn caps and are omitted by that renderer's scored-outcome rule, so

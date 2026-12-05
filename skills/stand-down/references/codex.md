@@ -3,18 +3,16 @@
 `SKILL.md` names each operation in words. This file names the call, for a
 session running in Codex. Claude Code's routes are in [`claude.md`](claude.md)
 and Omp's in [`omp.md`](omp.md); Omp carries the same subagent fallback as
-this one, on a surface measured further.
+this one.
 
 
-What this surface has not been measured to do
-=============================================
+Stopping a delegation
+=====================
 
-**The delegation namespace has never been driven.**
-[#181](https://github.com/jmcvetta/daily-driver/issues/181) could not reach
-the `multi_agent_v1` path — the finding `embark`'s
-[`codex.md`](../../embark/references/codex.md) records — and nothing since
-has measured it. Stopping is therefore specified against the namespace
-rather than against its tools, the way dispatch is: a Codex session
+**The delegation namespace has never been driven, and its tools are not specified here.** Stopping is
+specified against the `multi_agent_v1` namespace rather than against its
+tools, the way dispatch is in `embark`'s
+[`codex.md`](../../embark/references/codex.md): a Codex session
 attempting the cancellation route below uses whatever the namespace
 resolves, takes the one bounded retry `SKILL.md` allows, and reports what
 it could not stop as a residual. A fleet member left running is named in
@@ -54,14 +52,9 @@ that uncertainty affects safe recovery; never infer the remote tip locally.
 The watches
 ===========
 
-**There is nothing to cancel on this harness.** No durable wake exists —
-`review-cycle`'s [`codex.md`](../../review-cycle/references/codex.md)
-measured that, and a stand-down inherits the finding rather than re-measuring
-it — so the backstop timer has no identifier and nothing to cancel. No
+**There is nothing to cancel on this harness.** No durable wake exists (see
+`review-cycle`'s [`codex.md`](../../review-cycle/references/codex.md)), so
+the backstop timer has no identifier and nothing to cancel. No
 pull-request subscription surface exists, and no persistent watcher process
 is kept by this skill on Codex. Do not manufacture a watch residual or record
 successful transient identifiers.
-
-Provenance: `codex-cli 0.154.0`, read on 2026-09-12, through
-[#181](https://github.com/jmcvetta/daily-driver/issues/181) — the same
-provenance `embark`'s file records, inherited rather than re-measured.

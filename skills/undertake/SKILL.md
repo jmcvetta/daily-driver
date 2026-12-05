@@ -57,11 +57,6 @@ steps below need is named in words here and resolved to a route there:
 harness in use before `Claim the issue`, and read `task-worktree`'s reference
 for the harness before `Establish task worktree`.
 
-**Every step has a name, and the name is how it is cited** — here and in
-every other file that refers to one. The numbers order the sequence and do
-nothing else: insert a step and all of them move, while a name stays where
-it was put.
-
 
 Execution policy outside the issue sequence
 ===========================================
@@ -262,9 +257,9 @@ procedure, including `When it looks` and `After the merge`. What binds here:
   branch guard, the existing-PR check, draft state and currency. The body
   closes this issue; `issue-deps` treats that line as the graph write. **On
   a resume the pull request is adopted, not replaced.** Opening or reusing
-  the draft starts supervision. The body is `pr-body`'s; a Tofu-stack diff
-  carries its apply-and-state blocker and the pull request the `human` label
-  while that action is outstanding.
+  the draft starts supervision. The body is `pr-body`'s; a pull request that
+  waits on a person's action carries its human-action blocker and the `human`
+  label while that action is owed.
 - **Operational escalation is this skill's.** Before classifying a blocked
   operation, requesting a contribution, transferring work, or clearing a
   blocker, read
@@ -307,8 +302,7 @@ procedure, including `When it looks` and `After the merge`. What binds here:
 pull-request content** — a fix, a conflict resolution, a new commit — and so
 before `Review the head` runs. Ready again through `The gate` when the round
 closes: a ready pull request is liable to be merged without notice.
-**A clean base merge at `Keep it current` is the exception**
-([`0022`](../../docs/notes/0022-the-merge-is-mechanical.md)): it changes no
+**A clean base merge at `Keep it current` is the exception**: it changes no
 pull-request content and does not return the PR to draft. A merge resolved
 by hand changes content and is not the exception.
 
@@ -348,9 +342,6 @@ controlling; a status question does not release it, and an agent-authored
 reminder is not a user hold. A gate that fails keeps the pull request draft
 with a one-line reason; a draft that satisfies every condition is the same
 false claim pointing the other way.
-[`0021`](../../docs/notes/0021-the-gate-is-a-read.md) and
-[`0031`](../../docs/notes/0031-ready-means-the-work-is-whole.md) are the
-decisions.
 
 
 The wrap-up

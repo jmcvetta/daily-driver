@@ -192,7 +192,7 @@ For live cutover cancel the exact known legacy owner `triggerId` first with
 `daily_driver_cancel_schedule`; if cancellation fails, retain that owner,
 report the failure and do not register another. An unknown trigger ID is not
 silently migrated. Never cancel unrelated requested reminders. If an
-authoritative #1038 supervisor is present, use it instead of registering a
+authoritative [opt-in active supervisor](#opt-in-active-supervision) is present, use it instead of registering a
 second PR fallback.
 
 **An unchanged look is silent and backs off.** Compare the PR's head SHA,

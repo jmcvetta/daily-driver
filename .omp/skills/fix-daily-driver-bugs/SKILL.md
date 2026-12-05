@@ -26,7 +26,8 @@ session title to exactly `🐛 Daily Driver bug fixes` before reading backlog
 issues, writing issue data, or dispatching workers. Do this for default
 selection, explicit issue-number selection, and an empty or fully ineligible
 selection. Keep this fixed title while coordinating multiple reports; do not
-add issue numbers, counts, or status.
+add issue numbers, counts, or status. This title takes precedence over
+`session-title`'s forms, including its no-repository-name rule.
 
 When this workflow continues directly as a single issue through `undertake`,
 `undertake` owns the subject change and sets its issue-based title. Dispatched

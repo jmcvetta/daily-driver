@@ -39,8 +39,7 @@ received it or secured the work.
 uses**, named in that skill's [`claude.md`](../../embark/references/claude.md):
 `send_message` to the session id the muster roll records. Nothing here loads
 `ListAgents` or `SendMessage`; they are a different transport and do not reach
-a cloud session (measured 2026-10-05, Claude Code 2.1.289, in `embark`'s
-reference). A `send_message` that errors is the signal that the session cannot
+a cloud session. A `send_message` that errors is the signal that the session cannot
 be told to push. Then `get_session` decides: a session it reports archived,
 failed or not found is not live and is archived anyway. A session it reports
 still live is interrupted, named as a residual with its link at `Secure the
@@ -101,8 +100,7 @@ The watches
 ===========
 
 The backstop is a `send_later` trigger held by the identifier its arming
-call returned — the one wake slot [`0034`](../../../docs/notes/0034-the-wake-slot-is-never-empty.md)
-records. `delete_trigger` takes that identifier. If the slot is unavailable,
+call returned, the session's one wake slot. `delete_trigger` takes that identifier. If the slot is unavailable,
 consult any recorded failed-cancellation or live-watch residual; do not expect
 an inventory of successful transient timers. Record an unavailable identifier
 as unknown rather than claiming cancellation. Each pull-request subscription is dropped

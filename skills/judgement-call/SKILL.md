@@ -93,9 +93,8 @@ genuinely does not settle it:
   interface others depend on. Then ask, with the trade-off named and a
   recommendation attached; a bare menu is still not the way to ask.
 - **Scope.** Doing materially more, less, or other than what was asked.
-- **A confirmation another rule requires.** `review` — where it is live
-  rather than in `attic/skills/` — offers its walkthrough before applying
-  anything. This skill overrides none of them.
+- **A confirmation another rule requires.** This skill overrides none of
+  them.
 
 Before asking for a confirmation, check whether its requirement is already
 satisfied. Follow the constitution's authorization record and `undertake`'s
@@ -112,9 +111,7 @@ source and ask only for the requirement that remains unsatisfied.
 **A question that survives is asked in prose, not in the widget.**
 The widget is closed on every harness, each by its own deny adapter — the
 reference file for the harness in use names the adapter and what it does
-when the model reaches for the widget.
-[`0009`](../../docs/notes/0009-deny-the-question-widget.md) is why every
-harness closes the widget at all. So the question goes in the chat reply:
+when the model reaches for the widget. So the question goes in the chat reply:
 the question written out, the options as a short list, and the one
 recommended named with its reason. That deny and this gate are ordered
 rather than overlapping. It decides how a question is put; this skill

@@ -52,9 +52,7 @@ harness in use before writing a label.
 | ----- | ----------- | ------- |
 | `story` | A focused piece of work within an epic or discovery | Visual marker only; no readiness effect |
 
-The descriptions are the ones GitHub shows, verbatim. They live twice — here
-and in `infra/github/labels.tf` — and `scripts/check-labels.py` fails
-`make check` when either table disagrees.
+The descriptions are the ones GitHub shows, verbatim.
 
 
 Picking one
@@ -249,31 +247,9 @@ checking the body. Read it whenever an issue body is written or revised,
 alongside the kind picked here.
 
 
-Where the standard is declared
-==============================
+Setting up the labels
+=====================
 
-`infra/github/labels.tf` declares eight issue kinds and the supplemental `story`
-`github_issue_label` resource. The names, colours and descriptions
-come from a file under review rather than from whoever clicked last. OpenTofu
-owns only what it declares, so stock labels survive an apply untouched.
-
-Three consequences worth knowing:
-
-- **A label that already exists must be imported before the first apply.**
-  Creating one GitHub already has fails the apply rather than adopting it.
-  `infra/github/import.sh` carries the import for `bug`, which every
-  repository ships with. If somebody created `story` before the managed apply,
-  import it too.
-- **Applying is a person's job.** `make check-infra` validates the stack
-  without credentials, and CI runs it; the apply needs a token with admin
-  rights and is not something a session does on its own.
-- **A label applied to an issue before that apply creates itself.** GitHub
-  makes a missing label the moment one is set on an issue, with a colour
-  nobody chose — and the label then exists, so the first apply fails on it
-  exactly as it would on `bug`. Import it rather than reading the failure as a
-  broken stack.
-
-Applying the standard to a repository that does not run this Tofu stack means
-copying `labels.tf`, or creating the eight kinds and `story` by hand with the
-descriptions in the tables above. The descriptions are what a person hovering
-a label reads.
+A repository that lacks these labels gets them by creating the eight kinds
+and `story` with the descriptions in the tables above. Daily Driver's own
+`infra/github/labels.tf` declares the same set and can be copied.

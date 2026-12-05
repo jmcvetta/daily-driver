@@ -31,16 +31,11 @@ common currency maintenance. The undertaking retains assessment of CI, review,
 `The gate` while draft and after ready. Its active harness reference names the
 continuation and any owner-resume limitation.
 
-**The body is `pr-body`'s, and so are blockers that go with a Tofu diff.**
-Where the branch changes the infrastructure Tofu stack — `pr-body`'s test, the
-OpenTofu configuration under `infra/` rather than a provider-lockfile-only
-diff — the body carries `pr-body`'s apply-and-state blocker and the pull
-request the `human` label while that action remains outstanding. A plan is a
-separate operation: it is not a human action by default, and `Implement`'s
-escalation gate decides whether its target, route and restrictions permit this
-session to run it.
-`issue-labels`' `human` kind remains an issue classification, not this
-temporary pull-request state.
+**The body is `pr-body`'s, including its human-action blocker.** Where the
+pull request waits on a person's action, the body carries that blocker and the
+pull request the `human` label while the action is owed. `issue-labels`'
+`human` kind remains an issue classification, not this temporary pull-request
+state.
 
 **Undertake owns operational escalation.** The complete contract is
 [`operational-escalation.md`](operational-escalation.md); read it before
@@ -48,7 +43,7 @@ classifying a blocked operation, requesting a contribution, transferring
 work, or clearing a blocker at this step, at `Ready for review`, or any
 operation that might need a person. `pr-body` publishes the decision and
 evidence established here; it does not infer inability from a missing tool,
-credential, network route, a Tofu diff, or an old blocker.
+credential, network route, or an old blocker.
 
 **The push runs the project's gates.** The constitution's validation rules
 send them to CI. A red check returns to `Fix, answer, resolve, push`.
@@ -102,10 +97,6 @@ Marking a draft ready is a natural moment to reach for a review, and the
 branch was already reviewed at `Review the head` — whether that review is
 stale is `review-cycle`'s provenance test and is answered inside the round,
 not here.
-Where `review` is live rather than in `attic/skills/`, this is also what
-discharges the leaving-draft trigger in its description: it fires on exactly
-the moment this step occupies, and a round already run on this head is that
-trigger already answered.
 
 Apply `Open the draft`'s operational escalation to outstanding dependencies.
 A genuine human dependency or unmet capability keeps the pull request draft;
@@ -179,8 +170,7 @@ review, and a reviewer must not be reading a branch that is changing
 underneath them.
 
 **A clean base merge at `Keep it current` is the exception.** It changes no
-pull-request content, earns no round under `After the merge`
-([`0022`](../../../docs/notes/0022-the-merge-is-mechanical.md)), and does not
+pull-request content, earns no round under `After the merge`, and does not
 return the pull request to draft. A merge resolved by hand changes content
 and is not the exception.
 

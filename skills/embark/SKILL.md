@@ -29,15 +29,13 @@ steps below need is named in words here and resolved to a route there:
 harness in use before `Read the epic`, which is the first step with a route in
 any of them. **All are tables.** Claude Code's names the web-session route;
 Omp and Codex cannot open a web session, so their files carry the
-harness-local subagent fallback `Open the sessions` takes instead, and record
-what each surface has and has not been measured to do.
+harness-local subagent fallback `Open the sessions` takes instead.
 
 Detailed contracts live in shared reference files beside this one. **Read
 each named reference before the action it governs, never after**; the
 outline carries every trigger, stop and gate, and acting on it alone where a
 reference is named is acting on a summary.
 
-**Cite steps by their stable names**, not their sequence numbers.
 
 Discovery dispatch and specification coverage
 =============================================

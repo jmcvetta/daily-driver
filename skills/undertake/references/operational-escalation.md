@@ -7,7 +7,7 @@ contract at `Watch the wave` and `Close the epic`.
 
 **Undertake owns operational escalation.** `pr-body` publishes the decision
 and evidence established here; it does not infer inability from a missing
-tool, credential, network route, a Tofu diff, or an old blocker. On each
+tool, credential, network route, or an old blocker. On each
 operation that might need a person, identify the exact blocked step and
 classify it: unknown route, repairable execution failure, current-session
 capability or access gap, external wait, or genuine human dependency. For an
