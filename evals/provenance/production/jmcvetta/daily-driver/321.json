@@ -6,7 +6,7 @@
   "claimed_at": null,
   "deletions": 0,
   "elapsed_minutes": null,
-  "findings_count": 0,
+  "findings_count": null,
   "harness": "Claude Code (2.1.278)",
   "issue": 320,
   "merged_at": "2026-09-21T09:23:17Z",
@@ -16,6 +16,6 @@
   "pull_request": 321,
   "ready_at": null,
   "repo": "jmcvetta/daily-driver",
-  "review_passes": 0,
+  "review_passes": null,
   "session": "https://claude.ai/code/session_016hzQFhbxEGjX5HHmVv8sJG"
 }

@@ -418,8 +418,10 @@ def build_record(
         "claimed_at": readiness["claimed_at"] if readiness else None,
         "ready_at": readiness["ready_at"] if readiness else None,
         "elapsed_minutes": readiness["elapsed_minutes"] if readiness else None,
-        "review_passes": len(verifications),
-        "findings_count": sum(v["findings_count"] for v in verifications),
+        # No `Review verification` comment means the count is unavailable, not
+        # zero: a zero would claim a review that found nothing.
+        "review_passes": len(verifications) if verifications else None,
+        "findings_count": sum(v["findings_count"] for v in verifications) if verifications else None,
         "check_reruns": count_check_reruns(check_runs),
         "merged_at": pr.get("merged_at"),
         "additions": additions,
@@ -495,7 +497,9 @@ def load_all_records() -> list[dict[str, Any]]:
 
 def render_table(records: list[dict[str, Any]]) -> str:
     """Markdown table, one row per model: count, median elapsed minutes,
-    median review passes, findings per pull request, and rerun rate. Medians,
+    median review passes, findings per pull request, and rerun rate. Review
+    passes and findings use only records where they are known; a model with
+    none reads `n/a`. Medians,
     not means -- a single very long undertaking should not move every other
     model's row.
     """
@@ -511,12 +515,14 @@ def render_table(records: list[dict[str, Any]]) -> str:
         rows = by_model[model]
         elapsed = [r["elapsed_minutes"] for r in rows if r["elapsed_minutes"] is not None]
         median_elapsed = f"{statistics.median(elapsed):.0f} min" if elapsed else "n/a"
-        median_passes = statistics.median(r["review_passes"] for r in rows)
-        findings_per_pr = sum(r["findings_count"] for r in rows) / len(rows)
+        passes = [r["review_passes"] for r in rows if r["review_passes"] is not None]
+        median_passes = f"{statistics.median(passes):g}" if passes else "n/a"
+        findings = [r["findings_count"] for r in rows if r["findings_count"] is not None]
+        findings_per_pr = f"{sum(findings) / len(findings):.1f}" if findings else "n/a"
         rerun_rate = sum(1 for r in rows if r["check_reruns"] > 0) / len(rows)
         lines.append(
-            f"| {model} | {len(rows)} | {median_elapsed} | {median_passes:g} | "
-            f"{findings_per_pr:.1f} | {rerun_rate:.0%} |"
+            f"| {model} | {len(rows)} | {median_elapsed} | {median_passes} | "
+            f"{findings_per_pr} | {rerun_rate:.0%} |"
         )
     return "\n".join(lines) + "\n"
 
