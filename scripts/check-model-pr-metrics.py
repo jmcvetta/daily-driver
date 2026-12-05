@@ -117,6 +117,10 @@ def main() -> int:
     check("record without report retains claim model", record["model"] == parsed["model"])
     check("record without report retains claim session", record["session"] == parsed["session"])
     check("record without report has no invented elapsed time", record["elapsed_minutes"] is None)
+    check(
+        "record without verification comments has unavailable review passes and findings",
+        record["review_passes"] is None and record["findings_count"] is None,
+    )
 
     # -- readiness report ----------------------------------------------------
     good_report = read_fixture("model-telemetry-readiness-good.txt")
@@ -292,6 +296,20 @@ def main() -> int:
     )
     check("render_table: names every model, sorted", table.index("claude-sonnet-5") < table.index("unreported"))
     check("render_table: a model with no elapsed time reads n/a, not a crash", "n/a" in table)
+    unknown_row = next(line for line in table.splitlines() if line.startswith("| unreported"))
+    check(
+        "render_table: passes and findings are computed over known values only",
+        "| claude-sonnet-5 | 2 | 40 min | 1.5 | 0.5 |" in table and unknown_row == "| unreported | 1 | n/a | 1 | 0.0 | 0% |",
+    )
+    unavailable_table = mt.render_table(
+        [
+            {"model": "m", "elapsed_minutes": None, "review_passes": None, "findings_count": None, "check_reruns": 0},
+        ]
+    )
+    check(
+        "render_table: a model whose records are all null shows n/a passes and findings",
+        "| m | 1 | n/a | n/a | n/a | 0% |" in unavailable_table,
+    )
 
     if errors:
         print("model-telemetry check failed:", file=sys.stderr)
