@@ -212,6 +212,56 @@ costs nothing. Plan a manual arm on demand with
 isolated dependencies.
 CI runs no eval arm, required or manual.
 
+### The frozen cohort
+
+`experiments/cohort-695.yaml` is the frozen snapshot protocol. It names exactly
+nine Omp routes, the 12 corrected behavior cases, the `bare` and `with-plugin`
+variants, one repeat, the `omp-gpt-6.1-sol` judge, limits, exclusions and exact
+record/render commands. Each route runs the same 24-case cohort (12 cases in
+each variant) once. It is a bounded directional snapshot, not a statistically
+robust model comparison.
+
+Before dispatch, check the manifest against its pinned task, fixture, rubric,
+experiment and judge inputs. Use only the route and case entries in the
+manifest. Run one with-plugin trigger smoke for one route at a time, through
+the isolated runner, before that route's cohort. A smoke confirms route
+selection, effective model/thinking evidence and skill triggering; it does not
+grade behavior. Keep smoke results separate from cohort metrics. Do not run
+fixture actions against live targets.
+
+Start each account and provider at concurrency one. The runner dispatches one
+task/variant attempt at a time and stops before the next dispatch on quota or
+rate-limit pushback. Preserve the terminal record and the failed prerequisite;
+never retry until green, switch route, purchase usage, change a plan, copy
+credentials, change a default role or exceed the manifest. Record the exact
+explicit run directory and experiment with `make evals-record`. Missing served
+identity or usage is `unreported`. Report computed Vercel cash separately from
+Codex and Kimi subscription allowance.
+
+The nine named routes are the three approved `openai-codex` Omp subjects, five
+approved first-party Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
+DeepSeek V4.1 Flash route is restricted to the first-party `deepseek` upstream
+with no fallback. Claude Code, standalone Codex CLI, OpenCode Go, model-classes
+and reviewer-quality are excluded.
+
+The run plan is explicit and serial:
+
+1. Run `make evals-validate-cohort-695`. It validates only the nine approved
+   Omp experiments, smoke experiments and 12 named task definitions; it does
+   not invoke the generic planner.
+2. Check the selected Omp subject and the `omp-gpt-6.1-sol` judge route without
+   dispatching a fixture or inference request. Do not run the broad setup glob.
+3. For each route, run its one with-plugin trigger smoke in a fresh named
+   directory and record it before starting that route's cohort. A smoke does
+   not establish behavior quality. Stop on provider pushback.
+4. Run each route's two-variant, one-repeat cohort in a fresh named directory.
+   The approved runner serializes attempts and preserves incomplete attempts;
+   never use `runs/latest`, a generic planner or an unlisted route.
+
+An incomplete route remains explicitly incomplete with its precise
+prerequisite. Catalog visibility or startup alone does not prove inference.
+Do not claim behavior evidence from a trigger-only smoke.
+
 ### Choose the execution session first
 
 Choose the subject model, judge model, and execution session separately. A

@@ -22,6 +22,7 @@ from typing import Any
 import tree_sitter_bash
 from tree_sitter import Language, Parser
 
+
 from evals_costs import uses_omp_codex_subscription
 
 try:
@@ -472,9 +473,9 @@ _GIT_REF_COMMANDS = {
     "worktree",
 }
 _GH_REPO_COMMANDS = {"pr", "issue", "repo", "browse", "run", "release", "workflow"}
-
-
 _BASH_LANGUAGE = Language(tree_sitter_bash.language())
+
+
 
 
 def _shell_nodes(root: Any) -> list[Any]:
@@ -782,6 +783,13 @@ def run_attempts(run_dir: Path, run: dict[str, Any], root: Path) -> list[dict[st
             "early_stop": artifact.get("early_stop"),
             "max_turns_exhausted": artifact.get("max_turns_exhausted", False),
         }
+        environment = artifact.get("environment_info")
+        if isinstance(environment, dict) and "omp_model" in environment:
+            attempt["omp_route"] = {
+                "effective_model": environment.get("omp_effective_model", "unreported"),
+                "effective_thinking": environment.get("omp_effective_thinking", "unreported"),
+                "skills_loaded": environment.get("omp_skills_loaded", "unreported"),
+            }
         if attempt["max_turns_exhausted"]:
             attempt["coder_eval_status"] = attempt["final_status"]
             attempt["final_status"] = "ERROR"
@@ -1036,7 +1044,14 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
     if not isinstance(historical_client_version, str) or not historical_client_version:
         historical_client_version = "unknown"
     session_present = "CLAUDE_CODE_SESSION_ID" in os.environ
-    cases = run_cases(run, experiment["experiment_id"], requested, client_name, prices, task_sources(run_dir, run))
+    cases = run_cases(
+        run,
+        experiment["experiment_id"],
+        requested,
+        client_name,
+        prices,
+        task_sources(run_dir, run),
+    )
     apply_judge(attempts, variants, cases, judge_sidecar_rows)
     judge = judge_block(judge_manifest, judge_sidecar_rows, attempts, root)
     record = {
