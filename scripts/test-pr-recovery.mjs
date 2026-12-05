@@ -169,6 +169,16 @@ try {
 			await live.fire("agent_end", { willContinue: true, awaitingAsyncWork: true });
 			await live.close();
 			assert.equal(running(), null);
+			// A turn still running at shutdown, or one resumed after a pause, keeps its evidence:
+			// Omp aborts it only after session_shutdown, so the stop drain must still wait for it.
+			for (const resume of [undefined, "agent_start", "turn_start"]) {
+				f.database.query("UPDATE deliveries SET status='pending',next_attempt=0,running=NULL WHERE identity=?").run(identity);
+				const turn = f.start(); await turn.startup(); turn.tick();
+				await turn.fire("before_agent_start", { prompt: turn.messages.at(-1) });
+				if (resume) { await turn.fire("agent_end", { willContinue: true }); await turn.fire(resume); }
+				await turn.close();
+				assert.ok(running(), `in-flight turn (${resume ?? "never paused"}) must keep its running evidence`);
+			}
 		} finally { await f.close(); }
 	}
 	// Even a valid repository, branch name, and owner cannot substitute another worktree.
