@@ -188,6 +188,16 @@ rearming on each turn, and a native service result can consume a coincident
 timer after reconciliation. `review-cycle` borrows this same `pr:` record,
 not a second review record. A standalone review owns its own record.
 
+When a complete read leaves no report or permitted action owed, call
+`daily_driver_watch({action: "observe", key})` and reconcile its exact snapshot.
+Checkpoint with its `receipt` and `wait: {kind: "ci" | "review" | "human",
+deadlines: [<UTC milliseconds>, ...]}` only while that condition remains unmet.
+Include every current CI-window deadline; CI waits require at least one. The
+receipt is single-use and bound to the watch revision and observation inputs.
+An unavailable or changed observation requires ordinary reconciliation; a
+checkpoint without a receipt clears the quiet baseline. The timer can then
+advance a verified unchanged wait without delivering an agent wake.
+
 For live cutover cancel the exact known legacy owner `triggerId` first with
 `daily_driver_cancel_schedule`; if cancellation fails, retain that owner,
 report the failure and do not register another. An unknown trigger ID is not

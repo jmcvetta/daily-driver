@@ -284,6 +284,7 @@ check-scripts:
 check-pr-keep-current:
 	python3 scripts/test-pr-keep-current.py
 	python3 scripts/test-pr-supervisor.py
+	python3 scripts/test-watch-embark-observer.py
 	python3 scripts/test-pr-inbox.py
 	python3 scripts/test-pr-active-supervisor.py
 	node scripts/test-pr-supervisor-tools.mjs
