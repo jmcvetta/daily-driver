@@ -198,7 +198,10 @@ Common PR maintenance
 Use [`pr`'s Omp route](../../pr/references/omp.md) for the currency checkpoint,
 detached watch, catch-up look, and cancellation. `Open the draft` starts or
 reuses that watch, including while CI or review is pending. `Ready for review`
-does not start another one.
+does not start another one. Where `daily_driver_pr_supervise` reports
+`managed-active` coverage, that operation replaces the watch and owner
+continuation below: record each next action or wait through its continuation,
+and keep supervising through merge.
 
 The undertaking catch-up look
 -----------------------------
@@ -240,6 +243,7 @@ The stop
 | --------- | ---- |
 | Read the issue's comments, for the claim and any equivalent handoff | `gh issue view <number> --json comments` |
 | Stop the owner continuation | `daily_driver_watch({action: "stop", key: <common PR key>})`; cancel an exact known legacy trigger separately if not yet migrated |
+| Stop managed supervision | `daily_driver_pr_supervise({url, operation: "stop", reason})`; push only after `control.drain` is `complete` |
 | End the merge watch | `write proc://keep-current-<number>/kill`, the service name it was started under |
 | Post the handoff | `daily_driver_gh_write({ args: ["issue", "comment", <number>, "--body-file", <path>] })` |
 

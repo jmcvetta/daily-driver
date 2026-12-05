@@ -35,17 +35,100 @@ class ActivationError(RuntimeError):
         super().__init__(code)
 
 
+def native_lease(omp, session):
+    """Read one native Omp lease result; any failure propagates as unknown."""
+    lease = subprocess.run([omp, "session", "lease", "--json", "--", session],
+                           capture_output=True, text=True, check=True, timeout=15)
+    return json.loads(lease.stdout)
+
+
+def session_header(path):
+    """Return the persisted session header, or None when it is unreadable."""
+    try:
+        with open(path) as saved:
+            return next((entry for _ in range(3) if (line := saved.readline())
+                         and (entry := json.loads(line)).get("type") == "session"), None)
+    except (OSError, ValueError):
+        return None
+
+
+def owner_chain(inbox, owner):
+    """Return the owner session and its recorded parent chain, or raise ActivationError."""
+    chain = [owner["session"]]
+    header = session_header(owner["file"])
+    if not header or header.get("id") != owner["session"]:
+        raise ActivationError("owner-session-header-invalid")
+    while header.get("parentSession"):
+        parent = inbox.db.execute("SELECT * FROM owners WHERE file=?", (header["parentSession"],)).fetchone()
+        if parent is None or parent["session"] in chain:
+            raise ActivationError("parent-owner-context-unavailable")
+        chain.append(parent["session"])
+        header = session_header(parent["file"])
+        if not header or header.get("id") != parent["session"]:
+            raise ActivationError("parent-chain-invalid")
+    return chain
+
+
+def reclaim(inbox, lease_probe, clock=None):
+    """Requeue running work whose owner turn is positively proven gone.
+
+    A stale heartbeat only triggers inspection. Every session in the owner's
+    recorded chain needs a free native lease, no owned activation may be
+    unresolved, and the owner process and exact running marker must be
+    unchanged on the transactional recheck. Otherwise the marker is kept and
+    a concrete diagnostic is recorded.
+    """
+    now = (clock or time.time)()
+    results = []
+    stale = inbox.db.execute("""SELECT d.identity,d.session,d.running,o.process,o.heartbeat FROM deliveries d
+        JOIN owners o ON o.session=d.session WHERE d.running IS NOT NULL AND d.running<>''
+        AND o.heartbeat<=?""", (now - 10,)).fetchall()
+    sessions = {}
+    for row in stale:
+        sessions.setdefault(row["session"], []).append(dict(row))
+    for session, rows in sessions.items():
+        diagnostic = None
+        try:
+            with inbox.activation_guard(session, timeout=0):
+                if inbox.db.execute("SELECT 1 FROM activations WHERE session=?", (session,)).fetchone():
+                    diagnostic = "reclaim refused: owned activation termination is unresolved"
+                else:
+                    owner = inbox.db.execute("SELECT * FROM owners WHERE session=?", (session,)).fetchone()
+                    for member in owner_chain(inbox, dict(owner)):
+                        if lease_probe(member) != {"held": [], "unknown": []}:
+                            diagnostic = "reclaim refused: owner or parent lease is held or unknown"
+                            break
+                    if diagnostic is None:
+                        with inbox.transaction():
+                            current = inbox.db.execute("SELECT process,heartbeat FROM owners WHERE session=?",
+                                                       (session,)).fetchone()
+                            if (current is None or current["process"] != rows[0]["process"]
+                                    or current["heartbeat"] != rows[0]["heartbeat"]):
+                                diagnostic = "reclaim refused: owner process changed during inspection"
+                            else:
+                                for row in rows:
+                                    inbox.db.execute(INBOX.SETTLE_TURN,
+                                                     {"identity": row["identity"], "admission": row["running"]})
+        except TimeoutError:
+            diagnostic = "reclaim deferred: owner activation is in progress"
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            diagnostic = f"reclaim refused: {getattr(error, 'code', type(error).__name__)}"
+        if diagnostic:
+            for row in rows:
+                inbox.db.execute("UPDATE deliveries SET last_error=? WHERE identity=? AND running=?",
+                                 (diagnostic, row["identity"], row["running"]))
+        results.append({"session": session, "outcome": diagnostic or "reclaimed"})
+    return results
+
+
 def activate(inbox, owner, omp, timeout=90):
     """Resume only a provably free owner and verify its recorded route and ID."""
-    targets = [row[0] for row in inbox.db.execute("""SELECT identity FROM deliveries WHERE session=?
-            AND status IN ('pending','admitted') AND held IS NULL""", (owner["session"],))]
+    targets = inbox.due_targets(owner["session"], time.time())
     if not targets:
         return "stopped-or-idle"
     if inbox.db.execute("SELECT 1 FROM activations WHERE session=?", (owner["session"],)).fetchone():
         raise ActivationError("owned-activation-termination-unresolved")
-    lease = subprocess.run([omp, "session", "lease", "--json", "--", owner["session"]],
-        capture_output=True, text=True, check=True, timeout=15)
-    state = json.loads(lease.stdout)
+    state = native_lease(omp, owner["session"])
     if state.get("unknown") or owner["session"] in state.get("held", []):
         return "owner-held-or-unknown"
     if state != {"held": [], "unknown": []}:
@@ -69,9 +152,7 @@ def activate(inbox, owner, omp, timeout=90):
             parent = inbox.db.execute("SELECT * FROM owners WHERE file=?", (parent_file,)).fetchone()
             if parent is None or parent["session"] in visited:
                 raise ActivationError("parent-owner-context-unavailable")
-            parent_lease = subprocess.run([omp, "session", "lease", "--json", "--", parent["session"]],
-                capture_output=True, text=True, check=True, timeout=15)
-            if json.loads(parent_lease.stdout) != {"held": [], "unknown": []}:
+            if native_lease(omp, parent["session"]) != {"held": [], "unknown": []}:
                 return "parent-held-or-unknown"
             activation_owner = dict(parent)
             visited.add(parent["session"])
@@ -111,9 +192,11 @@ def activate(inbox, owner, omp, timeout=90):
         token = str(uuid.uuid4())
         # Commit before spawn. A host crash must not make an orphan look drained.
         with inbox.transaction():
-            targets = [key for key in targets if (row := inbox.get(key))["status"] in ("pending", "admitted") and not row["held"]]
+            due = set(inbox.due_targets(owner["session"], time.time()))
+            targets = [key for key in targets if key in due]
             if not targets:
                 return "stopped-or-idle"
+            target_generations = {key: inbox.get(key)["generation"] for key in targets}
             inbox.db.execute("INSERT INTO activations(session,token,targets) VALUES (?,?,?)",
                              (owner["session"], token, json.dumps(targets)))
         try:
@@ -179,12 +262,14 @@ def activate(inbox, owner, omp, timeout=90):
                     terminal = True
                     running = False
                 if checked and terminal:
-                    remaining = inbox.db.execute("""SELECT count(*) FROM deliveries WHERE session=?
-                        AND status IN ('pending','admitted') AND held IS NULL""", (owner["session"],)).fetchone()[0]
-                    if remaining == 0:
-                        received = inbox.db.execute("SELECT 1 FROM deliveries WHERE session=? AND status='received' LIMIT 1",
-                                                    (owner["session"],)).fetchone()
-                        return "received" if received else "stopped-or-idle"
+                    # End after the current turn. A retry scheduled for later is
+                    # not unfinished work of this activation.
+                    if not inbox.due_targets(owner["session"], time.time()):
+                        received = any((row := inbox.get(key)) is not None
+                                       and row["session"] == owner["session"]
+                                       and row["generation"] == generation and row["status"] == "received"
+                                       for key, generation in target_generations.items())
+                        return "received" if received else "turn-ended"
             raise TimeoutError("owner receipt deadline exceeded")
         finally:
             # Closing the owned RPC input is the documented graceful lifecycle.
@@ -198,6 +283,7 @@ def activate(inbox, owner, omp, timeout=90):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=5)
+            process.stdout.close()
             inbox.db.execute("DELETE FROM activations WHERE session=? AND token=?", (owner["session"], token))
 
 
@@ -224,9 +310,8 @@ def deliver(inbox, owner, omp, clock=None):
 
 def pass_once(inbox, omp):
     """Recover due durable owners without stealing live or unknown sessions."""
-    sessions = [row[0] for row in inbox.db.execute("""SELECT DISTINCT session FROM deliveries
-        WHERE status IN ('pending','admitted') AND held IS NULL AND attempts<5 AND next_attempt<=?""", (time.time(),))]
-    results = []
+    results = reclaim(inbox, lambda session: native_lease(omp, session))
+    sessions = inbox.due_sessions(time.time())
     for session in sessions:
         owner = inbox.db.execute("SELECT * FROM owners WHERE session=?", (session,)).fetchone()
         if owner is None:

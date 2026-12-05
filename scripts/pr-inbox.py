@@ -16,11 +16,24 @@ from pathlib import Path
 import sqlite3
 import time
 
+STATEMENTS = json.loads((Path(__file__).resolve().parent.parent / "extensions/pr-inbox-statements.json").read_text())
+ELIGIBLE = STATEMENTS["eligible"]
+REQUEUE = STATEMENTS["requeue"]
+SELECT_DUE = f"SELECT d.* FROM deliveries d WHERE d.session=:session AND {ELIGIBLE} ORDER BY d.next_attempt,d.identity LIMIT 1"
+DUE_SESSIONS = f"SELECT DISTINCT d.session FROM deliveries d WHERE {ELIGIBLE} ORDER BY d.session"
+DUE_TARGETS = f"SELECT d.identity FROM deliveries d WHERE d.session=:session AND {ELIGIBLE} ORDER BY d.identity"
+SETTLE_TURN = f"""UPDATE deliveries AS d SET running=NULL,
+    status=CASE WHEN {REQUEUE} THEN 'pending' ELSE d.status END,
+    fence=CASE WHEN {REQUEUE} THEN d.fence+1 ELSE d.fence END,
+    admission=CASE WHEN {REQUEUE} THEN NULL ELSE d.admission END
+    WHERE d.identity=:identity AND d.running=:admission"""
+
 
 class Inbox:
     """Serialize generation delivery and stop fences across Omp/host processes."""
 
     def __init__(self, path, connection=None):
+        """Open or create the inbox tables; a managed store keeps its own schema version."""
         self.path = Path(path).expanduser().absolute()
         self.path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         descriptor = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -32,8 +45,11 @@ class Inbox:
         self.db.row_factory = sqlite3.Row
         with self.transaction():
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, 1):
+            if version not in (0, 1, 2):
                 raise ValueError("unsupported inbox schema")
+            present = {row[0] for row in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if connection is None and version == 1 and "authorities" in present:
+                raise ValueError("managed PR supervision store version 1 requires the explicit offline upgrade")
             self.db.execute("""CREATE TABLE IF NOT EXISTS owners (
                 session TEXT PRIMARY KEY, file TEXT NOT NULL, cwd TEXT NOT NULL,
                 provider TEXT NOT NULL, model TEXT NOT NULL, effort TEXT NOT NULL,
@@ -53,7 +69,18 @@ class Inbox:
                 self.db.execute("ALTER TABLE deliveries ADD COLUMN running TEXT")
             self.db.execute("""CREATE TABLE IF NOT EXISTS activations (
                 session TEXT PRIMARY KEY, token TEXT NOT NULL, targets TEXT NOT NULL)""")
-            self.db.execute("PRAGMA user_version=1")
+            if version == 0:
+                self.db.execute("PRAGMA user_version=1")
+            if "revision" not in {row[1] for row in self.db.execute("PRAGMA table_info(deliveries)")}:
+                self.db.execute("ALTER TABLE deliveries ADD COLUMN revision INTEGER")
+            # A standalone receipt inbox has no managed tables. Empty temporary
+            # tables let the shared predicates run there; managed work is never
+            # eligible without a real active authority row.
+            for name, columns in (("records", "identity TEXT, stopped TEXT, held TEXT"),
+                                  ("authorities", "identity TEXT, state TEXT"),
+                                  ("obligations", "identity TEXT, state TEXT")):
+                if name not in present and connection is None:
+                    self.db.execute(f"CREATE TEMP TABLE IF NOT EXISTS {name} ({columns})")
 
     @contextmanager
     def transaction(self):
@@ -94,8 +121,12 @@ class Inbox:
                     time.sleep(0.01)
             yield
 
-    def enqueue(self, identity, session, generation, payload, now=None):
-        """Coalesce newer generations; duplicate/older hints cannot replay receipt."""
+    def enqueue(self, identity, session, generation, payload, now=None, revision=None):
+        """Coalesce newer generations; duplicate/older hints cannot replay receipt.
+
+        A managed caller passes its obligation revision. A newer observation of
+        the same revision keeps the retry budget; a new revision starts one.
+        """
         now = time.time() if now is None else now
         if not identity or not session or not isinstance(generation, int) or generation <= 0:
             raise ValueError("identity, session and positive generation are required")
@@ -108,14 +139,37 @@ class Inbox:
                     raise ValueError("delivery identity already belongs to another owner")
                 if old["status"] == "stopped" or old["generation"] >= generation:
                     return dict(old)
-                self.db.execute("""UPDATE deliveries SET generation=?,fence=fence+1,payload=?,
-                    status='pending',attempts=0,next_attempt=?,admission=NULL,receipt=NULL,last_error=NULL
-                    WHERE identity=?""", (generation, json.dumps(payload), now, identity))
+                if revision is not None and old["revision"] == revision:
+                    self.db.execute("""UPDATE deliveries SET generation=?,fence=fence+1,payload=?,
+                        status='pending',admission=NULL,receipt=NULL WHERE identity=?""",
+                        (generation, json.dumps(payload), identity))
+                else:
+                    self.db.execute("""UPDATE deliveries SET generation=?,fence=fence+1,payload=?,
+                        status='pending',attempts=0,next_attempt=?,admission=NULL,receipt=NULL,last_error=NULL,
+                        revision=? WHERE identity=?""", (generation, json.dumps(payload), now, revision, identity))
             else:
                 self.db.execute("""INSERT INTO deliveries
-                    (identity,session,generation,payload,status,next_attempt) VALUES (?,?,?,?,'pending',?)""",
-                    (identity, session, generation, json.dumps(payload), now))
+                    (identity,session,generation,payload,status,next_attempt,revision) VALUES (?,?,?,?,'pending',?,?)""",
+                    (identity, session, generation, json.dumps(payload), now, revision))
             return self.get(identity)
+
+    def due_sessions(self, now):
+        """List sessions with at least one eligible due delivery under the shared predicate."""
+        return [row[0] for row in self.db.execute(DUE_SESSIONS, {"now": now})]
+
+    def due_targets(self, session, now):
+        """List one session's eligible due deliveries under the shared predicate."""
+        return [row[0] for row in self.db.execute(DUE_TARGETS, {"session": session, "now": now})]
+
+    def settle_turn(self, identity, admission):
+        """Clear one exact running marker; requeue unfinished actionable managed work.
+
+        The clear and requeue are one conditional statement. A replacement
+        marker, a fenced delivery or a waiting/terminal obligation is never
+        rescheduled. Attempts and the next-attempt time are kept.
+        """
+        with self.transaction():
+            return self.db.execute(SETTLE_TURN, {"identity": identity, "admission": admission}).rowcount == 1
 
     def get(self, identity):
         """Read one durable delivery for tooling and isolated evidence."""

@@ -58,7 +58,9 @@ class Source:
         self.updates.append(head)
 
 
-class ActiveTests(unittest.TestCase):
+class ActiveFixture(unittest.TestCase):
+    """Provide an isolated store, registered task worktree and held controller lease."""
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -83,13 +85,23 @@ class ActiveTests(unittest.TestCase):
         control.start()
         self.addCleanup(control.stop)
 
+    def authorized(self, direction):
+        """Record the operator handoff authorization a route change requires; keep an in-progress one."""
+        try:
+            self.actor.authorize_handoff(self.key, direction, f"fixture {direction} handoff")
+        except ValueError:
+            pass
+        return self.actor
+
     def activate(self, source=None):
         source = source or Source()
         with patch.object(self.actor, "source", return_value=source):
-            return self.actor.transfer(self.key, ["keep-current-7"], [], process_control=lambda *_args: None)
+            return self.authorized("active").transfer(self.key, ["keep-current-7"], [], process_control=lambda *_args: None)
 
-    def admit(self):
-        self.actor.db.execute("UPDATE deliveries SET status='admitted',admission='delivery-token'")
+    def admit(self, running=True):
+        # The owner's turn start records the running admission before any tool runs.
+        self.actor.db.execute("UPDATE deliveries SET status='admitted',admission='delivery-token',running=?",
+                              ("delivery-token" if running else None,))
         return self.actor.inbox.get(self.key)
 
     def owner_request(self, session="owner", parent=None):
@@ -106,6 +118,8 @@ class ActiveTests(unittest.TestCase):
                 "process": f"process-{session}", "cwd": str(self.worktree), "provider": "new-provider",
                 "model": "new-model", "effort": "high", "authentication": "api-key"}
 
+
+class ActiveTests(ActiveFixture):
     def test_rebind_updates_only_execution_metadata_and_preserves_hold(self):
         request = self.owner_request()
         self.actor.control(self.key, "hold", "owner hold")
@@ -207,7 +221,7 @@ class ActiveTests(unittest.TestCase):
     def test_transfer_without_a_running_lifecycle_host_keeps_old_authority(self):
         fcntl.flock(self.host_lock, fcntl.LOCK_UN)
         with self.assertRaisesRegex(RuntimeError, "controller is unavailable"):
-            self.actor.transfer(self.key, ["old-service"], [], lambda *_args: self.fail("must not stop old service"))
+            self.authorized("active").transfer(self.key, ["old-service"], [], lambda *_args: self.fail("must not stop old service"))
         self.assertEqual(self.actor.status(self.key)["authority"]["state"], "shadow")
 
     def test_shadow_is_read_only_and_never_delivers(self):
@@ -305,10 +319,10 @@ class ActiveTests(unittest.TestCase):
     def test_rollback_then_retransfer_reactivates_fenced_delivery(self):
         self.activate()
         self.actor.reconcile(self.key, Source())
-        stale = self.admit()
+        stale = self.admit(running=False)
         with patch.object(self.actor, "source", return_value=Source()):
-            self.actor.rollback(self.key, lambda *_args: None)
-            self.actor.transfer(self.key, ["keep-current-7"], [], lambda *_args: None)
+            self.authorized("shadow").rollback(self.key, lambda *_args: None)
+            self.authorized("active").transfer(self.key, ["keep-current-7"], [], lambda *_args: None)
         self.actor.reconcile(self.key, Source())
         renewed = self.actor.inbox.get(self.key)
         self.assertEqual(renewed["status"], "pending")
@@ -418,7 +432,7 @@ class ActiveTests(unittest.TestCase):
         source = Source()
         observe = source.observe
         def held_read():
-            self.actor.control(self.key, "hold", "hold")
+            self.actor.control(self.key, "hold", "hold", timeout=0)
             return observe()
         source.observe = held_read
         self.assertFalse(self.actor.acknowledge(*arguments, source)["acknowledged"])
@@ -428,7 +442,7 @@ class ActiveTests(unittest.TestCase):
     def test_stop_atomically_fences_delivery_and_all_future_actions(self):
         self.activate()
         self.actor.reconcile(self.key, Source())
-        delivery = self.admit()
+        delivery = self.admit(running=False)
         self.actor.control(self.key, "stop", "explicit user stop")
         self.assertEqual(self.actor.inbox.get(self.key)["status"], "stopped")
         self.assertIsNone(self.actor.inbox.get(self.key)["admission"])
@@ -473,7 +487,7 @@ class ActiveTests(unittest.TestCase):
         def control(operation, service, context):
             sequence.append((operation, service, self.actor.status(self.key)["authority"]["state"]))
         with patch.object(self.actor, "source", return_value=Source()):
-            result = self.actor.transfer(self.key, ["old-currency", "old-ci"], [{"id": "old-timer"}], control)
+            result = self.authorized("active").transfer(self.key, ["old-currency", "old-ci"], [{"id": "old-timer"}], control)
         self.assertEqual(sequence, [("stop", "old-currency", "transferring"), ("stop", "old-ci", "transferring")])
         self.assertEqual(result["authority"]["state"], "active")
 
@@ -481,7 +495,7 @@ class ActiveTests(unittest.TestCase):
         def fail(*_args):
             raise RuntimeError("old service stop unavailable")
         with self.assertRaises(RuntimeError):
-            self.actor.transfer(self.key, ["old-service"], [], fail)
+            self.authorized("active").transfer(self.key, ["old-service"], [], fail)
         self.assertEqual(self.actor.status(self.key)["authority"]["state"], "transferring")
         source = Source(snapshot(currency="update_candidate"))
         self.actor.reconcile(self.key, source)
@@ -490,12 +504,12 @@ class ActiveTests(unittest.TestCase):
 
     def test_transfer_retry_keeps_the_first_rollback_inventory_across_restart(self):
         services, timers, watches = ["old-a", "old-b"], [{"id": "t1", "x": 1}], [{"id": "w1"}]
-        first = self.actor.prepare_transfer(self.key, services, timers, watches)
+        first = self.authorized("active").prepare_transfer(self.key, services, timers, watches)
         before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
         self.actor.close()
         self.actor = ACTIVE.ActiveSupervisor(self.path, clock=lambda: self.now)
         self.addCleanup(self.actor.close)
-        second = self.actor.prepare_transfer(self.key, services, [{"x": 1, "id": "t1"}], watches)
+        second = self.authorized("active").prepare_transfer(self.key, services, [{"x": 1, "id": "t1"}], watches)
         after = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
         self.assertEqual(first["authority"]["epoch"], second["authority"]["epoch"])
         self.assertEqual(tuple(before), tuple(after))
@@ -503,35 +517,38 @@ class ActiveTests(unittest.TestCase):
 
     def test_transfer_retry_with_a_different_inventory_is_refused_unchanged(self):
         services, timers, watches = ["old-a", "old-b"], [{"id": "t1"}], [{"id": "w1"}]
-        self.actor.prepare_transfer(self.key, services, timers, watches)
+        self.authorized("active").prepare_transfer(self.key, services, timers, watches)
         before = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
         record = tuple(self.actor.ledger.get(self.key))
         for changed in ((["old-a", "x"], timers, watches), ([], [], None), (services, timers, []),
                         (services, [{"id": "t2"}], watches), (["old-b", "old-a"], timers, watches)):
-            self.assertIn("refused", self.actor.prepare_transfer(self.key, *changed))
+            self.assertIn("refused", self.authorized("active").prepare_transfer(self.key, *changed))
         self.assertEqual(tuple(before), tuple(self.actor.db.execute(
             "SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()))
         calls = []
-        self.assertIn("refused", self.actor.transfer(self.key, ["other"], timers,
+        self.assertIn("refused", self.authorized("active").transfer(self.key, ["other"], timers,
                                                      lambda *args: calls.append(args), watches))
         self.assertEqual(calls, [])
         def fail(*_args):
             raise RuntimeError("stop unavailable")
         with self.assertRaises(RuntimeError):
-            self.actor.transfer(self.key, services, timers, fail, watches)
+            self.authorized("active").transfer(self.key, services, timers, fail, watches)
         after = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.key,)).fetchone()
         self.assertEqual((before["legacy"], before["epoch"]), (after["legacy"], after["epoch"]))
         self.assertEqual(record, tuple(self.actor.ledger.get(self.key)))
         with patch.object(self.actor, "source", return_value=Source()):
-            result = self.actor.transfer(self.key, services, timers, lambda *_args: None, watches)
+            # The failed stop left an intent; the retry verifies the actor before acting.
+            result = self.authorized("active").transfer(
+                self.key, services, timers, lambda operation, *_args: "stopped" if operation == "inspect" else None,
+                watches)
         self.assertEqual(result["authority"]["state"], "active")
         self.assertEqual(json.loads(self.actor.db.execute(
             "SELECT legacy FROM authorities WHERE identity=?", (self.key,)).fetchone()[0])["services"], services)
 
     def test_transfer_retry_with_an_unreadable_saved_inventory_is_refused_distinctly(self):
-        self.actor.prepare_transfer(self.key, ["old-a"], [], [])
+        self.authorized("active").prepare_transfer(self.key, ["old-a"], [], [])
         self.actor.db.execute("UPDATE authorities SET legacy='not json' WHERE identity=?", (self.key,))
-        result = self.actor.prepare_transfer(self.key, ["old-a"], [], [])
+        result = self.authorized("active").prepare_transfer(self.key, ["old-a"], [], [])
         self.assertIn("missing or unreadable", result["refused"])
 
     def test_rollback_fences_delivery_before_restoring_old_route(self):
@@ -542,8 +559,9 @@ class ActiveTests(unittest.TestCase):
             operations.append((operation, service, self.actor.inbox.get(self.key)["status"],
                                self.actor.status(self.key)["authority"]["state"]))
         with patch.object(self.actor, "source", return_value=Source()):
-            result = self.actor.rollback(self.key, restore)
-        self.assertEqual(operations, [("restart", "keep-current-7", "stopped", "rollback")])
+            result = self.authorized("shadow").rollback(self.key, restore)
+        # Saved actors restart only after the shadow authority is committed.
+        self.assertEqual(operations, [("restart", "keep-current-7", "stopped", "shadow")])
         self.assertTrue(result["restored"])
         self.assertIn("cannot cold-resume", result["limitation"])
         self.assertEqual(self.actor.status(self.key)["authority"]["state"], "shadow")
@@ -557,7 +575,7 @@ class ActiveTests(unittest.TestCase):
                 else:
                     self.actor.control(self.key, "hold", "owner hold")
                 with patch.object(self.actor, "source", side_effect=AssertionError("must not read")):
-                    result = self.actor.rollback(self.key, lambda *_args: self.fail("must not restart"))
+                    result = self.authorized("shadow").rollback(self.key, lambda *_args: self.fail("must not restart"))
                 self.assertFalse(result["restored"])
 
     def test_concurrent_registration_retains_one_authoritative_owner(self):
@@ -578,7 +596,7 @@ class ActiveTests(unittest.TestCase):
         # Seed existing admitted work; fencing before the first observation
         # completes now correctly prevents creation of a delivery altogether.
         self.actor.reconcile(self.key, Source())
-        self.admit()
+        self.admit(running=False)
         entered, fenced, stopped = threading.Event(), threading.Event(), threading.Event()
         results, errors = [], []
         def stop():
@@ -729,7 +747,7 @@ class ActiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.actor.control(self.key, "release", "release")
         with patch.object(self.actor, "source", return_value=Source()):
-            self.assertFalse(self.actor.rollback(self.key)["restored"])
+            self.assertFalse(self.authorized("shadow").rollback(self.key)["restored"])
         result = self.actor.control(self.key, "stop", "stop", source=Source(snapshot(head="c" * 40)))
         self.assertEqual(result["control"]["drain"], "complete")
         self.assertEqual(source.updates, [old["head"]])
@@ -762,7 +780,7 @@ class ActiveTests(unittest.TestCase):
         source = Source()
         observe = source.observe
         def late_read():
-            self.actor.control(self.key, "stop", "stop")
+            self.actor.control(self.key, "stop", "stop", timeout=0)
             return observe()
         source.observe = late_read
         result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", source)
@@ -888,8 +906,8 @@ class ActiveTests(unittest.TestCase):
         with patch.object(self.actor,"source",side_effect=AssertionError("must not read")), \
                 patch.object(self.actor,"host_running",side_effect=AssertionError("must not probe")):
             self.assertFalse(self.actor.acknowledge(self.key,1,1,"missing")["acknowledged"])
-            self.assertIn("refused",self.actor.transfer(self.key,[],[]))
-            self.assertFalse(self.actor.rollback(self.key)["restored"])
+            self.assertIn("refused",self.authorized("active").transfer(self.key,[],[]))
+            self.assertFalse(self.authorized("shadow").rollback(self.key)["restored"])
 
     def test_shadow_only_cli_requests_return_structured_refusals(self):
         self.actor.db.execute("DELETE FROM authorities WHERE identity=?", (self.key,))
@@ -954,7 +972,7 @@ class ActiveTests(unittest.TestCase):
         self.activate()
         self.assertFalse(self.actor.legacy_wake(self.key,"start",wake["token"],wake["epoch"])["authorized"])
         with patch.object(self.actor,"source",return_value=Source()):
-            self.actor.rollback(self.key,lambda *_args:None)
+            self.authorized("shadow").rollback(self.key,lambda *_args:None)
         wake = self.actor.legacy_wake(self.key,"admit",context={"message":"Read current PR state","delaySeconds":120})
         self.assertTrue(self.actor.legacy_wake(self.key,"start",wake["token"],wake["epoch"])["authorized"])
         with self.assertRaisesRegex(ValueError,"drain"):
@@ -1098,7 +1116,7 @@ class ActiveTests(unittest.TestCase):
         self.actor.control(self.key, "release", "owner release")
         self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
         epoch = self.bind()["epoch"]
-        self.actor.prepare_transfer(self.key, [], [])
+        self.authorized("active").prepare_transfer(self.key, [], [])
         self.assertEqual(self.actor.legacy_currency(self.key, epoch, source)["result"], "fenced")
         self.actor.control(self.key, "stop", "owner stop")
         current = self.actor.status(self.key)["authority"]["epoch"]
@@ -1168,6 +1186,563 @@ class ActiveTests(unittest.TestCase):
             with self.assertRaises(ACTIVE.SHADOW.ObservationError) as raised:
                 source.update("a" * 40)
             self.assertNotIsInstance(raised.exception, ACTIVE.UpdateConflict)
+
+
+TOOL_RESULT = {"type": "toolResult", "session": "owner", "toolCallId": "call-1", "toolName": "bash",
+               "digest": "d" * 64, "verifiedBy": "native-branch"}
+
+
+class ObligationTests(ActiveFixture):
+    """Owner obligations, pinned acceptance, turn settlement, waits, reclaim and handoff effects."""
+
+    def accepted(self, source=None, changes=None):
+        """Activate, observe and accept one delivery; return the acknowledgment and delivery."""
+        self.activate()
+        self.actor.reconcile(self.key, Source(snapshot(**(changes or {}))))
+        delivery = self.admit()
+        result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                        source or Source(snapshot(**(changes or {}))))
+        self.assertTrue(result["acknowledged"], result)
+        return result, delivery
+
+    def binding(self, delivery, revision):
+        return {"generation": delivery["generation"], "fence": delivery["fence"],
+                "admission": "delivery-token", "revision": revision}
+
+    def tool_result(self, call="call-1"):
+        return {**TOOL_RESULT, "identity": self.key, "toolCallId": call}
+
+    def test_acknowledgment_needs_the_running_admission_of_this_turn(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit(running=False)
+        source = Source()
+        result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", source)
+        self.assertFalse(result["acknowledged"])
+        self.assertEqual(source.reads, 0)
+
+    def test_identical_in_flight_poll_is_accepted_and_a_conflicting_one_is_rejected(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        source = Source()
+        observe = source.observe
+        def identical():
+            self.now += 10
+            self.actor.reconcile(self.key, Source())
+            return observe()
+        source.observe = identical
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"],
+                                               "delivery-token", source)["acknowledged"])
+        self.actor.db.execute("UPDATE deliveries SET status='admitted',running='delivery-token'")
+        source = Source()
+        observe = source.observe
+        def conflicting():
+            changed = snapshot(feedback=[["issues/7/comments", 9, "t", None, "x"]])
+            self.actor.db.execute("UPDATE records SET observed=? WHERE identity=?",
+                                  (ACTIVE.SHADOW.canonical(changed), self.key))
+            return observe()
+        source.observe = conflicting
+        result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token", source)
+        self.assertFalse(result["acknowledged"])
+        self.assertIn("conflicting observation", result["reason"])
+
+    def test_moved_pinned_scope_requests_reconciliation_instead_of_running_old_work(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        result = self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                        Source(snapshot(base_sha="d" * 40)))
+        self.assertFalse(result["acknowledged"])
+        self.assertIn("pinned scope", result["reason"])
+        self.assertIsNotNone(self.actor.status(self.key)["authority"]["hint_due"])
+        self.assertIsNone(self.actor.obligation(self.key))
+
+    def test_acceptance_seeds_one_obligation_and_same_turn_progress_uses_the_pinned_read(self):
+        result, delivery = self.accepted()
+        obligation = result["obligation"]
+        self.assertEqual((obligation["revision"], obligation["state"], obligation["nextAction"]),
+                         (1, "actionable", "owner_gate"))
+        self.assertEqual(obligation["evidenceRefs"], [{"type": "observation", "id": result["observationId"]}])
+        source = Source(ACTIVE.SHADOW.ObservationError("a second read must not run"))
+        binding = self.binding(delivery, 1)
+        with patch.object(self.actor, "source", return_value=source):
+            continued = self.actor.continue_obligation(self.key, "owner", {
+                "nextAction": "answer the review thread", "evidenceRefs": [self.tool_result()]}, delivery=binding)
+        self.assertTrue(continued["changed"])
+        self.assertEqual(continued["obligation"]["revision"], 2)
+        self.assertEqual(source.reads, 0)
+        # Repeating the identical action is not progress.
+        repeated = self.actor.continue_obligation(self.key, "owner", {
+            "nextAction": "answer the review thread", "evidenceRefs": [self.tool_result("call-2")]},
+            delivery={**binding, "revision": 2})
+        self.assertFalse(repeated["changed"])
+        self.assertEqual(self.actor.obligation(self.key)["revision"], 2)
+        # A stale revision or a replayed token is refused.
+        stale = self.actor.continue_obligation(self.key, "owner", {
+            "nextAction": "other work", "evidenceRefs": [self.tool_result("call-3")]}, delivery=binding)
+        self.assertFalse(stale["continued"])
+        replay = self.actor.continue_obligation(self.key, "owner", {
+            "nextAction": "other work", "evidenceRefs": [self.tool_result("call-3")]},
+            delivery={**binding, "revision": 2, "admission": "old-token"})
+        self.assertFalse(replay["continued"])
+
+    def test_receipts_bare_ids_and_unverified_results_are_not_progress(self):
+        result, delivery = self.accepted()
+        binding = self.binding(delivery, 1)
+        for reference in ({"type": "toolResult", "toolCallId": "call-1"},
+                          {**self.tool_result(), "verifiedBy": "caller"},
+                          {**self.tool_result(), "session": "other"},
+                          {"type": "receipt", "id": 1}, "call-1",
+                          {"type": "observation", "id": result["observationId"] + 99}):
+            with self.subTest(reference=reference), self.assertRaises(ValueError):
+                self.actor.continue_obligation(self.key, "owner", {
+                    "nextAction": "claimed progress", "evidenceRefs": [reference]}, delivery=binding)
+        known = self.actor.continue_obligation(self.key, "owner", {
+            "nextAction": "claimed progress",
+            "evidenceRefs": [{"type": "observation", "id": result["observationId"]}]}, delivery=binding)
+        self.assertFalse(known["continued"], "an already recorded reference is not new progress")
+        for continuation in ({"nextAction": "a", "waitFor": {"kind": "ci", "ref": "x"}, "evidenceRefs": [1]},
+                             {"nextAction": " ", "evidenceRefs": [self.tool_result()]},
+                             {"waitFor": {"kind": "deploy", "ref": "x"}, "evidenceRefs": [self.tool_result()]},
+                             {"nextAction": "a", "evidenceRefs": []}):
+            with self.subTest(continuation=continuation), self.assertRaises(ValueError):
+                self.actor.continue_obligation(self.key, "owner", continuation, delivery=binding)
+        self.assertEqual(self.actor.obligation(self.key)["revision"], 1)
+
+    def test_only_the_bound_owner_may_continue_outside_a_delivery(self):
+        self.accepted()
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        self.owner_request()
+        continuation = {"waitFor": {"kind": "human", "ref": "operator approval"}, "evidenceRefs": [self.tool_result()]}
+        self.assertFalse(self.actor.continue_obligation(self.key, "other", continuation,
+                                                        process="process-owner")["continued"])
+        self.assertFalse(self.actor.continue_obligation(self.key, "owner", continuation,
+                                                        process="another-process")["continued"])
+        self.actor.db.execute("UPDATE deliveries SET running='competing'")
+        self.assertIn("running admission", self.actor.continue_obligation(
+            self.key, "owner", continuation, process="process-owner", source=Source())["reason"])
+        self.actor.db.execute("UPDATE deliveries SET running=NULL")
+        source = Source()
+        result = self.actor.continue_obligation(self.key, "owner", continuation, process="process-owner",
+                                                source=source)
+        self.assertTrue(result["changed"])
+        self.assertEqual(source.reads, 1)
+        self.assertEqual(result["obligation"]["waitFor"], {"kind": "human", "ref": "operator approval"})
+
+    def test_terminal_turn_requeues_unfinished_work_with_its_budget(self):
+        self.accepted()
+        self.actor.db.execute("UPDATE deliveries SET attempts=3,next_attempt=40")
+        before = self.actor.inbox.get(self.key)
+        self.assertTrue(self.actor.inbox.settle_turn(self.key, "delivery-token"))
+        after = self.actor.inbox.get(self.key)
+        self.assertEqual((after["status"], after["running"], after["admission"]), ("pending", None, None))
+        self.assertEqual(after["fence"], before["fence"] + 1)
+        self.assertEqual((after["attempts"], after["next_attempt"], after["generation"]), (3, 40, before["generation"]))
+        self.assertEqual(self.actor.obligation(self.key)["revision"], 1)
+
+    def test_late_end_never_clears_a_replacement_and_fenced_work_is_never_rescheduled(self):
+        self.accepted()
+        self.actor.db.execute("UPDATE deliveries SET running='replacement'")
+        self.assertFalse(self.actor.inbox.settle_turn(self.key, "delivery-token"))
+        self.assertEqual(self.actor.inbox.get(self.key)["running"], "replacement")
+        self.actor.db.execute("UPDATE deliveries SET running='delivery-token'")
+        self.actor.control(self.key, "stop", "operator stop", timeout=0)
+        self.assertTrue(self.actor.inbox.settle_turn(self.key, "delivery-token"))
+        row = self.actor.inbox.get(self.key)
+        self.assertEqual((row["status"], row["running"]), ("stopped", None))
+
+    def test_waiting_obligation_does_not_retry_on_turn_end(self):
+        result, delivery = self.accepted()
+        self.actor.continue_obligation(self.key, "owner", {"waitFor": {"kind": "ci", "ref": "current head"},
+                                                          "evidenceRefs": [self.tool_result()]},
+                                       delivery=self.binding(delivery, 1))
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        row = self.actor.inbox.get(self.key)
+        self.assertEqual((row["status"], row["running"]), ("received", None))
+
+    def wait(self, kind, pending=None):
+        pending = pending or snapshot(ci="in_flight", inventory={"checks": [[1, "in_progress", None]],
+                                                                  "statuses": [], "workflows": []})
+        result, delivery = self.accepted(changes={key: pending[key] for key in ("ci", "inventory")})
+        self.actor.continue_obligation(self.key, "owner", {"waitFor": {"kind": kind, "ref": "current head"},
+                                                          "evidenceRefs": [self.tool_result()]},
+                                       delivery=self.binding(delivery, 1))
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        return pending
+
+    def test_unchanged_pending_ci_is_quiet_and_terminal_ci_wakes_once(self):
+        pending = self.wait("ci")
+        before = self.actor.inbox.get(self.key)
+        for minute in range(1, 4):
+            self.now = minute * 130
+            self.actor.reconcile(self.key, Source(pending))
+        self.assertEqual(self.actor.inbox.get(self.key), before)
+        self.now = 600
+        self.actor.reconcile(self.key, Source(snapshot()))
+        woken = self.actor.inbox.get(self.key)
+        self.assertEqual((woken["status"], woken["attempts"]), ("pending", 0))
+        obligation = self.actor.obligation(self.key)
+        self.assertEqual((obligation["state"], obligation["revision"]), ("actionable", 3))
+        self.assertEqual(json.loads(woken["payload"])["version"], 2)
+        self.now = 650
+        self.actor.reconcile(self.key, Source(snapshot()))
+        self.assertEqual(self.actor.inbox.get(self.key)["generation"], woken["generation"])
+        self.assertEqual(self.actor.obligation(self.key)["revision"], 3)
+
+    def test_same_head_rerun_invalidates_formerly_green_evidence_for_a_ci_wait(self):
+        self.wait("ci", pending=snapshot())
+        self.now = 200
+        rerun = snapshot(ci="in_flight", inventory={"checks": [[2, "queued", None]], "statuses": [], "workflows": []})
+        self.actor.reconcile(self.key, Source(rerun))
+        self.assertEqual(self.actor.obligation(self.key)["state"], "actionable")
+        self.assertIn("invalidated", self.actor.obligation(self.key)["action"])
+
+    def test_human_wait_ignores_observations_and_feedback_wait_wakes_on_feedback(self):
+        self.wait("human")
+        self.now = 200
+        self.actor.reconcile(self.key, Source(snapshot(ci="in_flight", feedback=[["issues/7/comments", 1, "t", None, "h"]],
+                                                       inventory={"checks": [[1, "in_progress", None]],
+                                                                  "statuses": [], "workflows": []})))
+        self.assertEqual(self.actor.obligation(self.key)["state"], "waiting")
+        self.assertEqual(self.actor.inbox.get(self.key)["status"], "received")
+
+    def test_feedback_wait_wakes_on_relevant_feedback_change(self):
+        pending = self.wait("feedback")
+        self.now = 200
+        self.actor.reconcile(self.key, Source({**pending, "feedback": [["pulls/7/reviews", 3, "t", "CHANGES_REQUESTED", "h"]]}))
+        self.assertEqual(self.actor.obligation(self.key)["state"], "actionable")
+        self.assertEqual(self.actor.inbox.get(self.key)["status"], "pending")
+
+    def test_ready_is_not_terminal_and_merge_ends_supervision(self):
+        pending = self.wait("merge", pending=snapshot())
+        self.now = 200
+        self.actor.reconcile(self.key, Source({**pending, "metadata": {"draft": False, "labels": [], "reviewers": []}}))
+        self.assertEqual(self.actor.obligation(self.key)["state"], "waiting")
+        self.now = 400
+        self.actor.reconcile(self.key, Source(snapshot(state="MERGED")))
+        self.assertEqual(self.actor.obligation(self.key)["state"], "terminal")
+        self.assertEqual(self.actor.inbox.get(self.key)["status"], "stopped")
+
+    def test_unavailable_read_never_satisfies_a_wait(self):
+        self.wait("ci")
+        before = self.actor.inbox.get(self.key)
+        self.now = 200
+        self.actor.reconcile(self.key, Source(ACTIVE.SHADOW.ObservationError("denied")))
+        self.assertEqual(self.actor.obligation(self.key)["state"], "waiting")
+        self.assertEqual(self.actor.inbox.get(self.key)["status"], before["status"])
+
+    def test_changed_observation_keeps_the_budget_of_the_same_obligation(self):
+        self.accepted()
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        self.actor.db.execute("UPDATE deliveries SET attempts=3")
+        self.now = 200
+        self.actor.reconcile(self.key, Source(snapshot(feedback=[["issues/7/comments", 2, "t", None, "x"]])))
+        row = self.actor.inbox.get(self.key)
+        self.assertEqual(row["attempts"], 3)
+        self.assertEqual(json.loads(row["payload"])["obligation"]["revision"], 1)
+
+    def test_shared_eligibility_filters_before_choosing_a_row(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        self.assertEqual(self.actor.inbox.due_sessions(0), ["owner"])
+        for change, value in (("running", "'turn'"), ("held", "'hold'"), ("attempts", "5"), ("next_attempt", "99")):
+            with self.subTest(change=change):
+                original = self.actor.inbox.get(self.key)[change]
+                self.actor.db.execute(f"UPDATE deliveries SET {change}={value}")
+                self.assertEqual(self.actor.inbox.due_sessions(0), [])
+                self.actor.db.execute(f"UPDATE deliveries SET {change}=?", (original,))
+        payload = json.loads(self.actor.inbox.get(self.key)["payload"])
+        self.actor.db.execute("UPDATE deliveries SET payload=?", (json.dumps({**payload, "version": 1}),))
+        self.assertEqual(self.actor.inbox.due_sessions(0), [], "an unknown payload version is never admitted")
+        self.actor.db.execute("UPDATE deliveries SET payload=?", (json.dumps(payload),))
+        self.actor.db.execute("UPDATE authorities SET state='rollback'")
+        self.assertEqual(self.actor.inbox.due_sessions(0), [])
+
+    def owner_session(self, heartbeat=0):
+        request = self.owner_request()
+        self.actor.db.execute("UPDATE owners SET heartbeat=?", (heartbeat,))
+        return request
+
+    def test_reclaim_needs_free_leases_and_no_unresolved_activation(self):
+        self.accepted()
+        self.owner_session()
+        self.now = 100
+        held = ACTIVE.HOST.reclaim(self.actor.inbox, lambda _session: {"held": ["owner"], "unknown": []}, lambda: 100)
+        self.assertEqual(held[0]["outcome"], "reclaim refused: owner or parent lease is held or unknown")
+        self.assertEqual(self.actor.inbox.get(self.key)["running"], "delivery-token")
+        def failing(_session):
+            raise subprocess.CalledProcessError(1, ["omp"])
+        self.assertIn("refused", ACTIVE.HOST.reclaim(self.actor.inbox, failing, lambda: 100)[0]["outcome"])
+        self.actor.db.execute("INSERT INTO activations VALUES ('owner','orphan','[]')")
+        orphan = ACTIVE.HOST.reclaim(self.actor.inbox, lambda _session: {"held": [], "unknown": []}, lambda: 100)
+        self.assertIn("activation termination is unresolved", orphan[0]["outcome"])
+        self.assertEqual(self.actor.inbox.get(self.key)["running"], "delivery-token")
+        self.actor.db.execute("DELETE FROM activations")
+        free = ACTIVE.HOST.reclaim(self.actor.inbox, lambda _session: {"held": [], "unknown": []}, lambda: 100)
+        self.assertEqual(free[0]["outcome"], "reclaimed")
+        row = self.actor.inbox.get(self.key)
+        self.assertEqual((row["status"], row["running"]), ("pending", None))
+
+    def test_live_owner_keeps_its_running_work(self):
+        self.accepted()
+        self.owner_session(heartbeat=95)
+        self.assertEqual(ACTIVE.HOST.reclaim(self.actor.inbox, lambda _session: self.fail("must not probe"),
+                                             lambda: 100), [])
+        self.assertEqual(self.actor.inbox.get(self.key)["running"], "delivery-token")
+
+    def test_new_admission_after_reclaim_uses_a_new_token_and_spends_one_attempt(self):
+        self.accepted()
+        self.owner_session()
+        before = self.actor.inbox.get(self.key)
+        ACTIVE.HOST.reclaim(self.actor.inbox, lambda _session: {"held": [], "unknown": []}, lambda: 100)
+        self.actor.db.execute("UPDATE deliveries SET next_attempt=0")
+        due = self.actor.db.execute(ACTIVE.INBOX.SELECT_DUE, {"session": "owner", "now": 100}).fetchone()
+        self.assertEqual(due["identity"], self.key)
+        self.assertEqual(due["attempts"], before["attempts"])
+        stale = self.actor.acknowledge(self.key, before["generation"], before["fence"], "delivery-token", Source())
+        self.assertFalse(stale["acknowledged"], "the pre-reclaim token cannot resume work")
+
+    def test_unknown_or_held_store_actor_refuses_the_upgrade(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        self.admit()
+        self.actor.db.execute("PRAGMA user_version=1")
+        # A version-1 store predates the handoff tables.
+        self.actor.db.execute("DROP TABLE handoffs")
+        self.actor.close()
+        with self.assertRaises(ACTIVE.UpgradeRequired):
+            ACTIVE.ActiveSupervisor(self.path)
+        with self.assertRaisesRegex(ValueError, "explicit offline upgrade"):
+            ACTIVE.INBOX.Inbox(self.path)
+        self.actor = ACTIVE.ActiveSupervisor(self.path, clock=lambda: self.now, upgrade=True)
+        with self.assertRaisesRegex(RuntimeError, "holds its lock"):
+            self.actor.upgrade(lambda _session: {"held": [], "unknown": []})
+        fcntl.flock(self.host_lock, fcntl.LOCK_UN)
+        self.owner_session()
+        with self.assertRaisesRegex(RuntimeError, "held or its lease is unknown"):
+            self.actor.upgrade(lambda _session: {"held": [], "unknown": ["owner"]})
+        self.assertEqual(self.actor.db.execute("PRAGMA user_version").fetchone()[0], 1)
+        self.assertIsNone(self.actor.db.execute("SELECT 1 FROM sqlite_master WHERE name='handoffs'").fetchone(),
+                          "a refused upgrade changes no schema")
+        before = dict(self.actor.db.execute("SELECT * FROM deliveries WHERE identity=?", (self.key,)).fetchone())
+        self.assertEqual(self.actor.upgrade(lambda _session: {"held": [], "unknown": []})["upgraded"], True)
+        after = self.actor.inbox.get(self.key)
+        self.assertEqual(self.actor.db.execute("PRAGMA user_version").fetchone()[0], 2)
+        self.assertEqual((after["admission"], after["running"], after["status"]), (None, None, "pending"))
+        self.assertEqual(after["fence"], before["fence"] + 1)
+        self.assertEqual((after["generation"], after["attempts"]), (before["generation"], before["attempts"]))
+        self.assertEqual(json.loads(after["payload"])["version"], 2)
+        self.assertFalse(self.actor.acknowledge(self.key, before["generation"], before["fence"], "delivery-token",
+                                                Source())["acknowledged"], "an old queued admission regains nothing")
+
+    def test_route_change_needs_an_authorized_handoff(self):
+        with self.assertRaises(PermissionError):
+            self.actor.prepare_transfer(self.key, [], [], [])
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "shadow")
+        self.activate()
+        with self.assertRaises(PermissionError):
+            self.actor.rollback(self.key, lambda *_args: None)
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "active")
+
+    def test_ambiguous_actor_effect_is_never_repeated(self):
+        calls = []
+        def interrupted(operation, service, _context):
+            calls.append(operation)
+            if operation == "stop":
+                raise RuntimeError("process died after the stop request")
+            raise subprocess.CalledProcessError(1, ["omp"])
+        with self.assertRaises(RuntimeError):
+            self.authorized("active").transfer(self.key, ["old"], [], interrupted)
+        with self.assertRaisesRegex(RuntimeError, "never repeated blindly"):
+            self.authorized("active").transfer(self.key, ["old"], [], interrupted)
+        with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+            self.authorized("active").transfer(self.key, ["old"], [], interrupted)
+        self.assertEqual(calls, ["stop", "inspect"])
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "transferring")
+
+    def test_terminal_evidence_during_transfer_fences_instead_of_activating(self):
+        with patch.object(self.actor, "source", return_value=Source(snapshot(state="CLOSED"))):
+            result = self.authorized("active").transfer(self.key, [], [], lambda *_args: None)
+        self.assertEqual(result["authority"]["state"], "transferring")
+        self.assertEqual(result["stopped"], "closed")
+
+    def test_control_fence_change_after_save_prevents_publication(self):
+        self.authorized("active").prepare_transfer(self.key, [], [], [])
+        self.actor.db.execute("UPDATE authorities SET control_epoch=99")
+        with patch.object(self.actor, "source", return_value=Source()), self.assertRaises(ACTIVE.SHADOW.Fenced):
+            self.actor.transfer(self.key, [], [], lambda *_args: None)
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "transferring")
+
+    def test_rollback_is_restored_only_after_owner_side_effects_are_verified(self):
+        with patch.object(self.actor, "source", return_value=Source()):
+            self.authorized("active").transfer(self.key, ["svc"], [{"id": "t1", "message": "m", "delaySeconds": 60}],
+                                               lambda *_args: None, [{"key": "w"}])
+            first = self.authorized("shadow").rollback(self.key, lambda *_args: None)
+            self.assertFalse(first["restored"])
+            self.assertEqual(first["phase"], "restoring")
+            self.assertEqual(len(first["timers"]), 1)
+            self.assertEqual(self.actor.status(self.key)["authority"]["state"], "shadow")
+            restarts = []
+            again = self.actor.rollback(self.key, lambda *args: restarts.append(args))
+        self.assertEqual(restarts, [], "a verified service restart is not repeated")
+        self.assertEqual(again["phase"], "restoring")
+        self.assertEqual(self.actor.complete_rollback(self.key, ["timer"], ["watch"]), {"restored": True})
+        self.assertEqual(self.actor.handoff(self.key)["phase"], "complete")
+
+    def test_owner_effect_intent_is_admitted_only_under_the_current_fence(self):
+        self.authorized("active").prepare_transfer(self.key, [], [{"id": "t"}], [])
+        transition = self.actor.handoff(self.key)["transition"]
+        self.assertEqual(self.actor.record_effect(self.key, transition, "timer:t", "cancel", "intent"), "intent")
+        with self.assertRaises(ACTIVE.SHADOW.Fenced):
+            self.actor.record_effect(self.key, transition + 1, "timer:u", "cancel", "intent")
+        self.actor.control(self.key, "hold", "operator hold")
+        with self.assertRaises(ACTIVE.SHADOW.Fenced):
+            self.actor.record_effect(self.key, transition, "timer:v", "cancel", "intent")
+        self.assertEqual(self.actor.record_effect(self.key, transition, "timer:t", "cancel", "complete"), "complete")
+
+    def test_moved_base_tip_replaces_an_unacceptable_pinned_delivery(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        stale = self.admit(running=False)
+        self.now = 10
+        moved = snapshot(base_sha="d" * 40)
+        self.actor.reconcile(self.key, Source(moved))
+        replaced = self.actor.inbox.get(self.key)
+        self.assertGreater(replaced["generation"], stale["generation"])
+        self.assertEqual(replaced["status"], "pending")
+        self.assertEqual(json.loads(replaced["payload"])["observed"]["base_sha"], "d" * 40)
+        self.assertIn("pinned_scope_moved", json.loads(replaced["payload"])["proposal"]["reasons"])
+        delivery = self.admit()
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"],
+                                               "delivery-token", Source(moved))["acknowledged"])
+
+    def test_spent_budget_recovers_before_an_obligation_and_on_a_new_head(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        self.actor.db.execute("UPDATE deliveries SET attempts=5")
+        self.now = 10
+        self.actor.reconcile(self.key, Source(snapshot(feedback=[["issues/7/comments", 2, "t", None, "x"]])))
+        self.assertEqual(self.actor.inbox.get(self.key)["attempts"], 0)
+        self.actor.db.execute("UPDATE deliveries SET status='admitted',admission='delivery-token',running='delivery-token'")
+        delivery = self.actor.inbox.get(self.key)
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                               Source(snapshot(feedback=[["issues/7/comments", 2, "t", None, "x"]])))
+                        ["acknowledged"])
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        self.actor.db.execute("UPDATE deliveries SET attempts=5")
+        self.now = 20
+        self.actor.reconcile(self.key, Source(snapshot(head="c" * 40)))
+        obligation = self.actor.obligation(self.key)
+        self.assertEqual((obligation["revision"], obligation["action"]), (2, "reassess after head or base change"))
+        self.assertEqual(self.actor.inbox.get(self.key)["attempts"], 0)
+
+    def test_a_moved_head_bumps_the_revision_once(self):
+        self.accepted()
+        self.actor.inbox.settle_turn(self.key, "delivery-token")
+        moved = snapshot(head="c" * 40)
+        revisions = []
+        for minute in range(1, 5):
+            self.now = minute * 10
+            self.actor.reconcile(self.key, Source(moved))
+            revisions.append(self.actor.obligation(self.key)["revision"])
+        self.assertEqual(revisions, [2, 2, 2, 2])
+        delivery = self.actor.inbox.get(self.key)
+        self.actor.db.execute("UPDATE deliveries SET status='admitted',admission='delivery-token',running='delivery-token'")
+        self.assertTrue(self.actor.acknowledge(self.key, delivery["generation"], delivery["fence"], "delivery-token",
+                                               Source(moved))["acknowledged"])
+
+    def test_rollback_authorized_during_a_transfer_supersedes_its_publication(self):
+        source = Source()
+        observe = source.observe
+        def authorize_rollback():
+            self.actor.authorize_handoff(self.key, "shadow", "operator rollback during transfer")
+            return observe()
+        source.observe = authorize_rollback
+        with patch.object(self.actor, "source", return_value=source), self.assertRaises(ACTIVE.SHADOW.Fenced):
+            self.authorized("active").transfer(self.key, [], [], lambda *_args: None)
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "transferring")
+        self.assertEqual((self.actor.handoff(self.key)["direction"], self.actor.handoff(self.key)["phase"]),
+                         ("shadow", "authorized"))
+
+    def test_a_wait_woken_by_a_moved_head_bumps_its_revision_once(self):
+        self.wait("ci")
+        moved = snapshot(head="c" * 40, ci="in_flight",
+                         inventory={"checks": [[1, "in_progress", None]], "statuses": [], "workflows": []})
+        revisions = []
+        for minute in range(1, 4):
+            self.now = minute * 10
+            self.actor.reconcile(self.key, Source(moved))
+            revisions.append(self.actor.obligation(self.key)["revision"])
+        self.assertEqual(revisions, [3, 3, 3])
+        self.assertEqual(self.actor.obligation(self.key)["scope"], {"head": "c" * 40, "base": "release"})
+
+    def test_stop_fences_a_record_with_damaged_evidence(self):
+        self.accepted()
+        self.actor.db.execute("UPDATE records SET observed='{damaged' WHERE identity=?", (self.key,))
+        self.actor.db.execute("UPDATE obligations SET evidence='{damaged' WHERE identity=?", (self.key,))
+        self.actor.db.execute("UPDATE deliveries SET running=NULL")
+        result = self.actor.control(self.key, "stop", "stop damaged record")
+        self.assertEqual(result["stopped"], "stop damaged record")
+        self.assertEqual(self.actor.inbox.get(self.key)["status"], "stopped")
+        self.assertEqual(self.actor.db.execute("SELECT state FROM obligations").fetchone()[0], "stopped")
+
+    def test_a_failed_fenced_transfer_can_be_rolled_back(self):
+        def fail(*_args):
+            raise RuntimeError("old service stop unavailable")
+        with self.assertRaises(RuntimeError):
+            self.authorized("active").transfer(self.key, ["old"], [{"id": "t1"}], fail, [{"key": "w"}])
+        self.assertEqual(self.actor.handoff(self.key)["phase"], "fenced")
+        with self.assertRaises(ValueError):
+            self.actor.authorize_handoff(self.key, "active", "a second active handoff")
+        self.actor.authorize_handoff(self.key, "shadow", "roll back the failed transfer")
+        with patch.object(self.actor, "source", return_value=Source()):
+            result = self.actor.rollback(self.key, lambda *_args: None)
+        self.assertEqual(self.actor.status(self.key)["authority"]["state"], "shadow")
+        self.assertEqual((result["timers"], result["watches"]), ([{"id": "t1"}], [{"key": "w"}]))
+
+    def test_supervise_lets_another_session_observe_but_not_control(self):
+        self.activate()
+        result = ACTIVE.supervise_request(self.actor, {"identity": self.key, "session": "intruder"})
+        self.assertEqual(result["outcome"], "unknown")
+        with patch.object(self.actor, "source", return_value=Source()):
+            result = ACTIVE.supervise_request(self.actor, {"identity": self.key, "session": "intruder"})
+        self.assertEqual(result["outcome"], "observed")
+        self.assertIn("fresh", result)
+        self.assertIn("observation only", result["diagnostics"][-1])
+        self.assertIsNone(self.actor.obligation(self.key))
+        with self.assertRaises(PermissionError):
+            ACTIVE.supervise_request(self.actor, {"identity": self.key, "session": "intruder",
+                                                  "operation": "hold", "reason": "takeover"})
+        with self.assertRaises(ValueError):
+            ACTIVE.supervise_request(self.actor, {"identity": self.key, "session": "owner", "operation": "stop"})
+
+    def test_damaged_record_supports_inspect_and_stop_without_github(self):
+        self.actor.db.execute("UPDATE records SET context='{damaged' WHERE identity=?", (self.key,))
+        with patch.object(self.actor, "source", side_effect=AssertionError("must not read")):
+            inspected = ACTIVE.supervise_request(self.actor, {"identity": self.key, "operation": "inspect"})
+            self.assertIn("recorded task context is damaged", inspected["diagnostics"])
+            self.assertEqual(inspected["identity"], self.key)
+            stopped = ACTIVE.supervise_request(self.actor, {"identity": self.key, "operation": "stop",
+                                                            "reason": "stop damaged record"})
+        self.assertEqual(stopped["stopped"], "stop damaged record")
+        self.assertEqual(stopped["coverage"]["kind"], "gap")
+
+    def test_supervise_acknowledges_a_bound_delivery_and_returns_fresh_evidence(self):
+        self.activate()
+        self.actor.reconcile(self.key, Source())
+        delivery = self.admit()
+        with patch.object(self.actor, "source", return_value=Source()):
+            result = ACTIVE.supervise_request(self.actor, {
+                "identity": self.key, "session": "owner",
+                "delivery": {"generation": delivery["generation"], "fence": delivery["fence"],
+                             "admission": "delivery-token"},
+                "continuation": {"waitFor": {"kind": "ci", "ref": "head"}, "evidenceRefs": [self.tool_result()]}})
+        self.assertEqual(result["outcome"], "observed")
+        self.assertEqual(result["coverage"], {"kind": "managed-active"})
+        self.assertEqual(result["fresh"]["head"], "a" * 40)
+        self.assertEqual(result["next"], {"kind": "wait", "waitFor": {"kind": "ci", "ref": "head"}})
+        self.assertEqual(result["obligation"]["waitFor"], {"kind": "ci", "ref": "head"})
 
 
 SHADOW_ERROR = ACTIVE.SHADOW.ObservationError("fixture read unavailable")
