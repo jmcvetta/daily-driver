@@ -291,6 +291,25 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 0);
 	});
 
+	watchCheck("unknown supervisor ownership wakes the existing owner", async create => {
+		const s = await create({ supervisor: async () => { throw new Error("ownership unavailable"); } });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	watchCheck("ended recorded service cannot establish a quiet wait", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] },
+			services: [{ key: "ci-service", status: "exited" }] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: ["ci-service"] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }), /ineligible/u);
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
 	watchCheck("quiet append failure retains deadline and backs off", async create => {
 		let fail = false;
 		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };

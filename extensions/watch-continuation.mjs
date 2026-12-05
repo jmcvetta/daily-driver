@@ -197,6 +197,8 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	function eligible(observation, wait, time, state) {
 		if (wait.deadlines.some(deadline => deadline <= time)) return false;
+		if (!Array.isArray(observation.services) || observation.services.length !== state.services.length ||
+			observation.services.some(service => !["running", "ready"].includes(service.status))) return false;
 		if (wait.kind === "wave") {
 			if (observation.workflow !== "embark" || observation.graph?.epic?.state !== "OPEN" ||
 				!Array.isArray(observation.graph.children) || !Array.isArray(observation.prs) || !state.workers.length) return false;
@@ -513,11 +515,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				retryAfter.set(record.registrationId, now() + record.delaySeconds * 1000);
 				continue;
 			}
-			if (result?.ownershipUnknown) {
-				report(ctx, "PR supervision ownership is unavailable");
-				retryAfter.set(record.registrationId, now() + record.delaySeconds * 1000);
-				continue;
-			}
+			if (result?.ownershipUnknown) report(ctx, "PR supervision ownership is unavailable; reconcile the existing watch");
 			if (result?.error) report(ctx, `Observation unavailable: ${result.error.message}`);
 			let next;
 			try { if (result?.observation) next = quiet(record, result.observation, now()); }
