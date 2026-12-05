@@ -159,12 +159,7 @@ The watch
 | `Watch the wave` | Arm the backstop | `mcp__Claude_Code_Remote__send_later`, ten minutes out |
 | `Watch the wave` | Archive a finished session | `mcp__Claude_Code_Remote__archive_session` |
 | `Watch the wave` | Post the archive record after successful archival | `mcp__github__add_issue_comment` |
-| `Land the pull request` | Read a task/bug PR draft, merge state, head SHA, labels, and body | `mcp__github__pull_request_read`, method `get` |
-| `Land the pull request` | Diagnose blocked CI | `review-cycle`'s `references/claude.md` checks and status reads |
-| `Land the pull request` | Read the aggregate review decision when available | Authenticated `gh pr view <number> --repo <owner>/<repo> --json headRefOid,reviewDecision`; if unavailable, report that evidence gap |
-| `Land the pull request` | Read review threads | `review-cycle`'s `references/claude.md` thread read |
-| `Land the pull request` | Read relevant review evidence and finding dispositions | `review-cycle`'s `references/claude.md` review and conversation routes |
-| `Land the pull request` | Squash merge the gated PR | `mcp__github__merge_pull_request`, `merge_method: squash`, `expectedHeadSha: <head.sha>` |
+| `Land the pull request` | Read and conditionally merge the gated PR | `pr`'s shared [landing contract](../../pr/references/land-the-pull-request.md#harness-routes) |
 | `Close the epic` | Comment with outcome evidence or an unsupported claim | `mcp__github__add_issue_comment` |
 | `Close the epic` | Close as completed | `mcp__github__issue_write`, `method: update`, `state: closed`, `state_reason: completed` |
 | `Close the epic` | Cancel the backstop | `mcp__Claude_Code_Remote__delete_trigger` |
@@ -178,15 +173,8 @@ recorded as completed.
 Landing and close
 -----------------
 
-The PR `get` supplies `draft`, `mergeable_state`, `head.sha`, labels and body.
-Apply `undertake`'s `Review evidence` predicate to the relevant records and
-the gated `head.sha`; read more history only when needed to establish it.
-
-The merge call is made only for a task pull request,
-after those reads hold. `expectedHeadSha` makes it fail closed if the task
-session pushes after the read. `merge_method: squash` preserves the
-repository's pull-request-title subject. `Close the epic` uses the issue
-update only after the epic's coordinated acceptance condition is evidenced.
+`Close the epic` uses the issue update only after the epic's coordinated
+acceptance condition is evidenced.
 
 **`closed_by_pull_requests` links a task or bug to its pull request** through
 the `Closes #123` line `pr-body` writes. Compare the delivered outcome with the
