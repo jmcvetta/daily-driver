@@ -195,6 +195,9 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	function close(ctx) {
 		if (timer) ctx.clearTimer(timer);
 		timer = undefined;
+		// A paused turn can be abandoned without a final agent_end; after shutdown
+		// this process runs it no further, so its running evidence drains here.
+		endWork();
 		if (database) {
 			database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
 			database.close();

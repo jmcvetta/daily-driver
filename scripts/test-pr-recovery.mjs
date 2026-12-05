@@ -161,6 +161,14 @@ try {
 			assert.ok(running());
 			await live.fire("agent_end", {});
 			assert.equal(running(), null);
+			// A paused turn abandoned at shutdown, with no final agent_end, still drains.
+			f.database.query("UPDATE deliveries SET status='pending',next_attempt=0 WHERE identity=?").run(identity);
+			live.tick();
+			await live.fire("before_agent_start", { prompt: live.messages.at(-1) });
+			assert.ok(running());
+			await live.fire("agent_end", { willContinue: true, awaitingAsyncWork: true });
+			await live.close();
+			assert.equal(running(), null);
 		} finally { await f.close(); }
 	}
 	// Even a valid repository, branch name, and owner cannot substitute another worktree.
