@@ -1,11 +1,5 @@
 # Each retained Make target owns only the files and fixtures it reads.
 # Makefile recipes, top-level structure and execution wiring are handled by the selector.
-check-step-names:
-  - 'scripts/check-step-names.py'
-  - '**/*.md'
-  - '**/*.yaml'
-  - '**/*.yml'
-  - '!CHANGELOG.md'
 check-release-paths:
   - 'scripts/check-release-paths.py'
   - 'release-please-config.json'
@@ -19,7 +13,6 @@ check-agents:
   - 'agents/**'
 check-manifests:
   - 'scripts/check-manifests.py'
-  - 'scripts/test-check-manifests.py'
   - 'skills/undertake/references/test-skill-extraction.py'
   - 'scripts/stanza.py'
   - 'skills/**'

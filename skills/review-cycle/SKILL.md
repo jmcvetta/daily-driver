@@ -71,8 +71,7 @@ the first two of these and carry the same names for that reason. `Verify the
 fix delta` is independent verification, not another full review. Its outcome
 is part of `Ready for review`'s gate. The numbers order the round and do
 nothing else, because a number moves when a stage is inserted and a name does
-not. [`0005`](../../docs/notes/0005-steps-are-cited-by-name.md) is the
-decision.
+not.
 
 **A round entered on findings that already exist starts at `Fix, answer,
 resolve, push`.** Half the register arrives that way — *"address the review

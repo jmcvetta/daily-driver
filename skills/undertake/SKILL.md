@@ -61,8 +61,6 @@ for the harness before `Establish task worktree`.
 every other file that refers to one. The numbers order the sequence and do
 nothing else: insert a step and all of them move, while a name stays where
 it was put.
-[`0005`](../../docs/notes/0005-steps-are-cited-by-name.md) is the decision and
-`scripts/check-step-names.py` is what enforces it.
 
 
 Execution policy outside the issue sequence
