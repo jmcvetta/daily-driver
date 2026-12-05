@@ -1696,15 +1696,22 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.ok(review.capture.payload.comments[0].body.includes("Model: model-b"));
 		assert.equal(existsSync(review.capture.temporaryPath), false, "the private review JSON was removed");
 
-		// The publisher's identity must not replace the reviewer in either body.
+		const publisher = "Publisher provenance:\n\n---\nModel: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b";
 		const reviewer = { model: "mistral", provider: "gateway", session: "review-session" };
 		const delegated = await execute(["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile], reviewer);
-		for (const body of [delegated.capture.payload.body, delegated.capture.payload.comments[0].body]) {
-			assert.ok(body.includes("Reviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session"));
-			assert.ok(body.includes("Publisher provenance:\n\n---\nModel: model-b"));
+		const fullReviewAttribution = `Reviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session\n\n${publisher}`;
+		assert.equal(delegated.capture.payload.body, `review summary\n\n${fullReviewAttribution}`);
+		assert.equal(delegated.capture.payload.comments[0].body, `line comment\n\n${fullReviewAttribution}`);
+
+		const verification = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], {
+			model: "other-reviewer", provider: "other-provider", session: "verification-session",
+		});
+		assert.equal(verification.capture.body, `Fix delta passed\n\nReviewer model: other-reviewer\nReviewer provider: other-provider\nReviewer session: verification-session\n\n${publisher}`);
+
+		for (const [identity, model] of [[{ model: "other-reviewer" }, "other-reviewer"], [{}, "unreported"]]) {
+			const unknown = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], identity);
+			assert.equal(unknown.capture.body, `Fix delta passed\n\nReviewer model: ${model}\nReviewer provider: unreported\nReviewer session: unreported\n\n${publisher}`);
 		}
-		const verification = await execute(["pr", "comment", "7", "--body", "Review verification"], { model: "other-reviewer" });
-		assert.ok(verification.capture.body.includes("Reviewer model: other-reviewer\nReviewer provider: unreported\nReviewer session: unreported"));
 		const editReviewFile = join(root, "review-edit.json");
 		writeFileSync(editReviewFile, JSON.stringify({ body: delegated.capture.payload.body }));
 		const reviewEdit = await execute(["api", "--method", "PATCH", "repos/o/r/pulls/7/reviews", "--input", editReviewFile], reviewer);

@@ -26,10 +26,26 @@ publication shape nor a matching author account is a prerequisite. Existing
 credible independent human or agent review can supply this evidence without
 another task dispatch.
 
-Use ordinary `provenance` for published artifacts. Do not inspect persisted
-reviewer transcripts to reconstruct model, provider, or session identity.
-Identify the independent review by its available result or link; the wrapper's
-normal provenance describes the writer and is not proof of review coverage.
+### Delegated reviewer attribution
+
+For every delegated Omp full review and fix-delta pass, ask in the dispatch
+for the reviewer's own observed model, provider, and session in its result,
+including clean results. Use identity Omp reports for that execution, or
+have the reviewer read its live session in the child (for example, the
+child's `daily_driver_get_session` result: `details.model`,
+`details.provider`, and `details.sessionId`, where exposed). Do not inspect
+persisted reviewer transcripts or infer identity from the configured role,
+another review pass, or the publisher's session.
+
+For a new GitHub write that records that pass, pass its three values as
+`reviewerModel`, `reviewerProvider`, and `reviewerSession` to
+`daily_driver_gh_write`. Use `unreported` for each unavailable field,
+including `reviewerModel` when no identity is available, so the wrapper
+still adds the reviewer record and separate publisher provenance. Publish
+passes separately when recording new results; a single wrapper call
+attributes only one reviewer. Link existing published results without
+rewriting them. Publisher provenance identifies the writer, not the
+reviewer or the scope reviewed.
 
 Operator-selected review method
 -------------------------------
@@ -58,8 +74,8 @@ methods again on failure.
 
 Keep the selected method and scope clear in the review evidence. Use native
 publication or the routes below, and link an existing published result instead
-of duplicating it. Record fix-delta results concisely as described below;
-no execution-identity fields or reviewer-session inspection are required.
+of duplicating it. Apply `Delegated reviewer attribution` if the selected
+method delegates the pass in Omp.
 
 
 Fix-delta verification
@@ -84,14 +100,19 @@ After receiving the independent result, link it or record a concise account
 of the checked content and fixes, outcome, and any defects or coverage limits:
 
 ```text
-daily_driver_gh_write({ args: ["pr", "comment", <number>, "--body-file", <path>] })
+daily_driver_gh_write({
+  args: ["pr", "comment", <number>, "--body-file", <path>],
+  reviewerModel: <observed model or "unreported">,
+  reviewerProvider: <observed provider or "unreported">,
+  reviewerSession: <observed session or "unreported">
+})
 ```
 
-No fixed verification heading, field set, empty values, usage data, or pass
-counter is needed. Preserve enough result history to recognize repeated
-unresolved defects and failed approaches. The author must not invent the
-reviewer's verdict. The wrapper adds ordinary provenance; do not add a new
-block to the body.
+Use the fix-delta pass's own values, even if the pass is clean. Preserve
+enough result history to recognize repeated unresolved defects and failed
+approaches. The author must not invent the reviewer's verdict.
+Let the wrapper add provenance; do not put an attribution block in the
+authored comment body.
 
 The wait
 ========
@@ -336,6 +357,11 @@ findings with clear file and code references in a pull-request comment through
 `daily_driver_gh_write({ args: ["pr", "comment", <number>, "--body-file", <path>] })`.
 Never invent an anchor. If no durable route works, retain the findings and
 report publication as incomplete.
+
+For a delegated pass, supply the three `reviewer*` arguments described in
+`Delegated reviewer attribution` on either route. They apply to the review
+summary and each inline finding in a submitted review, or to the fallback
+comment, even when it reports a clean result.
 
 | Operation | Call |
 | --------- | ---- |
