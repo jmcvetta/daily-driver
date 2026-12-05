@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A step is cited by its name, never by its number.
 
-Several files here lay out a numbered sequence -- `undertake`'s twelve steps,
+Several files here lay out a numbered sequence -- `undertake`'s thirteen steps,
 `review-cycle`'s four stages, `session-title`'s four cuts -- and other files
 cite them. A number is positional: insert one step and every citation of every
 later step is silently wrong, in prose that still reads exactly like prose that
