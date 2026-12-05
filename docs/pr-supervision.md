@@ -75,7 +75,7 @@ A delivery's `running` evidence clears only on the run's final extension
 `agent_end` frame before it runs extension `agent_end` handlers, so
 `probe-pr-inbox.py` waits a bounded time for that drain after the frame.
 Shutdown never drains it: Omp emits `session_shutdown` before it aborts a
-running turn, so shutdown cannot prove the turn ended. A run Omp abandons
+running turn, so shutdown cannot prove the turn ended. A run Omp disposes
 without a final `agent_end` therefore leaves its delivery fenced. A stop
 drain then reports its timeout, and the delivery is not redelivered on its own.
 
