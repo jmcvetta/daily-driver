@@ -13,43 +13,51 @@ ownership, and isolated proofs did not install maintenance on a real PR.
 Opt-in active supervision
 ------------------------
 
-With that configuration, register **every created or adopted PR**, including
-drafts and direct PR work. `daily_driver_gh_write` registers its PR create/edit
-results automatically. For adoption or another creation route, call
-`daily_driver_pr_supervisor_register({url:<exact PR URL>,worktree:<task worktree>})`.
-Inspect its authority state; registration starts in read-only shadow.
+With that configuration, every created or adopted PR, including drafts and
+direct PR work, uses **one operation**:
+`daily_driver_pr_supervise({url:<exact PR URL>})`. Its default `reconcile`
+idempotently ensures the registration, keeps the recorded owner, task, hold and
+stop, and returns fresh evidence, actual coverage and the next unmet action.
+`daily_driver_gh_write` runs the same registration after a PR create or edit;
+if that registration fails, it still reports the completed write and its URL.
+Retry only the registration through this operation; never repeat the write.
+Pass `worktree` only for initial adoption. Another session's call only
+observes; it never takes over.
 
-Retain existing maintenance and its one owner continuation until transfer
-succeeds. An authorized lifecycle manager must run the loaded plugin's
-`scripts/pr-active-supervisor.py --database <private absolute path> run`.
+Read `coverage` literally: `managed-active`, a verified legacy route, or a
+concrete `gap`. Configuration, a database or a successful write is not
+coverage. Until an operator records an authorized handoff
+(`scripts/pr-active-supervisor.py authorize-handoff`), keep existing
+maintenance and its one owner continuation. The recorded owner's next
+`reconcile` then performs that handoff: it refuses on an incomplete inventory
+and reports the gap. An authorized lifecycle manager must run the loaded
+plugin's `scripts/pr-active-supervisor.py --database <private absolute path> run`.
 Do not install a live watch or mutate a real PR merely as integration proof.
-Follow [the migration procedure](../../../docs/pr-supervision.md#transfer-rollback-and-stop):
-drain queued owner work, then call `daily_driver_pr_supervisor_control` with
-operation `transfer`, the registered identity, all owned legacy service names
-and any live legacy reminder IDs. The tool also snapshots and stops matching
-structured PR/review watches. Missing host/context or an incomplete transfer
-is not active supervision; inspect its durable diagnostic and recover that record.
+Bind reminders that maintain this PR with `daily_driver_schedule`'s `prUrl`;
+an unbound reminder naming the PR makes a handoff inventory incomplete.
 
-Once authority is `active`, **do not run the legacy currency service, structured
-PR fallback, owner reminder or independent CI watcher for this PR**. The
-supervisor owns observation and one coalesced actionable delivery. Its
-acknowledgment tool makes the fresh authoritative read and returns the
-normalized `observed` evidence. Use that result as the work input; do not
-inventory GitHub before the call or act first and acknowledge afterward. A
-rejected acknowledgment grants no authority, and an accepted read is not
-completion, green CI or readiness. The agent still owns substantive fixes,
-review, conflict decisions and the complete current-head readiness gate. An
-event, receipt or acknowledgment is not green CI or completion.
+Once coverage is `managed-active`, **do not run the legacy currency service,
+structured PR fallback, owner reminder or independent CI watcher for this PR**.
+A supervisor delivery asks for this operation first. Its fresh evidence is the
+work input; do not inventory GitHub before the call or act first and call
+afterward. A `fenced` or `unknown` outcome grants no work. Record progress
+through the same call with a `continuation`: exactly one `nextAction` or
+`waitFor: {kind: ci|feedback|human|merge, ref}`, plus `evidenceRefs` that name
+an `observationId` or the `toolCallId` of a native result that establishes the
+fact for this PR. Unchanged waits stay quiet; a turn that ends with unfinished
+actionable work is delivered again within the same retry budget. Ready is not
+terminal: supervision continues until merge, close or an explicit stop. The
+agent still owns substantive fixes, review, conflict decisions and the
+complete current-head readiness gate; an acceptance is not green CI,
+independent review or readiness.
 
-Use the control tool's `stop` before a stop-time push and `hold`/`release` for
-explicit holds. Stop fences queued deliveries and drains remote mutations;
-release cannot clear a stop. After an authorized conflict fix, reconcile the
-same identity. Do not create a replacement actor. On recovery, inspect persisted
-state and host health before any action; a held/unknown owner or parent is never
-taken over. Repair a failed host through its recorded lifecycle manager. If that
-route is unavailable, fenced `rollback` restores recorded old maintenance from
-fresh state and reports its cold-recovery limitation. Restored structured
-watches use a new incarnation; the old stop tombstones remain intact.
+Use `stop` before a stop-time push and `hold`/`release` for explicit holds,
+each with a nonempty `reason`. Only `control.drain: "complete"` permits a
+stop-time push; release cannot clear a stop. `inspect` reads stored state
+without GitHub, including a damaged record, which `stop` can still fence. On a
+route change after recovery, use `rebind` with a reason. A held or unknown
+owner or parent is never taken over. A rollback restores only the recorded old
+maintenance and reports the old route's cold-recovery limitation.
 
 The legacy service/continuation sections below apply only while that route
 remains authoritative. Do not install their wakes alongside an active supervisor.
@@ -126,7 +134,8 @@ restart. When the user stops maintenance, kill `proc://<name>` and do not
 restart it on a stale wake. Stop any separate CI watcher through
 `review-cycle`'s route.
 
-With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first and set
+With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first through
+`daily_driver_pr_supervise` and set
 the service `cwd` to its registered task worktree. The script then binds the
 record's current shadow authority epoch and sends every update through the
 supervisor store. An accepted, failed or interrupted request is retained
@@ -135,7 +144,7 @@ or terminal PR settles it. Exit 4 means the registration or worktree could not
 be verified, or a stop, hold or epoch change fenced the watcher. Inspect the
 supervisor status; a release needs a new launch, which still honors any
 retained request. Killing the service does not prove that GitHub settled a
-request; use the supervisor's `stop` control before a stop-time push.
+request; use the supervision `stop` operation before a stop-time push.
 
 The detached service supplies mechanical updates across client exits. It does
 not replace `review-cycle`'s bounded CI watcher or the owner continuation below.
@@ -296,7 +305,7 @@ when its existing gate holds. Recovery does not supply CI, review or readiness
 evidence and does not create new task authority.
 
 Only a later explicitly authorized invocation may create a fresh run after an
-explicit stop or cancellation. The active supervisor's transfer/rollback route
+explicit stop or cancellation. The active supervisor's authorized handoff and rollback route
 remains separate and authoritative; generic recovery cannot replace it.
 
 The catch-up look

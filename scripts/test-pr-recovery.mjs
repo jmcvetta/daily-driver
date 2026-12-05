@@ -2,9 +2,9 @@
 /** Reject stolen recovery and keep deliberate same-owner route changes operable offline. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import installInbox from "../extensions/pr-supervision-inbox.mjs";
 import { installPrSupervisorTools } from "../extensions/pr-supervisor-tools.mjs";
 
@@ -31,6 +31,7 @@ export class Database {
 const { Database } = await import("bun:sqlite");
 const script = new URL("./pr-active-supervisor.py", import.meta.url).pathname;
 const identity = "isolated.example/fixture/project/7";
+const url = "https://isolated.example/fixture/project/pull/7";
 const parentAgent = { kind: "main", id: "Main", name: "Main" };
 const childAgent = { kind: "sub", id: "RecoveryChild", name: "RecoveryChild", parentId: "Main" };
 const environmentKeys = ["DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER", "DAILY_DRIVER_PR_INBOX_EXPECTED_AGENT",
@@ -74,7 +75,8 @@ function fixture() {
 			registerTool(tool) { tools.set(tool.name, tool); }, getThinkingLevel: () => options.effort ?? "low",
 			sendUserMessage(message) { messages.push(message); }, appendEntry() {} };
 		const ctx = { cwd: options.cwd ?? worktree, agent: options.agent ?? parentAgent,
-			sessionManager: { getSessionId: () => session, getSessionFile: () => options.file ?? file(session) },
+			sessionManager: { getSessionId: () => session, getSessionFile: () => options.file ?? file(session),
+				getBranch: () => options.branch ?? [] },
 			models: { current: () => model }, modelRegistry: { authStorage: { keys: { source: () => ({ kind: options.authentication ?? "oauth" }) } } },
 			isIdle: () => true, hasPendingMessages: () => false, abort() { ctx.aborted = true; },
 			setInterval(callback) { const id = timers.size + 1; timers.set(id, callback); return id; },
@@ -89,8 +91,9 @@ function fixture() {
 		const runtime = { controls, ctx, messages, notifications, timers, fire,
 			startup: () => fire("session_start"), close: () => fire("session_shutdown"),
 			tick() { for (const callback of timers.values()) callback(); },
-			call: (operation, reason = "deliberate route change", key = identity) => tools.get("daily_driver_pr_supervisor_control")
-				.execute("control", { identity: key, operation, reason }, undefined, undefined, ctx),
+			call: (operation, reason = "deliberate route change") => tools.get("daily_driver_pr_supervise")
+				.execute("supervise", { url, operation: operation === "status" ? "inspect" : operation,
+					...(operation === "status" ? {} : { reason }) }, undefined, undefined, ctx),
 			tool: name => tools.get(name) };
 		sessions.push(runtime);
 		return runtime;
@@ -111,17 +114,18 @@ try {
 			assert.equal(resumed.controls.recovery.state, "rebind-required");
 			assert.equal((await resumed.call("status")).details.recovery, "rebind-required");
 			assert.equal((await resumed.fire("tool_call", { toolName: "bash", input: {} })).block, true);
-			assert.equal(await resumed.fire("tool_call", { toolName: "daily_driver_pr_supervisor_control", input: { operation: "status" } }), undefined);
+			assert.equal(await resumed.fire("tool_call", { toolName: "daily_driver_pr_supervise", input: { url, operation: "inspect" } }), undefined);
+			assert.equal((await resumed.fire("tool_call", { toolName: "daily_driver_pr_supervise", input: { url } })).block, true);
 			await assert.rejects(resumed.call("hold"), /explicit rebind/);
 			await assert.rejects(resumed.call("rebind", " "), /nonempty/);
-			await assert.rejects(resumed.tool("daily_driver_pr_supervisor_register").execute("register", { url: "https://isolated.example/fixture/project/pull/7" }, undefined, undefined, resumed.ctx), /explicit rebind/);
+			await assert.rejects(resumed.tool("daily_driver_pr_supervise").execute("reconcile", { url }, undefined, undefined, resumed.ctx), /explicit rebind/);
 			f.database.query("UPDATE owners SET heartbeat=0 WHERE session='owner'").run();
 			resumed.tick();
 			assert.ok(f.owner().heartbeat > 0, "degraded recovery must retain its live process lease");
 			for (const field of ["cwd", "provider", "model", "effort", "authentication"]) assert.equal(f.owner()[field], old[field]);
 			assert.deepEqual(resumed.messages, []);
-			const ack = await resumed.tool("daily_driver_pr_supervisor_acknowledge").execute("ack", {});
-			assert.equal(ack.details.acknowledged, false);
+			assert.equal(resumed.tool("daily_driver_pr_supervisor_acknowledge"), undefined, "the managed ACK tool is retired");
+			assert.equal(resumed.tool("daily_driver_pr_supervisor_control"), undefined, "the managed control tool is retired");
 			f.backend("hold", [identity, "--reason", "existing user hold"]);
 			const rebound = await resumed.call("rebind");
 			assert.equal(rebound.details.recovery, "ready");
@@ -173,6 +177,24 @@ try {
 				await turn.close();
 				assert.ok(running(), `${shape} turn must keep its running evidence at shutdown`);
 			}
+			const restarted = f.start(); await restarted.startup();
+			f.database.query("UPDATE deliveries SET status='pending',next_attempt=0,running=NULL WHERE identity=?").run(identity);
+			restarted.tick();
+			await restarted.fire("before_agent_start", { prompt: restarted.messages[0] });
+			const previousAdmission = running();
+			assert.ok(previousAdmission);
+			restarted.ctx.sessionManager.getSessionId = () => "fresh";
+			restarted.ctx.sessionManager.getSessionFile = () => f.file("fresh");
+			await restarted.startup();
+			assert.equal(restarted.controls.recovery.state, "pending-persistence");
+			assert.equal(restarted.timers.size, 1, "only the fresh session's timer remains");
+			assert.equal(f.owner().heartbeat, 0, "the old owner no longer has a live binding");
+			writeFileSync(f.file("fresh"), '{"type":"session","id":"different-session"}\n');
+			restarted.tick();
+			assert.equal(restarted.controls.recovery.state, "unavailable");
+			assert.equal(restarted.timers.size, 0, "a final refusal disarms the timer");
+			await restarted.fire("agent_end");
+			assert.equal(running(), previousAdmission, "a new session's end cannot drain the prior binding");
 		} finally { await f.close(); }
 	}
 	// Even a valid repository, branch name, and owner cannot substitute another worktree.
@@ -226,14 +248,21 @@ try {
 			assert.equal((await fresh.call("status")).details.recovery, "pending-persistence");
 			assert.throws(() => fresh.controls.recovery.request(fresh.ctx), /not yet persisted/);
 			assert.equal(await fresh.fire("tool_call", { toolName: "bash", input: {} }), undefined);
-			assert.equal(await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervisor_control", input: { operation: "status" } }), undefined);
-			assert.match((await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervisor_register", input: {} })).reason, /not yet persisted/);
+			assert.equal(await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervise", input: { url, operation: "inspect" } }), undefined);
+			assert.match((await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervise", input: { url } })).reason, /not yet persisted/);
 			await fresh.fire("before_agent_start", { prompt: "DAILY_DRIVER_PR_DELIVERY x 1 1 y" });
 			assert.equal(fresh.ctx.aborted, true);
 			fresh.ctx.aborted = false;
 			fresh.tick(); await fresh.fire("turn_end");
 			assert.equal(f.owner("fresh"), undefined);
 			// A file still being written, or a line that does not parse yet, keeps the owner pending.
+			// A path can exist but fail to read while Omp is persisting it.
+			mkdirSync(f.file("fresh"));
+			fresh.tick();
+			assert.equal(await fresh.fire("tool_call", { toolName: "bash", input: {} }), undefined);
+			assert.equal(fresh.controls.recovery.state, "pending-persistence");
+			assert.equal(f.owner("fresh"), undefined);
+			rmSync(f.file("fresh"), { recursive: true });
 			for (const partial of ["", '{"type":"session","id":"fresh"}', '{"type":"sess\n']) {
 				writeFileSync(f.file("fresh"), partial, { mode: 0o600 });
 				fresh.tick(); await fresh.fire("turn_end");
@@ -265,6 +294,7 @@ try {
 			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: invalid === "header" ? "other" : "fresh" }) + "\n");
 			await fresh.fire("turn_end");
 			assert.equal(fresh.controls.recovery.state, "unavailable");
+			assert.equal(fresh.timers.size, 0);
 			assert.match(fresh.notifications.at(-1)[0], invalid === "header" ? /identity changed/ : /owner is live/);
 			if (invalid === "header") assert.equal(f.owner("fresh"), undefined);
 			else assert.equal(f.owner("fresh").process, "another-process");
@@ -403,7 +433,7 @@ try {
 				f.database.query("UPDATE records SET stopped=NULL,held=NULL WHERE identity=?").run(identity);
 				f.database.query("UPDATE authorities SET state='shadow' WHERE identity=?").run(identity);
 				mutate(f);
-				insert(f, identity, { payload: { kind: "pr-supervisor-work" } }); insert(f, "b-receipt", { next: 1 });
+				insert(f, identity, { payload: { kind: "pr-supervisor-work", version: 2 } }); insert(f, "b-receipt", { next: 1 });
 				live.tick();
 				assert.match(live.messages[0] ?? "", new RegExp(`DAILY_DRIVER_PR_DELIVERY ${allowed ? identity : "b-receipt"}`), name);
 				assert.equal(state(f, allowed ? "b-receipt" : identity).attempts, 0, name);
@@ -424,6 +454,192 @@ try {
 			assert.match((await carrier.fire("tool_call", { toolName: "write", input: { path: "agent://RecoveryChild" } })).input.content,
 				/DAILY_DRIVER_PR_DELIVERY z-future/);
 		} finally { await f.close(); }
+	}
+	// A terminal turn end requeues unfinished managed work with its budget; a continuing turn keeps it running.
+	{
+		const f = fixture();
+		try {
+			const live = f.start(); await live.startup();
+			f.database.query("UPDATE authorities SET state='active' WHERE identity=?").run(identity);
+			const payload = JSON.stringify({ kind: "pr-supervisor-work", version: 2, identity });
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt) VALUES (?,'owner',1,1,?,'pending',0)")
+				.run(identity, payload);
+			live.tick();
+			assert.match(live.messages[0], /daily_driver_pr_supervise with url https:\/\/isolated\.example\/fixture\/project\/pull\/7/);
+			const marker = live.messages[0].split("\n")[0];
+			await live.fire("before_agent_start", { prompt: marker });
+			const admitted = f.database.query("SELECT * FROM deliveries WHERE identity=?").get(identity);
+			assert.equal(admitted.running, admitted.admission);
+			assert.equal(live.controls.recovery.currentDelivery().identity, identity);
+			await live.fire("agent_end", { willContinue: true });
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, admitted.admission);
+			await live.fire("agent_end", {});
+			const settled = f.database.query("SELECT * FROM deliveries WHERE identity=?").get(identity);
+			assert.deepEqual([settled.status, settled.running, settled.admission, settled.fence, settled.attempts, settled.next_attempt],
+				["pending", null, null, admitted.fence + 1, admitted.attempts, admitted.next_attempt]);
+			// A late end of the old turn cannot clear a replacement marker.
+			f.database.query("UPDATE deliveries SET running='replacement'").run();
+			await live.fire("before_agent_start", { prompt: marker });
+			await live.fire("agent_end", {});
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, "replacement");
+			// An unknown managed payload version is never admitted.
+			f.database.query("UPDATE deliveries SET running=NULL,next_attempt=0,payload=?").run(JSON.stringify({ kind: "pr-supervisor-work", version: 1 }));
+			live.messages.length = 0; live.tick();
+			assert.deepEqual(live.messages, []);
+		} finally { await f.close(); }
+	}
+	// The bound delivery is accepted with one fresh read; progress cites native results of this owner only.
+	{
+		const f = fixture();
+		const priorPath = process.env.PATH;
+		try {
+			const bin = join(f.root, "bin");
+			mkdirSync(bin);
+			writeFileSync(join(bin, "gh"), `#!/usr/bin/env python3
+import json, sys
+args = sys.argv[1:]
+if "graphql" in args:
+ print(json.dumps([{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":False,"endCursor":None}}}}}}]))
+ raise SystemExit
+endpoint = args[-1]
+if endpoint == "/repos/fixture/project/pulls/7":
+ print(json.dumps({"head":{"ref":"task","sha":"a"*40},"base":{"ref":"release","sha":"b"*40},"state":"open","merged":False,
+  "mergeable":True,"mergeable_state":"clean","draft":True,"labels":[],"requested_reviewers":[]}))
+elif endpoint == "/repos/fixture/project/branches/release":
+ print(json.dumps({"commit":{"sha":"b"*40}}))
+elif "/compare/" in endpoint:
+ print(json.dumps({"merge_base_commit":{"sha":"b"*40},"behind_by":0}))
+elif "/check-runs?" in endpoint:
+ print(json.dumps([{"total_count":1,"check_runs":[{"id":1,"status":"in_progress","conclusion":None}]}]))
+elif "/actions/runs?" in endpoint:
+ print(json.dumps([{"total_count":0,"workflow_runs":[]}]))
+else:
+ print("[[]]")
+`);
+			chmodSync(join(bin, "gh"), 0o755);
+			process.env.PATH = bin + delimiter + priorPath;
+			const branch = [{ type: "message", message: { role: "toolResult", toolCallId: "ci-read", toolName: "bash",
+				content: [{ type: "text", text: `${url}: checks in progress` }] } },
+			{ type: "message", message: { role: "toolResult", toolCallId: "own-supervise", toolName: "daily_driver_pr_supervise",
+				content: [{ type: "text", text: `${url}: outcome observed` }] } },
+			{ type: "message", message: { role: "toolResult", toolCallId: "unrelated", toolName: "bash",
+				content: [{ type: "text", text: "another repository" }] } }];
+			const live = f.start({ branch }); await live.startup();
+			f.database.query("UPDATE authorities SET state='active' WHERE identity=?").run(identity);
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt) VALUES (?,'owner',1,1,?,'pending',0)")
+				.run(identity, JSON.stringify({ kind: "pr-supervisor-work", version: 2, identity,
+					observed: { head: "a".repeat(40), base: "release", base_sha: "b".repeat(40), currency: "current", state: "OPEN" },
+					proposal: { reasons: ["registered"], next_action: "observe_current_head" } }));
+			live.tick();
+			await live.fire("before_agent_start", { prompt: live.messages[0].split("\n")[0] });
+			const supervise = params => live.tool("daily_driver_pr_supervise").execute("supervise", { url, ...params }, undefined, undefined, live.ctx);
+			const accepted = await supervise({});
+			assert.equal(accepted.details.outcome, "observed");
+			assert.ok(accepted.details.observationId, "the bound delivery was accepted, not merely observed");
+			assert.equal(accepted.details.obligation.nextAction, "observe_current_head");
+			assert.equal(accepted.details.coverage.kind, "gap", "no running controller is a reported gap, not coverage");
+			await assert.rejects(supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "missing" }] } }),
+				/persisted branch/);
+			await assert.rejects(supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "unrelated" }] } }),
+				/does not establish a fact/);
+			await assert.rejects(supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "own-supervise" }] } }),
+				/not evidence of progress/);
+			const waiting = await supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "ci-read" }] } });
+			assert.deepEqual(waiting.details.next, { kind: "wait", waitFor: { kind: "ci", ref: "head" } });
+			assert.equal(waiting.details.obligation.revision, 2);
+			await live.fire("agent_end", {});
+			const row = f.database.query("SELECT status,running FROM deliveries WHERE identity=?").get(identity);
+			assert.deepEqual([row.status, row.running], ["received", null], "a waiting obligation does not retry on turn end");
+		} finally { process.env.PATH = priorPath; await f.close(); }
+	}
+	// A revived subagent's turn starts with an empty "revive" prompt. Its delivery
+	// is bound from its own persisted input, never from model output or tool results.
+	{
+		const f = fixture();
+		const priorPath = process.env.PATH;
+		try {
+			const bin = join(f.root, "bin");
+			mkdirSync(bin);
+			writeFileSync(join(bin, "gh"), `#!/usr/bin/env python3
+import json, sys
+args = sys.argv[1:]
+if "graphql" in args:
+ print(json.dumps([{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":False,"endCursor":None}}}}}}]))
+ raise SystemExit
+endpoint = args[-1]
+if endpoint == "/repos/fixture/project/pulls/7":
+ print(json.dumps({"head":{"ref":"task","sha":"a"*40},"base":{"ref":"release","sha":"b"*40},"state":"open","merged":False,
+  "mergeable":True,"mergeable_state":"clean","draft":True,"labels":[],"requested_reviewers":[]}))
+elif endpoint == "/repos/fixture/project/branches/release":
+ print(json.dumps({"commit":{"sha":"b"*40}}))
+elif "/compare/" in endpoint:
+ print(json.dumps({"merge_base_commit":{"sha":"b"*40},"behind_by":0}))
+elif "/check-runs?" in endpoint:
+ print(json.dumps([{"total_count":1,"check_runs":[{"id":1,"status":"completed","conclusion":"success"}]}]))
+elif "/actions/runs?" in endpoint:
+ print(json.dumps([{"total_count":0,"workflow_runs":[]}]))
+else:
+ print("[[]]")
+`);
+			chmodSync(join(bin, "gh"), 0o755);
+			process.env.PATH = bin + delimiter + priorPath;
+			const branch = [];
+			const child = f.start({ branch, agent: childAgent }); await child.startup();
+			f.database.query("UPDATE authorities SET state='active' WHERE identity=?").run(identity);
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt) VALUES (?,'owner',1,1,?,'pending',0)")
+				.run(identity, JSON.stringify({ kind: "pr-supervisor-work", version: 2, identity,
+					observed: { head: "a".repeat(40), base: "release", base_sha: "b".repeat(40), currency: "current", state: "OPEN" },
+					proposal: { reasons: ["registered"], next_action: "owner_gate" } }));
+			child.tick();
+			const message = child.messages[0];
+			const relay = (body, from = childAgent.parentId, fromParent = true) => ({
+				type: "custom_message", customType: "irc:incoming", content: `<irc>\n${body}\n</irc>`,
+				details: { from, message: body, fromParent },
+			});
+			await child.fire("before_agent_start", { prompt: "", reason: "revive" });
+			const supervise = params => child.tool("daily_driver_pr_supervise").execute("supervise", { url, ...params }, undefined, undefined, child.ctx);
+			// The marker echoed by the model or a tool binds nothing.
+			branch.push({ type: "message", message: { role: "assistant", content: [{ type: "text", text: message }] } },
+				{ type: "message", message: { role: "toolResult", toolCallId: "echo", content: [{ type: "text", text: message }] } });
+			assert.equal((await supervise({})).details.observationId, undefined);
+			assert.equal(f.database.query("SELECT status FROM deliveries WHERE identity=?").get(identity).status, "admitted");
+			// A stale token in the persisted input binds nothing either.
+			branch.push({ type: "message", message: { role: "user", content: message.replace(/ (\S+)\n/, " stale-token\n") } });
+			assert.equal((await supervise({})).details.observationId, undefined);
+			// A peer cannot bind even if it replays the exact marker.
+			branch.push(relay(message, "Other", false));
+			assert.equal((await supervise({})).details.observationId, undefined);
+			// An admitted delivery whose turn ended unaccepted is not re-bound by a newer prompt.
+			branch.push(relay(message),
+				{ type: "message", message: { role: "user", content: "An unrelated newer prompt" } });
+			assert.equal((await supervise({})).details.observationId, undefined);
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
+			branch.push(relay(message),
+				{ type: "message", message: { role: "user", content: [{ type: "image", data: "", mimeType: "image/png" }] } });
+			assert.equal((await supervise({})).details.observationId, undefined, "an image-only prompt is a new prompt");
+			// A persisted empty revive prompt after the delivery input does not hide it.
+			branch.push(relay(message),
+				{ type: "message", message: { role: "user", content: "" } });
+			const accepted = await supervise({});
+			assert.ok(accepted.details.observationId, "the persisted delivery input binds the admitted delivery");
+			const row = f.database.query("SELECT status,running,admission FROM deliveries WHERE identity=?").get(identity);
+			assert.deepEqual([row.status, row.running], ["received", row.admission]);
+			branch.push({ type: "message", message: { role: "toolResult", toolCallId: "ci-read", toolName: "bash",
+				content: [{ type: "text", text: `${url}: checks green` }] } });
+			const waiting = await supervise({ continuation: { waitFor: { kind: "merge", ref: "head" }, evidenceRefs: [{ toolCallId: "ci-read" }] } });
+			assert.deepEqual(waiting.details.next, { kind: "wait", waitFor: { kind: "merge", ref: "head" } });
+			await child.fire("agent_end", {});
+			const settled = f.database.query("SELECT status,running FROM deliveries WHERE identity=?").get(identity);
+			assert.deepEqual([settled.status, settled.running], ["received", null]);
+			// A later turn binds nothing from the accepted delivery's old marker,
+			// whether its newest input lacks a marker or the old marker is still newest.
+			assert.equal((await supervise({})).details.observationId, undefined);
+			branch.push({ type: "message", message: { role: "user", content: "An unrelated later prompt" } });
+			const later = await supervise({});
+			assert.equal(later.details.observationId, undefined);
+			assert.equal(later.details.fresh.head, "a".repeat(40), "an unbound call makes its own fresh read");
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
+		} finally { process.env.PATH = priorPath; await f.close(); }
 	}
 	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers, deferred fresh-owner binding passed");
 } finally {

@@ -5,7 +5,9 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -171,6 +173,50 @@ class InboxTests(unittest.TestCase):
                     patch.object(HOST.subprocess,"Popen") as spawn:
                 self.assertEqual(HOST.activate(self.inbox,owner,"omp"),"parent-held-or-unknown")
                 spawn.assert_not_called()
+
+    def test_activation_ends_after_its_turn_when_the_retry_is_scheduled_later(self):
+        base = Path(self.temporary.name)
+        session_file = base / "owner.jsonl"
+        session_file.write_text(json.dumps({"type": "session", "id": "owner"}) + "\n")
+        self.inbox.db.execute("""INSERT INTO owners
+            (session,file,cwd,provider,model,effort,process,heartbeat,authentication,agent)
+            VALUES ('owner',?,?,'fixture','proof','high','old',0,'config','{}')""", (str(session_file), str(base)))
+        owner = dict(self.inbox.db.execute("SELECT * FROM owners").fetchone())
+        # Historical receipts for this owner must not count as this turn's receipt.
+        other = "isolated.example/fixture/project/99"
+        self.inbox.enqueue(other, "owner", 1, {"issue": 99}, now=0)
+        self.inbox.db.execute("UPDATE deliveries SET status='received',receipt=1 WHERE identity=?", (other,))
+        fake = base / "omp"
+        # The fake owner admits the delivery, ends its turn without progress, and
+        # the turn settlement leaves a retry scheduled for later.
+        fake.write_text(f"""#!{sys.executable}
+import json, sqlite3, sys
+if sys.argv[1:3] == ["session", "lease"]:
+    print(json.dumps({{"held": [], "unknown": []}}))
+    raise SystemExit
+print(json.dumps({{"type": "ready"}}), flush=True)
+sys.stdin.readline()
+print(json.dumps({{"type": "response", "id": "owner-identity", "success": True,
+                   "data": {{"sessionId": "owner", "model": {{"provider": "fixture", "id": "proof"}}}}}}), flush=True)
+database = sqlite3.connect({str(self.path)!r}, isolation_level=None)
+database.execute("UPDATE deliveries SET status='pending',attempts=attempts+1,next_attempt=9e9,fence=fence+1 WHERE identity=?", ({IDENTITY!r},))
+print(json.dumps({{"type": "agent_start"}}), flush=True)
+print(json.dumps({{"type": "agent_end"}}), flush=True)
+sys.stdin.read()
+""")
+        fake.chmod(0o755)
+        started = time.monotonic()
+        self.assertEqual(HOST.activate(self.inbox, owner, str(fake), timeout=30), "turn-ended")
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertIsNone(self.inbox.db.execute("SELECT * FROM activations").fetchone())
+
+    def test_shared_eligibility_skips_running_work_and_unknown_managed_payloads(self):
+        self.assertEqual(self.inbox.due_sessions(0), ["owner"])
+        self.inbox.db.execute("UPDATE deliveries SET running='turn'")
+        self.assertEqual(self.inbox.due_sessions(0), [])
+        self.inbox.db.execute("UPDATE deliveries SET running=NULL,payload=?",
+                              (json.dumps({"kind": "pr-supervisor-work", "version": 2}),))
+        self.assertEqual(self.inbox.due_sessions(0), [], "a standalone inbox never admits managed work")
 
     def test_stop_during_lease_probe_prevents_late_owner_spawn(self):
         """An activation's old target list must not outlive a committed fence."""
