@@ -65,11 +65,22 @@ A new issue may select once without finishing old work, falsely completing it,
 or losing its cancellation ownership. Same-issue re-entry and resume never
 restore a saved model or effort. Wrong-owner finish remains an error.
 
-The successful finish persists and releases the undertaking, stopping its
-matching watches before the automatic completion notification. Report a stop
-failure; do not claim all continuations were cancelled. Do not call
-`daily_driver_notify` again for that completion. A stopped or incomplete
-undertaking is not a completion.
+Successful finish persists implementation completion and releases that
+implementation route, but preserves the matching open-PR continuation and its
+original assignment through merge, close or user stop. It does not select a
+model again or require a new claim. Preserve the existing at-most-once
+completion notification; report a callback failure accurately without
+discarding a surviving PR obligation or treating it as unfinished
+implementation.
+
+Before recovering a stopped PR continuation, follow [`pr`'s Omp recovery
+contract](../../pr/references/omp.md#the-owner-continuation): inspect the
+service, reconcile the exact open PR and owner/issue identity, and check
+current stops and scoped holds. Recover only independently recorded internal
+retirement; never infer a legacy cause. A failed or unsafe recovery is an
+operational gap, not a request for new authorization. Continue any independent
+repair or readiness action already covered by the original assignment and
+existing gate. Explicit stops, cancellation and exclusions remain controlling.
 
 For a genuine unresolved human handoff, before the chat handoff call
 `daily_driver_notify({ reason: "attention_required", key: "<stable action key>",
@@ -189,15 +200,23 @@ Otherwise take the common catch-up look, then continue this sequence:
 **Currency is not completion.** After a currency test that can move the head,
 read `gh pr view <number> --json statusCheckRollup` for the resulting
 `headRefOid`; `review-cycle`'s three-source read remains the CI verdict.
-Pending or unregistered checks retain its renewable bounded observation and
+Pending or unregistered checks retain their renewable bounded observation and
 the common structured PR owner continuation. Window expiration is not a task
 blocker. Record the undertaking's issue as `ownerIssue`; use the PR route's
-`register`, `get`, `checkpoint` and `stop` contract, including its exact legacy
+`register`, `get`, `checkpoint` and `stop` contract, including exact legacy
 trigger cancellation before live cutover. Checkpoint after relevant current
 reads or permitted work, not an unrelated question. Failed checks return to
 `Fix, answer, resolve, push`; unavailable logs require diagnosis, not a green
 verdict. A live idle owner retains the continuation. Process persistence alone
 does not resume an owner after session shutdown.
+
+If a continuation is stopped, reconcile the PR and restrictions before using
+the PR route's bounded recovery. A service failure or implementation finish
+does not withdraw the original assignment. Do not ask for a new claim, model
+selection, or authorization for ordinary repair, review, or readiness already
+within scope. If recovery is unsafe or unavailable, report that exact gap and
+continue independent permitted work. Never weaken a stop or hold to restore
+maintenance.
 
 The common merge loop remains mechanical. It does not assess the gate or
 mark a draft ready.
@@ -219,8 +238,9 @@ Stop the matching watch before abort/wait or any stop-time push. Native
 `/undertaking cancel <issue>` also stops watches owned by that issue after
 ownership checks; report a callback failure rather than claiming cancellation.
 Stop owned CI and maintenance services separately. A stale wake cannot clear a
-hold or authorize a new registration; only a later explicitly authorized
-invocation may create a fresh run. Do not cancel unrelated requested reminders.
+hold or authorize recovery. A later explicitly authorized invocation is
+required after an explicit stop or cancellation; ordinary implementation
+completion is not such a stop. Do not cancel unrelated requested reminders.
 
 The wrapper appends provenance to the handoff body. Do not format or include a
 block in the body file. A CI watcher this session holds is stopped by its

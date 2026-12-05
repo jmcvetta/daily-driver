@@ -265,6 +265,41 @@ idempotent stopped tombstone for that registration, without rewriting the
 damaged entry. Later valid entries, damaged entries and history rewinds cannot
 revive it. A new authorized run needs its own registration.
 
+
+### Implementation completion and continuation recovery
+
+Implementation completion is not PR termination. The matching open-PR
+continuation remains under the original assignment through merge, close or
+user stop; completion does not cancel its maintenance or readiness work. It
+does not grant scope beyond that assignment, renew expired approval, or
+override exclusions, explicit stops or scoped holds. Ordinary service repair,
+review and readiness already within scope do not need a new request.
+
+Before recovering a stopped legacy continuation, inspect its service and
+reconcile fresh state for the exact PR, its open status, and its same owner,
+issue and PR identity. Check all applicable user restrictions and scoped holds
+before the recovery call. `daily_driver_watch({action: "recover", key:
+<prior key>})` accepts only the prior key and uses the validated journal
+snapshot. It may reuse an already-active exact continuation, or append one
+fresh incarnation only when the journal independently records internal
+retirement for that exact predecessor. The predecessor tombstone and scoped
+holds remain. A wake cannot invoke recovery to authorize itself.
+
+Never infer a stop cause from implementation completion, adjacent journal
+entries, timestamps or transcript context. A legacy stopped entry without
+independent exact cause evidence, damaged/incomplete evidence, another owner,
+or an explicit stop, cancellation or terminal fence stays stopped. Transfer
+retirement belongs only to the transfer/rollback procedure below, not generic
+recovery. If recovery is unsafe or unavailable, report the exact state or
+capability gap; continue any independent repair or readiness work permitted by
+the original assignment and existing current-head CI/review gate.
+
+Runtime timers still stop at session shutdown; this recovery rule adds no
+cross-shutdown agent guarantee. A service cannot resume an agent by itself.
+Active-supervisor transfer remains explicit and per-PR: retain old maintenance
+until the authorized transfer completes, and use its control, drain and
+rollback route rather than legacy recovery. Holds and stops remain fenced.
+
 ### Transfer, rollback and stop
 
 After the authorized controller is running, use
