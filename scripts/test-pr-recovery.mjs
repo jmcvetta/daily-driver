@@ -96,7 +96,7 @@ function fixture() {
 		return runtime;
 	}
 	return { root, worktree, primary, backend, database, file, git, start,
-		owner: (session = "owner") => database.query("SELECT * FROM owners WHERE session=?").get(session),
+		owner: (session = "owner") => database.query("SELECT * FROM owners WHERE session=?").get(session) ?? undefined,
 		async close() { for (const session of sessions) await session.close(); database.close(); rmSync(root, { recursive: true, force: true }); } };
 }
 
@@ -182,6 +182,67 @@ try {
 			await assert.rejects(resumed.call("hold"), /explicit rebind/);
 			await assert.rejects(resumed.call("rebind"), /live owner differs/);
 			assert.deepEqual(resumed.messages, []);
+		} finally { await f.close(); }
+	}
+	// Omp writes a fresh session's file after session_start. The owner binds once
+	// that file exists, with every identity check, and never on its absence.
+	for (const trigger of ["turn_end", "agent_end", "tick", "tool_call"]) {
+		const f = fixture();
+		try {
+			const fresh = f.start({ session: "fresh" }); await fresh.startup();
+			assert.equal(f.owner("fresh"), undefined);
+			assert.equal(fresh.controls.recovery.state, "unavailable");
+			assert.equal(await fresh.fire("tool_call", { toolName: "bash", input: {} }), undefined);
+			assert.equal(await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervisor_control", input: { operation: "status" } }), undefined);
+			assert.match((await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervisor_register", input: {} })).reason, /not yet persisted/);
+			await fresh.fire("before_agent_start", { prompt: "DAILY_DRIVER_PR_DELIVERY x 1 1 y" });
+			assert.equal(fresh.ctx.aborted, true);
+			fresh.ctx.aborted = false;
+			fresh.tick(); await fresh.fire("turn_end");
+			assert.equal(f.owner("fresh"), undefined);
+			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: "fresh" }) + "\n", { mode: 0o600 });
+			if (trigger === "tick") fresh.tick();
+			else await fresh.fire(trigger, trigger === "tool_call" ? { toolName: "bash", input: {} } : {});
+			assert.equal(fresh.controls.recovery.state, "ready", trigger);
+			assert.equal(f.owner("fresh").file, f.file("fresh"));
+			assert.deepEqual(JSON.parse(f.owner("fresh").agent), parentAgent);
+			assert.equal(fresh.timers.size, 1);
+			f.database.query("UPDATE owners SET heartbeat=0 WHERE session='fresh'").run();
+			fresh.tick();
+			assert.ok(f.owner("fresh").heartbeat > 0, "the bound fresh owner must hold its process lease");
+		} finally { await f.close(); }
+	}
+	// A persisted file with another identity, or a live owner that appeared first, refuses the deferred bind.
+	for (const invalid of ["header", "live"]) {
+		const f = fixture();
+		try {
+			const fresh = f.start({ session: "fresh" }); await fresh.startup();
+			if (invalid === "live") {
+				f.database.query(`INSERT INTO owners (session,file,cwd,provider,model,effort,process,heartbeat,authentication,agent)
+					VALUES ('fresh',?,?,'old-provider','old-model','low','another-process',?,'oauth',?)`)
+					.run(f.file("fresh"), f.worktree, Date.now() / 1000, JSON.stringify(parentAgent));
+			}
+			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: invalid === "header" ? "other" : "fresh" }) + "\n");
+			await assert.rejects(fresh.fire("turn_end"), invalid === "header" ? /identity changed/ : /owner is live/);
+			assert.equal(fresh.controls.recovery.state, "unavailable");
+			if (invalid === "header") assert.equal(f.owner("fresh"), undefined);
+			else assert.equal(f.owner("fresh").process, "another-process");
+			fresh.tick(); await fresh.fire("agent_end");
+			assert.deepEqual(fresh.messages, []);
+			assert.equal((await fresh.fire("tool_call", { toolName: "bash", input: {} })).block, true);
+		} finally { await f.close(); }
+	}
+	// A missing file never stands in for a recorded owner's persisted identity, and a fresh fork is refused at once.
+	{
+		const f = fixture();
+		try {
+			const first = f.start(); await first.startup(); await first.close();
+			const before = f.owner();
+			rmSync(f.file("owner"));
+			await assert.rejects(f.start().startup(), /session file is missing/);
+			assert.equal(f.owner().process, before.process);
+			await assert.rejects(f.start({ session: "fresh", environment: { DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER: "owner" } }).startup(), /owner differs/);
+			assert.equal(f.owner("fresh"), undefined);
 		} finally { await f.close(); }
 	}
 	// A rebind request cannot substitute another process for the recorded live owner.
@@ -299,7 +360,7 @@ try {
 				/DAILY_DRIVER_PR_DELIVERY z-future/);
 		} finally { await f.close(); }
 	}
-	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers passed");
+	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers, deferred fresh-owner binding passed");
 } finally {
 	for (const [key, value] of Object.entries(originalEnvironment)) {
 		if (value === undefined) delete process.env[key]; else process.env[key] = value;

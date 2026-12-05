@@ -54,6 +54,14 @@ A held or unknown session is not opened by the host. An expected-session guard
 rejects a fork or replacement before delivery. The extension checks admission
 fences again at delivery and before tool calls.
 
+Omp writes a new session's JSONL lazily, once its history holds an assistant
+message, so the file does not exist at that session's `session_start`. A fresh
+owner with no recorded row therefore binds later: on `tool_call`, `turn_end`,
+`agent_end` or the one-second tick, once the file exists. The deferred bind
+runs every persisted-identity, agent-binding, live-owner and stop check. Until
+then no delivery is admitted and PR supervision tools other than `status` are
+blocked. A missing file is never accepted for an owner that already has a row.
+
 The bounded `python3 scripts/probe-pr-inbox.py` proof uses an actual transient
 systemd user service with `Restart=on-failure`, not an installed watch. It
 delivered generation 1 to the already-live owner, then automatically restarted
