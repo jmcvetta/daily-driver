@@ -7,6 +7,11 @@ The existing [Omp maintenance route](../skills/pr/references/omp.md) remains
 authoritative unless an explicitly configured owner completes a per-PR transfer.
 No real PR's ownership was transferred as integration proof.
 
+Remote head fencing does not see unpublished owner commits. The owner
+reconciles a proven maintenance-only remote advance through the
+[Omp recovery route](../skills/pr/references/omp.md#recovering-an-unpublished-task-commit);
+neither supervisor takes ownership of the local worktree.
+
 ## Bounded capability evidence
 
 On 2026-11-24, installed Omp 19.1.1 completed an isolated local proof:
@@ -53,6 +58,26 @@ before exclusively cold-resuming an owner with its recorded session and route.
 A held or unknown session is not opened by the host. An expected-session guard
 rejects a fork or replacement before delivery. The extension checks admission
 fences again at delivery and before tool calls.
+
+Omp writes a new session's JSONL lazily, once its history holds an assistant
+message, so the file does not exist at that session's `session_start`. A fresh
+owner with no recorded row therefore binds later: on `tool_call`, `turn_end`,
+`agent_end` or the one-second tick, once the file has a complete first line.
+The deferred bind runs every persisted-identity, agent-binding, live-owner and
+stop check. Until then recovery reports `pending-persistence`, no delivery is
+admitted, and PR supervision tools other than `status` are blocked. A refused
+check ends the wait, leaves the owner unbound and notifies; a transient
+failure is retried. A missing file is never accepted for an owner that already
+has a row.
+
+A delivery's `running` evidence clears only on the run's final extension
+`agent_end`. A paused loop (`willContinue`) keeps it. Omp writes the RPC
+`agent_end` frame before it runs extension `agent_end` handlers, so
+`probe-pr-inbox.py` waits a bounded time for that drain after the frame.
+Shutdown never drains it: Omp emits `session_shutdown` before it aborts a
+running turn, so shutdown cannot prove the turn ended. A run Omp disposes
+without a final `agent_end` therefore leaves its delivery fenced. A stop
+drain then reports its timeout, and the delivery is not redelivered on its own.
 
 The bounded `python3 scripts/probe-pr-inbox.py` proof uses an actual transient
 systemd user service with `Restart=on-failure`, not an installed watch. It
@@ -359,6 +384,41 @@ registration identity without restoring the payload. Action `stop` writes an
 idempotent stopped tombstone for that registration, without rewriting the
 damaged entry. Later valid entries, damaged entries and history rewinds cannot
 revive it. A new authorized run needs its own registration.
+
+
+### Implementation completion and continuation recovery
+
+Implementation completion is not PR termination. The matching open-PR
+continuation remains under the original assignment through merge, close or
+user stop; completion does not cancel its maintenance or readiness work. It
+does not grant scope beyond that assignment, renew expired approval, or
+override exclusions, explicit stops or scoped holds. Ordinary service repair,
+review and readiness already within scope do not need a new request.
+
+Before recovering a stopped legacy continuation, inspect its service and
+reconcile fresh state for the exact PR, its open status, and its same owner,
+issue and PR identity. Check all applicable user restrictions and scoped holds
+before the recovery call. `daily_driver_watch({action: "recover", key:
+<prior key>})` accepts only the prior key and uses the validated journal
+snapshot. It may reuse an already-active exact continuation, or append one
+fresh incarnation only when the journal independently records internal
+retirement for that exact predecessor. The predecessor tombstone and scoped
+holds remain. A wake cannot invoke recovery to authorize itself.
+
+Never infer a stop cause from implementation completion, adjacent journal
+entries, timestamps or transcript context. A legacy stopped entry without
+independent exact cause evidence, damaged/incomplete evidence, another owner,
+or an explicit stop, cancellation or terminal fence stays stopped. Transfer
+retirement belongs only to the handoff and rollback procedure below, not generic
+recovery. If recovery is unsafe or unavailable, report the exact state or
+capability gap; continue any independent repair or readiness work permitted by
+the original assignment and existing current-head CI/review gate.
+
+Runtime timers still stop at session shutdown; this recovery rule adds no
+cross-shutdown agent guarantee. A service cannot resume an agent by itself.
+Active-supervisor transfer remains explicit and per-PR: retain old maintenance
+until the authorized handoff completes, and use the supervision operation's
+controls and the authorized rollback rather than legacy recovery. Holds and stops remain fenced.
 
 ### Handoff, rollback and stop
 

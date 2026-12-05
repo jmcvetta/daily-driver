@@ -99,7 +99,7 @@ function fixture() {
 		return runtime;
 	}
 	return { root, worktree, primary, backend, database, file, git, start,
-		owner: (session = "owner") => database.query("SELECT * FROM owners WHERE session=?").get(session),
+		owner: (session = "owner") => database.query("SELECT * FROM owners WHERE session=?").get(session) ?? undefined,
 		async close() { for (const session of sessions) await session.close(); database.close(); rmSync(root, { recursive: true, force: true }); } };
 }
 
@@ -148,6 +148,37 @@ try {
 			assert.match(resumed.messages[0], /DAILY_DRIVER_PR_DELIVERY/);
 		} finally { await f.close(); }
 	}
+	// A paused loop keeps the delivery's running evidence; only the run's final agent_end drains it.
+	{
+		const f = fixture();
+		try {
+			const live = f.start(); await live.startup();
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt) VALUES (?,'owner',1,1,?,'pending',0)")
+				.run(identity, JSON.stringify({ kind: "transport-fixture" }));
+			live.tick();
+			await live.fire("before_agent_start", { prompt: live.messages[0] });
+			const running = () => f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running;
+			assert.ok(running(), "the admitted turn must record its running identity");
+			await live.fire("agent_end", { willContinue: true });
+			assert.ok(running(), "a paused loop must not drain the running delivery");
+			await live.fire("agent_end", { willContinue: true, awaitingAsyncWork: true });
+			assert.ok(running());
+			await live.fire("agent_end", {});
+			assert.equal(running(), null);
+			// Shutdown cannot prove a turn ended: a paused, resumed or in-flight turn keeps its
+			// running evidence, so a stop drain waits or times out rather than passing early.
+			await live.close();
+			for (const shape of ["in-flight", "paused", "resumed"]) {
+				f.database.query("UPDATE deliveries SET status='pending',next_attempt=0,running=NULL WHERE identity=?").run(identity);
+				const turn = f.start(); await turn.startup(); turn.tick();
+				await turn.fire("before_agent_start", { prompt: turn.messages.at(-1) });
+				if (shape !== "in-flight") await turn.fire("agent_end", { willContinue: true });
+				if (shape === "resumed") await turn.fire("agent_start");
+				await turn.close();
+				assert.ok(running(), `${shape} turn must keep its running evidence at shutdown`);
+			}
+		} finally { await f.close(); }
+	}
 	// Even a valid repository, branch name, and owner cannot substitute another worktree.
 	{
 		const f = fixture();
@@ -186,6 +217,101 @@ try {
 			await assert.rejects(resumed.call("hold"), /explicit rebind/);
 			await assert.rejects(resumed.call("rebind"), /live owner differs/);
 			assert.deepEqual(resumed.messages, []);
+		} finally { await f.close(); }
+	}
+	// Omp writes a fresh session's file after session_start. The owner binds once
+	// that file exists, with every identity check, and never on its absence.
+	for (const trigger of ["turn_end", "agent_end", "tick", "tool_call"]) {
+		const f = fixture();
+		try {
+			const fresh = f.start({ session: "fresh" }); await fresh.startup();
+			assert.equal(f.owner("fresh"), undefined);
+			assert.equal(fresh.controls.recovery.state, "pending-persistence");
+			assert.equal((await fresh.call("status")).details.recovery, "pending-persistence");
+			assert.throws(() => fresh.controls.recovery.request(fresh.ctx), /not yet persisted/);
+			assert.equal(await fresh.fire("tool_call", { toolName: "bash", input: {} }), undefined);
+			assert.equal(await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervise", input: { url, operation: "inspect" } }), undefined);
+			assert.match((await fresh.fire("tool_call", { toolName: "daily_driver_pr_supervise", input: { url } })).reason, /not yet persisted/);
+			await fresh.fire("before_agent_start", { prompt: "DAILY_DRIVER_PR_DELIVERY x 1 1 y" });
+			assert.equal(fresh.ctx.aborted, true);
+			fresh.ctx.aborted = false;
+			fresh.tick(); await fresh.fire("turn_end");
+			assert.equal(f.owner("fresh"), undefined);
+			// A file still being written, or a line that does not parse yet, keeps the owner pending.
+			for (const partial of ["", '{"type":"session","id":"fresh"}', '{"type":"sess\n']) {
+				writeFileSync(f.file("fresh"), partial, { mode: 0o600 });
+				fresh.tick(); await fresh.fire("turn_end");
+				assert.equal(fresh.controls.recovery.state, "pending-persistence", JSON.stringify(partial));
+				assert.equal(f.owner("fresh"), undefined);
+			}
+			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: "fresh" }) + "\n", { mode: 0o600 });
+			if (trigger === "tick") fresh.tick();
+			else await fresh.fire(trigger, trigger === "tool_call" ? { toolName: "bash", input: {} } : {});
+			assert.equal(fresh.controls.recovery.state, "ready", trigger);
+			assert.equal(f.owner("fresh").file, f.file("fresh"));
+			assert.deepEqual(JSON.parse(f.owner("fresh").agent), parentAgent);
+			assert.equal(fresh.timers.size, 1);
+			f.database.query("UPDATE owners SET heartbeat=0 WHERE session='fresh'").run();
+			fresh.tick();
+			assert.ok(f.owner("fresh").heartbeat > 0, "the bound fresh owner must hold its process lease");
+		} finally { await f.close(); }
+	}
+	// A persisted file with another identity, or a live owner that appeared first, refuses the deferred bind.
+	for (const invalid of ["header", "live"]) {
+		const f = fixture();
+		try {
+			const fresh = f.start({ session: "fresh" }); await fresh.startup();
+			if (invalid === "live") {
+				f.database.query(`INSERT INTO owners (session,file,cwd,provider,model,effort,process,heartbeat,authentication,agent)
+					VALUES ('fresh',?,?,'old-provider','old-model','low','another-process',?,'oauth',?)`)
+					.run(f.file("fresh"), f.worktree, Date.now() / 1000, JSON.stringify(parentAgent));
+			}
+			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: invalid === "header" ? "other" : "fresh" }) + "\n");
+			await fresh.fire("turn_end");
+			assert.equal(fresh.controls.recovery.state, "unavailable");
+			assert.match(fresh.notifications.at(-1)[0], invalid === "header" ? /identity changed/ : /owner is live/);
+			if (invalid === "header") assert.equal(f.owner("fresh"), undefined);
+			else assert.equal(f.owner("fresh").process, "another-process");
+			fresh.tick(); await fresh.fire("agent_end");
+			assert.equal(fresh.notifications.length, 1, "a refusal is final, not retried");
+			assert.deepEqual(fresh.messages, []);
+			assert.equal((await fresh.fire("tool_call", { toolName: "bash", input: {} })).block, true);
+		} finally { await f.close(); }
+	}
+	// A missing file never stands in for a recorded owner's persisted identity, and a fresh fork is refused at once.
+	{
+		const f = fixture();
+		try {
+			const first = f.start(); await first.startup(); await first.close();
+			const before = f.owner();
+			rmSync(f.file("owner"));
+			await assert.rejects(f.start().startup(), /session file is missing/);
+			assert.equal(f.owner().process, before.process);
+			await assert.rejects(f.start({ session: "fresh", environment: { DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER: "owner" } }).startup(), /owner differs/);
+			assert.equal(f.owner("fresh"), undefined);
+		} finally { await f.close(); }
+	}
+	// A repeated session_start keeps one interval on either path.
+	{
+		const f = fixture();
+		try {
+			const fresh = f.start({ session: "fresh" }); await fresh.startup(); await fresh.startup();
+			assert.equal(fresh.timers.size, 1);
+			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: "fresh" }) + "\n", { mode: 0o600 });
+			fresh.tick();
+			assert.equal(fresh.controls.recovery.state, "ready");
+			const owner = f.start(); await owner.startup(); f.database.query("UPDATE owners SET heartbeat=0").run(); await owner.startup();
+			assert.equal(owner.timers.size, 1);
+			// A refused later session_start leaves no earlier deferred bind behind.
+			const stale = f.start({ session: "stale" }); await stale.startup();
+			assert.equal(stale.controls.recovery.state, "pending-persistence");
+			process.env.DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER = "another-owner";
+			await assert.rejects(stale.startup(), /owner differs/);
+			delete process.env.DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER;
+			writeFileSync(f.file("stale"), JSON.stringify({ type: "session", id: "stale" }) + "\n", { mode: 0o600 });
+			stale.tick(); await stale.fire("turn_end");
+			assert.equal(stale.controls.recovery.state, "unavailable");
+			assert.equal(f.owner("stale"), undefined);
 		} finally { await f.close(); }
 	}
 	// A rebind request cannot substitute another process for the recorded live owner.
@@ -482,7 +608,7 @@ else:
 			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
 		} finally { process.env.PATH = priorPath; await f.close(); }
 	}
-	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers passed");
+	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers, deferred fresh-owner binding passed");
 } finally {
 	for (const [key, value] of Object.entries(originalEnvironment)) {
 		if (value === undefined) delete process.env[key]; else process.env[key] = value;

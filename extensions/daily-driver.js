@@ -2856,7 +2856,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		pi,
 		settingsFor,
 		async (ctx, issue) => {
-			await watchContinuations.stopOwner(ctx, issue);
+			watchContinuations.stopOwnerNonPr(ctx, issue);
 			await notificationPolicy.notify(ctx, {
 				reason: "work_complete",
 				key: `undertaking-${issue}-complete`,
@@ -2865,6 +2865,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 			});
 		},
 		(ctx, issue) => watchContinuations.stopOwner(ctx, issue),
+		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
 	);
 	pi.on("session_start", async (_event, ctx) => {
 		invalidateStartupState();

@@ -3,8 +3,10 @@
 ## Unreleased
 
 ### Changed
+* Allow new structured watch registrations to omit holds, workers, services and observations; store explicit empty collections while keeping checkpoint snapshots complete and existing watch facts intact ([#1159](https://github.com/jmcvetta/daily-driver/issues/1159)).
 
 * Inspect interpreter execution positions instead of ordinary arguments in the Omp worktree guard, while preserving nested-shell, input-redirection and primary-checkout protection ([#1084](https://github.com/jmcvetta/daily-driver/issues/1084)).
+* Carry applicable task-scoped authorization records and original authority references through epic dispatch without publishing private approval or adding a new approval gate ([#1177](https://github.com/jmcvetta/daily-driver/issues/1177)).
 * Scale naming-correction records to risk: bounded internal renames use the ordinary issue-to-PR path, while broad, public, stateful or coordinated audits retain durable evidence and compatibility review ([#1078](https://github.com/jmcvetta/daily-driver/issues/1078)).
 
 * Fetch Projected Releases commit history in batches of 25 using the shared release-please configuration ([#1071](https://github.com/jmcvetta/daily-driver/issues/1071)).
@@ -86,6 +88,24 @@
 * Give the live Omp title-barrier fixture enough context for expanded skills without entering unsupported scripted-model compaction ([#726](https://github.com/jmcvetta/daily-driver/issues/726)).
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
+
+## [0.83.0](https://github.com/jmcvetta/daily-driver/compare/v0.82.0...v0.83.0) (2026-12-03)
+
+
+### Features
+
+* **issue-body:** assess worker class after planning ([#1156](https://github.com/jmcvetta/daily-driver/issues/1156)) ([59f3a9e](https://github.com/jmcvetta/daily-driver/commit/59f3a9e97ce10d3fd28813896851b3c243a66b75))
+* **pr-supervision:** pin accepted ACK observations by evidence reference ([#1169](https://github.com/jmcvetta/daily-driver/issues/1169)) ([3a4365e](https://github.com/jmcvetta/daily-driver/commit/3a4365e48350922687257e5855b94d343ddb5f25))
+* **undertake:** delegate settled work to routine workers ([#1123](https://github.com/jmcvetta/daily-driver/issues/1123)) ([f842dfb](https://github.com/jmcvetta/daily-driver/commit/f842dfb3c71f34f23204eec76528df8b82647aa5))
+
+
+### Bug Fixes
+
+* **pr-inbox:** select only eligible due deliveries ([#1167](https://github.com/jmcvetta/daily-driver/issues/1167)) ([6c4d41d](https://github.com/jmcvetta/daily-driver/commit/6c4d41d310f9b16e0987e0e47402f95c96f0c351))
+* **pr-supervision:** fence controls before draining admitted work ([#1115](https://github.com/jmcvetta/daily-driver/issues/1115)) ([9f6e68e](https://github.com/jmcvetta/daily-driver/commit/9f6e68ecef1b12caf9b21bbbb2a5504761fee076))
+* **pr-supervisor:** keep the original rollback inventory on transfer retry ([#1168](https://github.com/jmcvetta/daily-driver/issues/1168)) ([ac4fbe0](https://github.com/jmcvetta/daily-driver/commit/ac4fbe0b87ac61420cacc2d9017b81cf44e7360c))
+* **provenance:** recover Omp commits when the helper misses a Git identity ([#1166](https://github.com/jmcvetta/daily-driver/issues/1166)) ([3813b72](https://github.com/jmcvetta/daily-driver/commit/3813b725758892a9eb03dffe66b164f2814e3a25))
+* **pr:** persist configured legacy update requests across restart ([#1170](https://github.com/jmcvetta/daily-driver/issues/1170)) ([a68f689](https://github.com/jmcvetta/daily-driver/commit/a68f68906f00c800fff51edf46e5a938360a1961))
 
 ## [0.82.0](https://github.com/jmcvetta/daily-driver/compare/v0.81.0...v0.82.0) (2026-12-03)
 

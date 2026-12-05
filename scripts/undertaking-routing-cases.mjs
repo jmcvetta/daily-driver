@@ -107,7 +107,7 @@ function fakeSession(options = {}) {
 		ui: { notify: (message, type) => calls.notifications.push({ message, type }), setStatus() {} },
 	};
 	Object.defineProperty(ctx, "model", { get: () => current });
-	const api = installUndertakingRouting(pi, async () => settings, options.onCompleted, options.onStopping);
+	const api = installUndertakingRouting(pi, async () => settings, options.onCompleted, options.onStopping, options.hasOwnerPr);
 	async function fire(name, payload = {}) {
 		for (const handler of handlers.get(name) ?? []) {
 			const result = await handler({ type: name, ...payload }, ctx);
@@ -467,6 +467,32 @@ export default function registerUndertakingRoutingChecks(check) {
 		await s.route();
 		assert.notEqual((await s.finish()).isError, true);
 		assert.deepEqual(callbacks, [{ ctx: s.ctx, issue: 755, lifecycle: "completed", owner: null }]);
+	});
+
+	routingCheck("completed owner remains cancellable after reload without affecting a new issue", async create => {
+		let active = true;
+		const completions = [];
+		const options = {
+			hasOwnerPr: (_ctx, issue) => issue === 755 && active,
+			onCompleted: (_ctx, issue) => completions.push(issue),
+			onStopping: (_ctx, issue) => { assert.equal(issue, 755); active = false; },
+		};
+		const first = await create(options);
+		await first.route();
+		await first.finish();
+		const resumed = await create({ ...options, entries: structuredClone(first.entries) });
+		await resumed.route({ issue: 756 });
+		await resumed.command("status");
+		assert.deepEqual(JSON.parse(resumed.calls.notifications.at(-1).message).owners.sort(), [755, 756]);
+		await resumed.command("cancel 755");
+		assert.equal(resumed.calls.aborts, 0);
+		assert.equal(resumed.describe().undertaking.issue, 756);
+		const old = resumed.entries.at(-1).data.owners.find(owner => owner.issue === 755);
+		assert.equal(old.lifecycle, "cancelled");
+		assert.equal(old.completed, true);
+		assert.deepEqual(completions, [755]);
+		await resumed.command("status");
+		assert.deepEqual(JSON.parse(resumed.calls.notifications.at(-1).message).owners, [756]);
 	});
 
 	// Failed or cancelled ownership must never announce successful completion.
