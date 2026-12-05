@@ -148,11 +148,13 @@ Register with `daily_driver_watch({action: "register", key: <key>,
 delaySeconds: 120, state: <state>})`, using
 `pr:<host>/<owner>/<repo>#<number>` with lowercase host and repository. State
 uses workflow `pr`, host, repository, PR number, branch and worktree, optional
-ownerIssue, nextAction, authorityRefs, holds, workers, services and
-observations. Record service names, CI head, window and deadline, and the
-exact values compared below in named observations. Keep references to original
-authority, not policy dumps, private source quotes or credentials. State is
+ownerIssue, nextAction and authorityRefs. New registrations may omit `holds`,
+`workers`, `services` and `observations`; omitted collections are stored as
+empty arrays. Supply any recorded facts in those collections. State is
 reference data, not new authority. Explicit user holds persist until released.
+Record service names, CI head, window and deadline, and the exact values
+compared below in named observations. Keep references to original authority,
+not policy dumps, private source quotes or credentials.
 
 Use `get` for the latest state. After relevant current reads or permitted work,
 `checkpoint` the updated state and effective delay; an unrelated question or
@@ -207,6 +209,68 @@ merge. Do not skip hooks or signing. Push the task branch normally, restart the
 maintenance watch, and send the changed content through `review-cycle`.
 A resolved merge is a content change: it still requires current-head CI and
 review.
+
+Recovering an unpublished task commit
+------------------------------------
+
+A normal push can be rejected after a maintenance actor updates the remote
+branch while the owner has an unpublished local commit. The server's
+`expected_head_sha` fences remote writers, not the owner's local work. This
+recovery is separate from a base update and applies to both maintenance routes.
+
+Work only in the owned task worktree. Read the PR's actual head repository,
+branch and base; fetch those exact refs and pin their object IDs. Establish the
+last known published task tip from the owner's recorded push or actor
+observation, not from a guessed merge base. If the remote tip is already an
+ancestor of the local tip, skip reconciliation and follow the pre-push content
+comparison below. Otherwise require the published anchor to be an ancestor of
+both tips. A missing anchor, rewritten branch, changed ownership or incomplete
+history is not proof of a maintenance update: preserve the work and report
+the evidence gap.
+
+Check every remote-only first-parent commit back to that anchor: it must be a
+two-parent merge whose second parent is an ancestor of the freshly fetched
+actual base. For each, `git merge-tree --write-tree <first-parent>
+<second-parent>` must succeed, and its tree must equal the commit's tree.
+Actor observations can identify the update, but a merge-shaped commit alone
+does not prove a clean maintenance merge. Any extra task commit, conflict,
+manual resolution, unavailable object or mismatch stops automatic recovery.
+
+After that verification, if the local tip is an ancestor of the remote tip,
+fast-forward only after the worktree and index are safe; no merge commit is
+needed. For divergent tips, continue below.
+
+Before changing the task checkout, require a clean index and no merge, rebase,
+cherry-pick or other operation in progress. Preserve unrelated staged work
+without resetting it; do not start a merge while it exists. Preflight the
+pinned local and remote tips with `git merge-tree --write-tree`; a nonzero
+status is not a clean merge. Compare the resulting tree's changed paths with
+unstaged, untracked and ignored paths, including directory/file collisions.
+Leave disjoint local work untouched; if any path may be overwritten, stop
+without stashing, resetting, restoring or staging it.
+
+For a clean, permitted reconciliation, prepare a merge message with
+`daily_driver_commit_message` and the `provenance` route. When the governing
+session permits Git to create this mechanical merge commit, use
+`git merge --no-ff --no-edit --file <private-message-file> <pinned-remote-sha>`
+in the task worktree, retaining hooks and signing. The selective helper is
+still required for ordinary work commits and cannot complete an in-progress
+merge. A higher-priority selective-only instruction is not overridden by this
+route: report that restriction rather than bypassing it. Do not use a
+squash, rebase, force push, broad staging, or skip hooks. A failed hook or
+unexpected conflict is not success; preserve the resulting state and apply
+the existing conflict and escalation rules.
+
+Before each push, compare the current published PR content against the
+content the local head would publish, using the actual PR base and freshly
+fetched refs. If the content changed, return a ready PR to draft before
+pushing; if the comparison or PR state is uncertain, stop rather than push.
+A clean merge alone does not prove that the PR content is unchanged. Then push
+normally. If the remote moves again, fetch and reassess fresh evidence and
+repeat the comparison and draft check before another push; bound the attempt
+and report repeated movement rather than looping. Reuse the existing
+maintenance owner and watch, and apply `review-cycle` and current-head CI to
+the actual result.
 
 Runtime timers stop on session shutdown; same-session resume restores journaled
 deadlines, but no watch runs across shutdown. If registration or checkpoint

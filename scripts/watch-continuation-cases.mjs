@@ -26,6 +26,10 @@ function state(overrides = {}) {
 		...overrides,
 	};
 }
+function withoutCollections(snapshot = state()) {
+	const collections = new Set(["holds", "workers", "services", "observations"]);
+	return Object.fromEntries(Object.entries(snapshot).filter(([key]) => !collections.has(key)));
+}
 
 function prState(overrides = {}) {
 	return state({
@@ -212,7 +216,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		ok(await s.register());
 		const original = await s.record();
 		await s.advance(300_000);
-		ok(await s.register(EPIC, state({ nextAction: "Must not overwrite the owner." }), 120));
+		ok(await s.register(EPIC, withoutCollections(), 120));
 		assert.deepEqual(await s.record(), original);
 		assert.equal(s.timers.size, 1);
 		await s.advance(300_000);
@@ -220,6 +224,48 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal((await s.record()).deadline, 1_200_000);
 	});
 
+	watchCheck("new registration defaults omitted collections and preserves supplied values", async create => {
+		const s = await create();
+		const supplied = withoutCollections();
+		ok(await s.register(EPIC, supplied));
+		assert.deepEqual((await s.record()).state, {
+			...supplied,
+			holds: [],
+			workers: [],
+			services: [],
+			observations: [],
+		});
+
+		const populated = state();
+		const second = await create();
+		ok(await second.register(EPIC, populated));
+		assert.deepEqual((await second.record()).state, populated);
+	});
+
+	watchCheck("registration rejects invalid supplied collections and missing authority references", async create => {
+		for (const invalidState of [
+			{ holds: null },
+			{ workers: "worker" },
+			{ services: [null] },
+			{ observations: [{ name: "head" }] },
+			{ authorityRefs: undefined },
+		]) {
+			const s = await create();
+			const supplied = { ...state(), holds: undefined, workers: undefined, services: undefined, observations: undefined, ...invalidState };
+			rejected(await s.call({ action: "register", key: EPIC, delaySeconds: 600, state: supplied }));
+			assert.equal(s.entries.length, 0);
+			assert.equal(s.timers.size, 0);
+		}
+	});
+
+	watchCheck("checkpoint replacement snapshots still require every collection", async create => {
+		const s = await create();
+		ok(await s.register());
+		const original = await s.record();
+		const incomplete = { ...state(), holds: undefined };
+		rejected(await s.call({ action: "checkpoint", key: EPIC, state: incomplete }));
+		assert.deepEqual(await s.record(), original);
+	});
 	// Schema-bypassing tool callers must not persist partial or ambiguous registrations.
 	watchCheck("invalid actions, identity, delays, and malformed state leave no registration", async create => {
 		const invalid = [

@@ -107,6 +107,11 @@ else:
  assert endpoint.startswith("/repos/fixture/active/"), "wrong fixture identity"
  if endpoint.endswith("pulls/8"):
   print(json.dumps({"head":{"sha":head},"base":{"ref":"release","sha":"d"*40},"state":"open","merged":False,"mergeable":True,"mergeable_state":"clean"}))
+ elif endpoint == "/repos/fixture/active/branches/release":
+  # The live base tip is the PR's base commit, and every fixture head is current on it.
+  print(json.dumps({"commit":{"sha":"d"*40}}))
+ elif endpoint == "/repos/fixture/active/compare/" + "d"*40 + "..." + head:
+  print(json.dumps({"merge_base_commit":{"sha":"d"*40},"behind_by":0}))
  elif "/check-runs?" in endpoint:
   print(json.dumps([{"total_count":1,"check_runs":[{"id":1,"status":"completed","conclusion":"success"}]}]))
  elif "/actions/runs?" in endpoint:

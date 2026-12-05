@@ -160,9 +160,7 @@ selection and fallback details. What binds here:
 Open one session or subagent per selected ready child, subject to the recorded
 constraints, before the watch starts. Each ship carries the child issue, the
 instruction to undertake it, a `session-title` title where the surface
-supports one, and inherited permissions; the issue is the work statement, not
-prompt-copied scope. A resumed task carries its outstanding work, risks and
-original authority limits; a copied dispatch prompt is not user approval.
+supports one, and inherited permissions. Where an existing task-scoped authorization record applies, carry it and its original authority reference as `references/wave-and-dispatch.md` directs. The issue is the work statement; do not copy its scope into the prompt. A resumed task carries its outstanding work, risks and original authority limits; a copied dispatch prompt is not user approval.
 
 The harness denies the first dispatch until this session is titled, as
 `session-title`'s `When to set it` says; `Title the session` precedes this
