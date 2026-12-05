@@ -3,7 +3,8 @@
 The ordered procedure for a paid reviewer-quality campaign: preflight,
 calibration, smoke, cohort, record, report. It exists because the same
 recovery steps were being rediscovered from prose and from provenance JSON.
-The suite's measurement contract stays in [`README.md`](README.md); this file
+The suite's measurement contract is in
+[`ARCHIVE.md`](ARCHIVE.md#reviewer-quality-comparison); this file
 owns the operating order and the actions each terminal state permits.
 
 Nothing here starts a campaign. Each paid phase needs the authority the task
@@ -70,6 +71,12 @@ happen next. In every row, preserve the record and the run directory.
 | `unreported` cost | The reviewer usage or its price card is missing. | Record `unreported`. Never record zero, never use the parent's cost, and do not claim a measured-cost comparison. | `summary.reviewer_telemetry`; the price tables |
 | smoke gate failed | The smoke record does not meet the cohort conditions. | Do not dispatch the cohort. Fix the named condition and collect a new smoke. | the collector's `gate.reasons`; the runner's refusal |
 
+Historical records may predate per-attempt error details. The preserved Vercel
+DeepSeek cohort marks the 16 refusals with `provider_error`; its
+[`vercel-quota-stop.json`](provenance/reviewer-quality/vercel-quota-stop.json)
+records the campaign-level refusal text. Do not reconstruct missing per-attempt
+messages from that sidecar.
+
 ## Stop and resume
 
 - Stop new dispatch on provider pushback. The wrapper writes
@@ -85,8 +92,8 @@ happen next. In every row, preserve the record and the run directory.
 
 ## Pointers
 
-- [`README.md`](README.md): the reviewer-quality contract, metrics and the
-  accepted evidence.
+- [`ARCHIVE.md`](ARCHIVE.md#reviewer-quality-comparison): the reviewer-quality
+  contract, metrics and the accepted evidence.
 - `scripts/evals-campaign-preflight.py`: the checks and their remedies.
 - `scripts/evals-reviewer-quality.py`: the evidence gate, `error_causes`, and
   the per-attempt `error` object.

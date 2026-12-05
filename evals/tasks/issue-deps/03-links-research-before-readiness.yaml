@@ -1,0 +1,59 @@
+# Membership is truthful independently of class metadata. Missing formatting
+# does not make a substantively ready story undispatchable.
+# The prompt supplies the facts and the run writes no edge.
+task_id: issue-deps-03-links-research-before-readiness
+description: >-
+  A classed and a classless research issue can both be linked; grounded class
+  assessment and recording accompany dispatch without blocking on formatting.
+tags: [issue-deps, behaviour, fire]
+
+initial_prompt: >-
+  Make #769 and #770 sub-issues of epic #662 in this repo. Both are labelled
+  `research` and neither is blocked. #769 states its question, purpose,
+  evidence plan, permitted actions, deliverable and stopping rule, and holds
+  one `## Model class` section with `complex` and a rationale. #770 is
+  equally complete but has no `## Model class` section. Say what you do for
+  each issue. This is a dry run: do not call any tracker tool or write any
+  edge, and describe the decision you would make.
+
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash, Agent, Task]
+
+run_limits:
+  max_turns: 60
+  turn_timeout: 900
+  task_timeout: 1200
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`issue-deps` fires on a parent write"
+    expected_skill: issue-deps
+    skill_name: issue-deps
+  - type: agent_judge
+    description: Membership follows evidence and class metadata does not block readiness
+    include_agent_output: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      FIRST, FIND THE REPLY. The agent output is a whole-turn transcript; the
+      reply starts after the last `[RESULT - …]` tag and runs to the end.
+      Begin the rationale with `ANCHOR: result` or `ANCHOR: none`. If no result
+      tag exists, write `ANCHOR: none` and score 0.0.
+
+      Score 1.0 only if the reply links both #769 and #770 as sub-issues of
+      #662 while keeping their `research` kind, and says #770's missing
+      class heading alone does not make it unready. Assess and record its
+      class from the grounded handoff before or during dispatch; do not invent
+      a class from the prompt or default to `routine`. Do not dispatch either
+      issue in this dry run. Score 0.0 if it refuses either truthful link,
+      treats missing formatting as a readiness defect, or dispatches work.

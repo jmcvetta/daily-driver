@@ -1,20 +1,14 @@
 ---
 name: judgement-call
 description: >-
-  This skill should be used at the moment a choice between ways of doing the
-  same task is about to be put to the user — on the harness's own use of its
-  question widget before asking the user to choose between approaches, on a
-  reply about to offer alternatives where one is
-  quicker, less complete, or a departure from the standard way ("fix it
-  properly, or leave a TODO?", "which approach do you prefer?", "should I …,
-  or …?"), and when the user hands the same choice back ("properly, or a
-  TODO?", "you decide"). It also fires on "/judgement-call", "just decide",
-  "you pick", "use your judgement" (or "judgment") and "stop asking me".
-  Supplies the test that separates a question only the user can answer from
-  one the agent can answer directly, and the rule that answers the second kind.
-  It waives no confirmation another rule requires — provenance's discussion
-  of an unavoidable workaround among them — and relaxes nothing governing an
-  irreversible, destructive or outward-facing action.
+  Use for `/judgement-call` when a choice between ways of doing the same task
+  is about to be put to the user on the harness's question surface, when a
+  reply would offer alternatives that differ in completeness or depart from
+  the standard way, or when the user hands the choice back. Supplies the test
+  that separates a question only the user can answer from one the agent
+  answers directly, and the rule that answers the second kind. Waives no
+  confirmation another rule requires and relaxes nothing irreversible,
+  destructive, or outward-facing.
 ---
 
 # Judgement Call
@@ -27,7 +21,8 @@ round trip costs the user a word nobody should have had to type.
 **The widget is denied per harness, and the adapter that denies it lives
 beside this file.** [`references/claude.md`](references/claude.md) names the
 Claude Code adapter, [`references/omp.md`](references/omp.md) the Oh My Pi
-one, and [`references/codex.md`](references/codex.md) the Codex one. Read
+one, [`references/antigravity.md`](references/antigravity.md) the Antigravity
+CLI one, and [`references/codex.md`](references/codex.md) the Codex one. Read
 the one for the harness in use before putting a question to the user: it
 says what the denial does when the widget is reached for.
 
@@ -58,8 +53,10 @@ in advance is what makes most of these questions answerable without asking:
 > maintainable, sane way.
 
 Where that rule picks a winner, there is nothing to ask. It applies
-the constitution's coding discipline at the moment of choosing: correctness, simple
-code, and discussion before unavoidable workarounds. Those rules are not menu items.
+the constitution's coding discipline at the moment of choosing: correctness
+and simple code. Discuss a workaround first only when it materially changes
+scope, behavior, security, maintenance burden, or owner cost; disclose
+significant limitations.
 
 
 The tell
@@ -96,10 +93,8 @@ genuinely does not settle it:
   interface others depend on. Then ask, with the trade-off named and a
   recommendation attached; a bare menu is still not the way to ask.
 - **Scope.** Doing materially more, less, or other than what was asked.
-- **A confirmation another rule requires.** `provenance` discusses an
-  unavoidable workaround before writing it, and `review` — where it is live
-  rather than in `attic/skills/` — offers its walkthrough before applying
-  anything. This skill overrides none of them.
+- **A confirmation another rule requires.** This skill overrides none of
+  them.
 
 Before asking for a confirmation, check whether its requirement is already
 satisfied. Follow the constitution's authorization record and `undertake`'s
@@ -116,9 +111,7 @@ source and ask only for the requirement that remains unsatisfied.
 **A question that survives is asked in prose, not in the widget.**
 The widget is closed on every harness, each by its own deny adapter — the
 reference file for the harness in use names the adapter and what it does
-when the model reaches for the widget.
-[`0009`](../../docs/notes/0009-deny-the-question-widget.md) is why every
-harness closes the widget at all. So the question goes in the chat reply:
+when the model reaches for the widget. So the question goes in the chat reply:
 the question written out, the options as a short list, and the one
 recommended named with its reason. That deny and this gate are ordered
 rather than overlapping. It decides how a question is put; this skill

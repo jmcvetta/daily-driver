@@ -1,32 +1,25 @@
 ---
 name: provenance
 description: >-
-  Read for contribution attribution on commits and GitHub writes.
-  Supplies the trailing provenance
-  block's shape and placement, the rule for reading the model that served the
-  turn against the one the session was set to, the provider that served it,
-  the harness name and version, the session identifier or `n/a`, the rule for
-  retaining distinct attribution across body edits, and the commit trailer
-  each harness adds. Not for the claim
-  comment's branch line or haiku, which are
-  `undertake`'s, and not for a task issue's `Model class` section, which is
-  implementation metadata `issue-body` owns.
+  Read for contribution attribution on commits and GitHub writes. Supplies the
+  trailing provenance block's shape and placement, the served-model versus
+  session-model rule, provider, harness and version, session identifier,
+  distinct attribution across body edits, and the commit trailer each harness
+  adds. Not for the claim's branch line or verse (`undertake`) or a task's
+  `Model class` section (`issue-body`).
 ---
 
 # Provenance
 
 One shape for the record every write leaves: which model wrote it, which
-provider served it, on which harness and version, in which session.
-`undertake`'s claim comment and
-first-readiness report already carried a version of this; every other
-writing skill carried nothing, or only a harness's own generic footer. This
-skill is the one owner of that record, cited rather than restated wherever a
-body, a comment, a review reply, or a commit is written.
+provider served it, on which harness and version, in which session. It
+applies wherever a body, a comment, a review reply, or a commit is written.
 
 **The routes are per harness, and they live beside this file.** Every
 operation below is named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before the first write this skill governs.
 
@@ -91,7 +84,7 @@ block that explains why it has no session id publishes a diagnostic instead
 of a record.
 
 **The line shapes are fixed, because other skills key their reads off them.**
-`undertake`'s claim lookup and first-readiness timing find the claim comment
+`undertake`'s claim lookup finds the claim comment
 by its `Model:` and `Session:` lines. Historical blocks carrying lowercase
 `session:` remain readable and are never rewritten; a reader accepts either
 capitalization. Changing the `Model:` line or dropping the session field
@@ -124,9 +117,6 @@ The scope is one artifact, not a thread. A new comment or review carries its
 own block even when another comment has the same attribution. Do not copy the
 thread's history into a reply or suppress the reply's own attribution.
 
-`undertake`'s claim comment and first-readiness report keep their own timing
-and once-per-undertaking rules for the block they carry; this section governs
-every other body and comment.
 
 
 
@@ -147,9 +137,8 @@ Non-goals
   what to write and when. This skill supplies attribution; reading it does not
   authorize a GitHub write.
 - **Does not gate anything on the block's presence.** No readiness test,
-  review finding, or merge gate gains a new condition from this skill — a
-  write made before this skill existed carries no block, and that is
-  history, not a defect to fix retroactively.
+  review finding, or merge gate gains a new condition from this skill. An
+  older write without a block is not a defect to fix.
 - **Does not touch a task issue's `Model class` section.** That section is
   implementation metadata about the required capability, not concrete-model
   provenance, and `issue-body` owns its shape and its own trailing-field

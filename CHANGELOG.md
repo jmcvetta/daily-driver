@@ -3,6 +3,30 @@
 ## Unreleased
 
 ### Changed
+* Allow new structured watch registrations to omit holds, workers, services and observations; store explicit empty collections while keeping checkpoint snapshots complete and existing watch facts intact ([#1159](https://github.com/jmcvetta/daily-driver/issues/1159)).
+
+* Inspect interpreter execution positions instead of ordinary arguments in the Omp worktree guard, while preserving nested-shell, input-redirection and primary-checkout protection ([#1084](https://github.com/jmcvetta/daily-driver/issues/1084)).
+* Carry applicable task-scoped authorization records and original authority references through epic dispatch without publishing private approval or adding a new approval gate ([#1177](https://github.com/jmcvetta/daily-driver/issues/1177)).
+* Scale naming-correction records to risk: bounded internal renames use the ordinary issue-to-PR path, while broad, public, stateful or coordinated audits retain durable evidence and compatibility review ([#1078](https://github.com/jmcvetta/daily-driver/issues/1078)).
+
+* Fetch Projected Releases commit history in batches of 25 using the shared release-please configuration ([#1071](https://github.com/jmcvetta/daily-driver/issues/1071)).
+* Discover bulk dependency upgrades from repository manifests, lockfiles and supported package-manager commands even when Dependabot is absent or incomplete; use bot pull requests as supplemental context ([#1092](https://github.com/jmcvetta/daily-driver/issues/1092)).
+* Add opt-in fenced PR supervision with fresh-read work acknowledgment, parent-mediated Omp child recovery, bounded activation retries, and rollback-compatible timer/watch/service transfer; retain existing maintenance until per-PR transfer and prove restart/stop behavior only in an isolated harness ([#1038](https://github.com/jmcvetta/daily-driver/issues/1038)).
+
+* Store Omp watch context in session entries and coalesce hidden agent-attributed continuation wakes, while retaining fallback cadence and explicit user reminders ([#1065](https://github.com/jmcvetta/daily-driver/issues/1065)).
+* Accept Git-created and externally placed dedicated task worktrees, allow detached non-primary file edits with branch recovery, and admit opaque executables, eval and scripts from verified feature worktrees while retaining targeted primary protections and stating best-effort limits ([#1036](https://github.com/jmcvetta/daily-driver/issues/1036)).
+* Honor effective Omp class roles across providers for one best-effort initial selection, continue on selection failures, and keep cancellation ownership without a finish-before-next-issue requirement ([#1037](https://github.com/jmcvetta/daily-driver/issues/1037)).
+* Add Make targets for selecting a Vercel AI Gateway model and restoring OCR's saved ChatGPT subscription provider without storing the gateway key in OCR configuration ([#1063](https://github.com/jmcvetta/daily-driver/issues/1063)).
+
+* Simplify independent review evidence and finding records while retaining current-content coverage and substantive dispositions ([#1025](https://github.com/jmcvetta/daily-driver/issues/1025)).
+* Allow independent review and fix-delta verification while CI runs, while keeping current-head green CI mandatory for readiness ([#1033](https://github.com/jmcvetta/daily-driver/issues/1033)).
+* Remove first-readiness telemetry writes and their draft transition dependency while retaining all readiness gates ([#1026](https://github.com/jmcvetta/daily-driver/issues/1026)).
+* Deliver a dedicated first-readiness report to the user after the ready transition, with an orchestrator copy when addressed ([#1061](https://github.com/jmcvetta/daily-driver/issues/1061)).
+
+* Reject serialized JSON argument objects and arrays as Omp session titles, show the direct-call, quoted shell, and `-j` command forms in the title instructions and gate messages, and keep ordinary prose containing braces or brackets ([#978](https://github.com/jmcvetta/daily-driver/issues/978)).
+* Remove the undefined intrusion clause and universal terminal-window prohibition from the constitution while preserving adjacent safety and authorization rules ([#1027](https://github.com/jmcvetta/daily-driver/issues/1027)).
+
+* Limit undertaking routing to the initial same-family, same-provider model and effort selection; remove route-authorization, frontier-approval, worker-route admission, and continuing route-verification gates while preserving cancellation, completion, credential and switch failures ([#971](https://github.com/jmcvetta/daily-driver/issues/971)).
 
 * Limit Omp desktop notifications to explicit human handoffs and completed operations, suppress generic completion and error notifications in live settings, and deduplicate delivery across session resumes ([#946](https://github.com/jmcvetta/daily-driver/issues/946)).
 
@@ -28,7 +52,18 @@
 
 ### Fixed
 
+* Keep same-owner PR recovery operable through explicit route rebinding without changing holds, stops or task authority, and allow damaged watches to be inspected and stopped safely ([#1076](https://github.com/jmcvetta/daily-driver/issues/1076)).
+
+* Allow read-only research during epic title recovery and accept matching structured `gh issue view` identity evidence without releasing dispatch protection ([#1083](https://github.com/jmcvetta/daily-driver/issues/1083)).
+* Classify report-only requests as `bug` and keep settled implementation requests as `task`; preserve filing and implementation as distinct purposes ([#1085](https://github.com/jmcvetta/daily-driver/issues/1085)).
+* Retry failed Omp notification delivery without persisting a duplicate-suppression entry; retain one durable entry after successful delivery ([#1091](https://github.com/jmcvetta/daily-driver/issues/1091)).
+* Preserve Omp commit provenance through selective commits, local conflict-resolution merges, and explicitly prepared squash landing messages; keep GitHub-authored update-branch messages distinct ([#1029](https://github.com/jmcvetta/daily-driver/issues/1029)).
+
+* Distinguish delegated reviewer identity from publisher provenance in Omp reviews and verification records ([#973](https://github.com/jmcvetta/daily-driver/issues/973)).
+
 * Answer readiness interruptions before workflow reads and retain completed evidence until its inputs change; treat satisfied agent reminders as expired, not as user holds ([#957](https://github.com/jmcvetta/daily-driver/issues/957)).
+
+* Admit bounded literal title recovery and attributed bug reporting during pending Omp explicit-embark startup without releasing the barrier ([#1039](https://github.com/jmcvetta/daily-driver/issues/1039)).
 
 * Preserve evidence for unchanged criteria across contract revisions while requiring fresh observations for changed criteria ([#883](https://github.com/jmcvetta/daily-driver/issues/883)).
 
@@ -53,6 +88,255 @@
 * Give the live Omp title-barrier fixture enough context for expanded skills without entering unsupported scripted-model compaction ([#726](https://github.com/jmcvetta/daily-driver/issues/726)).
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
+
+## [0.85.1](https://github.com/jmcvetta/daily-driver/compare/v0.85.0...v0.85.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **review-cycle:** record delegated reviewer identity ([#1192](https://github.com/jmcvetta/daily-driver/issues/1192)) ([db1693b](https://github.com/jmcvetta/daily-driver/commit/db1693bf24754673e020f467dd89bdbb41326255))
+
+## [0.85.0](https://github.com/jmcvetta/daily-driver/compare/v0.84.0...v0.85.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **pr-supervision:** A configured managed supervision store at schema version 1 no longer opens. The Omp extension, controller and inbox host refuse it. Stop its controller, host and owner sessions, then run `scripts/pr-active-supervisor.py --database <path> upgrade` once.
+
+### Features
+
+* **pr-supervision:** unify PR supervision under one owner obligation ([#1171](https://github.com/jmcvetta/daily-driver/issues/1171)) ([e1664f7](https://github.com/jmcvetta/daily-driver/commit/e1664f7f94882a7d55d62a37d890182e8f371817))
+
+
+### Bug Fixes
+
+* **omp:** identify invalid watch state repository ([#1187](https://github.com/jmcvetta/daily-driver/issues/1187)) ([52a8a4c](https://github.com/jmcvetta/daily-driver/commit/52a8a4ca5ce2c4981a059792bead946c8182e8e2))
+* **pr:** route direct Omp PR commits through recovery ([#1191](https://github.com/jmcvetta/daily-driver/issues/1191)) ([f4095c3](https://github.com/jmcvetta/daily-driver/commit/f4095c35e0c89383f9ff7f485ede9f0210be5a37))
+
+## [0.84.0](https://github.com/jmcvetta/daily-driver/compare/v0.83.0...v0.84.0) (2026-12-05)
+
+
+### Features
+
+* **pr:** recover unpublished task commits after maintenance ([#1178](https://github.com/jmcvetta/daily-driver/issues/1178)) ([628263d](https://github.com/jmcvetta/daily-driver/commit/628263d1d4cb3928b7824c7ac68ef4b3b3839223))
+* **undertake:** add merge and retain modes ([2914dea](https://github.com/jmcvetta/daily-driver/commit/2914dea0378ee6fba895a6e5f6a616451a868d25))
+* **undertake:** add merge and retain modes ([#1183](https://github.com/jmcvetta/daily-driver/issues/1183)) ([2914dea](https://github.com/jmcvetta/daily-driver/commit/2914dea0378ee6fba895a6e5f6a616451a868d25))
+* **watch:** allow omitted registration collections ([#1180](https://github.com/jmcvetta/daily-driver/issues/1180)) ([888275a](https://github.com/jmcvetta/daily-driver/commit/888275a3942b54fcf82981833c970ebf1af28ab0))
+
+
+### Bug Fixes
+
+* **embark:** carry authorization through dispatch ([#1179](https://github.com/jmcvetta/daily-driver/issues/1179)) ([cfcb58b](https://github.com/jmcvetta/daily-driver/commit/cfcb58b49f364d93b1e2c0c52e4d958b5229a1f1))
+* **omp:** bind the PR inbox owner after Omp persists the session ([#1174](https://github.com/jmcvetta/daily-driver/issues/1174)) ([692dbb3](https://github.com/jmcvetta/daily-driver/commit/692dbb3a35f72908c71ea9509c8bc865e3ede92e))
+* **omp:** preserve PR supervision after completion ([#1161](https://github.com/jmcvetta/daily-driver/issues/1161)) ([7280c16](https://github.com/jmcvetta/daily-driver/commit/7280c169fee76be678e68eed7b430d8aaaec17fd))
+* **provenance:** allow Omp commit recovery after a false identity error ([#1182](https://github.com/jmcvetta/daily-driver/issues/1182)) ([4a4922a](https://github.com/jmcvetta/daily-driver/commit/4a4922aabfa0f0968789fe3080a6ed733043ffa1))
+
+## [0.83.0](https://github.com/jmcvetta/daily-driver/compare/v0.82.0...v0.83.0) (2026-12-03)
+
+
+### Features
+
+* **issue-body:** assess worker class after planning ([#1156](https://github.com/jmcvetta/daily-driver/issues/1156)) ([59f3a9e](https://github.com/jmcvetta/daily-driver/commit/59f3a9e97ce10d3fd28813896851b3c243a66b75))
+* **pr-supervision:** pin accepted ACK observations by evidence reference ([#1169](https://github.com/jmcvetta/daily-driver/issues/1169)) ([3a4365e](https://github.com/jmcvetta/daily-driver/commit/3a4365e48350922687257e5855b94d343ddb5f25))
+* **undertake:** delegate settled work to routine workers ([#1123](https://github.com/jmcvetta/daily-driver/issues/1123)) ([f842dfb](https://github.com/jmcvetta/daily-driver/commit/f842dfb3c71f34f23204eec76528df8b82647aa5))
+
+
+### Bug Fixes
+
+* **pr-inbox:** select only eligible due deliveries ([#1167](https://github.com/jmcvetta/daily-driver/issues/1167)) ([6c4d41d](https://github.com/jmcvetta/daily-driver/commit/6c4d41d310f9b16e0987e0e47402f95c96f0c351))
+* **pr-supervision:** fence controls before draining admitted work ([#1115](https://github.com/jmcvetta/daily-driver/issues/1115)) ([9f6e68e](https://github.com/jmcvetta/daily-driver/commit/9f6e68ecef1b12caf9b21bbbb2a5504761fee076))
+* **pr-supervisor:** keep the original rollback inventory on transfer retry ([#1168](https://github.com/jmcvetta/daily-driver/issues/1168)) ([ac4fbe0](https://github.com/jmcvetta/daily-driver/commit/ac4fbe0b87ac61420cacc2d9017b81cf44e7360c))
+* **provenance:** recover Omp commits when the helper misses a Git identity ([#1166](https://github.com/jmcvetta/daily-driver/issues/1166)) ([3813b72](https://github.com/jmcvetta/daily-driver/commit/3813b725758892a9eb03dffe66b164f2814e3a25))
+* **pr:** persist configured legacy update requests across restart ([#1170](https://github.com/jmcvetta/daily-driver/issues/1170)) ([a68f689](https://github.com/jmcvetta/daily-driver/commit/a68f68906f00c800fff51edf46e5a938360a1961))
+
+## [0.82.0](https://github.com/jmcvetta/daily-driver/compare/v0.81.0...v0.82.0) (2026-12-03)
+
+
+### Features
+
+* add best-effort Antigravity CLI integration ([#1149](https://github.com/jmcvetta/daily-driver/issues/1149)) ([7ed8678](https://github.com/jmcvetta/daily-driver/commit/7ed867803430a35cbed904509d7bb8209bf50401))
+
+
+### Bug Fixes
+
+* **pr:** compare currency against the live base tip ([#1144](https://github.com/jmcvetta/daily-driver/issues/1144)) ([ccccc18](https://github.com/jmcvetta/daily-driver/commit/ccccc18ca2478f68a9e290d735aeb85f015c8232))
+
+## [0.81.0](https://github.com/jmcvetta/daily-driver/compare/v0.80.0...v0.81.0) (2026-11-26)
+
+
+### Features
+
+* **issue-body:** split the task brief into Problem and Desired behavior ([#1137](https://github.com/jmcvetta/daily-driver/issues/1137)) ([3df61a9](https://github.com/jmcvetta/daily-driver/commit/3df61a96af8da359feec784bcd96170feab29f7b))
+
+## [0.80.0](https://github.com/jmcvetta/daily-driver/compare/v0.79.0...v0.80.0) (2026-11-25)
+
+
+### Features
+
+* **review-cycle:** name the reader and Omp trigger scope ([#1127](https://github.com/jmcvetta/daily-driver/issues/1127)) ([0c20fc3](https://github.com/jmcvetta/daily-driver/commit/0c20fc373573b4abf63b341b0238da4819e09999))
+
+## [0.79.0](https://github.com/jmcvetta/daily-driver/compare/v0.78.0...v0.79.0) (2026-11-24)
+
+
+### Features
+
+* bind specification tasks directly to approved revisions ([#1100](https://github.com/jmcvetta/daily-driver/issues/1100)) ([3c9948d](https://github.com/jmcvetta/daily-driver/commit/3c9948dc45376841b4a764e2c82d93570d0edf6e))
+* **deps:** discover upgrades without Dependabot ([#1114](https://github.com/jmcvetta/daily-driver/issues/1114)) ([a1933c2](https://github.com/jmcvetta/daily-driver/commit/a1933c27d47b5d024e8b9a00c83ed180fca6bfdf))
+* permit readiness when no CI applies ([#1098](https://github.com/jmcvetta/daily-driver/issues/1098)) ([8f54764](https://github.com/jmcvetta/daily-driver/commit/8f547641683f16bb3443d9ebc08ce07cd49d8720))
+* **rectify-names:** scale naming records to risk ([#1111](https://github.com/jmcvetta/daily-driver/issues/1111)) ([c3d9f06](https://github.com/jmcvetta/daily-driver/commit/c3d9f062920e01521c482ddb8bd2b6739ef14ad7))
+* simplify readiness and recovery reports ([#1117](https://github.com/jmcvetta/daily-driver/issues/1117)) ([59c1cff](https://github.com/jmcvetta/daily-driver/commit/59c1cff26c654b18d5dbdc3055ca9bcda18ec8a3))
+
+
+### Bug Fixes
+
+* **issue-labels:** classify report-only filings as bugs ([#1116](https://github.com/jmcvetta/daily-driver/issues/1116)) ([e02a057](https://github.com/jmcvetta/daily-driver/commit/e02a057040fd77bb9e2ff50ebe1a23182396bc81))
+* **issue-labels:** reconcile story after graph changes ([#1112](https://github.com/jmcvetta/daily-driver/issues/1112)) ([7d00041](https://github.com/jmcvetta/daily-driver/commit/7d000416dc6dd0a49a9660273d17c238b345de61))
+* keep model-class metadata non-blocking ([#1101](https://github.com/jmcvetta/daily-driver/issues/1101)) ([13bcfcc](https://github.com/jmcvetta/daily-driver/commit/13bcfccd9c379c44673757c916740d147f3c388a))
+* keep supervision recovery operable ([#1110](https://github.com/jmcvetta/daily-driver/issues/1110)) ([d09c9cc](https://github.com/jmcvetta/daily-driver/commit/d09c9cc083df02252590d8c2854c463b9bd8e919))
+* narrow epic title recovery restrictions ([#1102](https://github.com/jmcvetta/daily-driver/issues/1102)) ([187834e](https://github.com/jmcvetta/daily-driver/commit/187834eb9a987b1fbb7e7ce02ef1dc184dd16fff))
+* **notification-policy:** persist deduplication after successful delivery ([#1108](https://github.com/jmcvetta/daily-driver/issues/1108)) ([d97709b](https://github.com/jmcvetta/daily-driver/commit/d97709bf142243d40f9a8821f3389afada7b45a7))
+* **omp:** distinguish shell execution positions from arguments ([#1113](https://github.com/jmcvetta/daily-driver/issues/1113)) ([09050ef](https://github.com/jmcvetta/daily-driver/commit/09050ef4853d025735f0b1dc26152962ae853076))
+* **omp:** report successful PR writes despite registration failures ([#1118](https://github.com/jmcvetta/daily-driver/issues/1118)) ([5a72f49](https://github.com/jmcvetta/daily-driver/commit/5a72f49eff2a6fcdc3159c2f00b873fe09ff4f82))
+* preserve accurate PR metadata ([#1109](https://github.com/jmcvetta/daily-driver/issues/1109)) ([db10fbf](https://github.com/jmcvetta/daily-driver/commit/db10fbfb8b57c257881b7d442bf2676588bcd0cf))
+* **pr:** prove base currency before branch updates ([#1105](https://github.com/jmcvetta/daily-driver/issues/1105)) ([d0a5c09](https://github.com/jmcvetta/daily-driver/commit/d0a5c09edd1902a4f151e52d4381c09fe4ee8cae))
+* remove residual standing-policy ceremony ([#1107](https://github.com/jmcvetta/daily-driver/issues/1107)) ([012e0de](https://github.com/jmcvetta/daily-driver/commit/012e0dec906b1ba2ac298aee1a5c1fb7d672c9cc))
+* **review-cycle:** escalate on convergence evidence ([#1103](https://github.com/jmcvetta/daily-driver/issues/1103)) ([927644f](https://github.com/jmcvetta/daily-driver/commit/927644f09cde9b8ed197d3e8e358dc4ed7700fb2))
+
+
+### Performance Improvements
+
+* **supervision:** reuse the inbox admission read for legacy checks ([#1119](https://github.com/jmcvetta/daily-driver/issues/1119)) ([b92710a](https://github.com/jmcvetta/daily-driver/commit/b92710a2e987fe60b84ca5834cb65a6028bc5c23))
+
+## [0.78.0](https://github.com/jmcvetta/daily-driver/compare/v0.77.0...v0.78.0) (2026-11-24)
+
+
+### Features
+
+* add durable PR supervision and owner inbox primitives ([#1059](https://github.com/jmcvetta/daily-driver/issues/1059)) ([27e47e9](https://github.com/jmcvetta/daily-driver/commit/27e47e9c30f2033db90981cd9f8794f4ccc94bf5))
+
+
+### Bug Fixes
+
+* **issue-body:** resolve evaluation judges independently ([#1068](https://github.com/jmcvetta/daily-driver/issues/1068)) ([d34d17e](https://github.com/jmcvetta/daily-driver/commit/d34d17e20f93d6e71aea6c1a842a85aeb78b8945))
+
+
+### Performance Improvements
+
+* **release:** lower history page size to 25 ([#1072](https://github.com/jmcvetta/daily-driver/issues/1072)) ([3471edc](https://github.com/jmcvetta/daily-driver/commit/3471edcd8db681c12569c43c874d1e0a514609a9))
+
+## [0.77.0](https://github.com/jmcvetta/daily-driver/compare/v0.76.0...v0.77.0) (2026-11-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* `dailyDriver.modelClassRoutes` no longer controls undertaking selection. Configure desired routes through Omp class roles; configuration files are not rewritten.
+
+### Features
+
+* coalesce structured watch continuations ([#1067](https://github.com/jmcvetta/daily-driver/issues/1067)) ([c919174](https://github.com/jmcvetta/daily-driver/commit/c919174927b69809848d1b8e1a63649ab1850d89))
+* derive scheduling and bind specification publications ([#1054](https://github.com/jmcvetta/daily-driver/issues/1054)) ([e7fe7d1](https://github.com/jmcvetta/daily-driver/commit/e7fe7d19eb9e53ab54aa05099a17f0d582f39934))
+* honor configured Omp classes without routing barriers ([#1060](https://github.com/jmcvetta/daily-driver/issues/1060)) ([4020928](https://github.com/jmcvetta/daily-driver/commit/4020928f91b45b5b5e0ce77e9448d727b92a0f9f))
+* **ocr:** add model switching Make targets ([#1064](https://github.com/jmcvetta/daily-driver/issues/1064)) ([96d0aac](https://github.com/jmcvetta/daily-driver/commit/96d0aac3c50bcf9ca80306772e2a8f5854c7e5cd))
+* report readiness to users ([#1069](https://github.com/jmcvetta/daily-driver/issues/1069)) ([077fd9a](https://github.com/jmcvetta/daily-driver/commit/077fd9af5659f3bd71209754b515de879495add7))
+* simplify dedicated worktree setup without weakening primary guards ([#1058](https://github.com/jmcvetta/daily-driver/issues/1058)) ([5480ce1](https://github.com/jmcvetta/daily-driver/commit/5480ce1634ed6865fefe735b1ce7e7044cc71607))
+* simplify fleet ownership and recovery handoffs ([#1055](https://github.com/jmcvetta/daily-driver/issues/1055)) ([fd60d20](https://github.com/jmcvetta/daily-driver/commit/fd60d200d270a9725cfa1bd1da769e7d369b3fdd))
+* simplify independent review evidence ([#1051](https://github.com/jmcvetta/daily-driver/issues/1051)) ([d41d275](https://github.com/jmcvetta/daily-driver/commit/d41d275c785bc3798ba1e06f080d986196a5aa5a))
+* simplify issue readiness and relationship records ([#1057](https://github.com/jmcvetta/daily-driver/issues/1057)) ([dc5825f](https://github.com/jmcvetta/daily-driver/commit/dc5825f6a2038af682c69ed94691e032a360336a))
+
+
+### Bug Fixes
+
+* **pr:** update currency while CI runs ([#1056](https://github.com/jmcvetta/daily-driver/issues/1056)) ([f3cd50d](https://github.com/jmcvetta/daily-driver/commit/f3cd50de14c8b4cddeb73a7c6249c55b7e8662e7))
+
+## [0.76.0](https://github.com/jmcvetta/daily-driver/compare/v0.75.0...v0.76.0) (2026-11-24)
+
+
+### Features
+
+* allow flexible delegation and ownership transfer ([#1048](https://github.com/jmcvetta/daily-driver/issues/1048)) ([6726ef9](https://github.com/jmcvetta/daily-driver/commit/6726ef95b7aeec524af46b8599b4612dfbc0f746))
+* allow review while CI runs ([#1049](https://github.com/jmcvetta/daily-driver/issues/1049)) ([7655dfc](https://github.com/jmcvetta/daily-driver/commit/7655dfc6beb797caa256db533abba577a69f1896))
+* prefer focused local verification ([#1046](https://github.com/jmcvetta/daily-driver/issues/1046)) ([5e45706](https://github.com/jmcvetta/daily-driver/commit/5e457062a2026a49028679d037561a34d5b84d86))
+
+
+### Bug Fixes
+
+* **constitution:** remove obsolete agent prohibitions ([#1044](https://github.com/jmcvetta/daily-driver/issues/1044)) ([49eda89](https://github.com/jmcvetta/daily-driver/commit/49eda89a085fb9255a8ebeab63e2c0d2b6559b4f))
+* **omp:** restore embark title recovery ([#1045](https://github.com/jmcvetta/daily-driver/issues/1045)) ([07d900e](https://github.com/jmcvetta/daily-driver/commit/07d900ef1cbf2bf0ce83e76debd698dd814f766a))
+* preserve commit provenance through squash landing ([#1040](https://github.com/jmcvetta/daily-driver/issues/1040)) ([f50ff58](https://github.com/jmcvetta/daily-driver/commit/f50ff582b7c1fde27cd2c78912f16f1d8e4433a6))
+* **pr:** simplify recurring CI cost guidance ([#1047](https://github.com/jmcvetta/daily-driver/issues/1047)) ([4eaa3a4](https://github.com/jmcvetta/daily-driver/commit/4eaa3a47bcd6c458f1bd8cb46abf69b069fd8898))
+* remove mandatory readiness telemetry ([#1050](https://github.com/jmcvetta/daily-driver/issues/1050)) ([ec336aa](https://github.com/jmcvetta/daily-driver/commit/ec336aa6a54de3d1c119ff2ed5762c6441d03163))
+* **review-cycle:** honor operator-selected review methods ([#1019](https://github.com/jmcvetta/daily-driver/issues/1019)) ([209cc38](https://github.com/jmcvetta/daily-driver/commit/209cc38ac31d86c898b3b0f261729d2ccb617dad))
+
+## [0.75.0](https://github.com/jmcvetta/daily-driver/compare/v0.74.0...v0.75.0) (2026-11-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **review-cycle:** roll back Open Code Review integration ([#1018](https://github.com/jmcvetta/daily-driver/issues/1018))
+
+### Reverts
+
+* **review-cycle:** roll back Open Code Review integration ([#1018](https://github.com/jmcvetta/daily-driver/issues/1018)) ([50eeaec](https://github.com/jmcvetta/daily-driver/commit/50eeaec46016cf8f9703f8b592f40db7c5bdb23b))
+
+## [0.74.0](https://github.com/jmcvetta/daily-driver/compare/v0.73.0...v0.74.0) (2026-11-23)
+
+
+### Features
+
+* **review-cycle:** use native Open Code Review on Omp ([#1005](https://github.com/jmcvetta/daily-driver/issues/1005)) ([8ea9a22](https://github.com/jmcvetta/daily-driver/commit/8ea9a2293ff340d6f647681eb42ffbad04ae22b7))
+
+
+### Bug Fixes
+
+* **issue-body:** complete the readiness review before delivery ([#1009](https://github.com/jmcvetta/daily-driver/issues/1009)) ([b8679f8](https://github.com/jmcvetta/daily-driver/commit/b8679f8380439b3690c47fc977e63e76bcda6117))
+* **pr:** document Omp mechanical merge completion ([#1000](https://github.com/jmcvetta/daily-driver/issues/1000)) ([7cb029c](https://github.com/jmcvetta/daily-driver/commit/7cb029cc182b87094d96c1c86052dc682d78f5a1))
+
+## [0.73.0](https://github.com/jmcvetta/daily-driver/compare/v0.72.0...v0.73.0) (2026-11-23)
+
+
+### Features
+
+* **rules:** consolidate standing instructions and skill descriptions ([#992](https://github.com/jmcvetta/daily-driver/issues/992)) ([8b6afa6](https://github.com/jmcvetta/daily-driver/commit/8b6afa6fc759358365ac692c514c325bc965cc00))
+
+
+### Bug Fixes
+
+* consolidate orchestration instructions ([#991](https://github.com/jmcvetta/daily-driver/issues/991)) ([0935980](https://github.com/jmcvetta/daily-driver/commit/0935980585d234ecd54e544d2934a829c2855c9f))
+* simplify lifecycle readiness records ([#994](https://github.com/jmcvetta/daily-driver/issues/994)) ([4ec8609](https://github.com/jmcvetta/daily-driver/commit/4ec860912ca47487443f0a2794f2e7d052aa5e34))
+
+## [0.72.0](https://github.com/jmcvetta/daily-driver/compare/v0.71.2...v0.72.0) (2026-11-21)
+
+
+### Features
+
+* **issue-body:** require writing for the assigned worker's capability ([#982](https://github.com/jmcvetta/daily-driver/issues/982)) ([c01ed3e](https://github.com/jmcvetta/daily-driver/commit/c01ed3edee8dc73762454394d9e77abd7b25d369))
+
+
+### Bug Fixes
+
+* **routing:** use medium effort for DeepSeek mechanical undertakings ([#984](https://github.com/jmcvetta/daily-driver/issues/984)) ([99280ec](https://github.com/jmcvetta/daily-driver/commit/99280ec03449d1b72263a835b4420ab69ffa1488))
+
+## [0.71.2](https://github.com/jmcvetta/daily-driver/compare/v0.71.1...v0.71.2) (2026-11-21)
+
+
+### Bug Fixes
+
+* **session-title:** reject serialized JSON titles ([#979](https://github.com/jmcvetta/daily-driver/issues/979)) ([f2ed7fa](https://github.com/jmcvetta/daily-driver/commit/f2ed7faa7c5030277a93ae270968cd1ad58002a1))
+
+## [0.71.1](https://github.com/jmcvetta/daily-driver/compare/v0.71.0...v0.71.1) (2026-11-21)
+
+
+### Bug Fixes
+
+* distinguish reviewer and publisher attribution ([#975](https://github.com/jmcvetta/daily-driver/issues/975)) ([465a00f](https://github.com/jmcvetta/daily-driver/commit/465a00fba23f34800ee6e0f602523113ba4d3a89))
+* **routing:** limit routing to initial model selection ([#976](https://github.com/jmcvetta/daily-driver/issues/976)) ([a62b654](https://github.com/jmcvetta/daily-driver/commit/a62b654b418df19c0dc71dce23aefd2c9a0e0bb2))
+
+## [0.71.0](https://github.com/jmcvetta/daily-driver/compare/v0.70.0...v0.71.0) (2026-11-21)
+
+
+### Features
+
+* **session-title:** cap titles at 30 characters ([#970](https://github.com/jmcvetta/daily-driver/issues/970)) ([d79efaa](https://github.com/jmcvetta/daily-driver/commit/d79efaa171a1b001aba282cf71bec8ea683c9633))
 
 ## [0.70.0](https://github.com/jmcvetta/daily-driver/compare/v0.69.0...v0.70.0) (2026-11-21)
 

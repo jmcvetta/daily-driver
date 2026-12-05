@@ -65,7 +65,7 @@ function fakeSession(options = {}) {
 	let closed = false;
 	const schema = () => ({ describe() { return this; }, int() { return this; }, min() { return this; }, optional() { return this; } });
 	const pi = {
-		zod: { object: value => value, string: schema, number: schema },
+		zod: { object: value => value, string: schema, number: schema, boolean: schema },
 		on(name, handler) { const list = handlers.get(name) ?? []; list.push(handler); handlers.set(name, list); },
 		registerTool: tool => tools.set(tool.name, tool),
 		registerCommand: (name, command) => commands.set(name, command),
@@ -80,9 +80,9 @@ function fakeSession(options = {}) {
 			return true;
 		},
 		getThinkingLevel: () => effort,
-		setThinkingLevel(value) {
+		async setThinkingLevel(value) {
 			calls.effort.push(value);
-			if (options.setThinkingLevel) options.setThinkingLevel(value);
+			if (options.setThinkingLevel) return options.setThinkingLevel(value, selected => { effort = selected; });
 			effort = value;
 		},
 	};
@@ -107,8 +107,7 @@ function fakeSession(options = {}) {
 		ui: { notify: (message, type) => calls.notifications.push({ message, type }), setStatus() {} },
 	};
 	Object.defineProperty(ctx, "model", { get: () => current });
-	const api = installUndertakingRouting(pi, async () => settings, options.routes ? () => options.routes : undefined,
-		options.candidates ?? (async (_ctx, _settings, patterns) => patterns), options.onCompleted);
+	const api = installUndertakingRouting(pi, options.getSettings ?? (async () => settings), options.onCompleted, options.onStopping, options.hasOwnerPr);
 	async function fire(name, payload = {}) {
 		for (const handler of handlers.get(name) ?? []) {
 			const result = await handler({ type: name, ...payload }, ctx);
@@ -123,13 +122,14 @@ function fakeSession(options = {}) {
 		setCurrent: value => { current = value; },
 		setEffort: value => { effort = value; },
 		describe: () => api.describe(ctx),
-		route: (params = {}) => tools.get("daily_driver_route_undertaking").execute("route", { issue: 755, modelClass: "routine", ...params }, undefined, undefined, ctx),
+		route: (params = {}, signal) => tools.get("daily_driver_route_undertaking").execute("route", { issue: 755, modelClass: "routine", ...params }, signal, undefined, ctx),
 		finish: (issue = 755) => tools.get("daily_driver_finish_undertaking").execute("finish", { issue }, undefined, undefined, ctx),
 		command: args => commands.get("undertaking").handler(args, ctx),
 		tool: (toolName, input = {}) => fire("tool_call", { toolName, input }),
 		prompt: () => fire("before_agent_start", { prompt: "Continue" }),
 		request: () => fire("before_provider_request", { payload: { model: current.id } }),
 		assistant: () => fire("assistant_message", { message: { role: "assistant", provider: current.provider, model: current.id, content: [{ type: "text", text: "Response" }] } }),
+		emitRoute: () => fire("assistant_message", { message: { content: [{ type: "toolCall", name: "daily_driver_route_undertaking" }] } }),
 		spawn: (key, patterns = [qualified(FOREIGN)], agent = "routine", modelRole = "routine") =>
 			fire("before_subagent_spawn", { agent, modelRole, patterns, spawnKey: key }),
 		async close() { if (!closed) { closed = true; await fire("session_shutdown"); } },
@@ -187,6 +187,65 @@ export default function registerUndertakingRoutingChecks(check) {
 		assert.equal(s.effort(), "low");
 	});
 
+	routingCheck("retention persists ownership without resolving the class route", async create => {
+		const s = await create({
+			current: FOREIGN, effort: "medium",
+			getSettings: () => { throw new Error("class settings must not be read"); },
+			getApiKey: () => { throw new Error("class credentials must not be read"); },
+		});
+		s.ctx.models.resolve = () => { throw new Error("class model must not be resolved"); };
+		const result = await s.route({ modelClass: "mechanical", retain: true });
+		assert.notEqual(result.isError, true);
+		assert.equal(result.details.undertaking.status, "retained");
+		assert.equal(result.details.undertaking.capability, "retained");
+		assert.equal(result.details.undertaking.selectedModel, qualified(FOREIGN));
+		assert.equal(result.details.undertaking.selectedEffort, "medium");
+		assert.equal(result.details.undertaking.attemptedModel, null);
+		assert.equal(s.entries.at(-1).data.lifecycle, "active");
+		assert.equal(s.entries.at(-1).data.owners[0].issue, 755);
+		assert.deepEqual(s.calls.models, []);
+		assert.deepEqual(s.calls.effort, []);
+		const resumed = await create({ entries: structuredClone(s.entries), current: TERRA, effort: "low" });
+		assert.equal(resumed.describe().undertaking.status, "retained");
+		assert.equal(resumed.describe().undertaking.capability, "retained");
+		assert.notEqual((await resumed.route({ modelClass: "complex" })).isError, true);
+		assert.equal(resumed.current(), TERRA);
+		assert.equal(resumed.effort(), "low");
+		assert.deepEqual(resumed.calls.models, []);
+		assert.deepEqual(resumed.calls.effort, []);
+		assert.notEqual((await resumed.finish()).isError, true);
+	});
+
+	routingCheck("retention reports unavailable route metadata without losing ownership", async create => {
+		const s = await create();
+		s.setCurrent(null);
+		s.setEffort(undefined);
+		const result = await s.route({ retain: true });
+		assert.match(result.content[0].text, /metadata is unavailable/);
+		assert.equal(result.details.undertaking.selectedModel, null);
+		assert.equal(s.entries.at(-1).data.lifecycle, "active");
+		assert.deepEqual(s.calls.models, []);
+		assert.deepEqual(s.calls.effort, []);
+		assert.notEqual((await s.finish()).isError, true);
+	});
+
+	routingCheck("retained ownership can be cancelled", async create => {
+		const s = await create();
+		await s.route({ retain: true });
+		await s.command("cancel 755");
+		assert.equal(s.entries.at(-1).data.lifecycle, "cancelled");
+		assertGap(await s.finish());
+		assertGap(await s.route({ retain: true }));
+	});
+
+	routingCheck("retention validates issue class and option before ownership", async create => {
+		const s = await create();
+		assertGap(await s.route({ issue: 0, retain: true }));
+		assertGap(await s.route({ modelClass: "unknown", retain: true }));
+		assertGap(await s.route({ retain: "true" }));
+		assert.equal(s.entries.length, 0);
+	});
+
 	for (const afterResponse of [false, true]) {
 		for (const change of ["effort", "model", "provider"]) {
 			// A pending or previously observed admission must never restore or reject the operator's route.
@@ -229,7 +288,7 @@ export default function registerUndertakingRoutingChecks(check) {
 		assertAllowed(await s.tool("write", { path: "task.txt" }));
 	});
 
-	for (const schema of [1, 2]) {
+	for (const schema of [1, 2, 3]) {
 		// Legacy recovery flags must not revive the old model or reinstall authentication restrictions.
 		routingCheck(`legacy schema ${schema} reload preserves the current route`, async create => {
 			const first = await create();
@@ -255,6 +314,23 @@ export default function registerUndertakingRoutingChecks(check) {
 			assert.equal(resumed.calls.aborts, 0);
 		});
 	}
+
+	// Removed authorization fields must not be required to continue a saved route.
+	routingCheck("saved record without obsolete route fields resumes", async create => {
+		const first = await create();
+		await first.route({ modelClass: "complex" });
+		const entries = structuredClone(first.entries);
+		const saved = entries.at(-1).data;
+		delete saved.origin;
+		delete saved.authenticationRoute;
+		delete saved.frontierApproval;
+		const resumed = await create({ entries, current: FOREIGN, effort: "medium" });
+		assert.equal(resumed.describe().undertaking.issue, 755);
+		assert.equal(resumed.describe().undertaking.modelClass, "complex");
+		assertAllowed(await resumed.tool("write", { path: "task.txt" }));
+		assert.equal(resumed.current(), FOREIGN);
+		assert.equal(resumed.effort(), "medium");
+	});
 
 	// Existing session records must resume without accepting old tokens for new admissions.
 	for (const [oldClass, newClass] of [["implementation", "routine"], ["integration", "intermediate"], ["reasoning", "complex"]]) {
@@ -282,194 +358,100 @@ export default function registerUndertakingRoutingChecks(check) {
 		assert.equal(s.describe().undertaking.issue, 756);
 	});
 
-	for (const selector of [undefined, "", "openai-codex/missing-model:high"]) {
-		// Invalid explicit roles must fall back to a valid family route.
-		routingCheck(`invalid explicit class role ${String(selector)} falls back to family route`, async create => {
-			const s = await create({ roles: { routine: selector } });
+	// A missing, cleared, invalid or unavailable effective role must not revive a family map.
+	for (const value of [undefined, "", null, 42, "openai-codex/missing-model:high"]) {
+		routingCheck(`unusable effective role ${String(value)} continues without substitution`, async create => {
+			const s = await create({ current: REASONING, roles: { routine: value } });
 			const result = await s.route();
-			assert.notEqual(result.isError, true, JSON.stringify(result));
-			assert.equal(s.describe().undertaking.capability, "mapped");
-			assert.equal(s.describe().undertaking.selectedModel, qualified(MECHANICAL));
+			assert.notEqual(result.isError, true);
+			assert.match(result.content[0].text, /routine.*Actual route:.*Ordinary work can continue/su);
+			assert.equal(s.describe().undertaking.status, "informational");
+			assert.equal(s.current(), REASONING);
 			assert.deepEqual(s.calls.models, []);
+			assert.deepEqual(s.calls.effort, []);
 			assertAllowed(await s.tool("write", { path: "task.txt" }));
-		});
-	}
-	// A compatible explicit role keeps the expected same-family downgrade.
-	routingCheck("same-family explicit role still downgrades", async create => {
-		const s = await create({ current: REASONING, roles: { routine: `${qualified(MECHANICAL)}:low` } });
-		assert.notEqual((await s.route()).isError, true);
-		assert.equal(s.current(), MECHANICAL);
-		assert.equal(s.effort(), "low");
-		assert.deepEqual(s.calls.models, [MECHANICAL]);
-	});
-
-	// A cross-family explicit role falls back to the family-mapped route.
-	routingCheck("cross-family explicit role falls back to family route", async create => {
-		const s = await create({ roles: { routine: qualified(FOREIGN) } });
-		assert.notEqual((await s.route()).isError, true);
-		assert.equal(s.current(), MECHANICAL);
-		assert.equal(s.describe().undertaking.capability, "mapped");
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// The measured DeepSeek mapping selects mechanical and routine within the invoking provider.
-	for (const [modelClass, expectedEffort, effortCalls] of [["mechanical", "low", ["low"]], ["routine", "high", []]]) {
-		routingCheck(`mapped DeepSeek family selects ${modelClass}`, async create => {
-			const s = await create({ current: DEEPSEEK_PRO, family: familyOf });
-			const result = await s.route({ modelClass });
-			assert.notEqual(result.isError, true, JSON.stringify(result));
-			assert.doesNotMatch(result.content[0].text, /WARNING/iu);
-			assert.equal(s.current(), DEEPSEEK);
-			assert.equal(s.current().provider, DEEPSEEK_PRO.provider);
-			assert.equal(s.effort(), expectedEffort);
-			assert.equal(s.describe().undertaking.capability, "mapped");
-			assert.equal(s.describe().undertaking.selectedModel, qualified(DEEPSEEK));
-			assert.deepEqual(s.calls.models, [DEEPSEEK]);
-			assert.deepEqual(s.calls.effort, effortCalls);
-		});
-	}
-
-	// An already selected Flash model must change only the effort its class requires.
-	routingCheck("already selected Flash model changes only effort", async create => {
-		const s = await create({ current: DEEPSEEK, effort: "low", family: familyOf });
-		assert.notEqual((await s.route({ modelClass: "routine" })).isError, true);
-		assert.equal(s.current(), DEEPSEEK);
-		assert.equal(s.effort(), "high");
-		assert.deepEqual(s.calls.models, []);
-		assert.deepEqual(s.calls.effort, ["high"]);
-	});
-
-	// Unmeasured classes on a mapped family warn and continue instead of failing admission.
-	for (const modelClass of ["intermediate", "complex"]) {
-		routingCheck(`omitted DeepSeek ${modelClass} class warns and continues`, async create => {
-			const s = await create({ current: DEEPSEEK, family: familyOf });
-			const result = await s.route({ modelClass });
-			assert.notEqual(result.isError, true, JSON.stringify(result));
-			assert.match(result.content[0].text,
-				new RegExp(`WARNING: Family deepseek has no ${modelClass} route for provider vercel-ai-gateway`, "iu"));
-			assert.equal(s.current(), DEEPSEEK);
-			assert.equal(s.effort(), "high");
-			assert.equal(s.describe().undertaking.capability, "unverified");
+			s.roles.routine = qualified(FOREIGN);
+			await s.route();
 			assert.deepEqual(s.calls.models, []);
 		});
 	}
 
-	// An explicitly cleared class on the DeepSeek row stays a precise configuration gap.
-	routingCheck("mapped DeepSeek family rejects an explicitly cleared class", async create => {
-		const s = await create({ current: DEEPSEEK_PRO, family: familyOf,
-			routes: [{ referenceModel: qualified(DEEPSEEK), classes: { routine: null } }] });
-		assertGap(await s.route(), /cleared for routine/iu);
-		assert.equal(s.current(), DEEPSEEK_PRO);
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// The mapping must not invent a Flash target in a provider that does not carry it.
-	routingCheck("DeepSeek mapping does not manufacture a target in another provider", async create => {
-		const elsewherePro = model("deepseek-v4-pro-0813", "other-gateway", "openai-compatible");
-		const s = await create({ current: elsewherePro, models: [elsewherePro, ...MODELS], family: familyOf });
-		assertGap(await s.route({ modelClass: "routine" }), /unavailable in the invoking provider/iu);
-		assert.equal(s.current(), elsewherePro);
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// A family mapping resolves its configured class identity through the invoking provider.
-	routingCheck("mapped family selects the matching model through the invoking provider", async create => {
-		const models = [...MODELS, GATEWAY_LUNA, GATEWAY_SOL];
-		const s = await create({ current: GATEWAY_SOL, models, family: gatewayFamily });
-		const result = await s.route();
-		assert.notEqual(result.isError, true, JSON.stringify(result));
-		assert.doesNotMatch(result.content[0].text, /WARNING/iu);
-		assert.equal(s.current(), GATEWAY_LUNA);
-		assert.equal(s.current().provider, GATEWAY_SOL.provider);
-		assert.equal(s.describe().undertaking.capability, "mapped");
-		assert.equal(s.describe().undertaking.selectedModel, qualified(GATEWAY_LUNA));
-		assert.deepEqual(s.calls.models, [GATEWAY_LUNA]);
-	});
-
-	// A mapped family with no matching provider model remains an admission gap.
-	routingCheck("mapped family rejects an unavailable provider model", async create => {
-		const s = await create({ current: GATEWAY_SOL,
-			models: [...MODELS, GATEWAY_SOL],
-			family: gatewayFamily });
-		assertGap(await s.route(), /unavailable in the invoking provider/iu);
-		assert.equal(s.current(), GATEWAY_SOL);
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// Multiple same-identity catalog candidates must not make target selection arbitrary.
-	routingCheck("mapped family rejects an ambiguous provider model", async create => {
-		const duplicate = { ...GATEWAY_LUNA };
-		const s = await create({ current: GATEWAY_SOL,
-			models: [...MODELS, GATEWAY_LUNA, duplicate, GATEWAY_SOL],
-			family: gatewayFamily });
-		assertGap(await s.route(), /ambiguous in the invoking provider/iu);
-		assert.equal(s.current(), GATEWAY_SOL);
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// A cleared class in a mapped family is a configuration gap, not an unverified route.
-	routingCheck("mapped family rejects a cleared class", async create => {
-		const s = await create({ routes: [{ referenceModel: qualified(MECHANICAL), classes: { routine: null } }] });
-		assertGap(await s.route(), /cleared for routine/iu);
-		assert.equal(s.current(), MECHANICAL);
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// Backend validation errors must leave session tools available.
-	routingCheck("backend validation failure leaves the session usable", async create => {
-		const s = await create({
-			models: [...MODELS],
-			routes: [{ referenceModel: qualified(MECHANICAL), classes: { routine: qualified(BACKEND_MISMATCH) } }],
+	// Effective assignments are authoritative, even across providers or for unfamiliar model names.
+	for (const target of [MECHANICAL, FOREIGN, model("foobar-gigalarge-7", "catalog")]) {
+		routingCheck(`DeepSeek uses configured mechanical ${target.id} and paired effort`, async create => {
+			const s = await create({ current: DEEPSEEK, effort: "high",
+				models: [...MODELS, target], roles: { mechanical: `${qualified(target)}:low` } });
+			assert.notEqual((await s.route({ modelClass: "mechanical" })).isError, true);
+			assert.equal(s.current(), target);
+			assert.equal(s.effort(), "low");
+			assert.equal(s.describe().undertaking.selectedModel, qualified(target));
 		});
-		assertGap(await s.route(), /backend must remain unchanged/iu);
-		assertAllowed(await s.tool("write", { path: "task.txt" }));
-		await s.request();
-		assertAllowed(await s.tool("task", {}));
+	}
+
+	// No suffix and inherit preserve invoking effort; other supported suffixes go to the host.
+	for (const suffix of ["", ":inherit", ":off", ":minimal", ":medium", ":xhigh", ":max", ":auto"]) {
+		routingCheck(`effective role effort ${suffix || "absent"} uses host semantics`, async create => {
+			const s = await create({ current: REASONING, effort: "low",
+				roles: { routine: `${qualified(MECHANICAL)}${suffix}` } });
+			await s.route();
+			assert.equal(s.current(), MECHANICAL);
+			assert.equal(s.effort(), !suffix || suffix === ":inherit" ? "low" : suffix.slice(1));
+		});
+	}
+
+	// A Roles UI edit affects new issues, not re-entry on previously selected work.
+	routingCheck("live role edits apply only to the next issue", async create => {
+		const s = await create({ current: REASONING });
+		await s.route();
+		s.roles.routine = `${qualified(FOREIGN)}:low`;
+		await s.route();
+		assert.equal(s.current(), MECHANICAL);
+		await s.route({ issue: 756 });
+		assert.equal(s.current(), FOREIGN);
+		assert.equal(s.effort(), "low");
+		await s.route({ issue: 755 });
+		assert.equal(s.current(), FOREIGN);
 	});
 
-	// An unmapped family must continue on the invoking model rather than adopt default roles.
-	routingCheck("unmapped family warns without switching", async create => {
-		const unknown = model("unmapped-model", "unknown", "openai-completions");
-		const s = await create({ current: unknown, models: [unknown, ...MODELS], family: value => value.provider === "unknown" ? "unmapped" : familyOf(value) });
-		const result = await s.route();
-		assert.notEqual(result.isError, true);
-		assert.match(result.content[0].text, /WARNING/iu);
-		assert.equal(s.current(), unknown);
-		assert.deepEqual(s.calls.models, []);
-	});
+	// Model and effort controls must both be present before the first mutation.
+	for (const control of ["setModel", "setThinkingLevel"]) {
+		routingCheck(`missing ${control} continues without partial mutation`, async create => {
+			const s = await create({ current: REASONING });
+			s.pi[control] = undefined;
+			const result = await s.route({ modelClass: "mechanical" });
+			assert.notEqual(result.isError, true);
+			assert.match(result.content[0].text, /control is unavailable/u);
+			assert.equal(s.current(), REASONING);
+			assert.equal(s.effort(), "high");
+			assert.deepEqual(s.calls.models, []);
+			assert.deepEqual(s.calls.effort, []);
+		});
+	}
 
-	// An explicit frontier assignment must not bypass its approval requirement.
-	routingCheck("frontier admission requires approval", async create => {
+	// A frontier class is an initial selection, not a separate approval event.
+	routingCheck("frontier class selection needs no approval", async create => {
 		const s = await create();
-		assertGap(await s.route({ modelClass: "frontier" }), /frontier|approval/iu);
-		assert.deepEqual(s.calls.models, []);
-	});
-
-	// Approved frontier work must still select its configured initial class.
-	routingCheck("approved frontier admission selects its target", async create => {
-		const s = await create();
-		assert.notEqual((await s.route({ modelClass: "frontier", frontierApproval: "Explicit bounded approval" })).isError, true);
+		assert.notEqual((await s.route({ modelClass: "frontier" })).isError, true);
 		assert.equal(s.current(), FRONTIER);
+		assert.equal(s.describe().undertaking.modelClass, "frontier");
 	});
 
-	// An unavailable authentication source must not masquerade as an admitted route.
-	routingCheck("missing authentication route fails without restricting the session", async create => {
+	// Authentication-source metadata is reported, never used to reject a selection.
+	routingCheck("missing authentication route metadata does not block selection", async create => {
 		const auth = fakeAuth();
 		auth.source = undefined;
 		const s = await create({ auth });
-		assertGap(await s.route(), /authentication/iu);
-		assertAllowed(await s.tool("write", { path: "task.txt" }));
-		await s.command("cancel 755");
-		assertAllowed(await s.tool("task", {}));
-		auth.source = { kind: "oauth" };
 		assert.notEqual((await s.route()).isError, true);
+		assertAllowed(await s.tool("write", { path: "task.txt" }));
+		assertAllowed(await s.tool("task", {}));
 	});
 
-	// A host fallback list must not be treated as an undertaking model lock.
-	routingCheck("initial selection does not preflight unrelated fallback candidates", async create => {
-		const s = await create({ candidates: async () => [qualified(FOREIGN)] });
+	// The router selects once and never preflights a worker or fallback list.
+	routingCheck("initial selection does not inspect fallback candidates", async create => {
+		const s = await create();
 		assert.notEqual((await s.route({ modelClass: "complex" })).isError, true);
 		assert.equal(s.current(), REASONING);
+		assertAllowed(await s.spawn("fallback-target", [qualified(FOREIGN)]));
 	});
 
 	// A selection made during asynchronous preflight must win over later setters.
@@ -510,20 +492,27 @@ export default function registerUndertakingRoutingChecks(check) {
 	});
 
 	for (const failure of ["model", "effort", "credential"]) {
-		// Setter and credential failures must not be reported as a successful admission.
-		routingCheck(`${failure} failure reports an admission gap`, async create => {
+		// Failure remains diagnostic and idempotent, not an admission barrier.
+		routingCheck(`${failure} failure continues and survives resume without reselection`, async create => {
 			const options = failure === "model" ? { setModel: async () => false } : failure === "effort"
 				? { setThinkingLevel: () => { throw new Error("fixture effort failure"); } }
 				: { getApiKey: async () => undefined };
 			const s = await create(options);
-			assertGap(await s.route({ modelClass: failure === "effort" ? "mechanical" : "complex" }));
+			const result = await s.route({ modelClass: failure === "effort" ? "mechanical" : "complex" });
+			assert.notEqual(result.isError, true);
+			assert.match(result.content[0].text, /Ordinary work can continue/u);
+			assert.equal(s.current(), MECHANICAL);
+			assert.equal(s.effort(), "high");
 			assertAllowed(await s.tool("write", { path: "task.txt" }));
 			await s.request();
 			assertAllowed(await s.tool("task", {}));
-			assert.notEqual(s.entries.at(-1)?.data?.lifecycle, "active");
-			const resumed = await create({ entries: structuredClone(s.entries) });
-			assert.equal(resumed.describe().undertaking, null);
+			assert.equal(s.entries.at(-1)?.data?.status, "informational");
+			const resumed = await create({ entries: structuredClone(s.entries), current: FOREIGN, effort: "medium" });
+			assert.equal(resumed.describe().undertaking.issue, 755);
 			assert.notEqual((await resumed.route()).isError, true);
+			assert.deepEqual(resumed.calls.models, []);
+			assert.deepEqual(resumed.calls.effort, []);
+			assert.equal(resumed.current(), FOREIGN);
 		});
 	}
 
@@ -537,6 +526,32 @@ export default function registerUndertakingRoutingChecks(check) {
 		await s.route();
 		assert.notEqual((await s.finish()).isError, true);
 		assert.deepEqual(callbacks, [{ ctx: s.ctx, issue: 755, lifecycle: "completed", owner: null }]);
+	});
+
+	routingCheck("completed owner remains cancellable after reload without affecting a new issue", async create => {
+		let active = true;
+		const completions = [];
+		const options = {
+			hasOwnerPr: (_ctx, issue) => issue === 755 && active,
+			onCompleted: (_ctx, issue) => completions.push(issue),
+			onStopping: (_ctx, issue) => { assert.equal(issue, 755); active = false; },
+		};
+		const first = await create(options);
+		await first.route();
+		await first.finish();
+		const resumed = await create({ ...options, entries: structuredClone(first.entries) });
+		await resumed.route({ issue: 756 });
+		await resumed.command("status");
+		assert.deepEqual(JSON.parse(resumed.calls.notifications.at(-1).message).owners.sort(), [755, 756]);
+		await resumed.command("cancel 755");
+		assert.equal(resumed.calls.aborts, 0);
+		assert.equal(resumed.describe().undertaking.issue, 756);
+		const old = resumed.entries.at(-1).data.owners.find(owner => owner.issue === 755);
+		assert.equal(old.lifecycle, "cancelled");
+		assert.equal(old.completed, true);
+		assert.deepEqual(completions, [755]);
+		await resumed.command("status");
+		assert.deepEqual(JSON.parse(resumed.calls.notifications.at(-1).message).owners, [756]);
 	});
 
 	// Failed or cancelled ownership must never announce successful completion.
@@ -559,14 +574,31 @@ export default function registerUndertakingRoutingChecks(check) {
 		assert.deepEqual(callbacks, []);
 	});
 
-	// A different issue or wrong finish must not displace the active owner.
-	routingCheck("owner rejects another issue and mismatched finish", async create => {
-		const s = await create();
+	// Selecting another issue must retain old cancellation ownership without false completion.
+	routingCheck("new issue needs no finish and retains old owned children", async create => {
+		const completions = [];
+		const s = await create({ onCompleted: (_ctx, issue) => completions.push(issue) });
 		await s.route();
-		assertGap(await s.route({ issue: 756 }), /owns/iu);
-		assertGap(await s.finish(756), /matching/iu);
-		assert.equal(s.describe().undertaking.issue, 755);
-		assertAllowed(await s.tool("write", { path: "task.txt" }));
+		const childId = `older-child-${++nextSession}`;
+		await s.spawn(childId);
+		const child = await create({ auth: s.auth, parentId: s.agentId, agentId: childId });
+		assert.notEqual((await s.route({ issue: 756, modelClass: "complex" })).isError, true);
+		assert.equal(s.current(), REASONING);
+		assert.equal(s.describe().undertaking.issue, 756);
+		assertGap(await s.finish(757), /matching/iu);
+		assert.deepEqual(completions, []);
+		await s.command("cancel 755");
+		assert.equal(child.calls.aborts, 1);
+		assertBlocked(await child.spawn("retired-old-grandchild"));
+		assert.equal(s.describe().undertaking.issue, 756);
+		assert.deepEqual(completions, []);
+		const resumed = await create({ entries: structuredClone(s.entries), current: FOREIGN });
+		await resumed.route({ issue: 756 });
+		assert.deepEqual(resumed.calls.models, []);
+		assert.equal(resumed.current(), FOREIGN);
+		assert.notEqual((await s.finish(756)).isError, true);
+		assertGap(await s.finish(756));
+		assert.deepEqual(completions, [756]);
 	});
 
 	// Cancellation must not finish the task or accept a different issue as owner.
@@ -582,6 +614,25 @@ export default function registerUndertakingRoutingChecks(check) {
 		assert.equal(s.calls.aborts, 1);
 		assert.equal(s.describe().undertaking, null);
 		assert.equal(s.entries.at(-1).data.lifecycle, "cancelled");
+	});
+
+	// A failed watch stop must leave cancellation retryable and must not abort work.
+	routingCheck("watch stop precedes cancellation and reports failure", async create => {
+		let reject = true;
+		const s = await create({ onStopping: async (_ctx, issue) => {
+			assert.equal(issue, 755);
+			assert.equal(s.calls.aborts, 0);
+			if (reject) throw new Error("watch stop failed");
+		} });
+		await s.route();
+		await s.command("cancel 756");
+		await s.command("cancel 755");
+		assert.equal(s.calls.aborts, 0);
+		assert.equal(s.describe().undertaking.issue, 755);
+		assert.match(s.calls.notifications.at(-1).message, /watch stop failed/u);
+		reject = false;
+		await s.command("cancel 755");
+		assert.equal(s.calls.aborts, 1);
 	});
 
 	// Cancellation must wait for in-flight work before releasing ownership.
@@ -623,70 +674,29 @@ export default function registerUndertakingRoutingChecks(check) {
 		assertAllowed(await s.tool("write", { path: "task.txt" }));
 	});
 
-	// Agent-selected frontier models and visible fallback candidates must not evade assignment approval.
-	for (const viaFallback of [false, true]) {
-		routingCheck(`ordinary worker rejects frontier ${viaFallback ? "fallback" : "candidate"}`, async create => {
-			const s = await create({ candidates: async (_ctx, _settings, patterns) =>
-				viaFallback ? [...patterns, qualified(FRONTIER)] : patterns });
+	// An ordinary undertaking may dispatch any configured worker, provider or fallback.
+	for (const worker of [FOREIGN, FRONTIER]) {
+		routingCheck(`ordinary undertaking dispatches ${worker.id} without route approval`, async create => {
+			const s = await create();
 			await s.route();
-			const result = await s.spawn(`frontier-${viaFallback}`, [qualified(viaFallback ? FOREIGN : FRONTIER)]);
-			assertBlocked(result);
-			assert.match(result.reason, /frontier/iu);
+			assertAllowed(await s.spawn(`worker-${worker.id}`, [qualified(worker)]));
 		});
 	}
 
-	// Approval for the undertaking does not turn an ordinary child assignment into a frontier assignment.
-	routingCheck("approved frontier undertaking cannot dispatch ordinary worker on frontier", async create => {
+	// A frontier undertaking dispatches ordinary workers the same way.
+	routingCheck("frontier undertaking dispatches an ordinary worker", async create => {
 		const s = await create();
-		await s.route({ modelClass: "frontier", frontierApproval: "Explicit bounded approval" });
-		assertBlocked(await s.spawn("ordinary", [qualified(FRONTIER)]));
-		assertAllowed(await s.spawn("approved", [qualified(FRONTIER)], "frontier", "frontier"));
+		await s.route({ modelClass: "frontier" });
+		assertAllowed(await s.spawn("ordinary", [qualified(TERRA)]));
 	});
 
-	// Host-selected non-frontier workers remain free to use another provider or model.
-	routingCheck("ordinary worker allows non-frontier alternate provider and fallback", async create => {
-		const s = await create({ candidates: async (_ctx, _settings, patterns) => [...patterns, qualified(TERRA)] });
-		await s.route();
-		s.setCurrent(REASONING);
-		const result = await s.spawn("alternate", [qualified(FOREIGN)]);
-		assertAllowed(result);
-		assert.equal(result?.model, undefined);
-	});
-
-	// A native operator mention is allowed without granting its agent-selected frontier fallback.
-	routingCheck("operator frontier mention is permitted while another frontier fallback is rejected", async create => {
-		const fable = model("claude-fable", "anthropic", "anthropic-messages");
-		let fallback = false;
-		const s = await create({ models: [...MODELS, fable], candidates: async (_ctx, _settings, patterns) =>
-			fallback ? [...patterns, qualified(fable)] : patterns });
+	// Native mentions and independently configured helpers are not route-gated.
+	routingCheck("native mention and independent helper stay unrestricted", async create => {
+		const s = await create();
 		await s.route();
 		s.entries.push({ type: "custom", customType: "model_mention", data: { agent: "m1", selector: qualified(FRONTIER), name: "Astra" } });
 		assertAllowed(await s.spawn("mention", [qualified(FRONTIER)], "m1"));
-		fallback = true;
-		assertBlocked(await s.spawn("mention-fallback", [qualified(FRONTIER)], "m1"));
-		assertBlocked(await s.spawn("unbound", [qualified(FRONTIER)], "m2"));
-	});
-
-	// Independently configured reviewer roles are not undertaking workers.
-	routingCheck("independent helper selection is not restricted by undertaking class", async create => {
-		const s = await create();
-		await s.route();
 		assertAllowed(await s.spawn("reviewer", [qualified(FRONTIER)], "reviewer", "reviewer"));
-	});
-
-	// A pending candidate lookup must not resurrect a dispatch after its owner is cancelled.
-	routingCheck("cancel during child candidate lookup prevents late dispatch", async create => {
-		const entered = deferred();
-		const proceed = deferred();
-		const s = await create({ candidates: async (_ctx, _settings, patterns) => {
-			entered.resolve(); await proceed.promise; return patterns;
-		} });
-		await s.route();
-		const dispatch = s.spawn("cancelled-child");
-		await entered.promise;
-		await s.command("cancel 755");
-		proceed.resolve();
-		assertBlocked(await dispatch);
 	});
 
 	// Parent cancellation keeps ordinary child tools available but retires worker dispatch.
@@ -732,5 +742,197 @@ export default function registerUndertakingRoutingChecks(check) {
 		assertAllowed(await s.tool("task", {}));
 		proceed.resolve();
 		assert.notEqual((await routing).isError, true);
+	});
+
+	// Tool emission cannot leave a phantom selection after a completed early return.
+	for (const outcome of ["completed", "invalid", "cancelled", "aborted"]) {
+		routingCheck(`emitted ${outcome} re-entry reports no phantom selection`, async create => {
+			const s = await create();
+			await s.route();
+			if (outcome === "cancelled") await s.command("cancel 755");
+			else await s.finish();
+			await s.emitRoute();
+			const controller = new AbortController();
+			if (outcome === "aborted") controller.abort();
+			const result = await s.route(outcome === "invalid" ? { modelClass: "invalid" } : {}, controller.signal);
+			if (outcome !== "completed") assertGap(result);
+			else assert.notEqual(result.isError, true);
+			await s.command("status");
+			const info = JSON.parse(s.calls.notifications.at(-1).message);
+			assert.equal(info.state, outcome === "cancelled" ? "cancelled" : "none");
+			await s.command("cancel 755");
+			assert.match(s.calls.notifications.at(-1).message, /No active undertaking/u);
+		});
+	}
+
+	// An early return must not clear the marker for another selector that is actually pending.
+	routingCheck("emitted re-entry preserves a genuinely in-flight selection", async create => {
+		const entered = deferred();
+		const proceed = deferred();
+		const s = await create({ getApiKey: async () => {
+			entered.resolve(); await proceed.promise; return "fixture";
+		} });
+		const selection = s.route({ modelClass: "complex" });
+		await entered.promise;
+		await s.emitRoute();
+		const result = await s.route();
+		assert.match(result.content[0].text, /already in progress/u);
+		await s.command("status");
+		assert.equal(JSON.parse(s.calls.notifications.at(-1).message).state, "selecting");
+		proceed.resolve();
+		await selection;
+		await s.finish();
+		await s.command("status");
+		assert.equal(JSON.parse(s.calls.notifications.at(-1).message).state, "none");
+		await s.command("cancel 755");
+		assert.match(s.calls.notifications.at(-1).message, /No active undertaking/u);
+	});
+
+	// A failure after either setter must restore only selector-owned changes.
+	for (const mutatedEffort of [false, true]) {
+		routingCheck(`partial switch restores invoking route after effort ${mutatedEffort ? "mutation" : "rejection"}`, async create => {
+			let first = true;
+			const s = await create({ current: REASONING,
+				setThinkingLevel: (value, update) => {
+					if (first) {
+						first = false;
+						if (mutatedEffort) update(value);
+						throw new Error("effort rejected");
+					}
+					update(value);
+				} });
+			const result = await s.route({ modelClass: "mechanical" });
+			assert.notEqual(result.isError, true);
+			assert.equal(s.current(), REASONING);
+			assert.equal(s.effort(), "high");
+			assert.deepEqual(s.calls.models, [MECHANICAL, REASONING]);
+			assert.equal(s.describe().undertaking.observedModel, qualified(REASONING));
+		});
+	}
+
+	// Restoration failure must name the actual partial route, not claim retention.
+	routingCheck("rejected restoration reports actual partial route", async create => {
+		const s = await create({ current: REASONING,
+			setModel: async (value, update) => {
+				if (value === REASONING) return false;
+				update(value); return true;
+			},
+			setThinkingLevel: () => { throw new Error("effort unavailable"); } });
+		const result = await s.route({ modelClass: "mechanical" });
+		assert.notEqual(result.isError, true);
+		assert.equal(s.current(), MECHANICAL);
+		assert.equal(s.effort(), "high");
+		assert.match(result.content[0].text, /restoration failed.*Actual route: openai-codex\/gpt-6-luna\/high/u);
+		assert.equal(s.describe().undertaking.selectedModel, null);
+	});
+
+	// Operator changes during an asynchronous setter must survive failure cleanup.
+	routingCheck("operator change during pending effort survives failure", async create => {
+		const entered = deferred();
+		const proceed = deferred();
+		const s = await create({ current: REASONING, setThinkingLevel: async () => {
+			entered.resolve(); await proceed.promise; throw new Error("late effort rejection");
+		} });
+		const selection = s.route({ modelClass: "mechanical" });
+		await entered.promise;
+		s.setCurrent(FOREIGN); s.setEffort("medium");
+		proceed.resolve();
+		assert.notEqual((await selection).isError, true);
+		assert.equal(s.current(), FOREIGN);
+		assert.equal(s.effort(), "medium");
+		assert.deepEqual(s.calls.models, [MECHANICAL]);
+		assert.equal(s.describe().undertaking.observedModel, qualified(FOREIGN));
+	});
+
+	// Failure to store a result cannot require repair or cause same-issue reselection.
+	for (const permanent of [false, true]) {
+		routingCheck(`${permanent ? "permanent" : "transient"} persistence failure is informational`, async create => {
+			let attempts = 0;
+			const s = await create({ current: REASONING, appendEntry: () => {
+				if (permanent || attempts++ === 0) throw new Error("storage unavailable");
+			} });
+			const result = await s.route({ modelClass: "mechanical" });
+			assert.notEqual(result.isError, true);
+			assert.match(result.content[0].text, /storage unavailable.*Ordinary work can continue/u);
+			assert.equal(s.current(), REASONING);
+			assert.equal(s.effort(), "high");
+			const calls = s.calls.models.length;
+			await s.route();
+			assert.equal(s.calls.models.length, calls);
+			assertAllowed(await s.tool("write"));
+			await s.route({ issue: 756 });
+			assert.equal(s.describe().undertaking.issue, 756);
+		});
+	}
+
+	// A corrupt routing record does not disable work or require cancellation before a new issue.
+	routingCheck("malformed metadata has local recovery and allows new work", async create => {
+		const s = await create({ entries: [{type:"custom",customType:"daily-driver-undertaking-route",data:{schema:99}}] });
+		assert.equal(s.describe().undertaking.status, "informational");
+		assertAllowed(await s.tool("write"));
+		assert.notEqual((await s.route({ issue: 756 })).isError, true);
+		assert.equal(s.describe().undertaking.issue, 756);
+	});
+
+	// Cancellation during preflight is not informational continuation and cannot restart on reload.
+	routingCheck("cancellation during selection preserves tombstone", async create => {
+		const entered = deferred();
+		const proceed = deferred();
+		const s = await create({ getApiKey: async () => {
+			entered.resolve(); await proceed.promise; return "fixture";
+		} });
+		const selection = s.route({ modelClass: "complex" });
+		await entered.promise;
+		await s.command("cancel 755");
+		proceed.resolve();
+		assertGap(await selection, /stopped/u);
+		assert.deepEqual(s.calls.models, []);
+		assertGap(await s.route());
+		const resumed = await create({ entries: structuredClone(s.entries) });
+		assertGap(await resumed.route());
+		assert.deepEqual(resumed.calls.models, []);
+	});
+
+	// An aborted tool signal must retain a stop even when a model setter is pending.
+	routingCheck("aborted pending setter stays stopped", async create => {
+		const entered = deferred();
+		const proceed = deferred();
+		const controller = new AbortController();
+		const s = await create({ setModel: async (value, update) => {
+			entered.resolve(); await proceed.promise; update(value); return true;
+		} });
+		const selection = s.route({ modelClass: "complex" }, controller.signal);
+		await entered.promise; controller.abort(); proceed.resolve();
+		assertGap(await selection, /stopped/u);
+		assertBlocked(await s.spawn("aborted-child"));
+		assertGap(await s.route());
+		assert.equal(s.entries.at(-1).data.lifecycle, "cancelled");
+	});
+
+	// All owned children stop before cancellation completes; unrelated sessions remain untouched.
+	routingCheck("cancellation waits for children and isolates unrelated work", async create => {
+		const parent = await create();
+		const unrelated = await create({ auth: parent.auth });
+		await parent.route();
+		await unrelated.route({ issue: 900 });
+		const childId = `waiting-child-${++nextSession}`;
+		await parent.spawn(childId);
+		const entered = deferred();
+		const proceed = deferred();
+		const child = await create({ auth: parent.auth, parentId: parent.agentId, agentId: childId,
+			waitForIdle: async () => { entered.resolve(); await proceed.promise; } });
+		const cancellation = parent.command("cancel 755");
+		await entered.promise;
+		assert.equal(parent.describe().undertaking.issue, 755);
+		assert.equal(child.calls.aborts, 1);
+		assert.equal(unrelated.calls.aborts, 0);
+		proceed.resolve(); await cancellation;
+		assert.equal(parent.describe().undertaking, null);
+		assertAllowed(await unrelated.spawn("unrelated-child"));
+		const entries = structuredClone(child.entries);
+		entries.at(-1).data.schema = 999;
+		const resumed = await create({ entries, auth: parent.auth, parentId: parent.agentId, agentId: childId });
+		assertBlocked(await resumed.spawn("corrupt-retired-child"));
+		assertGap(await resumed.route());
 	});
 }

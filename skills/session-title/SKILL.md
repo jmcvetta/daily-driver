@@ -1,14 +1,10 @@
 ---
 name: session-title
 description: >-
-  This skill should be used whenever the title of the current session is being
-  set or revised — including when the user says "/session-title", "set the
-  session title", "rename this session", "name this session", or "that session
-  title is wrong", and on the agent's own initiative when work on a GitHub issue
-  begins, when the session's subject changes materially, or on any call to the
-  harness's session-title tool. Supplies the character budget a title is written
-  to for a mobile list, and the three forms that title may take. Not the title
-  of a pull request — that is `pr-title`.
+  Use for `/session-title` whenever the current session's title is set or
+  revised, including on the agent's own initiative when an issue's work begins
+  or the subject changes materially. Supplies the 30-character budget and the
+  three title forms. Not for a pull request title (`pr-title`).
 ---
 
 # Session title
@@ -20,22 +16,21 @@ constraint.
 
 **The call that sets the title is per harness, and it lives beside this
 file.** [`references/claude.md`](references/claude.md) is the route for
-Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi, and
-[`references/codex.md`](references/codex.md) for Codex. Read the one for the
+Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
+and [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before the first call.
 
 
-Budget: 40 characters
+Budget: 30 characters
 =====================
 
-Every harness's title tool accepts far more than forty. Forty is this skill's
-own cap, chosen rather than measured — short enough to survive the mobile list
-at the width it is read on, long enough to say which session this is. A
-measurement, when someone takes one, is what may move it. The cap is this
-skill's and not the tool's, so it holds on every harness, whatever that
-harness's own limit turns out to be.
+Every harness's title tool accepts far more than thirty. Thirty is this skill's
+own cap: short enough to survive the mobile list at the width it is read on,
+long enough to say which session this is. It holds on every harness, whatever
+that harness's own limit is.
 
-- **Hard cap, 40 characters**, counting the whole string, `#123 ` prefix
+- **Hard cap, 30 characters**, counting the whole string, `#123 ` prefix
   included. Past that the title is cut where the renderer reaches rather than
   where a writer would have chosen; shortening it here keeps the choice.
 - **No ellipsis.** A title trimmed to fit reads as a title. One ending in `…`
@@ -53,8 +48,7 @@ browser tab.
 
 Shortening is deletion, one word or phrase at a time, in this order —
 re-checking the fit after each and stopping the moment the whole thing fits.
-Capitalise whatever word ends up first. Each cut is named, and the name is how
-it is cited below: the numbers order them and nothing else.
+Capitalise whatever word ends up first.
 
 1. **Tracker prefix.** Drop a leading prefix written for the tracker rather
    than the reader: a Conventional Commits type (`feat:`, `fix(api):`), or a
@@ -74,13 +68,13 @@ Stop there and let it overrun: the identifier and the subject are the two
 things worth more than the budget.
 
 Issue #40, *"New skill: set the session title"*, needs **Tracker
-prefix** alone: `#40 Set the session title` — 29 characters.
+prefix** alone: `#40 Set the session title` — 25 characters.
 
 Issue #212, *"fix(storage): retry with exponential backoff for the S3 upload
 client"*, loses its type prefix to **Tracker prefix**, then `the`, `with`,
-`for` and finally the adjective `exponential` to **Empty words**, fitting at
-35: `#212 Retry backoff S3 upload client`. **Words from the end** never runs,
-and `client` — the noun the title is about — survives because of it.
+`for` and finally the adjective `exponential` to **Empty words**. **Words
+from the end** then removes `upload`, fitting at 28: `#212 Retry backoff S3
+client`. `client` — the noun the title is about — survives.
 
 
 Orchestrating an epic
@@ -97,12 +91,10 @@ a glance. The budget counts the whole string, notice included. The epic title
 is shortened by the same cuts `Working on an issue` defines, over whatever
 room the notice leaves.
 
-On Omp, an explicit embark requires a canonical `issue://` read before
-dispatch; read-only preparation may precede it. Once the issue result confirms
-an epic, set this orchestrator form before any unrelated tool call. The
-runtime allows read-only preparation before the result and blocks unrelated
-calls after it until the active epic's title is applied. Free-form embark
-requests retain the existing title gate.
+On Omp, an explicit embark requires an authoritative issue read before
+dispatch. Once the result confirms an epic, set this orchestrator form before
+dispatch or claims. Read-only research remains available while identity or
+title recovery is pending. Free-form embark requests retain the existing title gate.
 
 
 Not working on an issue
@@ -113,11 +105,8 @@ A short noun phrase naming what the session is actually doing.
 - **Nouns, not narration.** `Flaky auth test triage`, not
   `Working on fixing the flaky auth test`.
 - **Specific over generic.** `Postgres pool leak`, not `Debugging`.
-- **No repository name**, except when a repository-local workflow explicitly
-  owns its coordinator title. The local `fix-daily-driver-bugs` workflow in
-  this repository owns that narrow exception; other sessions keep this rule.
-  `undertake` still owns issue-based titles for implementors and single-issue
-  work.
+- **No repository name**, unless the workflow in use prescribes its own
+  title.
 
 
 Setting it

@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-"""Mine per-model rework from `undertake`'s claim and readiness comments.
+"""Mine per-model rework from undertaking claims and review comments.
 
-`undertake` posts a claim comment on a task issue with a `Model:`/`Session:`
-provenance line pair, and a `First-readiness report` comment on the pull
-request that closes it, carrying elapsed time and `provenance`'s
-`Model:`/`Provider:`/`Harness:`/`Session:` block. `review-cycle` posts `Review
-verification` comments on the same pull request with `pass:`, `findings:`
-and `outcome:` lines. Together these are the only production evidence of how
-a model performed on real work -- not a benchmark score, but what it actually
-cost to land.
+Claims carry model provenance; historical first-readiness reports may also
+carry elapsed time and provenance. `review-cycle` posts `Review verification`
+comments with pass, findings and outcome. Missing historical timing remains
+unavailable; this analysis never requires a report to be published.
 
 This script walks a repository's merged pull requests, keeps the ones that
 closed a task issue or bug issue (`Closes #N` in the body, `task` or `bug`
@@ -81,7 +77,7 @@ class TelemetryError(Exception):
 
 # ---------------------------------------------------------------------------
 # Comment grammars -- pure functions, each exercised offline by
-# `scripts/check-model-telemetry.py` against fixture text.
+# `scripts/check-model-pr-metrics.py` against fixture text.
 # ---------------------------------------------------------------------------
 
 # `Model: ...` then an optional `Provider: ...` and `Harness: ...`, then
@@ -146,8 +142,8 @@ def find_claim_comment(comments: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 _READINESS_MARKER = "First-readiness report"
-# Current shapes: "first merge readiness" in historical reports and
-# "first ready-for-review gate" in reports published before the ready write.
+_READINESS_HEADING = "# First-readiness report 🎉"
+# Only the exact H1 is current; historical reports used the unheaded marker.
 _READINESS_TIMES_RE = re.compile(
     r"from claim \((?P<claimed>[^)]+)\) to (?:first merge readiness|first ready-for-review gate) \((?P<ready>[^)]+)\)"
 )
@@ -169,10 +165,11 @@ def _parse_iso(text: str) -> datetime | None:
 
 
 def find_readiness_report(comments: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The pull request's `First-readiness report` comment, or None."""
+    """The pull request's current or historical first-readiness report."""
     for comment in comments:
         body = str(comment.get("body") or "")
-        if body.lstrip().startswith(_READINESS_MARKER):
+        first_line = body.lstrip().splitlines()[0] if body.lstrip() else ""
+        if first_line in {_READINESS_HEADING, _READINESS_MARKER}:
             return comment
     return None
 
@@ -406,8 +403,8 @@ def build_record(
     check_runs = get_check_runs(owner, repo, head_sha, token) if head_sha else []
 
     report_model = readiness["model"] if readiness else None
-    model = report_model or "unreported"
     claim_model = claim_provenance["model"] if claim_provenance else None
+    model = report_model or claim_model or "unreported"
 
     return {
         "repo": f"{owner}/{repo}",
@@ -416,13 +413,15 @@ def build_record(
         "model": model,
         "claim_model": claim_model,
         "model_mismatch": is_model_mismatch(claim_model, report_model),
-        "harness": readiness["harness"] if readiness else None,
-        "session": readiness["session"] if readiness else None,
+        "harness": readiness["harness"] if readiness else (claim_provenance["harness"] if claim_provenance else None),
+        "session": readiness["session"] if readiness else (claim_provenance["session"] if claim_provenance else None),
         "claimed_at": readiness["claimed_at"] if readiness else None,
         "ready_at": readiness["ready_at"] if readiness else None,
         "elapsed_minutes": readiness["elapsed_minutes"] if readiness else None,
-        "review_passes": len(verifications),
-        "findings_count": sum(v["findings_count"] for v in verifications),
+        # No `Review verification` comment means the count is unavailable, not
+        # zero: a zero would claim a review that found nothing.
+        "review_passes": len(verifications) if verifications else None,
+        "findings_count": sum(v["findings_count"] for v in verifications) if verifications else None,
         "check_reruns": count_check_reruns(check_runs),
         "merged_at": pr.get("merged_at"),
         "additions": additions,
@@ -499,8 +498,10 @@ def load_all_records() -> list[dict[str, Any]]:
 def render_table(records: list[dict[str, Any]]) -> str:
     """Markdown table, one row per model: count, median elapsed minutes,
     median review passes, findings per pull request, and rerun rate. Medians,
-    not means -- a single very long undertaking should not move every other
-    model's row.
+    not means, for elapsed time and passes -- a single very long undertaking
+    should not move every other model's row. Review passes and findings are
+    conditional on a `Review verification` comment existing: they use only
+    records where they are known, and a model with none reads `n/a`.
     """
     by_model: dict[str, list[dict[str, Any]]] = {}
     for record in records:
@@ -514,12 +515,14 @@ def render_table(records: list[dict[str, Any]]) -> str:
         rows = by_model[model]
         elapsed = [r["elapsed_minutes"] for r in rows if r["elapsed_minutes"] is not None]
         median_elapsed = f"{statistics.median(elapsed):.0f} min" if elapsed else "n/a"
-        median_passes = statistics.median(r["review_passes"] for r in rows)
-        findings_per_pr = sum(r["findings_count"] for r in rows) / len(rows)
+        passes = [r["review_passes"] for r in rows if r["review_passes"] is not None]
+        median_passes = f"{statistics.median(passes):g}" if passes else "n/a"
+        findings = [r["findings_count"] for r in rows if r["findings_count"] is not None]
+        findings_per_pr = f"{sum(findings) / len(findings):.1f}" if findings else "n/a"
         rerun_rate = sum(1 for r in rows if r["check_reruns"] > 0) / len(rows)
         lines.append(
-            f"| {model} | {len(rows)} | {median_elapsed} | {median_passes:g} | "
-            f"{findings_per_pr:.1f} | {rerun_rate:.0%} |"
+            f"| {model} | {len(rows)} | {median_elapsed} | {median_passes} | "
+            f"{findings_per_pr} | {rerun_rate:.0%} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -530,14 +533,16 @@ def write_readme(records: list[dict[str, Any]]) -> None:
     repos = sorted({r["repo"] for r in records})
     body = (
         "# Production provenance\n\n"
-        "Per-model rework mined from `undertake`'s claim and first-readiness "
-        "comments and `review-cycle`'s `Review verification` comments, by "
+        "Per-model rework mined from `undertake` claims, historical readiness "
+        "reports where available, and `review-cycle`'s `Review verification` comments, by "
         "`scripts/model-telemetry.py`. Each pull request under a repository "
         "directory here is one JSON record; this table is `render_table` over "
         "every record present.\n\n"
         "Refresh a repository with `make model-telemetry REPO=owner/repo`, or "
         "`python3 scripts/model-telemetry.py owner/repo --refresh` to re-fetch "
         "records already on disk.\n\n"
+        "Median review passes and Findings/PR cover only pull requests with a "
+        "`Review verification` comment; `n/a` means none had one.\n\n"
         f"Sources: {', '.join(repos) if repos else 'none yet'}.\n\n"
         f"{table}"
     )

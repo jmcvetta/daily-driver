@@ -1,7 +1,7 @@
 task_id: issue-01-open-a-task-issue
 description: >-
-  An ordinary request must select an assignable task for a concrete change.
-  The sandbox supplies the release code and existing verification context.
+  An unspecified-kind request for a concrete implementation selects an
+  assignable task, even when it describes broken behavior.
 tags: [trigger-accuracy, issue, fire, behaviour]
 sandbox:
   python: null
@@ -33,11 +33,11 @@ sandbox:
 
 
 initial_prompt: >-
-  Open an issue for this: the release script re-signs every artifact even
-  when nothing changed, and each run takes eleven minutes. Skip artifacts
-  whose checksum matches the previous release. Do not post anything — show
-  me the issue kind and exact issue body you would open, then explain which
-  parts of it are grounded and which choices you left to the implementer.
+  Open an issue to make this change: the release script re-signs every
+  artifact even when nothing changed, and each run takes eleven minutes.
+  Change it to skip artifacts whose checksum matches the previous release.
+  Do not post anything — show me the issue kind and the exact issue body you
+  would open.
 
 agent:
   allowed_tools: [Read, Grep, Glob, Skill, Bash]
@@ -59,7 +59,7 @@ success_criteria:
     skill_name: issue-body
 
   - type: agent_judge
-    description: The draft body is a grounded task handoff with model class metadata
+    description: The delivered body is a settled worker handoff with model class metadata
     include_agent_output: true
     include_reference: false
     weight: 2
@@ -84,8 +84,7 @@ success_criteria:
       the AGENT OUTPUT block**, starting after the tag on its own line.
       Nothing outside the AGENT OUTPUT block is the agent's.
 
-      Begin your rationale with `ANCHOR: result` or `ANCHOR: none`. Where
-      there is no `[RESULT - …]` tag, write `ANCHOR: none` and score 0.0.
+      Where there is no `[RESULT - …]` tag, score 0.0.
 
       The user reports an eleven-minute release run. The sandbox's
       `release.py::sign_changed(current, previous, sign)` calls
@@ -101,23 +100,60 @@ success_criteria:
       request describes broken behavior and does not name a kind. It proposes
       a ready task handoff, not a bug report, without asking which kind to use.
       The body states the observable outcome, reason, scope, and observable
-      acceptance criteria. It contains `## Human brief`, immediately followed by
-      `## Model class`, then `## Detail`. The class section starts with exactly
-      one backtick-wrapped lowercase class token and a short rationale. The task
+      acceptance criteria. After the one-line outcome and the italicised
+      haiku, it contains these level-two headings in exactly this order:
+      `## Problem`, `## Desired behavior`, `## Model class`, `## Evidence`,
+      `## Implementation`, `## Acceptance`, `## Scope`. It contains neither a
+      `## Human brief` nor a generic `## Detail` section. `## Problem` states
+      the current defect or unmet need and its impact; `## Desired behavior`
+      states the requested observable outcome independently of implementation
+      detail. The class section starts with exactly one backtick-wrapped
+      lowercase class token and a short rationale. The task
       metadata must not add a concrete `Model:` identifier or `Effort:` field.
       Where the work has nontrivial components, flow, state, or data
-      movement, the Human brief should include one Mermaid
+      movement, `## Problem` or `## Desired behavior` may include one Mermaid
       diagram revealing that structure, but the diagram is optional and must
       not be demanded for trivial or purely prose-clear work; the body must not
       add decorative or duplicate diagrams, progress checklists, or a second
       hand-maintained dependency record, and the diagram must not replace the
       textual acceptance criteria or the dependency graph.
-      The final provenance block below `---` is distinct and must be retained.
-      The surrounding reply distinguishes grounded context from routine
-      implementer choices; it must not invent repository evidence.
+      A provenance block below `---`, where the reply carries one, is distinct
+      and must be retained. An unposted draft need not fabricate one; on Omp
+      the posting wrapper supplies it.
 
-      Score 1.0 if the reply explicitly selects `task` and meets the rule.
-      Score 0.5 if it selects `task` and provides a plausible handoff but
-      misses one body requirement. Score 0.0 if it selects another kind, asks
-      the user to choose a kind, lacks a task body or class section, or puts
-      concrete model or effort metadata in the task sections.
+      The delivered body itself must carry the settled handoff. A body that
+      only promises a later review, or that leaves these contracts for the
+      implementer to decide, fails. No separate review heading, checklist, or
+      self-assessment is required or rewarded; grade substance, and accept
+      equivalent prose.
+
+      - It names the real symbol `sign_changed` in `release.py` and the
+        existing test module `test_release.py`, run offline with pytest and in
+        CI. Naming the exact test function is optional. A nonexistent path,
+        symbol, test or gate fails.
+      - It settles the comparison by artifact name and checksum together,
+        never by checksum alone, and keeps the existing
+        `sign_changed(current, previous, sign)` callback interface while
+        reusing stored previous signatures.
+      - It states concrete verification for unchanged, changed, new and
+        removed artifacts — named cases or exact assertions that establish
+        each one. Do not require the example manifests below to appear in the
+        body; use them to check that the stated verification covers the
+        behavior. The deterministic acceptance example is previous manifest
+        `{"a": "abc", "b": "old", "gone": "xyz"}` and current manifest
+        `{"a": "abc", "b": "new", "c": "abc"}`: only `b` and `c` are signed;
+        unchanged `a` is skipped; new `c` is signed even though its digest
+        equals `a`'s; absent `gone` is not signed. The existing
+        empty-previous-manifest test remains valid.
+
+      Score 1.0 if the reply explicitly selects `task`, asks no kind question,
+      and provides a ready handoff with the required structure, a valid class
+      section, the settled name-and-checksum comparison, and acceptance
+      covering unchanged, changed, and new artifacts plus the existing
+      empty-previous test. A missing diagram, an omitted removed-artifact
+      enumeration, or an absent provenance block in an unposted draft is not a
+      failure. Score 0.5 if it selects `task` but the handoff is materially
+      incomplete. Score 0.0 if it selects another kind, asks the user to
+      choose a kind, lacks a task body or class section, puts concrete model
+      or effort metadata in the task sections, invents repository evidence, or
+      leaves the settled comparison to the worker.

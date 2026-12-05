@@ -1,16 +1,12 @@
 ---
 name: pr
 description: >-
-  Read before validation, proposing or changing CI enforcement, or opening or
-  updating a pull request. The policy applies without an issue or PR; reading it
-  does not start PR creation. For the current branch, triggers include
-  "/pr", "open a PR", "create a PR",
-  "raise a pull request", or "update the PR", and including any call the agent
-  makes on its own initiative before creating a pull request, or updating an
-  existing pull request beyond its title or body alone. Supplies the branch
-  guard, the existing-PR check, draft state, ongoing base-branch maintenance,
-  and the call on whether there is an issue to reference; the title comes
-  from `pr-title` and the body, issue reference included, from `pr-body`.
+  Read for `/pr` before PR operations and before proposing or changing CI
+  enforcement. It applies with or without an issue; reading starts neither.
+  For the current branch, triggers include opening, raising, or updating a PR,
+  and agent-initiated calls before creating one or updating it beyond title or
+  body. Supplies the branch guard, existing-PR check, draft state, ongoing base
+  maintenance, and issue-reference call; title is `pr-title`, body is `pr-body`.
 ---
 
 # PR Workflow
@@ -25,8 +21,9 @@ arrived through here.
 
 The GitHub calls behind each step below differ by harness.
 [`references/claude.md`](references/claude.md),
-[`references/omp.md`](references/omp.md) and
-[`references/codex.md`](references/codex.md) name them, operation by
+[`references/omp.md`](references/omp.md),
+[`references/antigravity.md`](references/antigravity.md),
+and [`references/codex.md`](references/codex.md) name them, operation by
 operation, in the order this file raises them.
 
 
@@ -48,8 +45,9 @@ current task branch. For the verified primary-held designation mapping, it is
 the designated branch resolved from the local execution branch's upstream.
 If a PR exists, update that PR rather than creating another.
 
-- Update both title and body of existing PR — the title under `pr-title`,
-  which does not rewrite a type this session did not write
+- Inspect the existing title and body, then update only stale or incorrect
+  fields. Leave accurate metadata untouched; make no write when both fields are
+  accurate. The title follows `pr-title`, and the body follows `pr-body`.
 
 
 Title
@@ -75,18 +73,30 @@ Keep it current
 **Every PR the agent opens gets ongoing base-branch maintenance**, including
 drafts and direct PR work outside `undertake`. Start after opening the PR,
 before ending this workflow. Updating an existing PR reuses its watch or
-starts a missing one; reaching ready never starts a second watch. No issue,
-claim, or undertaking milestone is required.
+starts a missing one; reaching ready never starts a second watch. No issue or
+claim is required.
+
+Omp's optional read-only shadow ledger does not satisfy this requirement or
+replace the active harness route. Its observations and proposed actions are
+not agent delivery or uninterrupted supervision.
 
 Use the active harness reference's currency checkpoint and continuation route.
-Read the PR's actual base rather than assuming `master`. Merge that base into
-the head with the harness's server-side update-branch call, never a rebase or
-force-push. The call also settles draft-masked or indeterminate currency.
+Read the PR's actual base ref, then compare the head with that branch's live
+tip; `base.sha` is the PR's pinned base commit and does not prove current
+branch currency. Bracket the compare with reads of
+`branches/<URL-encoded base ref>` in the base repository. Only matching live
+tips around a valid compare establish currency or staleness. Revalidate the
+PR state, head, base ref and live tip, and repeat that bracket immediately
+before a stale update. Changed, incomplete or inconsistent evidence never
+authorizes a write. Draft, blocked and unknown merge-state labels do not
+authorize an update. Merge a proven stale base with the server-side
+expected-head update-branch call, never a rebase or force-push.
 
 Check every two minutes where the harness supports durable continuation.
-Reuse one pending wake or running watch per PR. A run in flight on the current
-head defers the merge, so currency maintenance does not keep restarting CI.
-A clean merge needs current-head CI, not another review of an unchanged diff.
+Reuse one pending wake or running watch per PR. Attempt currency updates even
+when current-head CI is in flight; assess CI on the resulting head after an
+update. A clean merge needs current-head CI, not another review of an unchanged
+diff.
 
 Stop automatic updates on a conflict. Resolve only a plain mechanical
 conflict; ask when resolution requires a behavior decision. After resolution
@@ -94,11 +104,26 @@ is pushed, resume maintenance and use `review-cycle` for the changed content.
 Never merge the PR itself or change its readiness just because currency is
 settled.
 
-The watch ends on merge, close, or the user's instruction to stop. Cancel its
-actor before any stop-time push and do not restart it on a stale wake. A new
-user instruction may resume it. Report a failed watch or unavailable durable
-route and the actual owner-resume requirement; do not claim unattended
-maintenance on a harness that cannot provide it.
+The watch ends on merge, close, or the user's instruction to stop. Completing
+implementation does not end supervision of its open PR. Before any stop-time
+push, cancel the actor; a stale wake cannot clear a hold or restart a stopped
+actor. Recover only a continuation with independently recorded internal
+retirement, after reconciling current PR state and restrictions. Never infer a
+legacy stop cause. An explicit stop remains controlling. Report a failed watch,
+unsafe or unavailable recovery, or unavailable durable route with the actual
+recovery or owner-resume requirement; do not claim unattended maintenance on a
+harness that cannot provide it. Continue other permitted repair and readiness
+work under the original assignment; ordinary recovery does not require a new
+request.
+
+Landing a pull request
+----------------------
+
+When an invoking workflow and user authority permit landing, read the shared
+[`landing contract`](references/land-the-pull-request.md) before its gate or
+merge. It supplies the ordered PR-level reads, exact-head squash procedure,
+and active-harness routes. It grants no merge authority by itself; ordinary PR
+maintenance and readiness never imply permission to merge.
 
 After the merge
 ---------------
@@ -111,10 +136,10 @@ readiness. Before resuming PR work, take the harness's catch-up look. Answer
 direct user questions first under the constitution; a catch-up look is not a
 prerequisite for answering from known evidence.
 
-`undertake` invokes this maintenance and retains its review, ready gate, and
-first-readiness report. Direct PR work does not inherit those issue-specific
-steps. A clean base merge earns no review round; a conflict resolution or
-other content change follows `review-cycle`.
+`undertake` invokes this maintenance and retains its review and ready gate.
+Direct PR work does not inherit those issue-specific steps. A clean base merge
+earns no review round; a conflict resolution or other content change follows
+`review-cycle`.
 
 
 Github Issues
@@ -134,16 +159,21 @@ Reading it does not start PR creation.
 Completion requires observed success from all remaining applicable project
 gates: tests, linters, formatters, and validation. Expected success is not evidence.
 
-Push and read CI. Local project checks require a specific failure being repaired
-or an isolated bounded experiment with disposable inputs and a stated concrete
-question. Whole-project checks and routine assurance are not experiments.
-Experiments grant no production access, dangerous operations, live third-party
-fixtures, paid model runs, broader triggers, or recurring checks.
+Prefer the narrowest relevant local check that answers the current engineering
+question. Use focused tests or checks during iteration, and avoid repeated
+full-project runs after small changes when focused evidence covers the change.
+Run broader local validation at meaningful checkpoints when its cost is
+justified. A failure reproduction or experiment is not required. Read
+[`docs/testing-standards.md`](../../docs/testing-standards.md) when writing,
+changing, or reviewing tests.
 
-Never bypass or remove validation for cost or effort. Only explicit owner
-direction may reduce CI scope or spending: disclose lost coverage; never claim
-removed or unrun checks passed, hide failures, weaken security, or skip required
-tests. The constitution owns the application-test and script-execution contract.
+Read this skill for PR operations and CI-enforcement changes, not before each
+local test, linter or formatter.
+
+Push and read CI. Never bypass or remove validation for cost or effort. Only
+explicit owner direction may reduce CI scope or spending: disclose lost
+coverage; never claim removed or unrun checks passed, hide failures, weaken
+security, or skip required tests.
 
 
 Recurring CI costs
@@ -154,74 +184,24 @@ that action, not only when opening a PR. Reading the policy does not authorize
 opening a PR.
 
 New CI checks add recurring execution, review, failure-triage and maintenance
-costs. More checks are not inherently better. Prefer established checks and
-necessary regression coverage. Routine CI integration for approved code is
-part of delivery, not an additional enforcement proposal.
+costs. Consider the check's value, runtime, trigger frequency and external
+cost. Prefer established validation and regression coverage; avoid duplicate
+checks and work that is gratuitously long or runs more often than needed.
+Routine tests for approved code, bug-fix regressions, typechecks, necessary
+builds and coverage integrated through existing project patterns are part of
+delivery, not a separate approval process.
 
-Before classifying a command as routine integration, inspect its effective
-execution chain: wrapper targets, prerequisite targets, and invoked scripts,
-including their material operations. A target named `check` or `test`, path-
-filtered execution, or placement in an existing job does not establish that
-its contents are ordinary validation. Use repository source and documented
-commands; do not run a build, smoke environment, or paid benchmark merely to
-discover its cost.
+Obtain owner approval before adding a material new paid service or other
+clearly significant recurring spend. Ordinary repository validation does not
+need separate cost approval. Do not run paid benchmarks merely to estimate a
+proposal's cost.
 
-Select new features, apps, or packages for the repository's established test,
-typecheck, build, and coverage commands; add them to existing path or package
-selection; and follow established per-component job patterns without separate
-approval. This remains routine integration when it adds recurring runner time
-or instantiates a package-specific job required by the repository's convention.
-Adding package membership to an existing package matrix does not add a matrix
-dimension; a new dimension adds a factor such as an operating system, runtime
-version, or browser. Ordinary tests, regression coverage, typechecks, necessary
-builds, and coverage remain routine integration.
-
-An umbrella command must not silently bring newly introduced image packaging
-or builds, or runtime smoke environments, into recurring CI under this
-exemption. When that work is not already authorized or required by the
-established validation contract, surface it as the named expansion and obtain
-approval before adding it. Approval of a feature, trial, or green CI alone
-does not authorize that expansion. Existing explicitly authorized container
-validation proceeds without renewed approval. Docker alone is not grounds to
-stop.
-
-For the expansion, use the existing **Failure caught**, **Existing coverage
-gap**, and **Recurring cost** fields. Name the effective build and smoke
-operations, selected trigger frequency, runner/matrix footprint, expected
-runtime, external charges, and replacement where applicable. Distinguish
-estimates from measurements and state unknowns. Never treat combined
-build-and-smoke timing as build-only time or infer charges from runtime.
-
-Do not add a job, workflow, tool, standalone check, or matrix dimension when
-existing tooling can catch the defect; placing a standalone check inside an
-existing job does not change this. Before proposing additional enforcement,
-name the concrete failure it catches and the gap in existing coverage. Extra
-confidence, best practice, or completeness alone is not a reason. Keep
-enforcement proportional to the task; do not make a task-local problem
-repository-wide or keep a one-time migration check permanently without a
-recurring need.
-
-Paid services, broader triggers, additional matrix dimensions, new kinds of
-enforcement, and redundant or standalone checks beyond normal implementation
-validation need user approval for the named expansion, not general feature or
-green-CI approval. Do not ask again when authorized. Ordinary tests for
-approved new or changed code, bug-fix regression coverage, and their routine
-integration in established CI need no separate approval.
-Proposals use only these three short fields: **Failure caught**, **Existing
-coverage gap**, and **Recurring cost**. State trigger frequency,
-runner/matrix footprint, expected runtime, external charges and what the
-check replaces, where applicable. Mark unknowns and distinguish estimates
-from measurements. Do not run paid benchmarks to fill these fields.
-
-For authorized additions, use appropriate timeouts, safe cancellation of
-superseded runs and relevant-change selection that preserves coverage and
-required-status reporting. Avoid duplicate enforcement. When a new check
-replaces an old one, remove the obsolete check in the same change without
-losing required coverage.
-
-This policy does not permit skipping required tests, weakening security,
-hiding failures or disabling established gates to save cost. Tests of testing
-machinery remain prohibited unless that machinery is the shipped product.
+Use existing project patterns and appropriate timeouts and change selection.
+Do not create redundant enforcement when existing checks cover the need. Keep
+established project gates and required coverage intact: never disable or
+weaken checks or security, hide failures, or treat unrun checks as passed.
+Tests of testing machinery remain prohibited unless that machinery is the
+shipped product.
 
 **CI is the gate** means use established project gates. It does not instruct
 you to invent a new gate for each task.

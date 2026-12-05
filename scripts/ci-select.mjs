@@ -35,9 +35,10 @@ const workflowToolConsumers = {
   'Install Worktrunk': ['check-git-sync', 'check-worktrunk-install'],
   'Install OpenTofu': ['check-infra'],
   'Install Checkov': ['check-checkov'],
-  'Install uv': ['check-checkov', 'check-zizmor'],
+  'Install uv': ['check-checkov', 'check-zizmor', 'check-omp-plugin'],
   'Install zizmor': ['check-zizmor'],
-  'Install Omp': ['check-omp-plugin', 'check-omp-embark-title-live'],
+  'Install Omp': ['check-omp-plugin', 'check-omp-embark-title-live', 'check-omp-routing-live'],
+  'Install Antigravity CLI': ['check-antigravity-install'],
 }
 
 function workflowChecks(base, head) {
@@ -152,7 +153,7 @@ function makeTargetBlocks(contents) {
 }
 
 const aggregateConsumers = {
-  'check': ['check-step-names', 'check-release-paths', 'check-plugin', 'check-skills', 'check-agents', 'check-manifests', 'check-claude-dependency', 'check-constitution', 'check-ask-in-chat', 'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential', 'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts', 'check-pr-keep-current', 'check-labels', 'check-model-telemetry'],
+  'check': ['check-release-paths', 'check-plugin', 'check-skills', 'check-agents', 'check-manifests', 'check-claude-dependency', 'check-constitution', 'check-ask-in-chat', 'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential', 'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts', 'check-pr-keep-current', 'check-labels', 'check-model-telemetry'],
   'check-plugin-validity': ['check-plugin', 'check-skills', 'check-agents', 'check-manifests', 'check-claude-dependency'],
   'check-runtime': ['check-constitution', 'check-ask-in-chat', 'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential', 'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts', 'check-pr-keep-current'],
   'check-issue-infra': ['check-labels'],

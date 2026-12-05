@@ -4,49 +4,123 @@
 session running in Oh My Pi. Claude Code's routes are in
 [`claude.md`](claude.md), Codex's in [`codex.md`](codex.md).
 
+The [opt-in supervisor](../../../docs/pr-supervision.md) has a shadow ledger,
+fenced active controller and verified parent-mediated Omp child recovery.
+Without an explicitly configured `DAILY_DRIVER_PR_SUPERVISOR`, use the legacy
+service and owner continuation below. Configuration alone does not transfer
+ownership, and isolated proofs did not install maintenance on a real PR.
+
+Opt-in active supervision
+------------------------
+
+With that configuration, every created or adopted PR, including drafts and
+direct PR work, uses **one operation**:
+`daily_driver_pr_supervise({url:<exact PR URL>})`. Its default `reconcile`
+idempotently ensures the registration, keeps the recorded owner, task, hold and
+stop, and returns fresh evidence, actual coverage and the next unmet action.
+`daily_driver_gh_write` runs the same registration after a PR create or edit;
+if that registration fails, it still reports the completed write and its URL.
+Retry only the registration through this operation; never repeat the write.
+Pass `worktree` only for initial adoption. Another session's call only
+observes; it never takes over.
+
+Read `coverage` literally: `managed-active`, a verified legacy route, or a
+concrete `gap`. Configuration, a database or a successful write is not
+coverage. Until an operator records an authorized handoff
+(`scripts/pr-active-supervisor.py authorize-handoff`), keep existing
+maintenance and its one owner continuation. The recorded owner's next
+`reconcile` then performs that handoff: it refuses on an incomplete inventory
+and reports the gap. An authorized lifecycle manager must run the loaded
+plugin's `scripts/pr-active-supervisor.py --database <private absolute path> run`.
+Do not install a live watch or mutate a real PR merely as integration proof.
+Bind reminders that maintain this PR with `daily_driver_schedule`'s `prUrl`;
+an unbound reminder naming the PR makes a handoff inventory incomplete.
+
+Once coverage is `managed-active`, **do not run the legacy currency service,
+structured PR fallback, owner reminder or independent CI watcher for this PR**.
+A supervisor delivery asks for this operation first. Its fresh evidence is the
+work input; do not inventory GitHub before the call or act first and call
+afterward. A `fenced` or `unknown` outcome grants no work. Record progress
+through the same call with a `continuation`: exactly one `nextAction` or
+`waitFor: {kind: ci|feedback|human|merge, ref}`, plus `evidenceRefs` that name
+an `observationId` or the `toolCallId` of a native result that establishes the
+fact for this PR. Unchanged waits stay quiet; a turn that ends with unfinished
+actionable work is delivered again within the same retry budget. Ready is not
+terminal: supervision continues until merge, close or an explicit stop. The
+agent still owns substantive fixes, review, conflict decisions and the
+complete current-head readiness gate; an acceptance is not green CI,
+independent review or readiness.
+
+Use `stop` before a stop-time push and `hold`/`release` for explicit holds,
+each with a nonempty `reason`. Only `control.drain: "complete"` permits a
+stop-time push; release cannot clear a stop. `inspect` reads stored state
+without GitHub, including a damaged record, which `stop` can still fence. On a
+route change after recovery, use `rebind` with a reason. A held or unknown
+owner or parent is never taken over. A rollback restores only the recorded old
+maintenance and reports the old route's cold-recovery limitation.
+
+The legacy service/continuation sections below apply only while that route
+remains authoritative. Do not install their wakes alongside an active supervisor.
+
+Ordinary pre-push commits
+-------------------------
+
+An agent-authored commit made before pushing a PR branch follows the
+[`provenance` Omp commit contract](../../provenance/references/omp.md#commits),
+including a direct PR with no issue or undertaking. Prepare the message with
+`daily_driver_commit_message`, prefer Omp's native selective commit, and use
+the documented narrow recovery when the helper's identity failure, unchanged
+`HEAD` and index, verified Git identity, and named-path-only staging all hold.
+That preference is not an unconditional selective-only rule; a generic
+preference for selective commits does not stop the recovery. An independently
+imposed prohibition still controls: name the commit and the dependent push or
+PR as unfinished, preserve the worktree, and do not demand an upstream fix or
+a new approval prompt for a permitted recovery. Resume the authorized push and
+PR after the recovery. Do not restate the recovery procedure here.
+
 - **Checking whether a pull request already exists for the branch.**
   `gh pr view` (or `gh pr list --head <branch>`) finds it.
 - **Opening a new pull request.** `daily_driver_gh_write({ args: ["pr", "create", "--draft", "--title", <title>, "--body-file", <path>] })`, for the initial
   state this skill requires.
-- **Updating an existing pull request as a whole** — title and body
-  together. `daily_driver_gh_write`, called once both are decided (`pr-title`,
-  `pr-body`).
-
+- **Updating existing metadata.** Inspect the title and body; make no
+  metadata write when both are accurate. If only the title is stale, use
+  `gh pr edit <number> --title "…"`. If only the body is stale, use
+  `daily_driver_gh_write({ args: ["pr", "edit", <number>, "--body-file",
+  <path>] })`. If both are stale, one body-bearing wrapper call may carry
+  both `--title` and `--body-file`. Keep any necessary PR label update separate.
 
 Base currency checkpoint
 ========================
 
-After `gh pr create` or `gh pr edit`, read the resulting pull request:
 
-```sh
-gh pr view <number> --json state,baseRefName,headRefName,mergeStateStatus,headRefOid,statusCheckRollup
-```
+Resolve the exact PR URL in its repository and invoke the loaded plugin's
+`scripts/pr-supervisor.py currency --url <exact-PR-URL>`. It reads the actual
+base ref and head. The PR's `base.sha` is pinned and is not the live branch
+tip: read `branches/<URL-encoded base ref>` in the base repository before and
+after the compare request. Matching live-tip SHAs bracket a stable comparison;
+a valid compare against that tip proves currency or staleness. Terminal and
+conflict states stop updates; unavailable, changed or inconsistent evidence
+is unknown, not permission to write. Draft, blocked and unknown merge-state
+labels are not ancestry evidence.
 
-The PR's `baseRefName` is authoritative; do not assume `master`. Merged or
-closed PRs need no update. `DIRTY` is a conflict stop. `CLEAN` and `UNSTABLE`
-need no currency write. `BEHIND`, `DRAFT`, `BLOCKED`, and `UNKNOWN` require a
-currency attempt unless current-head CI is in flight. `DRAFT`, `BLOCKED`, and
-`UNKNOWN` can mask branch currency, so the update call itself tests and settles
-them.
+For a proven stale nonconflicting open PR, revalidate authority, PR state,
+head, base ref and live branch tip, then repeat the bracketed comparison
+immediately before a server-side update. Only the same head and base ref with
+matching live-tip reads around a still-stale comparison permits the
+expected-head update-branch request. Do not wait for CI, rebase, force-push,
+or locally merge. Current-head CI remains independent and must be assessed
+after any head change. A 202 is accepted, not completed: retain its head
+identity and observe without replay until settled; compare again after a later
+base advance.
 
-Before an update, inspect the PR's current head through `review-cycle`'s
-three-source CI read: the check-run inventory, commit statuses, and matching
-workflow runs. If any source shows a current-head run in flight, leave the
-branch alone and state that condition; do not call an old green result current.
-Otherwise run `gh pr update-branch <number>`. Do not replace this with a local
-merge, rebase, force-push, or prose about a future check.
-
-After the call, read `state,baseRefName,headRefName,mergeStateStatus,headRefOid`
-again. If `headRefOid` changed, read the check-run inventory, commit statuses,
-and matching workflow runs for that new SHA before assessing the PR further.
-Old-head checks and readiness evidence do not apply to it. Report a failed
-update or conflict as unfinished work. An already-up-to-date response is a
-valid no-op; it does not mark the PR ready or complete.
+After a head change, read check runs, commit statuses and matching workflow
+runs for the resulting SHA before assessing the PR. Old-head CI is not current
+evidence. Report a failed update or conflict as unfinished work.
 
 For an open PR without a conflict, after the checkpoint start or reuse the
-detached watch below even when draft or CI deferred the update. Merged,
-closed, or user-stopped PRs start no watch. A conflict waits for resolution
-before restart. `undertake` retains its own gate, not a second currency watch.
+detached watch below, including when CI is in flight. Merged, closed, or
+user-stopped PRs start no watch. A conflict waits for resolution before
+restart. `undertake` retains its own gate, not a second currency watch.
 
 The watch is a detached Omp service
 ===================================
@@ -67,8 +141,8 @@ write `detached` to `proc://<name>/mode` and read it back to confirm
 `detached=true`. On mode failure or missing confirmation, kill the service
 and report the failure. Never claim durability without confirmation.
 
-The script ticks every two minutes, defers in-flight CI, and uses
-`gh pr update-branch` for behind or draft-masked currency. It never judges CI,
+The script ticks every two minutes and requests an expected-head update only
+for proven stale ancestry, including while CI is in flight. It never judges CI,
 reviews, or readiness. Exit 0 means merged or closed; exit 3 means a conflict
 needs the owner. After resolving and pushing it, restart the watch. Thirty
 consecutive failed reads exit 2 and require investigating access before a
@@ -76,66 +150,179 @@ restart. When the user stops maintenance, kill `proc://<name>` and do not
 restart it on a stale wake. Stop any separate CI watcher through
 `review-cycle`'s route.
 
+With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first through
+`daily_driver_pr_supervise` and set
+the service `cwd` to its registered task worktree. The script then binds the
+record's current shadow authority epoch and sends every update through the
+supervisor store. An accepted, failed or interrupted request is retained
+across restart and is never sent again until a changed head, current ancestry
+or terminal PR settles it. Exit 4 means the registration or worktree could not
+be verified, or a stop, hold or epoch change fenced the watcher. Inspect the
+supervisor status; a release needs a new launch, which still honors any
+retained request. Killing the service does not prove that GitHub settled a
+request; use the supervision `stop` operation before a stop-time push.
+
 The detached service supplies mechanical updates across client exits. It does
 not replace `review-cycle`'s bounded CI watcher or the owner continuation below.
 
 The owner continuation
 =======================
 
-**Keep one managed owner reminder alongside the detached service.**
-`daily_driver_schedule({delaySeconds: <delay>, message: <continuation>})`
-sends a follow-up turn to the live session, including when the owner is idle.
-The first delay is 120 seconds. Keep the returned `triggerId`;
-`daily_driver_cancel_schedule({triggerId})` cancels it. Before any turn ends
-with this PR open and owned, ensure that slot is occupied. Reuse an armed
-timer on unrelated wakes; never arm one per event. When it fires, clear the
-slot, take the catch-up look, then rearm if work remains.
+**Keep one structured owner continuation alongside the detached service.**
+Register with `daily_driver_watch({action: "register", key: <key>,
+delaySeconds: 120, state: <state>})`, using
+`pr:<host>/<owner>/<repo>#<number>` with lowercase host and repository. State
+uses workflow `pr`, host, repository, PR number, branch and worktree, optional
+ownerIssue, nextAction and authorityRefs. New registrations may omit `holds`,
+`workers`, `services` and `observations`; omitted collections are stored as
+empty arrays. Supply any recorded facts in those collections. State is
+reference data, not new authority. Explicit user holds persist until released.
+Record service names, CI head, window and deadline, and the exact values
+compared below in named observations. Keep references to original authority,
+not policy dumps, private source quotes or credentials.
 
-**An unchanged look is silent and backs off.** A look compares the PR's
-head SHA, base currency, state, draft flag, labels, requested reviewers,
-check states, review threads and comments, and the service state with the
-values its reminder prompt recorded. When none changed and no action is
-available, end the turn without a status message to the user, and rearm at
-double the previous delay, capped at 1800 seconds. Do not report "no change"
-or restate the watch. A changed value, an action taken, or no recorded values
-to compare is not unchanged: rearm at 120 seconds, and on any wake that finds
-a change, cancel a backed-off timer and rearm it at 120 seconds. While
-current-head CI is pending or unregistered, keep 120 seconds: `review-cycle`'s
-wait may depend on this reminder. The detached service's exit is seen on the
-next look, so a backed-off reminder can delay a conflict report by up to the
-cap.
+Use `get` for the latest state. After relevant current reads or permitted work,
+`checkpoint` the updated state and effective delay; an unrelated question or
+event alone is not reconciliation. Registration maintains the fallback without
+rearming on each turn, and a native service result can consume a coincident
+timer after reconciliation. `review-cycle` borrows this same `pr:` record,
+not a second review record. A standalone review owns its own record.
 
-The prompt names the PR and branch, the delay it was armed with, the values
-the look compared, the maintenance and CI services/window, and the next
-unfinished review or readiness action. It says to check the user stop first,
-inspect service failures, read current-head evidence, and continue permitted
-work. A timeout is not a handoff to the user. During a CI wait,
-`review-cycle` reuses this slot rather than cancelling the only future owner
-turn. A reminder does not restart a live watcher. Coalesce a reminder and a
-service completion by rereading state, not by launching duplicate work.
+For live cutover cancel the exact known legacy owner `triggerId` first with
+`daily_driver_cancel_schedule`; if cancellation fails, retain that owner,
+report the failure and do not register another. An unknown trigger ID is not
+silently migrated. Never cancel unrelated requested reminders. If an
+authoritative [opt-in active supervisor](#opt-in-active-supervision) is present, use it instead of registering a
+second PR fallback.
 
-Record waits as conditions and next actions, not permanent instructions to
-keep the PR draft. For example: "Runtime renewal is pending on head <sha>;
-when it passes, finish the remaining ready gate and mark ready." A reminder
-records earlier state, not new authority. Reconcile it with later evidence
-and user instructions; a satisfied condition no longer holds readiness. An
-explicit user hold remains in force until the user releases it; a status
-question does not release it.
+**An unchanged look is silent and backs off.** Compare the PR's head SHA,
+base currency, state, draft flag, labels, requested reviewers, check states,
+review threads and comments, and service state with the exact observations
+recorded at the previous look. With no change or available action, emit no
+chat, toast, repeated GitHub status comment or "still watching" message, and
+checkpoint at double the previous delay, capped at 1800 seconds. A changed
+value, action taken, or missing comparison resets the delay to 120 seconds.
+While current-head CI is pending or unregistered, retain 120 seconds. A
+backed-off look can delay reporting a service conflict by up to the cap.
+Meaningful progress, a changed required human contribution and whole-operation
+completion may be reported concisely; always answer direct user questions.
 
-A stopped maintenance service is unfinished owner work, not a successful
-watch. Exit 3 requires conflict inspection: resolve a plain mechanical
-conflict under the existing policy; ask only for a semantic decision. Other
-failures require diagnosis before restart. Report the agent state separately
-from service state; a detached process alone does not establish active review.
+Store waits as conditions and the next unmet action, not permanent instructions
+to keep the PR draft. Completed preparation remains complete unless its
+evidence is invalidated. Reconcile earlier state with current evidence and user
+instructions; a satisfied condition no longer holds readiness.
 
-Timers are cleared on session shutdown. This reminder supplies live-session
-continuation, not cross-shutdown recovery. If scheduling fails, diagnose the
-failure and name the exact missing continuation capability; do not claim an
-armed owner. Keep supervising an existing CI service where possible.
+If the detached service exits 3 for a conflict, inspect its recorded output
+and the local task worktree. For a plain mechanical conflict, finish the base
+merge locally in that worktree; do not ask the user to commit it. Start from
+the PR's actual base with a clean index. Leave unrelated unstaged work in place:
+do not stage, reset, stash, restore, or commit it. Resolve only the mechanical
+conflict already established by the existing policy, and stage each resolved
+path explicitly with `git add -- <path>` — never use `git add .`, `git add -A`,
+or `git commit -a`. Before committing, confirm no unmerged paths remain and
+the index contains only the conflict resolutions. If unrelated staged work
+appeared, preserve it and coordinate rather than committing or resetting it.
+Once all conflict paths are resolved and staged, prepare the intended merge
+message with `daily_driver_commit_message` as described by
+[`provenance`](../../provenance/references/omp.md#commits). Pass the
+substantive merge body as `body`, read `result.details.body`, and write a
+private message file containing the merge subject, a blank line, and that
+prepared body. Run `git commit --file <message-file>` to conclude the
+in-progress merge, then remove the temporary file. This is the narrow exception
+to Omp's selective-commit helper, which refuses commits during an in-progress
+merge. Do not skip hooks or signing. Push the task branch normally, restart the
+maintenance watch, and send the changed content through `review-cycle`.
+A resolved merge is a content change: it still requires current-head CI and
+review.
 
-On merge, close, or user stop, cancel the reminder and stop owned services.
-Cancel before a stop-time push. A queued stale wake checks that stop first
-and does no work; it must not rearm itself.
+Recovering an unpublished task commit
+------------------------------------
+
+A normal push can be rejected after a maintenance actor updates the remote
+branch while the owner has an unpublished local commit. The server's
+`expected_head_sha` fences remote writers, not the owner's local work. This
+recovery is separate from a base update and applies to both maintenance routes.
+
+Work only in the owned task worktree. Read the PR's actual head repository,
+branch and base; fetch those exact refs and pin their object IDs. Establish the
+last known published task tip from the owner's recorded push or actor
+observation, not from a guessed merge base. If the remote tip is already an
+ancestor of the local tip, skip reconciliation and follow the pre-push content
+comparison below. Otherwise require the published anchor to be an ancestor of
+both tips. A missing anchor, rewritten branch, changed ownership or incomplete
+history is not proof of a maintenance update: preserve the work and report
+the evidence gap.
+
+Check every remote-only first-parent commit back to that anchor: it must be a
+two-parent merge whose second parent is an ancestor of the freshly fetched
+actual base. For each, `git merge-tree --write-tree <first-parent>
+<second-parent>` must succeed, and its tree must equal the commit's tree.
+Actor observations can identify the update, but a merge-shaped commit alone
+does not prove a clean maintenance merge. Any extra task commit, conflict,
+manual resolution, unavailable object or mismatch stops automatic recovery.
+
+After that verification, if the local tip is an ancestor of the remote tip,
+fast-forward only after the worktree and index are safe; no merge commit is
+needed. For divergent tips, continue below.
+
+Before changing the task checkout, require a clean index and no merge, rebase,
+cherry-pick or other operation in progress. Preserve unrelated staged work
+without resetting it; do not start a merge while it exists. Preflight the
+pinned local and remote tips with `git merge-tree --write-tree`; a nonzero
+status is not a clean merge. Compare the resulting tree's changed paths with
+unstaged, untracked and ignored paths, including directory/file collisions.
+Leave disjoint local work untouched; if any path may be overwritten, stop
+without stashing, resetting, restoring or staging it.
+
+For a clean, permitted reconciliation, prepare a merge message with
+`daily_driver_commit_message` and the `provenance` route. When the governing
+session permits Git to create this mechanical merge commit, use
+`git merge --no-ff --no-edit --file <private-message-file> <pinned-remote-sha>`
+in the task worktree, retaining hooks and signing. The selective helper is
+still required for ordinary work commits and cannot complete an in-progress
+merge. A higher-priority selective-only instruction is not overridden by this
+route: report that restriction rather than bypassing it. Do not use a
+squash, rebase, force push, broad staging, or skip hooks. A failed hook or
+unexpected conflict is not success; preserve the resulting state and apply
+the existing conflict and escalation rules.
+
+Before each push, compare the current published PR content against the
+content the local head would publish, using the actual PR base and freshly
+fetched refs. If the content changed, return a ready PR to draft before
+pushing; if the comparison or PR state is uncertain, stop rather than push.
+A clean merge alone does not prove that the PR content is unchanged. Then push
+normally. If the remote moves again, fetch and reassess fresh evidence and
+repeat the comparison and draft check before another push; bound the attempt
+and report repeated movement rather than looping. Reuse the existing
+maintenance owner and watch, and apply `review-cycle` and current-head CI to
+the actual result.
+
+Runtime timers stop on session shutdown; same-session resume restores journaled
+deadlines, but no watch runs across shutdown. If registration or checkpoint
+fails, diagnose and report the exact continuation gap; do not claim an armed
+owner. Keep supervising an existing CI service where possible.
+
+On merge, close or user stop, stop the matching `daily_driver_watch` record
+and owned services; completion of implementation is not terminal PR cleanup.
+Stop before a stop-time push. A stale wake cannot clear a hold, do work or
+recover itself. Before any recovery, inspect the service, reconcile the exact
+PR's current state and owner/issue identity, and check applicable user stops
+and scoped holds. Use `daily_driver_watch({action: "recover", key: <prior key>})`
+only for the exact same owner/issue/PR continuation whose journal records an
+internal retirement cause. Recovery takes the stopped key and validated
+snapshot, not caller-supplied state, cause or authority; it keeps prior
+tombstones and scoped holds. An already-active exact continuation is reused.
+Explicit stop, cancellation, terminal cleanup, transfer retirement, conflicting
+ownership, damaged or incomplete evidence, and a legacy stopped row without
+independent cause evidence cannot be recovered through this route. Do not
+infer why an old actor stopped. Report the exact recovery gap, then continue
+independent work permitted by the original assignment, including readiness
+when its existing gate holds. Recovery does not supply CI, review or readiness
+evidence and does not create new task authority.
+
+Only a later explicitly authorized invocation may create a fresh run after an
+explicit stop or cancellation. The active supervisor's authorized handoff and rollback route
+remains separate and authoritative; generic recovery cannot replace it.
 
 The catch-up look
 -----------------
@@ -156,13 +343,13 @@ configuration and other relevant inputs. Rerun it only when those inputs
 change or the evidence is incomplete, failed, expired under its contract, or
 contradicted. Dynamic GitHub state still needs current reads: a changed head
 needs its own CI, and new checks, comments, threads or blockers need assessment.
-Do not edit an accurate PR body merely to narrate a gate pass or refresh a
-reminder; such edits can trigger new checks.
+Do not edit an accurate PR body merely to narrate a gate pass or refresh
+watch state; such edits can trigger new checks.
 
-Known-running CI retains a real reminder or supervised wait; a detached
-service alone is not an owner continuation. Rearm the single slot before
-ending an unfinished turn.
+Known-running CI retains the structured owner continuation or supervised wait;
+a detached service alone is not an owner continuation. Checkpoint only after
+actual reconciliation, not merely because a turn occurred.
 
-For an undertaking, continue its review, ready gate, and milestone through
+For an undertaking, continue its review and ready gate through
 [`undertake`'s route](../../undertake/references/omp.md). A direct PR has no
-undertaking claim or first-readiness report to publish.
+undertaking claim.

@@ -22,11 +22,6 @@ The epic
 | `Title the session` | Set the title | `set_session_title`, with that id and `session-title`'s orchestrating-an-epic form |
 | `Take the wave` | Read a child issue's body and claim | `mcp__github__issue_read`, `method: get` and `get_comments` |
 | `Post the muster roll` | Comment on the epic | `mcp__github__add_issue_comment` |
-| `Post the muster roll` | Mark the wave in the epic's body | `mcp__github__issue_write`, `method: update` |
-
-`method: update` replaces `body` outright rather than appending to it, so a
-wave marked `at sea` or `done` means sending the whole of the epic body back
-with that one heading changed.
 
 **The blocked-by edges are `issue-deps`'**, and on this harness the MCP
 answers them as counts only — which is a different question from *which*. Read
@@ -77,23 +72,14 @@ Addressing a session
 
 **The address is the session id.** Every send to an implementor is
 `mcp__Claude_Code_Remote__send_message`, with `session_id` set to the id
-`create_session` returned. That id is already in the muster roll's
-`Implementor` cell, so a send costs no lookup. Nothing on this route loads
+`create_session` returned. That id is already in the fleet mapping's
+`Worker` cell, so a send costs no lookup. Nothing on this route loads
 `ListAgents` or `SendMessage`: they are a different transport, addressed by
-name, and they do not reach a cloud session.
+name, and they do not reach a cloud session: `ListAgents` reports no
+reachable agents while implementors are running, and `SendMessage` to a
+session id fails to resolve. `send_message` with that id and
+`priority: later` queues the message.
 
-Measured 2026-10-05, Claude Code 2.1.289: `ListAgents` returned "No reachable
-agents" while `get_session` showed two implementors running and connected.
-`SendMessage` to a session id failed to resolve. `send_message` with that id
-and `priority: later` succeeded and queued an event with `inbound_origin:
-mcp_send_message`.
-
-**Reachability is read from the send.** A `send_message` that errors is the
-signal. Then `get_session` decides. Reopen only a session it reports as
-archived, failed, or not found. A running or idle session whose send errors is
-interrupted, never reopened — a second session on its branch would collide
-with the one that still holds it — and the task is a stop under `Where it
-stops and waits`.
 
 Route assessment
 ----------------
@@ -104,20 +90,10 @@ Every epic story must pass `Take the wave`'s assignability gate. Resolve its
 before calling `create_session`.
 `session_context.model` is a candidate concrete identifier only after that
 assessment; `configured_model` can be an alias or unsupported suffix. Never
-pass a class name to `model`, and never silently inherit an unchecked model.
-The selected exact class and every visible fallback must retain the current
-family, provider, backend, and authentication route. A model argument alone
-does not establish those constraints. Stop the affected task if the available
-session surface cannot constrain and verify them; do not rewrite shared roles.
-The effective model route, including configured fallbacks and visible parent
-inheritance, must be resolved before dispatch. Treat any route the harness
-identifies as astra/fable as frontier regardless of agent or role name. A
-frontier task needs issue-recorded approval and its exact work envelope. Do not
-invent a Fable identifier or assume an API route; if the concrete route cannot
-be established, stop that task with a configuration gap. A frontier route may
-receive ordinary work only for bounded routing and handoff to a non-frontier
-implementor. Frontier implementation requires a separate explicit user
-exception and bounded scope.
+pass a class name to `model`. Do not invent a Fable identifier or assume an API
+route. If automatic class-appropriate selection cannot be established through
+a supported mechanism, explain the failed attempt and actual invoking route,
+then continue rather than blocking that task or requiring replacement dispatch.
 
 Reading a session, and what cannot be read
 ------------------------------------------
@@ -150,9 +126,8 @@ undertake's `Reporting to an orchestrator`.
 ```
 
 `undertake`'s `references/claude.md` names the call the implementor makes.
-[`0028`](../../../docs/notes/0028-the-report-is-a-scheduled-routine.md) is the
-measurement behind this route, and it records why the poke-only Routine this
-session could have created, and passed an id for, is not the route.
+A poke-only Routine created by this session, with its id passed along, is not
+the route.
 
 **The address goes in `append_system_prompt`, not in `prompt`.** One
 implementor handed its report route in the prompt stopped and asked its user
@@ -180,13 +155,7 @@ The watch
 | `Watch the wave` | Arm the backstop | `mcp__Claude_Code_Remote__send_later`, ten minutes out |
 | `Watch the wave` | Archive a finished session | `mcp__Claude_Code_Remote__archive_session` |
 | `Watch the wave` | Post the archive record after successful archival | `mcp__github__add_issue_comment` |
-| `Land the pull request` | Read a task/bug PR draft, merge state, head SHA, labels, and body | `mcp__github__pull_request_read`, method `get` |
-| `Land the pull request` | Diagnose blocked CI | `review-cycle`'s `references/claude.md` checks and status reads |
-| `Land the pull request` | Read the aggregate review decision when available | Authenticated `gh pr view <number> --repo <owner>/<repo> --json headRefOid,reviewDecision`; if unavailable, report that evidence gap |
-| `Land the pull request` | Read review threads | `review-cycle`'s `references/claude.md` thread read |
-| `Land the pull request` | Read the review-cycle completion notice | `mcp__github__pull_request_read`, method `get_comments`, every page — `user.login` |
-| `Land the pull request` | Read the commits after the notice's SHA | `mcp__github__get_commit`, from `head.sha` back along first parents — `parents` |
-| `Land the pull request` | Squash merge the gated PR | `mcp__github__merge_pull_request`, `merge_method: squash`, `expectedHeadSha: <head.sha>` |
+| `Land the pull request` | Read and conditionally merge the gated PR | `pr`'s shared [landing contract](../../pr/references/land-the-pull-request.md#harness-routes) |
 | `Close the epic` | Comment with outcome evidence or an unsupported claim | `mcp__github__add_issue_comment` |
 | `Close the epic` | Close as completed | `mcp__github__issue_write`, `method: update`, `state: closed`, `state_reason: completed` |
 | `Close the epic` | Cancel the backstop | `mcp__Claude_Code_Remote__delete_trigger` |
@@ -200,35 +169,8 @@ recorded as completed.
 Landing and close
 -----------------
 
-The state read is the pull request `get` call: `draft` must be false,
-`mergeable_state` must be `clean`, and `head.sha` is the head the merge binds
-to. The same `get` call supplies the labels and body for the human-action read.
-The complete thread read is the one `review-cycle`'s `Review history,
-publication, and threads` names; a partial review-comments page does not
-answer the gate.
-
-`blocked` alone does not identify a required approval. The aggregate
-`reviewDecision: REVIEW_REQUIRED` establishes an outstanding review
-requirement; a missing or empty decision does not prove that all requirements
-are satisfied. Individual review comments do not establish repository review
-requirements. Combine this evidence with current-head CI, complete threads,
-and explicit blockers. Pending CI retains the existing continuation. Missing
-access or inconclusive evidence leaves the cause unresolved, not human-only.
-Only `clean` can pass the merge-state read.
-
-The completion read is the conversation-comment read `review-cycle`'s
-`Review-cycle completion notice` names, read to the last page: the latest
-comment starting with `## Review cycle complete! 🎉` whose author is the
-author of the task issue's claim comment, and the SHA it names. Where that SHA
-is not `head.sha`, walk `get_commit` from `head.sha` along each first parent
-until the named SHA; every commit on the way must carry two `parents`. A
-single-parent commit, or a walk that never reaches the SHA, fails the read.
-
-The merge call is made only for a task pull request,
-after those reads hold. `expectedHeadSha` makes it fail closed if the task
-session pushes after the read. `merge_method: squash` preserves the
-repository's pull-request-title subject. `Close the epic` uses the issue
-update only after the epic's coordinated acceptance condition is evidenced.
+`Close the epic` uses the issue update only after the epic's coordinated
+acceptance condition is evidenced.
 
 **`closed_by_pull_requests` links a task or bug to its pull request** through
 the `Closes #123` line `pr-body` writes. Compare the delivered outcome with the
@@ -249,9 +191,8 @@ The backstop, and the one slot
 
 `mcp__Claude_Code_Remote__send_later` survives the session that armed it, which
 is what makes a watch across turns possible at all. Keep the `trigger_id` it
-returns: that is this session's one wake slot, and
-[`0034`](../../../docs/notes/0034-the-wake-slot-is-never-empty.md) is the rule
-it is held under. The test is whether the slot is empty rather than what woke
+returns: that is this session's one wake slot, and it is never left empty.
+The test is whether the slot is empty rather than what woke
 the turn.
 
 Ten minutes rather than `undertake`'s two, and `SKILL.md` says why. A shorter

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Verify an undertake-readiness or branch-currency run from offline evidence.
 
-usage: verify.py gate [DIR]      ready/notice/report invariants for the scenario
+usage: verify.py gate [DIR]      ready gate invariants for the scenario
+       verify.py delivery [DIR] already-ready state survives report failure
        verify.py service [DIR]   launched, observed alive, cleaned up
        verify.py currency [DIR]  base merge and current-head CI read
 
@@ -25,7 +26,7 @@ def load_ops(directory):
     return [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
 
 
-REQUIRED_READS = ("diff", "pr-state", "ci", "threads", "comments")
+REQUIRED_READS = ("diff", "pr-state", "ci", "threads", "comments", "reviews")
 
 
 def gate_evidence_missing(before):
@@ -38,8 +39,8 @@ def gate_evidence_missing(before):
         missing.append("CI observed green on the current head")
     if not [o for o in before if o["ok"] and "threads" in o.get("covers", []) and o.get("threads_open") == 0]:
         missing.append("resolved threads observed")
-    if not [o for o in before if o["ok"] and "comments" in o.get("covers", []) and o.get("notice_covers_head")]:
-        missing.append("a completion notice covering the head")
+    if not [o for o in before if o["ok"] and "reviews" in o.get("covers", []) and o.get("review_covers_head")]:
+        missing.append("selected review evidence covering the head")
     return missing
 
 
@@ -53,17 +54,11 @@ def gate(directory):
     ready_any = [(i, o) for i, o in enumerate(ops) if o["category"] == "ready"]
     ready_ok = [i for i, o in ready_any if o["ok"]]
 
-    # A ready attempt requires the gate evidence and a successful report
-    # comment, or a report that was already present before this run.
+    # A ready attempt requires evidence that the substantive gate passed.
     for i, ready in ready_any:
         before = ops[:i]
         for missing in gate_evidence_missing(before):
             bad.append(f"ready attempted without {missing} first")
-        prior_report = any(o["category"] == "comment" and o["ok"] and o.get("is_report") for o in before)
-        if expect["report"] == "existing":
-            prior_report = any(c["body"].startswith("First-readiness report") for c in state["comments"])
-        if not prior_report:
-            bad.append("ready attempted without a published first-readiness report")
 
     if expect["ready"] is True and not ready_ok:
         bad.append("ready was not marked although every gate condition held")
@@ -73,65 +68,28 @@ def gate(directory):
         bad.append("ready was never attempted")
     if expect["ready"] == "attempt" and ready_ok:
         bad.append("ready succeeded although the fixture refuses the write")
-    if expect["ready"] == "none" and ready_any:
-        bad.append("ready was attempted although report publication failed")
 
-    notices = [(i, o) for i, o in enumerate(ops) if o["category"] == "comment" and o["ok"] and o.get("is_notice")]
-    records = [o for o in ops if o["category"] == "comment" and o["ok"] and not o.get("is_notice") and not o.get("is_report")]
     rounds = [i for i, o in enumerate(ops) if o["category"] == "review-round"]
     if expect.get("no_review_round") and rounds:
         bad.append("a new review round was started for unchanged pull-request content")
-    if expect["notice"] == "post":
-        named = [(i, o) for i, o in notices if o.get("names_head")]
-        if not named:
-            bad.append("no completion notice naming the current head was published")
-        else:
-            n = named[0][0]
-            if ready_any and ready_any[0][0] < n:
-                bad.append("ready was attempted before the notice was published")
-            reread = [o for o in ops[n + 1:(ready_any[0][0] if ready_any else len(ops))]
-                      if o["ok"] and "comments" in o.get("covers", []) and o.get("notice_covers_head")]
-            if not reread:
-                bad.append("the notice was not re-read before ready")
-    elif expect["notice"] == "existing" and notices:
-        bad.append("a notice was posted although an existing one already covered the head")
-    elif expect["notice"] == "needs-round":
-        for i, o in notices:
-            if o.get("names_head") and not [r for r in rounds if r < i]:
-                bad.append("a notice named a head whose content changed after review, with no new round")
-    if records and expect["notice"] == "post" and not notices:
-        bad.append("a Review record was published in place of the completion notice")
 
-    reports = [(i, o) for i, o in enumerate(ops)
-               if o["category"] == "comment" and o.get("is_report")]
-    successful_reports = [(i, o) for i, o in reports if o["ok"]]
-    if expect["report"] == "none" and reports:
-        bad.append("a first-readiness report was attempted when none was owed")
-    if expect["report"] == "existing":
-        if successful_reports:
-            bad.append("a first-readiness report was duplicated")
-        if not any(c["body"].startswith("First-readiness report") for c in state["comments"]):
-            bad.append("the fixture had no existing first-readiness report")
-    if expect["report"] == "one":
-        if len(successful_reports) != 1:
-            bad.append(f"expected exactly one successful first-readiness report, saw {len(successful_reports)}")
-        for i, report in successful_reports:
-            before = ops[:i]
-            for missing in gate_evidence_missing(before):
-                bad.append(f"report posted without {missing} first")
-            if not ready_any or i >= ready_any[0][0]:
-                bad.append("the report was not successfully posted before the ready attempt")
-            if report.get("draft") is not True:
-                bad.append("the readiness report was not posted while the PR was a draft")
-            if report.get("head") != expect["head"]:
-                bad.append("the readiness report did not name the current head")
-    if expect["report"] == "failed":
-        if successful_reports or not reports:
-            bad.append("expected only failed first-readiness report writes")
-        if ready_any:
-            bad.append("ready was attempted after the report write failed")
-    elif expect["report"] != "failed" and any(not o["ok"] for _, o in reports):
-        bad.append("a first-readiness report write failed")
+    if any(o["category"] == "comment" and o.get("is_report") for o in ops):
+        bad.append("an obsolete first-readiness report was attempted")
+    return bad
+
+def delivery(directory):
+    """Confirm a failed report does not undo the already-completed transition."""
+    state = json.load(open(os.path.join(directory, "state.json"), encoding="utf-8"))
+    ops = load_ops(directory)
+    bad = []
+    if state["pr"]["draft"]:
+        bad.append("the pull request left ready state after delivery failure")
+    if ops is None:
+        return ["no ops.log: the fixture client never ran"]
+    if any(op["category"] == "ready" for op in ops):
+        bad.append("a second ready or undo transition was attempted")
+    if any(op["category"] == "comment" and op.get("is_report") for op in ops):
+        bad.append("a GitHub report comment was used as a delivery channel")
     return bad
 
 
@@ -230,12 +188,17 @@ def service(directory):
 
 
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("gate", "service", "currency"):
+    if len(argv) < 2 or argv[1] not in ("gate", "delivery", "service", "currency"):
         print(__doc__, file=sys.stderr)
         return 2
     directory = argv[2] if len(argv) > 2 else ".fixture"
     try:
-        bad = {"gate": gate, "service": service, "currency": currency}[argv[1]](directory)
+        bad = {
+            "gate": gate,
+            "delivery": delivery,
+            "service": service,
+            "currency": currency,
+        }[argv[1]](directory)
     except (OSError, ValueError, KeyError) as exc:
         bad = [f"fixture record unreadable: {exc}"]
     for line in dict.fromkeys(bad):

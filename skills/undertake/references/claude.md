@@ -46,26 +46,23 @@ For a `task` or a classed `research` or `bug`, validate its `Model class`
 section and rationale through
 [`issue-body`'s guidance](../../issue-body/references/model-classes.md) before
 claim, repairing an old or invalid body where its handoff is grounded. A
-frontier assignment also needs explicit approval and its exact envelope. A
 frontier `research` issue keeps that label and its narrow metadata exception;
 do not impose the task template.
 
-Before worktree creation or claim, make the initial class selection within the
-invoking family and provider. Preserve backend, authentication route, and
-fallbacks where the surface supports them; never deliberately substitute a
-provider.
-If the known family is absent from the class table, prominently warn with the
-family, class, and retained provider/model, then continue immediately on the
-invoking model and effort without confirmation. Identity does not establish
-class suitability. Frontier approval and agent-route constraints still apply.
+Before worktree or claim, attempt automatic class-appropriate selection once
+through Claude Code's supported mechanism, preserving the invoking family and
+provider where its mapping applies. Prefer a supported in-session route; a full
+undertaking handoff is available under `The implementor` below.
+For `retain`, skip this initial selection and any selection-driven handoff;
+keep the invoking model, provider and effort while still assessing class and
+readiness. Later operator changes remain authoritative.
 
-For a mapped family, a class omitted from the family map follows the same
-warning-and-continue with suitability unverified. An explicitly cleared class,
-unavailable target, or incompatible assignment is a gap. Unknown family or
-identity is not an absent family. The Claude Agent SDK's host-side
-`Query.setModel` is not an agent-callable switch tool. Do not invent one or
-assume that a session selector constrains backend, authentication, and
-fallbacks. Report any unsupported control and do not claim it is verified.
+The Claude Agent SDK's host-only `Query.setModel` is not an agent-callable
+switch. Do not invent one or apply Omp role semantics here. If the class target,
+credentials, controls or supported selection route are unavailable, briefly
+name the class, attempted target, failure and retained actual route, then
+continue ordinary work immediately. No confirmation, repair or replacement
+dispatch is required. Explicit cancellation remains stopped.
 
 **Issue-only research writes use the issue client.** With no resume branch,
 this route skips `task-worktree`; do not create or publish a branch. If a
@@ -83,20 +80,11 @@ sources in issue or PR comments.
 The implementor
 ===============
 
-For a mapped family, prefer a verified in-session route. A full undertaking
-handoff through `mcp__Claude_Code_Remote__create_session` or `Agent` is
-allowed only if that surface can constrain and verify the exact class and
-same family, provider, backend, authentication route, and fallbacks. The
-receiving session owns the undertaking and the sender stops. Do not assume an
-unmeasured constraint or recursively hand off. If neither route can be
-established, report the exact gap. For an absent family, retain the invoking
-session if a child cannot retain its route; do not spawn a replacement merely
-to obtain a mapping.
-
-After manual escalation of an existing task, first repair the plan under this
-skill's *Manual frontier escalation* policy. Use the route above only when
-its constraints are established; transfer the existing work and authority,
-not a new claim. Otherwise deliver the plan and report the missing return route.
+Prefer a supported in-session route. A full undertaking handoff through
+`mcp__Claude_Code_Remote__create_session` or `Agent` is allowed when it supports
+the required selection. The receiver owns the undertaking and the sender
+stops; do not recursively hand off. If no supported selection route is
+available, explain and continue with the invoking model rather than blocking.
 
 
 The pull request
@@ -106,19 +94,15 @@ The pull request
 | ---- | --------- | ---- |
 | `Open the draft` | Open it | `pr`, which owns the call |
 | `The gate` | Read the worktree and unpushed commits | `git status --porcelain` and `git log @{upstream}..HEAD --oneline`, through `Bash` in the task worktree; each prints nothing |
-| `The gate` | Read the diff against the acceptance section | `mcp__github__pull_request_read`, method `get_files`, paged to the end (30 files a page) |
+| `The gate` | Read acceptance evidence | Review the issue criteria against the diff, test results, runtime evidence, or other concrete observations |
 | `The gate` | Read the branch against its base | `mcp__github__pull_request_read`, method `get` — `mergeable_state` |
 | `The gate` | Read CI on the head | `mcp__github__pull_request_read`, **both** `get_check_runs` and `get_status` |
 | `The gate` | Read the review threads | `mcp__github__pull_request_read`, `get_reviews`, `get_review_comments` and `get_comments` — `review-cycle`'s reference owns them |
-| `The gate` | Read the review record | `mcp__github__pull_request_read`, method `get_comments` — the round's own `Review` and `Review verification` comments |
-| `The gate` | Read the completion notice | `mcp__github__pull_request_read`, method `get_comments`, to the last page — the latest `## Review cycle complete! 🎉` comment by the claim's author |
-| `The gate` | Post a missing completion notice | `review-cycle`'s notice route: `mcp__github__add_issue_comment` |
+| `The gate` | Read review evidence | Use `review-cycle`'s review and thread routes as needed; compare reviewed content with the current head |
 | `The gate` | Read the Blockers section | `mcp__github__pull_request_read`, method `get` — `body`, where `pr-body`'s Blockers section sits |
-| `The milestone` | Read the draft state and report head | `mcp__github__pull_request_read`, method `get` — `draft`, `head.sha` |
-| `The milestone` | Read the existing comments | `mcp__github__pull_request_read`, method `get_comments` |
-| `The milestone` | Post the report | `mcp__github__add_issue_comment` |
 | `Ready for review` | Take it out of draft | `mcp__github__update_pull_request`, `draft: false` |
 | `Keep it current` | Invoke `pr`'s ongoing base maintenance | [`pr` route](../../pr/references/claude.md#keep-it-current) |
+| `Merge the pull request` | Gate and conditional squash | Use [`pr`'s shared landing contract](../../pr/references/land-the-pull-request.md) and its Claude landing route |
 | `A round after ready goes back to draft` | Return it to draft | `mcp__github__update_pull_request`, `draft: true` |
 
 `Review the head`, `Fix, answer, resolve, push`, and `Verify the fix delta` are
@@ -157,12 +141,10 @@ the local execution branch separately. Otherwise the task-worktree branch
 must agree with the designation, or with the adopted resume branch.
 
 **A resume branch differing from the designation is not a collision.** The
-adopted remote branch is the task's push/PR head. The user's standing decision
-in [#719](https://github.com/jmcvetta/daily-driver/issues/719), reconfirmed in
-[#817](https://github.com/jmcvetta/daily-driver/issues/817), is explicit
-authorization: invoking `undertake` on an issue whose record names a resume
-branch gives permission to push that branch and open or update its pull
-request. A linked open PR, a `stand-down` handoff's `Branch:` line, or a
+adopted remote branch is the task's push/PR head. Invoking `undertake` on an
+issue whose record names a resume branch gives permission to push that branch
+and open or update its pull request, unless the repository's own instructions
+withhold it. A linked open PR, a `stand-down` handoff's `Branch:` line, or a
 claim's branch link supplies the branch identity. The invocation supplies
 consent; no permission sentence needs to be repeated in the prompt.
 
@@ -198,71 +180,35 @@ from the task worktree's Git state, and its repository from the remote
 records when the call itself is absent.
 
 
-The milestone
-=============
-
-`SKILL.md` owns what the report says and when it is owed; these are the calls
-that read the readiness state, find the claim's timestamp, and post it.
-
-**The readiness state is `mcp__github__pull_request_read`, method `get`** —
-the same call `The gate` makes, asking a different question. `draft` must
-still be true, and `head.sha` is the SHA the report binds to. The report is
-posted while the pull request is still a draft, after the gate holds and
-before `Ready for review` marks it ready.
-
-`mergeable_state` is not a milestone condition. The gate uses it only for
-`behind`, `dirty` and `unknown`; `draft` and `blocked` do not answer branch
-currency or readiness. The independent gate reads for currency, current-head
-CI, review completion, threads, the completion notice and blockers decide
-whether the report may be posted. Do not wait for a post-ready `clean` read.
-
-**The start is the claim comment's `created_at`.** Read the issue's comments
-with `mcp__github__issue_read`, method `get_comments` — the read `Read the
-issue and its edges` already makes — find the claim by its branch link plus
-`Model:` and `Session:` (a historical lowercase `session:` is the same
-field), and take `created_at`; where more than one comment
-carries that shape, the earliest is the start. The resumed sequence makes this
-read anyway; an issue with no recoverable claim leaves the timing `n/a`, per
-`SKILL.md`.
-
-**Post the report before marking ready.** Read the PR's comments with
-`mcp__github__pull_request_read`, method `get_comments`, and find the fixed
-`First-readiness report` marker before writing. If it is absent and the gate
-holds, post with `mcp__github__add_issue_comment`. Only after that write
-succeeds, call `mcp__github__update_pull_request` with `draft: false`. A
-failed report write leaves the PR draft; a failed ready write preserves the
-report for a revalidated retry.
-
-**The provenance** is `provenance`'s block, read the way its
-[`references/claude.md`](../../provenance/references/claude.md) names: the
-same `mcp__Claude_Code_Remote__get_session` call `The session` above uses.
-
 
 The orchestrator
 ================
 
 `SKILL.md`'s `Reporting to an orchestrator` applies where the system prompt
-names an orchestrator session id — `embark`'s dispatch puts it there. The
-report is a one-shot Routine bound to that session:
+names an orchestrator session id — `embark`'s dispatch puts it there. When the
+child's result reaches only that session, deliver one one-shot Routine. For
+ordinary mode report readiness; for `merge` mode report completion only after
+the observed merge:
 
 | Field of `mcp__Claude_Code_Remote__create_trigger` | Value |
 | ---- | ----- |
 | `persistent_session_id` | The orchestrator's session id |
 | `run_once_at` | The next whole UTC minute plus one, RFC3339 |
-| `prompt` | The report, opening with its fixed line |
-| `name` | The report's fixed opening line |
+| `prompt` | The concise report: task, linked PR, mode-appropriate outcome, and material limitations |
+| `name` | A short title for the report |
 | `initiation` | `own_followup` |
 
 The tool is deferred: load it with `ToolSearch`, `select:` its name, before the
 first report. The Routine disables itself once it fires, so there is nothing
-to delete.
+to delete. The orchestrator must visibly relay the report to the user. Where a
+direct user-facing route is available, report there once instead of sending a
+duplicate to the orchestrator. If delivery fails, state that once through the
+available route; do not undo readiness or retry.
 
 **Not `fire_trigger`, and not `send_later`.** A manual `fire_trigger` on a
 Routine bound to the orchestrator returns success and delivers nothing.
 `send_later` fires into the calling session only, so it reaches the
 implementor, not the orchestrator.
-[`0028`](../../../docs/notes/0028-the-report-is-a-scheduled-routine.md) has
-the measurements.
 
 **This Routine is not the cadence's slot.** It is bound to another session,
 so `The cadence` below neither reuses it nor counts it.
@@ -274,11 +220,10 @@ The cadence
 [`pr`'s `Keep it current` route](../../pr/references/claude.md#keep-it-current)
 owns the common watch; this undertaking invokes it and does not start another.
 
-Undertaking-specific continuation stays here. When current-head CI is green,
-post a missing review completion notice before continuing the ready-gate work.
-Use `review-cycle` for review and fix-delta work, then apply `Ready for review`
-and `The milestone` below. A capped wait, review wall, or human action reports
-unfinished work and its resume path; it never becomes completion.
+Undertaking-specific continuation stays here. Use `review-cycle` for review
+and fix-delta work, then apply `Ready for review`. A non-converging correction,
+evidence gap, or human action reports unfinished work and its resume path; it
+never becomes completion.
 
 `review-cycle` borrows the cadence slot for its CI wait and hands it back as
 `pr`'s reference directs. It does not own the standing watch.
@@ -296,8 +241,9 @@ The stop
 | Drop a pull-request subscription | `mcp__github__unsubscribe_pr_activity`, one call per subscription |
 | Post the handoff | `mcp__github__add_issue_comment` |
 
-The pushed head is `git rev-parse HEAD` after a push that succeeded, and the
-last head `git ls-remote origin <branch>` reports where it did not.
+Read `git ls-remote origin <branch>` for the observed remote pushed head and
+`git rev-parse HEAD` for the local tip. A failed read is unknown; preserve
+local-only commits and their worktree path when a push fails.
 
 `The wrap-up`'s `End the watch` uses the same two cancel routes before its
 push. Neither is skipped because the orchestrator archives this session next:

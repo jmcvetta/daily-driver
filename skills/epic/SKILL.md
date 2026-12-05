@@ -1,19 +1,14 @@
 ---
 name: epic
 description: >-
-  This skill should be used whenever a piece of work is being broken into more
-  than one issue, or an epic issue is being opened, read or corrected —
-  including when the user says "/epic", "break this down", "this is too big
-  for one PR", "split #142", "make an epic for this", or "which of these has
-  to land first", and on the agent's own move from a request that will not fit
-  one pull request to writing issues for it. It is also where `undertake`
-  sends work too big for the one issue it takes in, and it fires on an attempt
-  to undertake an epic, which carries no code. Supplies the two gates that
-  decide whether an epic fits, assignable stories, model class, the
-  plan-agreement gate, and the epic body — its sequencing and waves, which the
-  sub-issue panel and dependency graph do not render. The graph writes are
-  `issue-deps`'. Not for taking one child issue to a pull request, which is
-  `undertake`, and never fired on work that fits one.
+  Use for `/epic` when work is broken into more than one issue, or an epic
+  issue is opened, read, or corrected, including work too big for one pull
+  request and an attempt to undertake an epic, which carries no code. Supplies
+  the fit gates, assignable stories and model class, the plan-agreement gate,
+  and the epic outcome and scheduling constraints. The GitHub graph owns
+  membership and prerequisites. Graph writes are `issue-deps`'. Not for taking one
+  child issue to a pull request (`undertake`), and never for work that fits one
+  issue.
 ---
 
 # Epic planning
@@ -22,29 +17,17 @@ Work too big for one pull request becomes several child issues and one epic to
 coordinate them. This skill is the order that happens in, the two gates that
 decide whether it should happen at all, and what the epic body carries.
 
-It is an orchestrator, in the same shape as `undertake` and `pr`: **it invokes,
-it does not restate**. The graph writes are `issue-deps`', taking a task issue
-to a pull request is `undertake`'s, and whether the plan is the user's to agree
-is `judgement-call`'s. Where a step below names a rule one of those owns, it
-names it as a pointer and cites the owner — a rule that acquires a second home
-is one whose copy goes stale.
-
-What this skill owns is the decomposition: what a task is, what an edge is for,
-and what the epic body says that nothing else can render.
+This skill owns decomposition and the epic body. It invokes `issue-deps` for
+graph writes, `undertake` for delivery, and `judgement-call` for scope agreement.
 
 **The routes are per harness, and they live beside this file.** Every call the
 steps below need is named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before `Size the work`, which is the first step with a route in
 either table.
-
-**Every step has a name, and the name is how it is cited.** The numbers order
-the sequence and do nothing else: insert a step and all of them move, while a
-name stays where it was put.
-[`0005`](../../docs/notes/0005-steps-are-cited-by-name.md) is the decision and
-`scripts/check-step-names.py` is what enforces it.
 
 Discovery and specification-backed delivery
 ===========================================
@@ -60,35 +43,34 @@ has approved and merged the specification. `embark` runs eligible research
 only and returns here when it is exhausted; it never closes the discovery on
 child count or dispatches the interactive specification.
 
-After operator approval and merge to `master`, record the exact merge commit
-and canonical document path on the parent. With separately agreed
-decomposition, create implementation tasks under that same discovery, each
-allocating stable requirement IDs at that exact commit, with exclusions,
-grounded implementation map, verification and model class as `issue-body`
-requires. Write and verify every parent and blocked-by edge and sequencing.
-Read the document at the pinned commit and confirm each ID exists, every
-allocation is covered, and every task passes readiness. The discovery label
-remains the dispatch authority throughout staging: no staged implementation
-task may run. Only after all gates pass, atomically replace `discovery` with
-`epic` in one label update and report readiness for `embark`. A failed gate
-leaves the parent in discovery and identifies the defect.
+After operator approval and merge to `master`, stage separately agreed
+implementation tasks with direct canonical path and full merged commit SHA,
+explicit operator approval URL, allocated stable requirement IDs and
+exclusions, plus the map, verification and class required by `issue-body`.
+Verify the merged revision, approval evidence, IDs, allocation, exclusions and
+agreement before dispatch. A parent publication record may index these facts
+but is not another permission source and cannot override accessible equivalent
+evidence. Existing parent records and tasks pinned to a path and SHA remain
+valid under their original contract. Report missing, ambiguous, inaccessible,
+unmerged or mismatched evidence precisely; never select the latest revision.
+Write and verify the graph. The discovery label prohibits dispatch of staged
+implementation until all gates pass and the parent is atomically promoted.
 
 If the agreed outcome fits one PR, convert the same parent to a single
 specification-backed `task` only with scope agreement, rather than creating an
 artificial epic. If evidence supports not proceeding, record it and close the
 parent as not planned.
 
-For a substantive amendment, atomically demote the same `epic` to `discovery`
-before affected work proceeds. Preserve all existing issues, edges, allocations
-and provenance. Identify and pause only affected implementation; independent
-eligible implementation already in progress may continue against its existing
-contract, but discovery dispatch never starts a staged implementation task.
-Add needed research and one active interactive amendment specification child.
-`specification` owns renewed operator agreement, review and operator merge.
-After merge, reconcile affected allocations and execution contracts to the new
-exact SHA with original-user authority for material changes. Recheck all
-references, graph, readiness and coverage before the atomic re-promotion.
-An implementation PR must never silently amend its governing specification.
+For a substantive amendment, identify and pause only tasks whose allocated
+requirements or exclusions changed. Preserve all issues, edges, allocations
+and provenance; unrelated work continues under its existing immutable binding
+and its lineage is not demoted or reconciled for ceremony. Add needed research
+and an interactive amendment specification child. `specification` owns renewed
+operator agreement, review and operator merge. After merge, affected tasks need
+an authorized transition to the new canonical SHA, approval evidence and
+allocation before using the amendment. Recheck affected references, graph,
+readiness and coverage. An implementation PR must not silently amend its
+specification.
 
 
 The sequence
@@ -173,19 +155,20 @@ spending approvals.
 These checks add no approval step or universal checklist. Scope agreement
 remains `Agree the plan`; true dependency edges remain `issue-deps`.
 
-**Every story is an assignable issue.** This applies to new children and
-existing issues selected for linking. An assignable story has exactly one
-agent-eligible kind — `task`, `research` or `bug` — and passes `issue-body`'s
-readiness test for that kind. It also carries exactly one valid `## Model class`
-section with a rationale, as `issue-body` defines. The kind stays what it is: a
-research or bug story keeps its own contract and completion test, and does not
-take the task template, haiku or implementation map. A `story` marker, a
-parent edge or a kind label alone proves no readiness.
+1 — Draft the plan
+------------------
 
-Assignable means a complete handoff for the required agent class. Legitimate
-open blockers may delay dispatch without preventing inclusion in the epic.
-It does not require a GitHub assignee or an available concrete model in the
-authoring session. Do not assign anyone as part of planning.
+
+**Membership is not assignability.** Link truthful children under the agreed
+plan even when their handoff is not ready. Before dispatch, an assignable
+story has exactly one agent-eligible kind (`task`, `research` or `bug`) and
+passes its own `issue-body` readiness test. Assess its capability and record a
+grounded class and rationale before or during dispatch; missing or malformed
+metadata alone does not block it or default to `routine`. `issue-body` owns
+the test and `embark` applies it; research and bug stories retain their own
+contracts. A parent edge, marker or kind alone proves no readiness. Open
+blockers delay dispatch, not membership. Neither a GitHub assignee nor an
+available concrete model is required during planning.
 
 For an implementation epic, dispatchable stories exclude `proposal`,
 `specification`, `human` and nested parent issues. The closed interactive
@@ -218,25 +201,10 @@ function that does not exist yet, a schema the second task reads. Never as
 prose in the epic body: the edge is the record, and `issue-deps` owns what an
 edge means and what it must not be used to record.
 
-**Parallel is then the absence of an edge**, and nothing has to be written for
-it to be true. What the epic body carries is the *reading* of it, under
-`The epic body` below.
+**Parallel is then the absence of an edge**, subject to explicit scheduling
+constraints the graph cannot express, such as global serial execution or a
+spending limit. Record those constraints in the epic, never as false blockers.
 
-**Each story records its required model class**, whatever its kind. Sizing is
-when the remaining difficulty is known. `issue-body` owns the class taxonomy,
-section format, per-kind readiness tests, and routing guidance; `embark`
-resolves a concrete worker later. A missing or invalid class, or a missing
-rationale, never defaults to `routine`.
-
-When any story in a plan needs `frontier`, `Agree the plan` must explicitly
-confirm that exact assignment and its work envelope. State why the cheaper
-classes are insufficient, the question, known input scope, deliverable, and
-proposed frontier sessions or passes; separate facts from estimates and
-unknowns. Do not research the frontier question to estimate it. A general
-agreement to the epic is not frontier approval. Record the approval and
-approved scope in that story's issue; material expansion needs a new confirmation.
-If the story asks frontier to implement, the user must explicitly authorize that
-implementation exception and its bounded scope; research approval is not enough.
 
 2 — Agree the plan
 ------------------
@@ -246,9 +214,7 @@ model class and short rationale. Each edge states what it waits on, and the
 plan names any existing issue that becomes the epic. Nothing is written until
 the user agrees.
 
-It clears `judgement-call`'s gate on scope. A decomposition is a statement of
-scope: it says what the pieces are and what done means for each, and craft does
-not pick one split over another.
+A decomposition states scope: its pieces and what done means for each.
 
 The edges are agreed here too, and not because `issue-deps` asks for them — it
 writes an edge from evidence and reports the write. They are agreed because
@@ -256,7 +222,7 @@ they **are** the plan: an edge says which task waits on which, so the order of
 the work is as much a statement of scope as the split is.
 
 **One agreement covers the whole plan**, edges included. `Write the graph`
-writes them and reports each one, and asks nothing a second time.
+writes them and reports the operation without asking a second time.
 
 3 — Open the issues
 -------------------
@@ -265,22 +231,20 @@ writes them and reports each one, and asks nothing a second time.
 a change described in a prompt has often been described in an issue already,
 and a second issue for it splits the trail in two.
 
-Every child body follows `issue-body`'s contract for its kind, with its
-`Model class` section settled at `Draft the plan`. Read reused issues before
-changing them. Resolve repository-answerable gaps through `issue`; preserve
-valid requirements, evidence, and provenance under `issue-body`'s update rule
-and follow `issue-labels`' kind-conflict rules. Leave an already-ready story
-unchanged. Do not blindly relabel a kind or invent scope to fit the epic. If a
-required decision or prerequisite is unavailable, report the exact gap and
-continue independent preparation. Do not attach the issue or present the epic
-as ready until every story passes. Replacement issues need the applicable
-scope agreement.
+Each child body follows its kind's `issue-body` contract. Read reused issues
+before changing them. Resolve repository-answerable gaps through `issue`;
+preserve valid requirements, evidence and provenance, and follow
+`issue-labels`' kind-conflict rules. Leave an already-ready story unchanged.
+Do not relabel a kind or invent scope to fit the epic. If a required decision
+or prerequisite is unavailable, report the exact gap, retain truthful
+membership, and continue independent preparation. Do not present the child as
+ready or dispatch it until its own test passes. Replacement issues need the
+applicable scope agreement.
 
 Where an issue already describes the whole change, **that issue becomes the
 epic**. Do not open a second one beside it: rewrite its body the way a new
 epic's is written here, and the rest of the sequence then runs unchanged —
-`Write the graph` attaches the children, and `Fill in the epic` adds
-`Sequencing`.
+`Write the graph` attaches the children, and `Fill in the epic` records constraints.
 
 **That rewrite replaces the body rather than adding to it**, so the prose the
 user wrote is gone from the issue the moment it lands. Two things make that
@@ -291,17 +255,13 @@ becomes `Human brief` and `Justification`, and what it says about one part goes
 into that part's child issue, which is where its owner will read it.
 
 The epic first, then the children, because each child names the epic as its
-parent and the parent must exist to be named. The epic's body at this point is
-`Human brief` and `Justification`, and stops there: `Sequencing` is made of issue
-numbers that do not exist yet, which is why `Fill in the epic` is a step of its
-own.
+parent and the parent must exist to be named. Its body states the outcome,
+justification and applicable scheduling constraints.
 
-**Every issue this step writes carries one issue kind.** The epic gets `epic`;
-every child gets its own agent-eligible kind (`task`, `research` or `bug`),
-under `issue-labels`. Apply the assignability test before any create call that
-also sets a parent. After that call, verify the edge and invoke `issue-labels`
-to add `story`. The marker supplements the kind; it is never sent in place of
-one.
+**Every issue this step writes carries one issue kind.** Select each child's
+kind under `issue-labels`. If a create call also sets a parent, apply
+`issue-deps`' membership evidence and plan agreement, then verify the edge and
+reconcile `story`. The marker supplements the kind; it never replaces one.
 
 When this step creates a new epic, report its link and the `epic` label under
 [`issue`'s reporting rule](../issue/SKILL.md#reporting-a-newly-opened-issue).
@@ -328,11 +288,10 @@ again per issue is the same question eight times.
 Two relationships, and `issue-deps` picks a client for each. They are not
 always the same client, and on a web worker they are not.
 
-- **Parent.** Every child issue is a sub-issue of the epic. Apply `issue-deps`'
-  pre-link assignability gate to every new or reused child before writing the
-  edge. Where the create call already set the parent, that gate ran at `Open
-  the issues`; otherwise write it here. After every parent write, verify the
-  direct edge, then invoke `issue-labels` to reconcile `story`.
+- **Parent.** Write each supported child relationship under `issue-deps`.
+  Where creation already set the parent, verify it; otherwise write it here.
+  Verify from the opposite end and reconcile `story`, even for an unready
+  child.
 - **Blocked-by.** Only the edges `Draft the plan` named.
 
 **An epic's children are not its blockers.** `issue-deps` says why:
@@ -345,22 +304,17 @@ response is the issue you modified, so it confirms nothing.
 5 — Fill in the epic
 --------------------
 
-Replace the epic's body with the whole of `The epic body`, now that every child
-issue has a number to put in it. Confirm every story passes the assignability test
-before presenting the epic as ready.
+Ensure the epic body states the outcome, justification and any scheduling
+constraints. Report each child's readiness defects precisely; do not present
+an unready child as dispatchable. Do not maintain a copy of graph membership
+or status in the body.
 
 6 — Hand off
 ------------
 
-Every assignable story whose blockers are closed can start now, each in its
-own session, each through `undertake`. Name them, rather than leaving the reader
-to derive the list the first time. A story with open blockers remains a valid
-story but does not start yet.
-
-**Putting that wave to sea is `embark`'s**: one ship per eligible child — a
-session where the harness opens web sessions, its subagent fallback where it
-cannot — watched to completion, and the next wave after it. The list named here
-is what it takes in.
+Derive eligible stories from the current graph and apply the recorded scheduling
+constraints. Name the currently runnable set as a handoff, not a maintained
+list. `embark` dispatches and watches it, then reads the graph again.
 
 **The epic is never undertaken**, which is the stop of that name under
 `Where it stops and waits`. It carries no code; the child issues named above
@@ -377,29 +331,24 @@ Without an embarked fleet, a person applies the same test.
 The epic body
 =============
 
-Three sections, and no fourth. `Human brief` and `Justification` are written at
-`Open the issues`; `Sequencing` waits for `Fill in the epic`, because it is
-made of issue numbers that do not exist until the tasks are open.
+The body states the human outcome, justification and any constraints that the
+graph cannot express. It need not maintain waves or status. Preserve existing
+historical bodies; do not migrate them in bulk.
 
-Above the three, a **ballad quatrain**: four lines, the second and fourth
-rhyming, each italicised as [`HAIKU.md`](../../HAIKU.md) shows. A task body
-opens with a haiku; an epic carries more work, so it opens with a longer
-form. It is written at `Open the issues` and kept at every later write.
-
-Below the three, `provenance`'s attribution — the model, harness and session
-that wrote it — placed and retained as that skill defines on each body write.
-Neither the quatrain nor the attribution is a fourth section: they carry no
-heading, and the rule above is about `##` sections, not about them.
+Above the body, a **ballad quatrain**: four lines, the second and fourth
+rhyming, each italicised as [`HAIKU.md`](../../HAIKU.md) shows. Retain
+`provenance` attribution on each body write.
 
 Human brief
 -----------
 
 What is to be changed: how the software behaves differently once the epic is
-finished. Concise, and about the end state rather than the route to it — the
-tasks are listed under `Sequencing`, and repeating them here is a second list
-to keep current.
+finished. Be concise and describe the end state, not a duplicate task list.
 
-It is also the test `embark`'s `Close the epic` step closes against.
+State the observable coordinated outcome and the evidence needed to establish
+it. `embark`'s `Close the epic` checks that outcome; closed children alone and
+inconclusive research do not establish delivery. A canceled child counts only
+when the accepted condition explicitly permits it.
 
 Where the epic has nontrivial components, flow, state, or data movement,
 this brief should include one Mermaid diagram
@@ -420,83 +369,27 @@ needs a page of justification is either not agreed yet, in which case
 `Agree the plan` has not finished, or it is carrying a design discussion that
 belongs in a note under `docs/`.
 
-Sequencing
-----------
+Scheduling constraints
+----------------------
 
-What order the tasks can run in, and which of them run in parallel. One
-heading per wave, naming what the wave waits on, and under it the tasks with a
-line each:
-
-```markdown
-### Wave 1 — no blockers · done
-- #143 — Parse the manifest.
-- #147 — Document the format. Touches no file #143 does.
-
-### Wave 2 — after #143 · in progress
-- #144 — Validate against the schema.
-
-### Wave 3 — after #144
-- #145 — Report a validation failure.
-```
-
-Read the headings, not the lines. **The heading names what the wave waits on**,
-and the state after it — `done`, `in progress` — belongs to the wave rather
-than to any task inside it. A line says only what the graph cannot: #147's says
-why it is safe to run abreast of #143, and #144's says nothing at all, because
-its wait is already in its heading and repeating it on the line is the
-duplicate state `What the body leaves out` forbids.
-
-A wave is a batch that runs together: **nothing inside one heading waits on
-anything else inside it**, so everything in a wave runs at the same time, in
-its own session. That is what answers "which of these can be worked in
-parallel", and `Draft the plan` is where it was actually decided — this section
-records the answer rather than producing it.
-
-A task with no blocker at all may still sit in a later wave, as a scheduling
-choice rather than a dependency — and then **its line has to say so**. Left
-unsaid, its position reads as a wait, and the body has made a *must close
-first* claim the graph does not carry.
-
-**The waves are a rendering of the graph, and the graph wins.** Where the two
-disagree the body is wrong and is fixed in the same turn. That is `issue-deps`'
-own verification step — does the structured graph match what the prose says —
-and an epic body is the largest prose claim about a graph this toolkit writes.
-
-What the body leaves out
-------------------------
-
-- **No implementation detail.** It belongs in each task's own issue, where the
-  person doing the work is reading.
-- **No checklist of the tasks.** The sub-issue panel renders progress from the
-  graph, for free and always correctly, and a hand-kept copy beside it rots.
-- **No blocker stated only in prose.** A `blocked-by` edge is the record; a
-  line saying "waits on #143" beside it is duplicate state, and `issue-deps`
-  says to delete that line rather than maintain it. The wave headings above are
-  the reading of the graph, not a second copy of it.
+Record only agreed constraints not represented by the graph, such as a global
+limit of one active implementation or a spending ceiling. Enforce them even
+when the graph has independent runnable children. Parent and blocked-by edges
+remain authoritative for membership and prerequisites; never invent an edge
+to represent a resource or scheduling limit. Derive eligibility from the
+current graph, rather than maintaining wave lists or wave status. Historical
+wave renderings are readable but are not authoritative duplicate state.
 
 
 Where it stops and waits
 ========================
 
-Four, and only the first is routine.
-
-- **The plan**, at `Agree the plan`. One stop by design, covering the scope
-  question and every edge at once.
-- **A request too vague to decompose.** The constitution forbids guessing at
-  intent, and a decomposition guesses harder than an issue does: it invents the
-  boundaries, and then every pull request is measured against boundaries nobody
-  chose. Ask what the whole change is for, and do not draft a plan around the
-  answer you would have preferred.
-- **A gate closing at `Size the work`.** A report rather than a question: say
-  which gate closed, and carry on as ordinary work.
-- **An epic handed over to be undertaken.** `undertake` stops at
-  `Read the issue and its edges` and delegates the wording here, and this is
-  the wording: an epic carries no code, so there is no branch to cut and no
-  pull request to open. The sequence does not run on it either — the work is
-  already decomposed, and `Size the work` has nothing left to size. Say which
-  issue is the epic, name the tasks whose blockers are closed, and undertake
-  one of those. An epic whose body or graph is wrong is an edit at
-  `Fill in the epic` or `Write the graph`, not a reason to plan it again.
+- Plan agreement and edges: `Agree the plan`.
+- Request too vague to decompose: ask for the intended outcome before drafting.
+- Sizing gate closes: `Size the work`.
+- Epic presented to `undertake`: name the epic and eligible children; undertake
+  a child instead. Correct its body or graph at `Fill in the epic` or
+  `Write the graph` without decomposing it again.
 
 
 Non-goals
@@ -509,9 +402,8 @@ Non-goals
   change costs a reader more than the change does.
 - **Does not nest.** A story too big for one pull request is split again, never
   promoted to a second epic.
-- **Does not keep a second copy of what the panel shows.** A wave heading
-  carries its own state, because a wave is not something the sub-issue panel
-  knows about. A checkbox beside each task is, and it rots.
+- **Does not keep a second copy of graph membership or status.** Derive it
+  from the sub-issue and dependency graph.
 - **Does not close a task.** Merging its pull request does that. `embark`
   closes an embarked epic at `Close the epic`, against its `Human brief`; without
   a fleet, a person applies the same test.

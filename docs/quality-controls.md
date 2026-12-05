@@ -65,9 +65,11 @@ Actions, Ansible, containers and Claude Code plugins.
 ### Apply it to a project
 
 The catalog records control status and previously decided changes. It does
-not authorize unsolicited control expansion during unrelated work.
-[`pr`'s recurring CI cost policy](../skills/pr/SKILL.md#recurring-ci-costs)
-governs proposals for new checks and other recurring CI expansion.
+not authorize unsolicited control expansion during unrelated work. Consider
+the value, runtime, frequency and external cost of new recurring checks;
+avoid unnecessary duplication and preserve established validation. See
+[`pr`'s recurring CI cost guidance](../skills/pr/SKILL.md#recurring-ci-costs)
+for the owner-approval boundary on material recurring spending.
 
 1. Implement every universal control and applicable decided change recorded
    for the project, within the constitution's approval boundary.
@@ -156,7 +158,7 @@ are others. The rest stay review-only.
 | Implementation | Repository | Status |
 | --- | --- | --- |
 | Opengrep rules in `.opengrep/rules/` (for example no `npx`, no `git add -A`, no `terraform_remote_state`) | PG | `gate` |
-| Repository checks under `scripts/` (for example `check-step-names.py`, `check-manifests.py`, `check-labels.py`, `check-release-paths.py`, and `check-constitution.py`) | DD | `gate` |
+| Repository checks under `scripts/` (for example `check-manifests.py`, `check-labels.py`, `check-release-paths.py`, and `check-constitution.py`) | DD | `gate` |
 | Candidate-boundary sweep (`make test-python-boundary`): candidate-owned values stay out of shipped sources and prose, and `CLAUDE.md`'s budget and links stay consistent | CA | `gate` |
 
 ### QC-SAST — static analysis for defects and security
@@ -205,7 +207,7 @@ difference fails the check.
 | `npm run build`, then `git diff --quiet -- dist` (bundled action) | PRA | `gate` |
 | `terramate generate`, then `git diff --exit-code` (`make -C infra check-generated-code`) | PG | `gate` |
 | `scripts/evals-render-results.py` rewrites the committed `evals/RESULTS.md`; there is no freshness check | DD | `none` |
-| The `Measured routes` table that `scripts/evals-render-routes.py` writes into `skills/issue-body/references/omp.md` has no freshness check | DD | `none` |
+| The measured-routes table that `scripts/evals-render-routes.py` writes into `evals/ROUTES.md` has no freshness check | DD | `none` |
 | `cflow/src/artifact.test.ts` byte-compares the committed workflow artifact with a fresh build, in the TypeScript suite that runs only locally | CA | `local` |
 
 ### QC-SUPPLY-CHAIN — controlled installation
@@ -240,8 +242,8 @@ A test runs against fixtures, never against a live service.
 
 - `conftest.py` at the CA repository root fails a test that opens a network
   connection. Status: `gate` in CA.
-- Elsewhere the rule is the constitution's, and no tool enforces it. Status:
-  `none`.
+- Elsewhere the rule is in [`docs/testing-standards.md`](testing-standards.md),
+  and no tool enforces it. Status: `none`.
 
 
 ## Ecosystem controls
@@ -320,8 +322,9 @@ undeclared import fails.
 
 ### QC-DOC-COMMENTS — documented public symbols
 
-Every public symbol carries a doc comment, and every test says which fault it
-catches.
+Every public symbol carries a doc comment. Tests are judged by their behavioral
+coverage, not by a required explanatory statement: a test's intent is clear
+from its name, arrangement, assertions, or a comment where needed.
 
 | Ecosystem | Tool | Repositories | Status |
 | --- | --- | --- | --- |
@@ -506,6 +509,14 @@ standard, not an evaluation of a new tool.
 
 ## Changing this standard
 
-Change it through a pull request against this repository. A pull request that
-adds or changes a control in a surveyed repository updates the control's
-implementation table and the adoption matrix in the same change.
+Change this document through a pull request against this repository. When the
+shared standard changes a control, update its relevant description and the
+implementation and adoption evidence here. Keep the survey dated: repository
+configuration is the evidence for implementation, and an adoption decision is
+not proof that a change has landed.
+
+This document is a periodic snapshot, not a synchronized ledger. An
+implementation pull request in a surveyed repository does not need to update
+this document or its adoption matrix. Reconcile the survey periodically and
+when deliberately changing the shared standard; when immediate visibility is
+useful, link a companion update instead.

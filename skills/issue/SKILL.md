@@ -1,15 +1,11 @@
 ---
 name: issue
 description: >-
-  This skill should be used whenever a GitHub issue is being opened or updated
-  — including when the user says "/issue", "open an issue for this", "update
-  #123", or asks for an issue's body, label or state to change, and before
-  opening or updating an issue, or changing its body, label or state. Reads the
-  issue's existing state before any edit. The body's content is `issue-body`'s,
-  the label is `issue-labels`'s, the relationship graph is `issue-deps`'s; each
-  is invoked rather than restated. Not for read-only discussion of an issue,
-  for a comment alone, or for taking an issue to a pull request — that is
-  `undertake`.
+  Use for `/issue` when a GitHub issue is opened or updated, or its body,
+  label, or state changes. Reads existing state before any edit; body content
+  is `issue-body`'s, labels `issue-labels`'s, graph edges `issue-deps`'s. Not
+  for read-only discussion of an issue, a comment alone, or taking an issue to
+  a pull request (`undertake`).
 ---
 
 # Issue authoring
@@ -34,6 +30,7 @@ mid-implementation is a record made after the decisions it was meant to hold.
 moves below need is named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before the first call.
 
@@ -137,10 +134,16 @@ carries after the change — is what the rest of the sequence works from: a
 `proposal` becoming a `task` is a task body from that edit onward, not the
 next time somebody remembers.
 
+When a request asks only to report observed broken behavior, filing it does
+not also authorize implementation. `issue-labels` selects the kind from the
+request's purpose; this skill keeps its body contract and readiness separate.
+
 **The body.** `issue-body` owns what a body must carry. It fires on this
 skill's writes and on direct edits alike, so there is no route past it. Its
-frontier approval gate applies before publishing or revising any ready frontier
-assignment; issue creation and body revision cannot bypass that stop.
+class metadata applies to every task draft, and its readiness review is part of
+completing an authoring write rather than something a later readiness question
+turns on: `issue-body`'s `The readiness test` owns when that pass runs, and
+issue creation and body revision cannot bypass it.
 
 **The edges.** `issue-deps` owns blocked-by, parent and sub-issue. A body
 never states in prose what an edge records; that rule is `issue-deps`'s, cited

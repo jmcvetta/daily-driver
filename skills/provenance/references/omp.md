@@ -30,6 +30,12 @@ For supported `gh api --input` review and reply routes, it updates the JSON
 `body` fields, including each inline review comment, in a private temporary
 copy and removes that copy after success or failure.
 
+For delegated review artifacts, callers may pass observed reviewer identity
+as `reviewerModel`, `reviewerProvider`, and `reviewerSession`. The wrapper
+labels that reviewer record separately from publisher provenance; unknown
+reviewer fields are `unreported`. Ordinary writes without `reviewerModel`
+keep their existing behavior. Do not infer reviewer identity from the publisher.
+
 Direct body-bearing `gh` calls from Bash are denied with a recovery instruction
 that names `daily_driver_gh_write`. Read-only calls and non-body operations,
 including labels and state changes, keep their existing `gh` routes. Callers do
@@ -40,15 +46,105 @@ these writes.
 Commits
 =======
 
-Omp does not append a commit trailer of its own, so the agent adds
-`Co-Authored-By: <model id> <address>` and, beside it, a session trailer,
-`Omp-Session: <id, or n/a>`.
+Omp does not append commit trailers itself. Prepare each agent-authored commit
+with `daily_driver_commit_message` before using Omp's native selective commit:
 
-**No fixed address is documented.** Omp's own commit documentation ties a
-co-author trailer to a configured session identity rather than to a built-in
-default, and names no address for an unconfigured one. Inventing a domain to
-complete the trailer would misattribute the commit to an address nobody
-answers for, so where the session carries no configured identity of its own,
-omit `Co-Authored-By` entirely and keep the session trailer alone. Where the
-user has configured a commit identity through Omp's own settings, use it
-verbatim rather than a value read from anywhere else.
+```js
+const result = await tool.daily_driver_commit_message({ body: substantiveBody });
+const preparedBody = result.details.body;
+const draft = await commit.draft({ repo: taskWorktree });
+await draft.commit(subject, { body: preparedBody });
+```
+
+The tool prepares text only; it does not stage, commit, push, merge, or change
+configuration. Its structured `details` contains `body` and `trailers` (an
+array of `{ key, value }` records). It reads the live session on every call and
+adds `Omp-Session: <id>` or `Omp-Session: n/a` when unavailable. It preserves
+unrelated trailers and deduplicates attribution records by case-insensitive
+key and exact value. Only actual trailing Git trailers count, not quoted
+examples or Markdown provenance blocks.
+
+**No fixed address is documented.** Pass `coAuthor` only when an Omp
+configured commit identity is positively verified from a documented readable
+harness surface; pass its value verbatim. The installed harness may expose no
+such surface. In that case omit `coAuthor`, report the limitation, and retain
+the session trailer alone. Never infer an address from Git author settings,
+model or provider names, or historical commits, and never change configuration
+to obtain one. Invalid or multiline values fail preparation.
+
+**Native selective commit is a preference, not a prohibition.** This route
+prefers Omp's native selective commit and takes it whenever it works. A native
+attempt that meets the confirmed identity condition below is an ordinary
+error, so that preference does not forbid the recovery that follows: use the
+recovery without requesting an Omp fix when no higher-priority instruction
+expressly forbids a plain Git commit. A generic preference for selective
+commits is not such a prohibition and does not stop the commit.
+
+**A helper identity failure has one narrow recovery.** It applies only when
+a native `draft.commit` call without `amend: true` fails because the helper
+reports the committer or author identity as not configured. An amendment that
+fails this way stops and is reported; this route never amends. Other helper
+failures do not use it.
+
+**Reconcile the worktree around the native attempt.** Before it, record the
+target worktree's `HEAD` with `git rev-parse HEAD` and its staged paths with
+`git diff --cached --name-only`. After an identity error, repeat both reads.
+Use the recovery only when both reads match. If `HEAD` moved, the index
+changed, or the outcome is uncertain, do not run the recovery and do not retry
+as a second commit: inspect and report the actual state, and preserve any
+commit the helper did create.
+
+1. In the task worktree, run `git config --get user.name >/dev/null` and
+   `git config --get user.email >/dev/null`. Use only their exit status; do
+   not show or record the identity. These reads include conditional and
+   system configuration. If either fails, stop the commit and report that the
+   repository has no configured Git identity.
+2. Before staging, read `git diff HEAD -- <path>` for each intended path; it
+   shows staged and unstaged changes. If a path also holds changes that are
+   not this task's, stop and coordinate: staging the path would commit them.
+   Then stage each intended path with `git add -- <path>`, never `git add .`,
+   `git add -A` or `git commit -a`, and confirm with
+   `git diff --cached --name-only` that the index contains only those paths.
+   If it does not, stop and coordinate. Preserve unrelated staged or unstaged
+   work; do not commit or reset it.
+3. Create a private message file outside the worktree with `mktemp`. Write the
+   subject, a blank line and the same prepared body to it. Run this one
+   command, so the commit takes the configured identity and not an inherited
+   environment value:
+
+   ```sh
+   env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL -u EMAIL git commit --file <message-file>
+   ```
+
+   Remove the file after the commit succeeds or the route is abandoned.
+   A failed hook keeps the file for a retry after the fix.
+
+**A higher-priority prohibition wins.** Where an applicable instruction
+expressly forbids a plain Git commit, create no fallback commit and preserve
+the worktree. Name the commit and the operations that depend on it as
+unfinished, and continue independent permitted work.
+
+Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
+options. Apart from the `env -u` removal in the commit command above, never
+set, change or export Git configuration, identity environment variables or
+credentials to make either route succeed. The
+[`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
+is the precedent for this plain-Git exception.
+
+For an amendment, prepare the existing commit body again, preserving its
+substantive content and trailers; the tool does not accumulate duplicate
+attribution. Use native `draft.commit` with `amend: true` only when its
+documented amendment conditions hold. For an in-progress mechanical
+conflict-resolution merge, native selective commits refuse the operation: use
+the narrow plain-Git completion route in
+[`pr`'s Omp reference](../../pr/references/omp.md#the-owner-continuation),
+passing the prepared message and retaining hooks and signing.
+
+For a squash, pass source commit messages in `sourceMessages`; distinct
+`Co-Authored-By`, `Omp-Session`, `Claude-Session`, and `Codex-Session` trailers
+are retained in source order alongside the landing session. Missing attribution
+is not fabricated. [`embark`'s Omp reference](../../embark/references/omp.md#the-watch)
+defines the gated, paginated landing route. GitHub's server-authored
+update-branch commits do not accept a custom message; this route cannot add
+trailers to them. Claude Code and Codex retain their own best-effort contracts
+and must not duplicate trailers their harness supplies.

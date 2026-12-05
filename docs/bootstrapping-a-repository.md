@@ -13,8 +13,8 @@ performed from outside.
 
 ## Install the plugin
 
-Each harness stores and loads its own installation. Add the marketplace and
-install the plugin in the environment where you use that harness:
+Each harness stores and loads its own installation. Install the plugin in the
+environment where you use that harness:
 
 **Omp**
 
@@ -43,14 +43,35 @@ Run `codex plugin list` to confirm installation. Codex writes registration to
 See [Codex setup](#codex-has-no-stanza-at-all) for the tested configuration
 limits.
 
+**Antigravity CLI**
+
+```sh
+agy plugin install https://github.com/jmcvetta/daily-driver
+agy plugin list
+```
+
+For a local checkout, use `agy plugin install /absolute/path/to/daily-driver`
+instead. Installation converts the existing Claude Code plugin; there is no
+native Antigravity manifest in this repository. The integration is best effort.
+The converted plugin provides the shared skills and hooks, not custom agents:
+the Omp model-tier agent definitions are skipped. Delegation uses the built-in
+`self` subagent with a role contract in its prompt.
+
+The native validator is not expected to give a clean report. It reports the
+skipped Omp-only agents and Omp rule frontmatter, along with other-harness or
+contributor file warnings and informational notes. New diagnostics and skill
+truncation warnings are not expected. See the
+[compatibility checks and bounded runtime smoke](harness-integration.md#antigravity-runtime-smoke)
+before claiming that installation works in a session.
+
 Claude Code's marketplace installation also enables the official Worktrunk
 plugin as `worktrunk@daily-driver`; it does not install the separate `wt` CLI.
-On desktop, `task-worktree` installs `wt` on demand when repository changes
-need isolation. It downloads Worktrunk's prebuilt release archive for your
-platform, verifies its SHA-256 checksum, and installs `wt` into
-`~/.local/bin` (or `$WORKTRUNK_INSTALL_DIR`). It never compiles Worktrunk. An
-existing `wt` is used as-is. You can install it ahead of time by following
-Worktrunk's [installation instructions][worktrunk-install].
+Task isolation does not require Worktrunk installation: `task-worktree`
+accepts a registered dedicated non-primary worktree created with Git or your
+chosen tool, including an external path. An existing `wt` remains usable.
+Optional installation follows Worktrunk's
+[installation instructions][worktrunk-install]; task startup does not install
+or upgrade it.
 
 [worktrunk-install]: https://worktrunk.dev/#install
 
@@ -157,6 +178,26 @@ cloud, where every row below was taken against this repository, which carries
 the stanza in its own `.claude/settings.json`. So the cloud case for a
 second, stanza-less repository in an already-bootstrapped environment is
 confounded rather than proven: check it there rather than inheriting it.
+
+## Migration
+
+### Class names
+
+For the class-name cutover, merge and release the parser first. Then migrate
+open assignable issues across the participating repositories: change
+`implementation` to `routine`, `integration` to `intermediate`, and
+`reasoning` to `complex` in `## Model class`; update only rationale wording
+that uses the old names. Preserve all other content and leave closed issues
+unchanged. Update custom role and route-map keys with the same mapping. Older
+saved undertaking sessions are translated on resume; new selections reject
+the old tokens.
+
+### Task-state records
+
+The former `daily_driver_task_state` tool and the Claude and Codex task-state
+commands are removed. Work directly from the user's request and issue; use the
+existing review and validation workflows to verify and report the result.
+Existing private task-state records are not read or deleted.
 
 ## The per-repository stanza, and what it buys
 

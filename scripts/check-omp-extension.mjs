@@ -8,10 +8,9 @@
  *   - Omp's `ask` tool is blocked with actionable text;
  *   - direct writes, edits, and every Git command that rewrites the working
  *     tree — checkout, switch, reset, restore, stash, merge, rebase, pull,
- *     apply, am, cherry-pick, revert, clean — in a primary worktree are
- *     blocked, as are file mutations in a detached worktree;
- *   - attached feature-worktree mutations, worktree creation, detached branch
- *     attachment, non-Git paths, and synthetic devices pass;
+ *     apply, am, cherry-pick, revert, clean — in a primary worktree are blocked;
+ *   - attached and detached non-primary file mutations, worktree creation,
+ *     detached branch attachment, non-Git paths, and synthetic devices pass;
  *   - a mutation the guard cannot place in a repository is refused, the way
  *     one it cannot ask Git about is;
  *   - a subcommand that is a configured alias is read as the command it
@@ -48,6 +47,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import registerUndertakingRoutingChecks from "./undertaking-routing-cases.mjs";
 import registerNotificationPolicyChecks from "./notification-policy-cases.mjs";
+import registerWatchContinuationChecks from "./watch-continuation-cases.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, "..");
@@ -122,19 +122,19 @@ function fakeApi(overrides = {}) {
 			int() {
 				return schemaNode({ ...meta, int: true });
 			},
-			optional() {
-				return schemaNode({ ...meta, optional: true });
-			},
 			_meta: () => meta,
 		};
 	}
 	const zod = {
 		object(spec) {
-			return spec;
+			return Object.defineProperty(spec, "optional", {
+				value: () => schemaNode({ type: "object", spec, optional: true }),
+			});
 		},
 		string: () => schemaNode({ type: "string" }),
 		array: (item) => schemaNode({ type: "array", item }),
 		number: () => schemaNode({ type: "number" }),
+		boolean: () => schemaNode({ type: "boolean" }),
 		// No `z.integer` — intentional, so an `.integer()` misuse is caught.
 	};
 
@@ -397,7 +397,8 @@ check("session_start uses Omp's model-tag handle and does not restore a cleared 
 		{ settingsManagerFactory: fakeModelClassSettings },
 		{ modelTagsSetting: fakeModelTagsSetting },
 	);
-	await s.fire("session_start", {}, { cwd: "/fixture" });
+	const ctx = { cwd: "/fixture", sessionManager: { getSessionId: () => "model-settings-session", getBranch: () => s.rec.entries, getEntries: () => s.rec.entries } };
+	await s.fire("session_start", {}, ctx);
 	const state = modelClassSettings.get("/fixture");
 	assert.equal(state.settings.get, undefined, "Omp Settings does not expose generic get");
 	assert.deepEqual(state.modelRoles, MODEL_CLASS_ROLE_DEFAULTS);
@@ -406,7 +407,7 @@ check("session_start uses Omp's model-tag handle and does not restore a cleared 
 	assert.equal(state.mutations.filter(([kind]) => kind === "tags").length, 1);
 
 	state.modelRoles.routine = "";
-	await s.fire("session_start", {}, { cwd: "/fixture" });
+	await s.fire("session_start", {}, ctx);
 	assert.equal(state.modelRoles.routine, "", "same settings instance is not initialized twice");
 });
 
@@ -433,6 +434,13 @@ const ISSUE_TITLE = "#52 Rotate the Aurora access token";
 const EPIC_TITLE = "⛵ EPIC #12 Rotate the tokens";
 const GH_COMMENT = "gh issue comment 52 -b 'Claiming it.'";
 const GH_COMMENT_ARGS = ["issue", "comment", "52", "-b", "Claiming it."];
+/** One attributed non-comment report, which both title gates admit. */
+const GH_REPORT_SHELL = `daily_driver_gh_write -j ${
+	JSON.stringify(JSON.stringify({
+		args: ["issue", "create", "--repo", "jmcvetta/daily-driver", "--label", "bug",
+			"--title", "Title recovery blocked", "--body", "Failure details"],
+	}))
+}`;
 
 /** A tool context whose session reads `name`; `undefined` is an unnamed session. */
 function namedCtx(name) {
@@ -449,6 +457,7 @@ function startupCtx(session, sessionId = "main-session", agentKind = "main") {
 			getSessionId: () => sessionId,
 			getSessionName: () => session.rec.sessionName,
 			getBranch: () => session.rec.entries,
+			getEntries: () => session.rec.entries,
 		},
 	};
 }
@@ -504,8 +513,8 @@ check("explicit embark is gated at the requested epic read and title", async () 
 	assert.equal(docsBeforeIdentity, undefined);
 	deliverEpicRead(s, ctx);
 	assert.equal(startupState(s).status, "required");
-	const blocked = titleCall(s, "read", { path: "skills/undertake/SKILL.md" }, ctx);
-	assert.equal(blocked.block, true);
+	assert.equal(titleCall(s, "read", { path: "skills/undertake/SKILL.md" }, ctx), undefined);
+	const blocked = titleCall(s, "task", {}, ctx);
 	assert.match(blocked.reason, /#582: "Enforce epic titling"/);
 	assert.equal(titleCall(s, "write", {
 		path: "xd://daily_driver_set_session_title",
@@ -530,6 +539,378 @@ check("explicit embark is gated at the requested epic read and title", async () 
 	assert.equal(s.rec.sessionName, "⛵ EPIC #582 Enforce epic titling");
 	assert.equal(startupState(s).status, "satisfied");
 	assert.equal(titleCall(s, "read", { path: "skills/undertake/SKILL.md" }, ctx), undefined);
+});
+
+/** A setter call whose rename does not take effect must not satisfy the startup barrier. */
+check("recovery admission and a returned setter cannot replace matching name readback", async () => {
+	let renameCalls = 0;
+	const s = makeSession({ setSessionName: async () => { renameCalls++; } });
+	const ctx = startupCtx(s);
+	s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+	deliverEpicRead(s, ctx);
+	const pending = structuredClone(startupState(s));
+	for (const [tool, input] of [
+		["bash", { command: "daily_driver_set_session_title '⛵ EPIC #582 Enforce epic titling'" }],
+		["eval", { language: "js", code: "await tool.daily_driver_set_session_title({title: '⛵ EPIC #582 Enforce epic titling'});" }],
+	]) {
+		assert.equal(titleCall(s, tool, input, ctx), undefined);
+		await s.tools.get("daily_driver_set_session_title").execute(
+			"unapplied-title", { title: "⛵ EPIC #582 Enforce epic titling" }, undefined, undefined, ctx,
+		);
+		assert.deepEqual(startupState(s), pending);
+		assert.equal(s.rec.sessionName, undefined);
+		assert.equal(titleCall(s, "task", {}, ctx).block, true);
+	}
+	assert.equal(renameCalls, 2, "the admitted routes still reach the real title executor");
+});
+
+/** Recovery admission must not certify identity or stand in for a successful rename. */
+check("literal shell and eval recovery stays pending until the real setter succeeds", async () => {
+	for (const number of [582, 947]) {
+		const title = `⛵ EPIC #${number} Enforce epic titling`;
+		for (const [tool, input] of [
+			["bash", { command: `daily_driver_set_session_title '${title}'` }],
+			["bash", { command: `daily_driver_set_session_title "${title}"` }],
+			["bash", { command: `daily_driver_set_session_title -j '${JSON.stringify({ title })}'` }],
+			["bash", { command: `daily_driver_set_session_title --json '${JSON.stringify({ title })}'` }],
+			["bash", { command: `daily_driver_set_session_title --help && daily_driver_set_session_title '${title}'` }],
+			["bash", { command: `daily_driver_set_session_title --help && daily_driver_set_session_title -j '${JSON.stringify({ title })}'` }],
+			["eval", { language: "js", code: `await tool.daily_driver_set_session_title({title: '${title}'});` }],
+			["eval", { language: "js", code: ` \nawait tool.daily_driver_set_session_title ( { title : "${title}" } ) \n` }],
+		]) {
+			const s = makeSession();
+			const ctx = startupCtx(s);
+			s.fire("input", { text: `embark ${number}`, source: "rpc" }, ctx);
+			deliverEpicRead(s, ctx, epicMetadata.replaceAll("582", String(number)), "epic-read", `issue://${number}`);
+			const pending = structuredClone(startupState(s));
+			const label = `${tool}: ${JSON.stringify(input)}`;
+			assert.equal(titleCall(s, tool, input, ctx), undefined, label);
+			assert.deepEqual(startupState(s), pending, label);
+			assert.equal(s.rec.sessionName, undefined, label);
+			assert.deepEqual(s.rec.sessionNames, [], label);
+			assert.equal(titleCall(s, "task", { tasks: [] }, ctx).block, true, label);
+			const result = await s.tools.get("daily_driver_set_session_title").execute(
+				"recovered-title", { title }, undefined, undefined, ctx,
+			);
+			assert.equal(result.isError, undefined, label);
+			assert.equal(result.details.titled, title, label);
+			assert.deepEqual(s.rec.sessionNames, [title], label);
+			assert.equal(s.rec.sessionName, title, label);
+			assert.equal(startupState(s).status, "satisfied", label);
+			assert.equal(titleCall(s, "task", { tasks: [] }, ctx), undefined, label);
+			assert.equal(titleCall(s, "read", { path: "README.md" }, ctx), undefined, label);
+			assert.equal(titleCall(s, "write", { path: "/tmp/embark-notes.md", content: "ready" }, ctx), undefined, label);
+		}
+	}
+});
+
+/** Help and executor errors must not silently release dispatch or overwrite the active name. */
+check("title help and invalid literal titles leave the required barrier intact", async () => {
+	const s = makeSession();
+	const ctx = startupCtx(s);
+	s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+	deliverEpicRead(s, ctx);
+	const pending = structuredClone(startupState(s));
+	assert.equal(titleCall(s, "bash", { command: "daily_driver_set_session_title --help" }, ctx), undefined);
+	assert.deepEqual(startupState(s), pending);
+	assert.equal(titleCall(s, "task", {}, ctx).block, true);
+	for (const title of [
+		"⛵ EPIC #583 Wrong epic",
+		"#582 Missing epic prefix",
+		"⛵ EPIC #582 ",
+		"",
+		'{"title":"⛵ EPIC #582 Serialized object"}',
+		'["⛵ EPIC #582 Serialized array"]',
+	]) {
+		for (const [tool, input] of [
+			["daily_driver_set_session_title", { title }],
+			["bash", { command: `daily_driver_set_session_title '${title}'` }],
+			["bash", { command: `daily_driver_set_session_title -j '${JSON.stringify({ title })}'` }],
+			["bash", { command: `daily_driver_set_session_title --help && daily_driver_set_session_title '${title}'` }],
+			["eval", { language: "js", code: `await tool.daily_driver_set_session_title({title: ${JSON.stringify(title)}});` }],
+		]) {
+			const label = `${tool}: ${JSON.stringify(input)}`;
+			assert.equal(titleCall(s, tool, input, ctx), undefined, label);
+			const result = await s.tools.get("daily_driver_set_session_title").execute(
+				"invalid-title", { title }, undefined, undefined, ctx,
+			);
+			assert.equal(result.isError, true, label);
+			assert.deepEqual(startupState(s), pending, label);
+			assert.equal(s.rec.sessionName, undefined, label);
+			assert.deepEqual(s.rec.sessionNames, [], label);
+			assert.equal(titleCall(s, "task", {}, ctx).block, true, label);
+		}
+	}
+});
+
+/** Unrelated shell commands cannot satisfy title recovery. */
+check("shell activity leaves title recovery pending", () => {
+	const s = makeSession();
+	const ctx = startupCtx(s);
+	s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+	deliverEpicRead(s, ctx);
+	const setter = "daily_driver_set_session_title '⛵ EPIC #582 Enforce epic titling'";
+	for (const command of [
+		`echo "${setter}"`,
+		`true && ${setter}`,
+		`${setter} && true`,
+		`${setter}; true`,
+		`${setter}\ntrue`,
+		`${setter} || true`,
+		`${setter} &`,
+		`${setter} | cat`,
+		`${setter} >/tmp/title-result`,
+		`${setter} </tmp/title-input`,
+		`(${setter})`,
+		`{ ${setter}; }`,
+		`recover() { ${setter}; }; recover`,
+		`env ${setter}`,
+		`command ${setter}`,
+		`bash -c "${setter}"`,
+		`${setter} extra`,
+		"daily_driver_set_session_title $TITLE",
+		'daily_driver_set_session_title "$TITLE"',
+		'daily_driver_set_session_title "$(printf title)"',
+		"daily_driver_set_session_title `printf title`",
+		"daily_driver_set_session_title 'unterminated",
+		"daily_driver_set_session_title --help && true",
+		`daily_driver_set_session_title --help && ${setter} && true`,
+		`daily_driver_set_session_title --help; ${setter}`,
+		"daily_driver_set_session_title -j @title.json",
+		"daily_driver_set_session_title --json -",
+	]) {
+		titleCall(s, "bash", { command }, ctx);
+		assert.equal(titleCall(s, "task", {}, ctx)?.block, true, command);
+		assert.equal(startupState(s).status, "required", command);
+	}
+	assert.deepEqual(s.rec.sessionNames, []);
+});
+
+/** Eval activity cannot itself release the pending title barrier. */
+check("eval activity leaves title recovery pending", () => {
+	const s = makeSession();
+	const ctx = startupCtx(s);
+	s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+	deliverEpicRead(s, ctx);
+	const setter = "await tool.daily_driver_set_session_title({title: '⛵ EPIC #582 Enforce epic titling'});";
+	for (const code of [
+		`console.log(${JSON.stringify(setter)})`,
+		"await tool.daily_driver_set_session_title({title: title});",
+		"await tool.daily_driver_set_session_title({title: '⛵ EPIC #582 ' + title});",
+		"await tool.daily_driver_set_session_title({title: `⛵ EPIC #582 ${title}`});",
+		"await tool.daily_driver_set_session_title({title: `⛵ EPIC #582 Literal template`});",
+		"await tool.daily_driver_set_session_title({['title']: '⛵ EPIC #582 Computed key'});",
+		"await tool.daily_driver_set_session_title({...params, title: '⛵ EPIC #582 Spread'});",
+		"await tool.daily_driver_set_session_title({title: '⛵ EPIC #582 Extra key', other: true});",
+		"await tool.daily_driver_set_session_title({title: '⛵ EPIC #582 First', title: '⛵ EPIC #582 Second'});",
+		"await tool.daily_driver_set_session_title({get title() { return '⛵ EPIC #582 Getter'; }});",
+		"await tool.daily_driver_set_session_title({title: String('⛵ EPIC #582 Call')});",
+		"await tool['daily_driver_set_session_title']({title: '⛵ EPIC #582 Computed tool'});",
+		`const title = '⛵ EPIC #582 Variable'; ${setter}`,
+		`${setter} await tool.task({tasks: []});`,
+		`${setter} ${setter}`,
+		`if (true) { ${setter} }`,
+		`// ${setter}`,
+	]) {
+		titleCall(s, "eval", { language: "js", code }, ctx);
+		assert.equal(titleCall(s, "task", {}, ctx)?.block, true, code);
+		assert.equal(startupState(s).status, "required", code);
+	}
+	titleCall(s, "eval", { language: "py", code: setter }, ctx);
+	assert.equal(titleCall(s, "task", {}, ctx)?.block, true);
+	assert.deepEqual(s.rec.sessionNames, []);
+});
+
+/** Emergency reporting must leave both pre-identity and post-identity startup gates pending. */
+check("bounded defect reporting and its published skill reads leave startup pending", () => {
+	const args = ["issue", "create", "--repo", "jmcvetta/daily-driver", "--label", "bug",
+		"--title", "Embark title recovery blocked", "--body", "The title barrier rejects its documented recovery."];
+	const message = "daily_driver_set_session_title: embark startup barrier denies its documented title-setting recovery through\nboth bash and eval; epic 1032 cannot be titled or dispatched";
+	for (const status of ["awaiting", "required"]) {
+		const s = makeSession();
+		const ctx = startupCtx(s);
+		s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+		if (status === "required") deliverEpicRead(s, ctx);
+		const pending = structuredClone(startupState(s));
+		for (const path of [
+			"skill://issue",
+			"skill://issue/references/omp.md",
+			"skill://issue-body",
+			"skill://issue-body/references/omp.md",
+			"skill://issue-body/references/kind-contracts.md",
+			"skill://issue-labels",
+			"skill://issue-labels/references/omp.md",
+			"skill://provenance",
+			"skill://provenance/references/omp.md",
+		]) {
+			assert.equal(titleCall(s, "read", { path }, ctx), undefined, `${status}: ${path}`);
+		}
+		for (const [tool, input] of [
+			["bash", { command: `report_issue '${message}'` }],
+			["bash", { command: 'report_issue "Title recovery failed"' }],
+			["daily_driver_gh_write", { args }],
+			["bash", { command: `daily_driver_gh_write -j '${JSON.stringify({ args })}'` }],
+			["bash", { command: `daily_driver_gh_write --json '${JSON.stringify({ args })}'` }],
+		]) {
+			const label = `${status}: ${tool}: ${JSON.stringify(input)}`;
+			assert.equal(titleCall(s, tool, input, ctx), undefined, label);
+			assert.deepEqual(startupState(s), pending, label);
+			assert.equal(s.rec.sessionName, undefined, label);
+			assert.deepEqual(s.rec.sessionNames, [], label);
+			assert.equal(titleCall(s, "task", {}, ctx).block, true, label);
+		}
+	}
+});
+
+/** An admitted multiline report must reach its literal executable unchanged. */
+check("pending startup lets a literal report reach a disposable executable", () => {
+	const directory = mkdtempSync(join(tmpdir(), "embark-report-"));
+	const executable = join(directory, "report_issue");
+	const recording = join(directory, "message");
+	writeFileSync(executable, '#!/bin/sh\nprintf "%s" "$1" > "$RECORDING"\n');
+	chmodSync(executable, 0o755);
+	try {
+		const message = "daily_driver_set_session_title: embark startup barrier denies its documented title-setting recovery through\nboth bash and eval; epic 1032 cannot be titled or dispatched";
+		const command = `report_issue '${message}'`;
+		for (const status of ["awaiting", "required"]) {
+			const s = makeSession();
+			const ctx = startupCtx(s);
+			s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+			if (status === "required") deliverEpicRead(s, ctx);
+			assert.equal(titleCall(s, "bash", { command }, ctx), undefined);
+			const execution = spawnSync("/bin/bash", ["-c", command], {
+				env: { ...process.env, PATH: directory, RECORDING: recording }, encoding: "utf8",
+			});
+			assert.equal(execution.status, 0, execution.stderr);
+			assert.equal(readFileSync(recording, "utf8"), message);
+			assert.equal(startupState(s).status, status);
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+});
+
+/** Non-claim reports do not satisfy the startup barrier. */
+check("other reports leave startup pending", () => {
+	const args = ["issue", "create", "--repo", "jmcvetta/daily-driver", "--label", "bug",
+		"--title", "Title recovery blocked", "--body", "Failure details"];
+	const replace = (from, to) => args.map((value) => value === from ? to : value);
+	for (const status of ["awaiting", "required"]) {
+		const s = makeSession();
+		const ctx = startupCtx(s);
+		s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+		if (status === "required") deliverEpicRead(s, ctx);
+		for (const input of [
+			{ args: replace("jmcvetta/daily-driver", "other/project") },
+			{ args: args.filter((_, index) => index !== 2 && index !== 3) },
+			{ args: replace("create", "edit") },
+			{ args: replace("issue", "pr") },
+			{ args: ["issue", "comment", "582", "--repo", "jmcvetta/daily-driver", "--body", "comment"] },
+			{ args: ["api", "-X", "POST", "repos/jmcvetta/daily-driver/issues", "-f", "body=report"] },
+			{ args: replace("bug", "task") },
+			{ args: replace("bug", "bug,task") },
+			{ args: [...args, "--label", "task"] },
+			{ args: [...args, "--label", "bug"] },
+			{ args: [...args, "--repo", "other/project"] },
+			{ args: [...args, "--title", "Duplicate title"] },
+			{ args: [...args, "--body", "Duplicate body"] },
+			{ args: replace("--body", "--body-file") },
+			{ args: replace("--label", "--repo") },
+			{ args: replace("--label", "--title") },
+			{ args: replace("--body", "--body-file").map((value) => value === "Failure details" ? "-" : value) },
+			{ args: replace("Failure details", "") },
+			{ args: replace("Title recovery blocked", " ") },
+			{ args: [...args, "--assignee", "@me"] },
+			{ args, stdin: "unrelated input" },
+			{ args, reviewerModel: "unrelated reviewer" },
+		]) {
+			for (const [tool, params] of [
+				["daily_driver_gh_write", input],
+				["bash", { command: `daily_driver_gh_write -j '${JSON.stringify(input)}'` }],
+			]) {
+				const label = `${status}: ${tool}: ${JSON.stringify(params)}`;
+				titleCall(s, tool, params, ctx);
+				assert.equal(titleCall(s, "task", {}, ctx)?.block, true, label);
+				assert.equal(startupState(s).status, status, label);
+			}
+		}
+		assert.equal(titleCall(s, "bash", {
+			command: "gh issue create --repo jmcvetta/daily-driver --label bug --title report --body details",
+		}, ctx)?.block, true);
+		assert.deepEqual(s.rec.sessionNames, []);
+	}
+});
+
+/** Independent shell and tool calls do not release the startup barrier. */
+check("independent calls leave startup pending", () => {
+	const report = "report_issue 'Title recovery failed'";
+	const args = ["issue", "create", "--repo", "jmcvetta/daily-driver", "--label", "bug",
+		"--title", "Title recovery blocked", "--body", "Failure details"];
+	const wrapper = `daily_driver_gh_write -j '${JSON.stringify({ args })}'`;
+	for (const status of ["awaiting", "required"]) {
+		const s = makeSession();
+		const ctx = startupCtx(s);
+		s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+		if (status === "required") deliverEpicRead(s, ctx);
+		for (const command of [
+			`echo "${report}"`,
+			`true && ${report}`,
+			`${report} && true`,
+			`${report}; true`,
+			`${report}\ntrue`,
+			`${report} || true`,
+			`${report} &`,
+			`${report} | cat`,
+			`${report} >/tmp/report-result`,
+			`${report} </tmp/report-input`,
+			`(${report})`,
+			`{ ${report}; }`,
+			`report() { ${report}; }; report`,
+			`env ${report}`,
+			`${report} extra`,
+			"report_issue",
+			"report_issue $MESSAGE",
+			'report_issue "$MESSAGE"',
+			'report_issue "$(printf failure)"',
+			"report_issue `printf failure`",
+			"report_issue 'unterminated",
+			`${wrapper} && true`,
+			`true && ${wrapper}`,
+			`${wrapper} >/tmp/report-result`,
+			`(${wrapper})`,
+			`${wrapper} extra`,
+			"daily_driver_gh_write -j @report.json",
+			"daily_driver_gh_write --json -",
+			'daily_driver_gh_write -j "$REPORT"',
+		]) {
+			titleCall(s, "bash", { command }, ctx);
+			assert.equal(titleCall(s, "task", {}, ctx)?.block, true, `${status}: ${command}`);
+		}
+		for (const [tool, input] of [
+			["task", { tasks: [] }],
+			["daily_driver_gh_write", { args: GH_COMMENT_ARGS }],
+			["bash", { command: "gh issue comment 582 -b update" }],
+		]) {
+			assert.equal(titleCall(s, tool, input, ctx)?.block, true, `${status}: ${tool}`);
+		}
+		for (const [tool, input] of [
+			["write", { path: "/tmp/report-body.md", content: "details" }],
+			["bash", { command: "gh issue edit 582 --title changed" }],
+		]) assert.equal(titleCall(s, tool, input, ctx), undefined, `${status}: ${tool}`);
+		const primaryCtx = { ...ctx, cwd: worktrees.primary };
+		const guarded = titleCall(s, "bash", { command: `${report} && git reset --hard` }, primaryCtx);
+		assert.equal(guarded.block, true);
+		assert.match(guarded.reason, /primary checkout/u);
+		const denial = titleCall(s, "task", {}, ctx);
+		assert.match(denial.reason, /report_issue/u);
+		assert.match(denial.reason, /daily_driver_gh_write/u);
+		if (status === "required") {
+			assert.match(denial.reason, /daily_driver_set_session_title/u);
+			assert.match(denial.reason, /await tool\.daily_driver_set_session_title/u);
+		}
+		assert.equal(startupState(s).status, status);
+		assert.deepEqual(s.rec.sessionNames, []);
+	}
 });
 
 /** This prevents skill-body examples from activating while preserving real command forms. */
@@ -573,8 +954,8 @@ check("explicit request parsing excludes mentions and accepts supported referenc
 	}
 });
 
-/** This prevents safe preparation from being mistaken for canonical identity or blocked without cause. */
-check("awaiting startup allows read-only preparation but blocks mutations and dispatch", () => {
+/** Read-only and unrelated work cannot replace the canonical identity read. */
+check("awaiting startup permits unrelated work but blocks claims and dispatch", () => {
 	const s = makeSession();
 	const ctx = startupCtx(s, "first-read-session");
 	s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
@@ -591,20 +972,160 @@ check("awaiting startup allows read-only preparation but blocks mutations and di
 	}
 	for (const [tool, input] of [
 		["task", { tasks: [] }],
-		["write", { path: "notes.md", content: "x" }],
 		["bash", { command: "gh issue comment 582 -b update" }],
-		["bash", { command: "gh issue edit 582 --title changed" }],
 		["bash", { command: "gh api -X POST /repos/example/project/issues/582/comments" }],
-		["bash", { command: "gh issue view 582 >/tmp/result" }],
 	]) {
 		const result = titleCall(s, tool, input, ctx);
 		assert.equal(result.block, true, `${tool}: ${JSON.stringify(input)}`);
-		assert.match(result.reason, /canonical.*issue:\/\/|issue:\/\/.*canonical/isu);
+		assert.match(result.reason, /issue:\/\//u);
 	}
 	deliverEpicRead(s, ctx, epicMetadata, "noncanonical-read", "https://github.com/example/project/issues/582");
 	assert.equal(startupState(s).status, "awaiting");
 	deliverEpicRead(s, ctx);
 	assert.equal(startupState(s).status, "required");
+});
+
+/** Structured successful gh evidence must certify the requested issue, not arbitrary output. */
+check("gh issue JSON advances identity without releasing dispatch or ordinary questions", async () => {
+	const command = "gh issue view 582 --repo example/project --json number,title,url,labels";
+	const metadata = { number: 582, title: "Enforce epic titling",
+		url: "https://github.com/example/project/issues/582", labels: [{ name: "epic" }] };
+	for (const [result, exitCode, expected] of [
+		[metadata, 0, "required"],
+		[{ ...metadata, url: "https://github.com/other/project/issues/582" }, 0, "awaiting"],
+		[{ ...metadata, number: 583 }, 0, "awaiting"],
+		[metadata, 1, "awaiting"],
+		["arbitrary prose", 0, "awaiting"],
+	]) {
+		const s = makeSession();
+		const ctx = startupCtx(s);
+		s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+		s.fire("tool_call", { toolName: "bash", toolCallId: "gh-read", input: { command } }, ctx);
+		s.fire("tool_result", { toolName: "bash", toolCallId: "gh-read", input: { command },
+			content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result) }],
+			details: { exitCode }, isError: false }, ctx);
+		assert.equal(startupState(s).status, expected);
+		s.fire("input", { text: "What does embark 999 mean?", source: "interactive" }, ctx);
+		assert.equal(startupState(s).status, expected);
+		for (const [tool, input] of [
+			["read", { path: "README.md" }], ["grep", { pattern: "title" }],
+			["glob", { pattern: "*.md" }], ["bash", { command: "gh issue view 583 --repo example/project" }],
+			["bash", { command: "git status --short" }], ["bash", { command: "cat README.md" }],
+		]) assert.equal(titleCall(s, tool, input, ctx), undefined);
+		assert.equal(titleCall(s, "task", {}, ctx).block, true);
+		assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx).block, true);
+		if (expected === "required") {
+			await s.tools.get("daily_driver_set_session_title").execute(
+				"title", { title: "⛵ EPIC #582 Enforce epic titling" }, undefined, undefined, ctx);
+			assert.equal(titleCall(s, "task", {}, ctx), undefined);
+		}
+	}
+});
+
+/** Read-only diagnostics must not require a title or release dispatch and claims. */
+check("title recovery admits diagnostics but rejects mutation-capable routes", () => {
+	for (const status of ["awaiting", "required"]) {
+		const s = makeSession();
+		const ctx = startupCtx(s);
+		s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+		if (status === "required") deliverEpicRead(s, ctx);
+		for (const command of [
+			"find . -name '*.js'", "du -sh .", "jq '.name' package.json",
+			"sed -n '1,20p' README.md", "awk '{print $1}' README.md",
+			"diff README.md CHANGELOG.md", "ps -ef", "node --check extensions/daily-driver.js",
+			"cat task", "printf task",
+		]) assert.equal(titleCall(s, "bash", { command }, ctx), undefined, command);
+		for (const action of ["diagnostics", "definition", "references", "hover", "symbols",
+			"type_definition", "implementation", "status", "capabilities"]) {
+			assert.equal(titleCall(s, "lsp", { action, file: "extensions/daily-driver.js" }, ctx), undefined, action);
+		}
+		for (const action of ["rename", "rename_file", "code_actions", "request", "reload", "unknown_action"]) {
+			assert.equal(titleCall(s, "lsp", { action, file: "extensions/daily-driver.js" }, ctx)?.block, true, action);
+		}
+		for (const command of ["find . -delete", "sed -n '1p' -i README.md", "awk '{system(\"date\")}' README.md"]) {
+			assert.equal(titleCall(s, "bash", { command }, ctx), undefined, command);
+		}
+		for (const command of ["task '{}'", "gh issue comment 582 -b update", "node --check file.js; task"]) {
+			assert.equal(titleCall(s, "bash", { command }, ctx)?.block, true, command);
+		}
+		assert.equal(titleCall(s, "task", {}, ctx)?.block, true);
+		assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx)?.block, true);
+	}
+});
+
+/** Shell interpreters and wrappers must not hide protected workflow calls. */
+check("title recovery follows shell interpreters and command wrappers", () => {
+	const comment = `daily_driver_gh_write -j ${
+		JSON.stringify(JSON.stringify({ args: ["issue", "comment", "582", "-b", "claim"] }))
+	}`;
+	for (const status of ["awaiting", "required"]) {
+		const s = makeSession();
+		const ctx = { ...startupCtx(s), cwd: worktrees.task };
+		s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
+		if (status === "required") deliverEpicRead(s, ctx);
+		for (const command of [
+			"task '{}'",
+			"bash -c 'task {}'",
+			"sh -c 'task {}'",
+			"bash -c \"$script\"",
+			"sh -c \"$script\"",
+			'eval "$script"',
+			"printf 'task {}' | bash -c 'xargs -I{} sh -c {}'",
+			"script='task {}'; bash -c 'bash -c \"$script\"'",
+			"bash -c 'env -S \"task\"'",
+			"xargs task",
+			"xargs -0 task",
+			"xargs -I{} sh -c '{}'",
+			"nohup task",
+			"timeout 30 task",
+			"timeout 30 -k 5 task",
+			"FOO=1 task",
+			"env FOO=1 task",
+			"env -S 'task {}'",
+			"command task",
+			"exec task",
+			"bash -c 'xargs task'",
+			"timeout 30 bash -c 'task {}'",
+			"env FOO=1 bash -c 'task {}'",
+			"xargs -0 bash -c 'task {}'",
+			"bash -c 'env FOO=1 task'",
+			"find . -name '*.js' -exec task {} \\;",
+			"find . -name '*.js' -exec sh -c 'task {}' \\;",
+			`bash -c '${comment}'`,
+			`sh -c '${comment}'`,
+			`watch ${comment}`,
+			`stdbuf -oL ${comment}`,
+			`strace -f ${comment}`,
+			`ssh example.invalid ${comment}`,
+			`parallel ${comment}`,
+			`env -Z ${comment}`,
+			`bash -c 'watch ${comment}'`,
+		]) {
+			const result = titleCall(s, "bash", { command }, ctx);
+			assert.equal(result?.block, true, `${status}: ${command}`);
+			assert.match(result.reason, /#582/u, `${status}: ${command}`);
+		}
+		for (const command of [
+			"cat task",
+			"printf task",
+			"bash -c 'printf diagnostic'",
+			"sh -c 'git status --short'",
+			"bash -c 'find . -name \"*.js\"'",
+			"env FOO=1 printf 'diagnostic\\n'",
+			"timeout 30 printf 'diagnostic\\n'",
+			"timeout 30 -k 5 printf 'diagnostic\\n'",
+			"nohup printf 'diagnostic\\n'",
+			"xargs -n1 echo task",
+			"command -v task",
+			"find . -name task",
+			"bash scripts/provision-disposable.sh status",
+			"echo $(( 1 + 1 ))",
+			"bash -c 'echo \"task is data\"'",
+			`watch ${GH_REPORT_SHELL}`,
+		]) {
+			assert.equal(titleCall(s, "bash", { command }, ctx), undefined, `${status}: ${command}`);
+		}
+	}
 });
 
 /** This prevents a supplied GitHub URL from bypassing the canonical issue protocol. */
@@ -732,11 +1253,12 @@ check("pending title state survives setter failure and session resume", async ()
 	assert.equal(startupState(first).status, "required");
 	const resumed = makeSession({ entries: first.rec.entries });
 	const resumedCtx = startupCtx(resumed, "resumed-session");
-	assert.equal(titleCall(resumed, "read", { path: "README.md" }, resumedCtx).block, true);
+	assert.equal(titleCall(resumed, "read", { path: "README.md" }, resumedCtx), undefined);
+	assert.equal(titleCall(resumed, "task", {}, resumedCtx).block, true);
 });
 
-/** This prevents unrelated tools and another session from inheriting title-recovery access. */
-check("epic title recovery is session-scoped and respects exact routes", async () => {
+/** A resumed barrier protects dispatch without blocking unrelated reads in either session. */
+check("epic title recovery is session-scoped and permits unrelated reads", async () => {
 	const s = makeSession();
 	const ctx = startupCtx(s, "session-a");
 	s.fire("input", { text: "embark 582", source: "rpc" }, ctx);
@@ -745,8 +1267,7 @@ check("epic title recovery is session-scoped and respects exact routes", async (
 		"xd://other/daily_driver_set_session_title",
 		"xd://daily_driver_set_session_title/extra",
 	]) {
-		const denied = titleCall(s, "read", { path }, ctx);
-		assert.equal(denied.block, true, path);
+		assert.equal(titleCall(s, "read", { path }, ctx), undefined, path);
 	}
 	for (const path of [
 		"skill://session-title",
@@ -850,6 +1371,33 @@ function titleCall(session, toolName, input, ctx) {
 function assertTitleBlocked(decision) {
 	assert.deepEqual(decision, { block: true, reason: TITLE_BLOCK_REASON });
 }
+
+/** The ordinary title gate claims workflow calls, not unreadable payloads. */
+check("unreadable shell payloads stay ordinary outside epic recovery", () => {
+	const s = makeSession();
+	const ctx = { ...namedCtx(undefined), cwd: worktrees.task };
+	for (const command of [
+		'eval "$script"', 'bash -c "$script"', 'sh -c "$script"',
+		"printf 'task {}' | bash -c 'xargs -I{} sh -c {}'",
+		"script='task {}'; bash -c 'bash -c \"$script\"'",
+		"bash -c 'env -S \"task\"'",
+		`watch ${GH_REPORT_SHELL}`,
+	]) {
+		assert.equal(titleCall(s, "bash", { command }, ctx), undefined, command);
+	}
+	const comment = `daily_driver_gh_write -j ${
+		JSON.stringify(JSON.stringify({ args: GH_COMMENT_ARGS }))
+	}`;
+	for (const command of [
+		"bash -c 'task {}'", "xargs task", "timeout 30 task", `bash -c '${comment}'`,
+		`watch ${comment}`, `stdbuf -oL ${comment}`, `strace -f ${comment}`,
+		`ssh example.invalid ${comment}`, `parallel ${comment}`, `env -Z ${comment}`,
+		`bash -c 'watch ${comment}'`,
+	]) {
+		assertTitleBlocked(titleCall(s, "bash", { command }, ctx));
+	}
+	assertTitleBlocked(titleCall(s, "task", {}, ctx));
+});
 
 check("the title reason names the call, both forms, session-title and no retry", () => {
 	assert.match(TITLE_BLOCK_REASON, /do not retry/i);
@@ -1044,10 +1592,12 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		models: { current: () => modelsCurrent() },
 		sessionManager: { getSessionId: () => sessionId },
 	};
-	const execute = async (args) => {
+	const execute = async (args, reviewer) => {
 		ctx.model = { id: model, ...(modelProvider ? { provider: modelProvider } : {}) };
 		ctx.models = { current: () => modelsCurrent() };
-		const result = await tool.execute("gh-write", { args }, undefined, undefined, ctx);
+		const result = await tool.execute("gh-write", {
+			args, ...(reviewer ? { reviewerModel: reviewer.model ?? "unreported", reviewerProvider: reviewer.provider, reviewerSession: reviewer.session } : {}),
+		}, undefined, undefined, ctx);
 		return { result, capture: JSON.parse(readFileSync(capturePath, "utf8")) };
 	};
 	try {
@@ -1059,6 +1609,46 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.equal(inline.result.details.stdout, "fake stdout\n");
 		assert.equal(inline.result.details.stderr, "fake stderr\n");
 		assert.equal(existsSync(injectionPath), false, "body text was not interpreted by a shell");
+
+		// A report admitted by startup must still use the real attributed runner,
+		// including its failure result, without completing the title requirement.
+		for (const status of ["awaiting", "required"]) {
+			const pendingCtx = {
+				...startupCtx(session, `report-${status}`),
+				cwd: root,
+				model: ctx.model,
+				models: ctx.models,
+			};
+			session.fire("input", { text: "embark 582", source: "rpc" }, pendingCtx);
+			if (status === "required") deliverEpicRead(session, pendingCtx);
+			const pending = structuredClone(startupState(session));
+			const reportArgs = ["issue", "create", "--repo", "jmcvetta/daily-driver", "--label", "bug",
+				"--title", "Embark title recovery blocked", "--body", "The documented recovery failed."];
+			for (const exitCode of [0, 9]) {
+				nextExitCode = exitCode;
+				assert.equal(titleCall(session, "daily_driver_gh_write", { args: reportArgs }, pendingCtx), undefined);
+				const report = await tool.execute(
+					`pending-report-${status}-${exitCode}`, { args: reportArgs }, undefined, undefined, pendingCtx,
+				);
+				const capture = JSON.parse(readFileSync(capturePath, "utf8"));
+				assert.equal(capture.args[capture.args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
+				assert.equal(capture.args[capture.args.indexOf("--label") + 1], "bug");
+				assert.equal(capture.args[capture.args.indexOf("--title") + 1], "Embark title recovery blocked");
+				assert.ok(capture.body.startsWith("The documented recovery failed."));
+				assert.ok(capture.body.includes(
+					`Model: model-a\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: report-${status}`,
+				));
+				assert.equal(report.isError, exitCode === 0 ? undefined : true);
+				assert.equal(report.details.exitCode, exitCode);
+				assert.equal(report.details.stdout, "fake stdout\n");
+				assert.equal(report.details.stderr, "fake stderr\n");
+				assert.deepEqual(startupState(session), pending);
+				assert.equal(session.rec.sessionName, undefined);
+				assert.deepEqual(session.rec.sessionNames, []);
+				assert.equal(titleCall(session, "task", {}, pendingCtx).block, true);
+			}
+		}
+		nextExitCode = 0;
 
 		const history = "Issue detail\n\n---\nModel: historical\nHarness: Omp 18.0\nsession: old-session";
 		const duplicateBody = `${history}\n\n---\nModel: historical\nHarness: Omp 18.0\nsession: old-session\n\n---\nModel: model-a\nProvider: provider-a\nHarness: Omp 19.4.2\nsession: session-a\n\n---\nModel: model-a\nProvider: provider-a\nHarness: Omp 19.4.2\nsession: session-a`;
@@ -1105,6 +1695,29 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.ok(review.capture.payload.body.includes("Model: model-b"));
 		assert.ok(review.capture.payload.comments[0].body.includes("Model: model-b"));
 		assert.equal(existsSync(review.capture.temporaryPath), false, "the private review JSON was removed");
+
+		const publisher = "Publisher provenance:\n\n---\nModel: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b";
+		const reviewer = { model: "mistral", provider: "gateway", session: "review-session" };
+		const delegated = await execute(["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile], reviewer);
+		const fullReviewAttribution = `Reviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session\n\n${publisher}`;
+		assert.equal(delegated.capture.payload.body, `review summary\n\n${fullReviewAttribution}`);
+		assert.equal(delegated.capture.payload.comments[0].body, `line comment\n\n${fullReviewAttribution}`);
+
+		const verification = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], {
+			model: "other-reviewer", provider: "other-provider", session: "verification-session",
+		});
+		assert.equal(verification.capture.body, `Fix delta passed\n\nReviewer model: other-reviewer\nReviewer provider: other-provider\nReviewer session: verification-session\n\n${publisher}`);
+
+		for (const [identity, model] of [[{ model: "other-reviewer" }, "other-reviewer"], [{}, "unreported"]]) {
+			const unknown = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], identity);
+			assert.equal(unknown.capture.body, `Fix delta passed\n\nReviewer model: ${model}\nReviewer provider: unreported\nReviewer session: unreported\n\n${publisher}`);
+		}
+		const editReviewFile = join(root, "review-edit.json");
+		writeFileSync(editReviewFile, JSON.stringify({ body: delegated.capture.payload.body }));
+		const reviewEdit = await execute(["api", "--method", "PATCH", "repos/o/r/pulls/7/reviews", "--input", editReviewFile], reviewer);
+		assert.equal((reviewEdit.capture.payload.body.match(/Reviewer model:/gu) ?? []).length, 1);
+		assert.equal((reviewEdit.capture.payload.body.match(/Publisher provenance:/gu) ?? []).length, 1);
+		assert.equal((reviewEdit.capture.payload.body.match(/\nModel: model-b/gu) ?? []).length, 1);
 
 		const replyFile = join(root, "reply.json");
 		writeFileSync(replyFile, JSON.stringify({ body: "thread reply" }));
@@ -1364,7 +1977,7 @@ function homeEdit(target) {
 for (const [name, blocked, target] of [
 	["an existing feature branch reattached in a worktree accepts a home-shortened edit", false, "task/tracked.txt"],
 	["a home-shortened edit into the primary remains blocked", true, "primary/tracked.txt"],
-	["a home-shortened edit into a detached worktree remains blocked", true, "detached/tracked.txt"],
+	["a home-shortened edit into a detached non-primary worktree passes", false, "detached/tracked.txt"],
 	["a home-shortened symlink into the primary remains blocked", true, "task/primary-file-link.txt"],
 	["a native edit with a doubled home slash still guards the primary", true, resolve(worktrees.primary, "tracked.txt")],
 ]) {
@@ -1419,17 +2032,13 @@ checkGuard(
 	worktrees.task,
 );
 
-check("detached worktree rejection names its root and missing branch", () => {
-	const decision = guardDecision(
-		"write",
-		{ path: "tracked.txt", content: "unsafe\n" },
-		worktrees.detached,
-	);
-	assert.equal(decision.block, true);
-	assert.match(decision.reason, /detached worktree/u);
-	assert.match(decision.reason, new RegExp(`Containing worktree: ${worktrees.detached}`));
-	assert.match(decision.reason, /Branch state: detached \(no branch attached\)/u);
-});
+checkGuard(
+	"a detached non-primary worktree does not require a branch for file edits",
+	false,
+	"write",
+	{ path: "tracked.txt", content: "safe\n" },
+	worktrees.detached,
+);
 
 check("symlinked primary target reports its canonical target", () => {
 	const decision = guardDecision(
@@ -1484,16 +2093,16 @@ check("absolute primary target from task cwd is explicitly identified", () => {
 	assert.match(decision.reason, new RegExp(`Tool cwd: ${worktrees.task}`));
 });
 checkGuard(
-	"a write in a detached worktree is blocked",
-	true,
+	"a write in a detached non-primary worktree passes",
+	false,
 	"write",
 	{ path: "new.txt", content: "unsafe\n" },
 	worktrees.detached,
 );
 
 checkGuard(
-	"an edit in a detached worktree is blocked",
-	true,
+	"an edit in a detached non-primary worktree passes",
+	false,
 	"edit",
 	{
 		input:
@@ -1502,6 +2111,50 @@ checkGuard(
 	},
 	worktrees.task,
 );
+
+check("external detached recovery preserves task history and a dirty primary", () => {
+	const fixture = makeWorktreeFixture();
+	try {
+		writeFileSync(resolve(fixture.primary, "tracked.txt"), "dirty primary\n");
+		writeFileSync(resolve(fixture.primary, "untracked.txt"), "existing user work\n");
+		const primaryState = () => ({
+			branch: runGit(fixture.primary, "symbolic-ref", "HEAD"),
+			head: runGit(fixture.primary, "rev-parse", "HEAD"),
+			index: readFileSync(resolve(fixture.primary, ".git", "index")).toString("hex"),
+			tracked: readFileSync(resolve(fixture.primary, "tracked.txt"), "utf8"),
+			untracked: readFileSync(resolve(fixture.primary, "untracked.txt"), "utf8"),
+		});
+		const before = primaryState();
+		// Task-only history must not be lost by recovering at the default base.
+		writeFileSync(resolve(fixture.task, "task-history.txt"), "task history\n");
+		runGit(fixture.task, "add", "task-history.txt");
+		runGit(fixture.task, "commit", "-m", "Task-only fixture history");
+		const tip = runGit(fixture.task, "rev-parse", "HEAD");
+		const external = resolve(fixture.root, "external placement", "task with spaces");
+		mkdirSync(resolve(fixture.root, "external placement"));
+		runGit(fixture.task, "worktree", "add", "--detach", external, "HEAD");
+		assert.equal(guardDecision("write", { path: resolve(external, "edit.txt") }, fixture.primary), undefined);
+		writeFileSync(resolve(external, "edit.txt"), "detached task edit\n");
+		const primaryLink = resolve(external, "primary-link");
+		symlinkSync(fixture.primary, primaryLink, "dir");
+		assert.equal(guardDecision("write", { path: resolve(primaryLink, "tracked.txt") }, external)?.block, true);
+		// A nested repository has its own primary, even inside a feature tree.
+		const nested = resolve(external, "nested");
+		mkdirSync(nested);
+		runGit(nested, "init", "-b", "master");
+		assert.equal(guardDecision("write", { path: resolve(nested, "file.txt") }, external)?.block, true);
+		assert.equal(guardDecision("bash", { command: "git switch -c feature/recovered" }, external), undefined);
+		runGit(external, "switch", "-c", "feature/recovered");
+		assert.equal(runGit(external, "rev-parse", "HEAD"), tip);
+		assert.equal(readFileSync(resolve(external, "edit.txt"), "utf8"), "detached task edit\n");
+		runGit(external, "add", "edit.txt");
+		runGit(external, "commit", "-m", "Recovered task edit");
+		assert.equal(runGit(external, "rev-parse", "HEAD^"), tip);
+		assert.deepEqual(primaryState(), before);
+	} finally {
+		rmSync(fixture.root, { recursive: true, force: true });
+	}
+});
 
 checkGuard(
 	"an edit cannot move a feature-worktree file into the primary worktree",
@@ -2553,10 +3206,18 @@ check("the stale worktree records precede the detached worktree", () => {
 });
 
 checkGuard(
-	"a stale worktree record cannot let a detached-worktree write through",
-	true,
+	"stale records do not prevent a detached non-primary file edit",
+	false,
 	"write",
 	{ path: resolve(staleWorktrees.detached, "a.txt"), content: "unsafe\n" },
+	staleWorktrees.detached,
+);
+
+checkGuard(
+	"stale records do not allow a detached-worktree caller to edit the primary",
+	true,
+	"write",
+	{ path: resolve(staleWorktrees.primary, "a.txt"), content: "unsafe\n" },
 	staleWorktrees.detached,
 );
 
@@ -2823,15 +3484,13 @@ checkGuard(
 	worktrees.primary,
 );
 
-// --- the inversion: what the guard cannot read, it refuses ------------------
-// The recognizer no longer looks for proof that a command is dangerous. It
-// looks for proof that every command it will run has been placed, and refuses
-// where it has none. These are the constructs that leaves it refusing, and the
-// ordinary ones it must still let through.
-
-check("the unreadable denial tells the model to write the command literally", () => {
-	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /refused rather than allowed/iu);
-	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /literally/iu);
+// --- opaque feature commands and conservative primary diagnostics -----------
+// Opaque programs are usable in verified feature worktrees; diagnostics
+// retain the conservative primary/unknown-target recovery route.
+check("unreadable guidance identifies feature usability and protected targets", () => {
+	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /allowed in a verified.*non-primary/iu);
+	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /primary or an unknown directory/iu);
+	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /selectors literal/iu);
 	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /eval/iu);
 });
 
@@ -2887,7 +3546,7 @@ check("unreadable refusals identify the mode without copying secrets", () => {
 			"bash",
 			{
 				command,
-				cwd: worktrees.task,
+				cwd: worktrees.primary,
 				name: "keep-current-511",
 				ready: { log: "keep-current-started" },
 				env: { PRIVATE_KEY: "private-environment-secret" },
@@ -2945,8 +3604,8 @@ for (const [name, command, blocked] of [
 		`bash -ec 'git -C "${worktrees.primary}" switch master' arg0 extra`,
 		true,
 	],
-	["a shell reading commands from stdin", "bash -", true],
-	["an unclassified shell option", "bash --unknown scripts/provision-disposable.sh status", true],
+	["a shell reading commands from stdin", "bash -", false],
+	["an unclassified shell option", "bash --unknown scripts/provision-disposable.sh status", false],
 ]) {
 	checkGuard(
 		`${name} ${blocked ? "is refused" : "passes"}`,
@@ -2957,9 +3616,8 @@ for (const [name, command, blocked] of [
 	);
 }
 
-// An interpreter is classified wherever it stands in a command, so a wrapper in
-// front of it does not hide it. Without these cases the guard reads only the
-// first word, and `exec bash -c '<move>'` passes because `exec` is not a shell.
+// Only interpreter execution positions are inspected. Wrapper operands still
+// expose nested shells, but printed words and option values remain data.
 for (const [name, command] of [
 	[
 		"the documented keep-current launch",
@@ -2967,7 +3625,7 @@ for (const [name, command] of [
 	],
 	["a wrapped script file with an argument", "timeout 5 bash scripts/provision-disposable.sh status"],
 	["a wrapped literal command string that moves nothing", "exec bash -c 'true'"],
-	// `grep -n sh file` reads `sh` as a script file `file`, so it must keep passing.
+	// A grep operand must not receive the interpreter's execution semantics.
 	["an interpreter name used as a grep operand", "grep -n sh file"],
 ]) {
 	checkGuard(
@@ -2988,19 +3646,96 @@ for (const [name, command] of [
 	["a here-string fed to a shell", "bash <<< 'true'"],
 	["a file redirected into a shell", "bash < script.sh"],
 	["a wrapped shell reading stdin", "env bash -"],
-	// The named cost: a word that only mentions an interpreter has no operands
-	// to classify, so it is refused from any cwd. A visible false positive with
-	// an obvious repair, in place of a silent hole.
+	// Mentioning a shell is not itself a primary-checkout rewrite.
 	["an interpreter word that is only mentioned", "command -v bash"],
 ]) {
 	checkGuard(
-		`${name} is refused from a task worktree`,
-		true,
+		`${name} passes from a verified task worktree`,
+		false,
 		"bash",
 		{ command },
 		worktrees.task,
 		UNREADABLE_COMMAND_BLOCK_REASON,
 	);
+}
+
+// The previous all-word scan refused harmless interpreter-valued data in the
+// primary and outside Git. Cover operands, script arguments, filenames,
+// quoted redirection lookalikes and wrapper option values in all three roots.
+for (const cwd of [worktrees.primary, worktrees.outside, worktrees.task]) {
+	for (const command of [
+		"printf '%s\\n' bash dash eval ksh sh zsh",
+		"grep -n sh",
+		"ls -- bash",
+		"bash script.sh sh eval",
+		"sh -c 'printf \"%s\\n\" bash' sh eval",
+		"printf '%s\\n' '<' bash",
+		"printf '%s\\n' \\< bash",
+		"printf '%s\\n' '>sh' bash",
+		"printf done > bash",
+		">bash printf done",
+		"printf done 2>&1",
+		"printf done &>bash",
+		"env -u bash printf done",
+		"exec -a sh printf done",
+		"timeout -s sh 5 printf done",
+		"sudo -u bash printf done",
+		"xargs -I sh printf done",
+		"command -v bash",
+		"command -pV sh",
+	]) {
+		checkGuard(`interpreter-valued data passes in ${cwd}: ${command}`, false, "bash", { command }, cwd);
+	}
+}
+
+// Removing data semantics must not hide real shell invocations. In particular,
+// redirections can precede the executable and need not have surrounding spaces.
+for (const cwd of [worktrees.primary, worktrees.outside, worktrees.task]) {
+	for (const command of [
+		"sh", "env sh", "sh -", "sh -s", "sh -s bash", "sh -- -", "sh -c \"$script\"",
+		"sh<script.sh", "<script.sh sh", "sh 0< script.sh",
+		"sh <<< 'true'", "sh <<'EOF'\ntrue\nEOF",
+		"sh >output", "sh 2>&1", "sh &>output",
+		"command sh -", "env -u bash sh -", "timeout 5 sh -",
+		"xargs -I{} sh -c '{}'",
+	]) {
+		checkGuard(`opaque shell placement in ${cwd}: ${command}`, cwd !== worktrees.task, "bash", { command }, cwd);
+	}
+}
+
+// Wrapper option parsing must find literal command strings, not confuse option
+// values with executables or allow an optional value to consume the program.
+for (const prefix of [
+	"command -p", "builtin", "exec -a bash", "env -u sh",
+	"timeout -k 2 5", "nohup", "nice -n 1", "setsid -f",
+	"sudo -u sh", "xargs -I{}", "xargs --replace", "xargs -i",
+	"env -u bash timeout 5",
+	`env -C "${worktrees.primary}"`,
+	`env --chdir="${worktrees.primary}"`,
+]) {
+	const command = `${prefix} sh -c 'git -C "${worktrees.primary}" switch master'`;
+	checkGuard(`wrapped shell still protects primary: ${prefix}`, true, "bash", { command }, worktrees.task);
+}
+
+// A wrapper's child directory controls its opaque-shell exemption, not its
+// parent's next command. In-process eval must still invalidate that directory.
+for (const [command, blocked] of [
+	[`env -C "${worktrees.primary}" sh -c "$script"`, true],
+	[`env -C "${worktrees.outside}" sh -c "$script"`, true],
+	[`env -C "${worktrees.task}" sh -c "$script"`, false],
+	// `sudo -C` is close-from: a value that names a directory is still data and
+	// must not move the child, so the task worktree keeps its exemption.
+	['sudo -C 3 sh -c "$script"', false],
+	['sudo -C .. sh -c "$script"', false],
+	[`sudo -D "${worktrees.primary}" sh -c "$script"`, true],
+	[`sudo --chdir="${worktrees.primary}" sh -c "$script"`, true],
+	[`sudo -D "${worktrees.task}" sh -c "$script"`, false],
+	['env -S "$script"; git switch feature/other', false],
+	['command "$program"; git switch feature/other', true],
+	['command eval "$script"; git switch feature/other', true],
+	[`>output cd "${worktrees.primary}"; sh -c 'git switch master'`, true],
+]) {
+	checkGuard(`wrapper directory scope: ${command}`, blocked, "bash", { command }, worktrees.task);
 }
 
 for (const [name, command] of [
@@ -3024,12 +3759,9 @@ for (const [name, command] of [
 	["an executable that expands", "$g switch master"],
 	["an executable that a substitution produces", "$(echo git) switch master"],
 ]) {
-	// Refused from the task worktree, not only from the primary: the string or
-	// the program may name the primary checkout itself, and `git -C <primary>`
-	// reaches it from any directory at all.
 	checkGuard(
-		`${name} is refused even from a task worktree`,
-		true,
+		`${name} passes from a verified task worktree`,
+		false,
 		"bash",
 		{ command },
 		worktrees.task,
@@ -3055,19 +3787,41 @@ checkGuard(
 	UNREADABLE_COMMAND_BLOCK_REASON,
 );
 
-// The cost the inversion accepts, stated rather than discovered: a command
-// naming its interpreter through a variable is refused wherever it runs. It is
-// a visible false positive with an obvious repair, which is the whole bargain —
-// the alternative is a silent hole of exactly the shape four rounds kept
-// finding.
+// Ordinary tool selection must not require an isolation-unrelated rewrite.
 checkGuard(
-	"an ordinary command whose interpreter expands is refused as well",
-	true,
+	"an ordinary command whose interpreter expands passes from a task worktree",
+	false,
 	"bash",
 	{ command: '"$PYTHON" -m pytest' },
 	worktrees.task,
 	UNREADABLE_COMMAND_BLOCK_REASON,
 );
+
+for (const command of ['"$PYTHON" -m pytest', 'eval "$script"', 'bash -c "$script"', "bash -"]) {
+	checkGuard(
+		`opaque input remains refused in the primary: ${command}`,
+		true,
+		"bash",
+		{ command },
+		worktrees.primary,
+	);
+}
+
+for (const command of [
+	`"$PYTHON" -m pytest; git -C "${worktrees.primary}" switch master`,
+	`eval "$script"; git -C "${worktrees.primary}" reset --hard`,
+	`bash -c "$script"; git --work-tree="${worktrees.primary}" reset --hard`,
+	`cd "${worktrees.primary}"; eval "$script"`,
+	`eval "$script"; git switch feature/unknown-cwd`,
+]) {
+	checkGuard(
+		`opaque input does not bypass a later protected operation: ${command}`,
+		true,
+		"bash",
+		{ command },
+		worktrees.task,
+	);
+}
 
 // Arithmetic is not a command, so a variable inside it is not an executable.
 checkGuard(
@@ -3385,6 +4139,47 @@ checkGuard(
 );
 
 checkGuard(
+	"an arithmetic shift operand is not a here-document delimiter",
+	true,
+	"bash",
+	{ command: "echo $((1 << 2))\ngit switch master\n2\n" },
+	worktrees.primary,
+);
+
+checkGuard(
+	"a sparse arithmetic shift operand cannot swallow later commands",
+	true,
+	"bash",
+	{ command: "(( x = 1 << 2 ))\ngit switch master\n2\n" },
+	worktrees.primary,
+);
+
+// A `(` inside arithmetic groups the expression and does not open a command.
+// When it did, a nested `<<` became a here-document whose delimiter line
+// swallowed the command that followed the arithmetic.
+for (const [name, command] of [
+	["an evaluation", "(( (1<<2) ))\ngit switch master\n2\n"],
+	["an expansion", "echo $(( (1<<2) ))\ngit switch master\n2\n"],
+	["a reset behind an expansion", "echo $(( (1<<2) ))\ngit reset --hard\n2\n"],
+]) {
+	checkGuard(
+		`a nested arithmetic shift in ${name} does not unguard the commands after it`,
+		true,
+		"bash",
+		{ command },
+		worktrees.primary,
+	);
+}
+
+checkGuard(
+	"an expansion in nested arithmetic is not a command the guard must read",
+	false,
+	"bash",
+	{ command: "n=1; echo $(( ( $n + 1 ) * 2 ))" },
+	worktrees.primary,
+);
+
+checkGuard(
 	"a here-document whose delimiter never arrives does not swallow the rest",
 	true,
 	"bash",
@@ -3503,7 +4298,7 @@ function guardWithPath(binDir, target, env = {}, call = null) {
 				`const mod = await import(${JSON.stringify(pathToFileURL(EXTENSION).href)});`,
 				"const handlers = new Map();",
 				"const node = (m) => ({ describe: () => node(m), min: () => node(m), max: () => node(m), int: () => node(m), optional: () => node(m) });",
-				"const pi = { zod: { object: (s) => s, string: () => node({}), array: () => node({}), number: () => node({}) },",
+				"const pi = { zod: { object: (s) => Object.defineProperty(s, 'optional', { value: () => node({}) }), string: () => node({}), array: () => node({}), number: () => node({}), boolean: () => node({}) },",
 				"  on: (e, h) => { const registered = handlers.get(e) ?? []; registered.push(h); handlers.set(e, registered); }, registerTool: () => {}, registerCommand: () => {}, setSessionName: async () => {},",
 				"  sendMessage: () => {}, setTimeout: () => 1, clearTimer: () => {} };",
 				"mod.default(pi);",
@@ -3698,6 +4493,65 @@ check("set_session_title calls pi.setSessionName", async () => {
 	assert.deepEqual(result.details, { titled: "Fix the parser" });
 });
 
+check("set_session_title rejects serialized JSON arguments without renaming", async () => {
+	const priorName = "Existing session name";
+	const s = makeSession({ sessionName: priorName });
+	const def = s.tools.get("daily_driver_set_session_title");
+	const ctx = { cwd: "/tmp", ui: {}, sessionManager: { getSessionName: () => s.rec.sessionName } };
+	const blobs = [
+		['{"title":"#52 Rotate the Aurora access token"}', "object"],
+		['  {"title":"#52 Rotate the Aurora access token"}  ', "object"],
+		["[]", "array"],
+		[' ["#52 Rotate the Aurora access token"] ', "array"],
+	];
+	for (const [blob, kind] of blobs) {
+		const result = await def.execute("bad", { title: blob }, undefined, undefined, ctx);
+		assert.equal(result.isError, true, blob);
+		assert.deepEqual(result.details, { titled: null, rejected: true }, blob);
+		assert.match(result.content[0].text, new RegExp(`serialized JSON ${kind}`, "u"), blob);
+		assert.match(result.content[0].text, /daily_driver_set_session_title '#123 Short title'/u);
+		assert.match(result.content[0].text, /-j '\{"title":"#123 Short title"\}'/u);
+		assert.equal(s.rec.sessionName, priorName, "rejected title must preserve the existing name");
+		assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx));
+	}
+	assert.deepEqual(s.rec.sessionNames, [], "no rejected title reached setSessionName");
+	const corrected = await def.execute("good", { title: ISSUE_TITLE }, undefined, undefined, ctx);
+	assert.deepEqual(corrected.details, { titled: ISSUE_TITLE });
+	assert.deepEqual(s.rec.sessionNames, [ISSUE_TITLE]);
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx), undefined);
+});
+
+check("set_session_title keeps prose containing braces or brackets", async () => {
+	const s = makeSession();
+	const def = s.tools.get("daily_driver_set_session_title");
+	const titles = ["{draft} Fix the parser", "[WIP] Fix the parser", "#978 Omp title {json}"];
+	for (const title of titles) {
+		const result = await def.execute("ok", { title }, undefined, undefined, {});
+		assert.deepEqual(result.details, { titled: title }, title);
+	}
+	assert.deepEqual(s.rec.sessionNames, titles);
+});
+
+check("a serialized title does not satisfy the epic title gate", async () => {
+	const s = makeSession();
+	const ctx = startupCtx(s);
+	s.fire("input", { text: "embark 582", source: "interactive" }, ctx);
+	deliverEpicRead(s, ctx);
+	const def = s.tools.get("daily_driver_set_session_title");
+	const rejected = await def.execute(
+		"bad",
+		{ title: `{"title":"${EPIC_TITLE}"}` },
+		undefined,
+		undefined,
+		ctx,
+	);
+	assert.equal(rejected.isError, true);
+	assert.deepEqual(rejected.details, { titled: null, rejected: true });
+	assert.equal(startupState(s).status, "required");
+	assert.equal(s.rec.sessionNames.length, 0);
+	assert.equal(titleCall(s, "task", {}, ctx).block, true);
+});
+
 // --- get_session ------------------------------------------------------------
 check("get_session reads the session manager and the serving model", async () => {
 	const s = makeSession();
@@ -3729,6 +4583,184 @@ check("get_session tolerates an unnamed session and no model", async () => {
 	assert.deepEqual(result.details, { sessionId: "s1", sessionName: null, model: null, provider: null, authenticationRoute: null, undertaking: null });
 });
 
+// --- prepared commit messages ----------------------------------------------
+/** Missing or repeated attribution must not survive ordinary commits or amendments. */
+check("commit preparation stores live attribution and preserves existing contributors and trailers", async () => {
+	const root = mkdtempSync(join(tmpdir(), "daily-driver-commit-message-"));
+	try {
+		runGit(root, "init", "-q");
+		runGit(root, "config", "user.name", "Offline Fixture");
+		runGit(root, "config", "user.email", "fixture@example.invalid");
+		runGit(root, "config", "commit.gpgsign", "false");
+		const tool = makeSession().tools.get("daily_driver_commit_message");
+		let sessionId = "ordinary-session";
+		const ctx = { cwd: root, sessionManager: { getSessionId: () => sessionId } };
+		const prepare = params => tool.execute("prepare", params, undefined, undefined, ctx);
+		const body = "- Preserve the substantive message.\n\nExample (not attribution):\n```\nOmp-Session: quoted-example\n```\n";
+		const prepared = await prepare({ body });
+		assert.deepEqual(prepared.details.trailers, [{ key: "Omp-Session", value: "ordinary-session" }]);
+		assert.equal(prepared.details.body, `${body}\nOmp-Session: ordinary-session\n`);
+		assert.equal(prepared.content[0].text, prepared.details.body);
+		assert.equal(runGit(root, "status", "--porcelain"), "", "preparation does not create or stage files");
+		execFileSync("git", ["-C", root, "commit", "--allow-empty", "-q", "-F", "-"], {
+			input: `Ordinary fixture commit\n\n${prepared.details.body}`, encoding: "utf8",
+		});
+		assert.equal(runGit(root, "log", "-1", "--format=%B"), `Ordinary fixture commit\n\n${prepared.details.body}\n`);
+		const repeated = await prepare({ body: prepared.details.body });
+		assert.equal(repeated.details.body, prepared.details.body, "repeated preparation is byte-for-byte stable");
+
+		sessionId = "amendment-session";
+		const identity = "Configured Model <configured@example.invalid>";
+		const amendment = await prepare({
+			body: `${repeated.details.body.trimEnd()}\nco-authored-by: Earlier Model <earlier@example.invalid>\n` +
+				"Co-Authored-By: Earlier Model <earlier@example.invalid>\n" +
+				"oMP-sESSION: ordinary-session\nSigned-off-by: Maintainer <maintainer@example.invalid>\nRelease-As: 2.0.0\n",
+			coAuthor: identity,
+		});
+		assert.deepEqual(amendment.details.trailers, [
+			{ key: "Omp-Session", value: "ordinary-session" },
+			{ key: "Co-Authored-By", value: "Earlier Model <earlier@example.invalid>" },
+			{ key: "Co-Authored-By", value: identity },
+			{ key: "Omp-Session", value: "amendment-session" },
+		]);
+		assert.equal(amendment.details.body,
+			`${body}\nOmp-Session: ordinary-session\nco-authored-by: Earlier Model <earlier@example.invalid>\n` +
+			"Signed-off-by: Maintainer <maintainer@example.invalid>\nRelease-As: 2.0.0\n" +
+			`Co-Authored-By: ${identity}\nOmp-Session: amendment-session\n`);
+		const stable = await prepare({ body: amendment.details.body, coAuthor: identity });
+		assert.equal(stable.details.body, amendment.details.body);
+		execFileSync("git", ["-C", root, "commit", "--amend", "--allow-empty", "-q", "-F", "-"], {
+			input: `Ordinary fixture commit\n\n${stable.details.body}`, encoding: "utf8",
+		});
+		const stored = runGit(root, "log", "-1", "--format=%B");
+		assert.equal(stored, `Ordinary fixture commit\n\n${stable.details.body}\n`);
+		assert.equal((stored.match(/^Omp-Session: ordinary-session$/gmu) ?? []).length, 1);
+		assert.equal((stored.match(/^Omp-Session: amendment-session$/gmu) ?? []).length, 1);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+/** Adding attribution must not rewrite unrelated trailer formatting or collapse distinct exact values. */
+check("commit preparation preserves unrelated trailer text and exact source record values", async () => {
+	const tool = makeSession().tools.get("daily_driver_commit_message");
+	const body = "Preserve release metadata.\n\nSigned-off-by: Maintainer <maintainer@example.invalid>\nRelease-As :  3.0.0\n";
+	const prepared = await tool.execute("trailers", {
+		body,
+		sourceMessages: [
+			"One source\n\nOmp-Session: source\nomp-session: source\n",
+			"Another source\n\nOmp-Session: Source\nCodex-Session: n/a\n",
+		],
+	}, undefined, undefined, { sessionManager: { getSessionId: () => "source" } });
+	assert.equal(prepared.details.body, body + "Omp-Session: source\nOmp-Session: Source\nCodex-Session: n/a\n");
+	assert.deepEqual(prepared.details.trailers, [
+		{ key: "Omp-Session", value: "source" },
+		{ key: "Omp-Session", value: "Source" },
+		{ key: "Codex-Session", value: "n/a" },
+	]);
+});
+
+/** Squash landing must keep source sessions rather than replacing them with Markdown or the landing session. */
+check("commit preparation passes source attribution in the explicit squash body and stored commit", async () => {
+	const root = mkdtempSync(join(tmpdir(), "daily-driver-squash-message-"));
+	try {
+		runGit(root, "init", "-q");
+		runGit(root, "config", "user.name", "Offline Fixture");
+		runGit(root, "config", "user.email", "fixture@example.invalid");
+		runGit(root, "config", "commit.gpgsign", "false");
+		const tool = makeSession().tools.get("daily_driver_commit_message");
+		const body = "Fix commit provenance\n\nCloses #1029\n\n---\nModel: source-model\nProvider: source-provider\nHarness: Omp 19.1.1\nSession: markdown-only\n";
+		const sourceMessages = [
+			"First source commit\n\nCo-Authored-By: First Model <first@example.invalid>\nOmp-Session: source-one\n",
+			"Second source commit\n\nOmp-Session: source-two\nClaude-Session: claude-source\nCodex-Session: codex-source\n" +
+				"co-authored-by: First Model <first@example.invalid>\nomp-session: source-one\n" +
+				"Co-Authored-By: Second Model <second@example.invalid>\n",
+			"Unattributed source commit\n\nA quoted example:\n```\nOmp-Session: not-a-source-session\n```\n",
+			"Another unattributed source\n\nNo identity was supplied.\n",
+		];
+		const params = { body, sourceMessages, coAuthor: "Landing Model <landing@example.invalid>" };
+		const prepared = await tool.execute("squash", params, undefined, undefined, {
+			cwd: root, sessionManager: { getSessionId: () => "landing-session" },
+		});
+		const expectedTrailers = [
+			{ key: "Co-Authored-By", value: "First Model <first@example.invalid>" },
+			{ key: "Omp-Session", value: "source-one" },
+			{ key: "Omp-Session", value: "source-two" },
+			{ key: "Claude-Session", value: "claude-source" },
+			{ key: "Codex-Session", value: "codex-source" },
+			{ key: "Co-Authored-By", value: "Second Model <second@example.invalid>" },
+			{ key: "Co-Authored-By", value: "Landing Model <landing@example.invalid>" },
+			{ key: "Omp-Session", value: "landing-session" },
+		];
+		assert.deepEqual(prepared.details.trailers, expectedTrailers);
+		assert.equal(prepared.details.body, body + "\n" + expectedTrailers.map(({ key, value }) => `${key}: ${value}\n`).join(""));
+		assert.deepEqual(params, { body, sourceMessages, coAuthor: "Landing Model <landing@example.invalid>" });
+		const bodyPath = join(root, "squash-body.txt");
+		const capturePath = join(root, "outgoing.json");
+		const fakeGh = join(root, "gh.mjs");
+		writeFileSync(bodyPath, prepared.details.body);
+		writeFileSync(fakeGh, `import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const args = process.argv.slice(2);
+const body = readFileSync(args[args.indexOf("--body-file") + 1], "utf8");
+writeFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ args, body }));
+execFileSync("git", ["commit", "--allow-empty", "-q", "-F", "-"], {
+  input: ${JSON.stringify("Fix commit provenance\n\n")} + body,
+  encoding: "utf8",
+});
+`);
+		const args = ["pr", "merge", "1029", "--squash", "--body-file", bodyPath, "--match-head-commit", "fixture-gated-head"];
+		execFileSync(process.execPath, [fakeGh, ...args], { cwd: root });
+		const outgoing = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.deepEqual(outgoing.args, args);
+		assert.equal(outgoing.body, prepared.details.body);
+		const stored = runGit(root, "log", "-1", "--format=%B");
+		assert.equal(stored, `Fix commit provenance\n\n${prepared.details.body}\n`);
+		const actualTrailers = execFileSync("git", ["interpret-trailers", "--parse", "--no-divider"], {
+			cwd: root, input: stored, encoding: "utf8",
+		});
+		for (const { key, value } of expectedTrailers) {
+			assert.equal(actualTrailers.split("\n").filter(line => line === `${key}: ${value}`).length, 1);
+		}
+		assert.ok(!actualTrailers.includes("not-a-source-session"));
+		assert.ok(!actualTrailers.includes("Omp-Session: markdown-only"));
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+/** Invalid identities must fail, not inject trailers or silently become a fabricated fallback. */
+check("commit preparation rejects invalid input and uses n/a only for missing live sessions", async () => {
+	const tool = makeSession().tools.get("daily_driver_commit_message");
+	const prepare = (params, ctx = {}) => tool.execute("validate", params, undefined, undefined, ctx);
+	for (const coAuthor of [
+		"", "Configured Model", "Configured Model <missing-address>", " Model <a@example.invalid>",
+		"Model <a@example.invalid>\nOmp-Session: injected", "Model <a@example.invalid>\r",
+		"Model\tName <a@example.invalid>", "Model <a@example.invalid>\u2028Injected",
+	]) {
+		await assert.rejects(prepare({ body: "Substantive body", coAuthor }), /coAuthor/u);
+	}
+	for (const params of [
+		{ body: "" }, { body: " \n" }, { body: null }, { body: "body\0" },
+		{ body: "body", sourceMessages: "not-an-array" },
+		{ body: "body", sourceMessages: [null] },
+		{ body: "body", sourceMessages: ["bad\0source"] },
+	]) {
+		await assert.rejects(prepare(params), /body|sourceMessages/u);
+	}
+	for (const ctx of [{}, { sessionManager: {} }, { sessionManager: { getSessionId: () => null } }]) {
+		const result = await prepare({ body: "Substantive body" }, ctx);
+		assert.equal(result.details.body, "Substantive body\n\nOmp-Session: n/a\n");
+		assert.deepEqual(result.details.trailers, [{ key: "Omp-Session", value: "n/a" }]);
+	}
+	await assert.rejects(prepare({ body: "body" }, {
+		sessionManager: { getSessionId: () => "session\nInjected: value" },
+	}), /Omp session/u);
+	await assert.rejects(prepare({ body: "body" }, {
+		sessionManager: { getSessionId: () => { throw new Error("session read failed"); } },
+	}), /session read failed/u);
+});
+
 // --- legacy task worktree entries do not restore a separate status ----------
 check("legacy worktree entries do not change cwd or create a task status", async () => {
 	const s = makeSession(
@@ -3740,6 +4772,8 @@ check("legacy worktree entries do not change cwd or create a task status", async
 		cwd: worktrees.primary,
 		ui: { setStatus: (...args) => statuses.push(args) },
 		sessionManager: {
+			getSessionId: () => "legacy-worktree-session",
+			getEntries: () => s.rec.entries,
 			getBranch: () => [{
 				type: "custom",
 				customType: "daily-driver.task-worktree",
@@ -3855,6 +4889,7 @@ check("package.json wires the extension and is a module", () => {
 
 registerUndertakingRoutingChecks(check);
 registerNotificationPolicyChecks(check, { makeSession });
+registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting });
 
 
 await Promise.all(checks);

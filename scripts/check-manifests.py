@@ -97,6 +97,9 @@ ROUTES = {
     "mcp__": re.compile(r"mcp__"),
     "AskUserQuestion": re.compile(r"AskUserQuestion"),
     "request_user_input": re.compile(r"request_user_input"),
+    "ask_question": re.compile(r"\bask_question\b"),
+    "invoke_subagent": re.compile(r"\binvoke_subagent\b"),
+    "Antigravity schedule tool": re.compile(r"`schedule`|\bschedule\s*\("),
     "/code-review": re.compile(r"/code-review"),
     "$CLAUDE_PLUGIN_ROOT": re.compile(r"\$\{?CLAUDE_PLUGIN_ROOT\}?"),
     "daily_driver_": re.compile(r"daily_driver_"),
@@ -135,7 +138,10 @@ MODEL_IDENTITIES = {
     "provider identity": re.compile(r"\b(?:Anthropic|OpenAI)\b", re.IGNORECASE),
 }
 
-HARNESS_REFERENCES = frozenset({"claude.md", "omp.md", "codex.md"})
+HARNESS_REFERENCES = frozenset({"claude.md", "omp.md", "codex.md", "antigravity.md"})
+
+# Antigravity loads at most this many UTF-8 bytes of a skill body.
+SKILL_BODY_BYTE_CAP = 24_000
 
 # What Codex's prompt renderer keeps of a `description`. Beyond this the
 # description is cut mid-word and `...` is appended, so the tail triggers
@@ -339,13 +345,13 @@ def body_of(path: Path) -> tuple[str, int]:
     with no frontmatter is all body, which is the safe reading: it exempts
     nothing.
     """
-    text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
+    text = path.read_bytes().decode("utf-8")
+    lines = text.splitlines(keepends=True)
     if not lines or lines[0].strip() != "---":
         return text, 1
     for i, line in enumerate(lines[1:], start=1):
         if line.strip() == "---":
-            return "\n".join(lines[i + 1 :]), i + 2
+            return "".join(lines[i + 1 :]), i + 2
     return text, 1
 
 
@@ -369,8 +375,7 @@ def route_errors(
                 errors.append(
                     f"{at}: names the {name} route ({match.group(0)}) in the "
                     f"{place}; name the operation in words here and leave the "
-                    "call to references/claude.md, references/omp.md or "
-                    "references/codex.md"
+                    "call to the harness-specific reference files"
                 )
     return errors
 
@@ -448,6 +453,12 @@ def reference_errors(skills: list[Path], root: Path = ROOT) -> list[str]:
                 route_errors(str(where), [fields.get("description", "")], "description")
             )
         body, offset = body_of(skill)
+        body_bytes = len(body.encode("utf-8"))
+        if body_bytes > SKILL_BODY_BYTE_CAP:
+            errors.append(
+                f"{where}: body is {body_bytes} bytes; Antigravity loads at most "
+                f"{SKILL_BODY_BYTE_CAP} bytes"
+            )
 
         linked: set[str] = set()
         errors.extend(route_errors(str(where), body.splitlines(), "body", offset))

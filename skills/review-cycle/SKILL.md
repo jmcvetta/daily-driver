@@ -1,38 +1,41 @@
 ---
 name: review-cycle
 description: >-
-  Use this skill whenever a pull request is reviewed, alone or then answered —
-  including "/review-cycle", "review the PR", "review the PR and fix what it
-  finds", "address the review feedback", "reply to the review comments",
-  "resolve those threads", or "does that need another review?", and before
-  invoking a pull-request review, recording a review finding, replying to or
-  resolving a review thread, or waiting for a pull request's checks. Supplies
-  the CI wait on the pushed head, the review invocation and its level, a
-  durable inline review record, the finding response protocol, bounded
-  independent verification of fix deltas, and the test for whether a later
-  push changes the full-review scope. Not for opening a pull request or
-  bringing one up to date — that is `pr` — nor for marking a draft ready,
-  which is the caller's gate.
+  Use for `/review-cycle` whenever a pull request is reviewed, alone or then
+  answered, its threads replied to or resolved, or its checks awaited. Supplies
+  the CI wait on the pushed head, the review invocation and level, a durable
+  review record, the finding response protocol, bounded independent fix-delta
+  verification, and the test for whether a later push changes the full-review
+  scope. Not for opening or updating a pull request (`pr`) or marking a draft
+  ready, which is the caller's gate.
 ---
 
 # Review cycle
 
 One full review per scope, then an independent fix-delta pass for every batch
-of corrections pushed under it, until one comes back clean or three in a row
-do not. Every finding is answered, and a behavioral fix is verified without
-repeatedly auditing unchanged pull-request content. A standalone review records its
-findings and stops; it does not turn into an implementation run.
+of corrections pushed under it, until one comes back clean or evidence shows
+the corrections cannot converge. Every finding is answered, and a behavioral
+fix is verified without repeatedly auditing unchanged pull-request content.
+A standalone review records its findings and stops; it does not turn into an
+implementation run.
 
-The analysis is the harness's own review surface, and this skill does not
-supply it. What it supplies is the six things around it — the wait for CI, the
-level, the durable review record, the thread protocol, bounded fix verification,
-and the full-review test — none of which any review surface has an opinion
-about.
+The analysis uses the active harness route's default review surface unless the
+operator explicitly selects another independent review method. This skill does
+not supply the analysis. What it supplies is the six things around it — the
+wait for CI, the level, the durable review record, the thread protocol,
+fix verification, and the full-review test — none of which any review surface
+has an opinion about.
+
+**This skill binds the session that owns the round.** A dispatched reviewer
+works from its brief, which is its complete contract: it does not read this
+skill and does not run the round. The stages, waits and protocols below are
+the owning session's.
 
 **The routes are per harness, and they live beside this file.** Every operation
 below is named in words here and resolved to a call there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use, and read it before the wait rather than during it — the wait is
 where the harnesses differ most, and one of them cannot wait at all.
@@ -57,19 +60,15 @@ The round
 
 | # | Stage | Owner |
 | - | ----- | ----- |
-| 1 | `Review the head` | the harness's review surface |
+| 1 | `Review the head` | an independent reviewer |
 | 2 | `Fix, answer, resolve, push` | this skill |
-| 3 | `Verify the fix delta` | the harness's review surface |
+| 3 | `Verify the fix delta` | an independent reviewer |
 | 4 | `Does it go again?` | this skill |
 
-**Every stage has a name, and the name is how it is cited** — here and in
-`undertake`, whose `Review the head` and `Fix, answer, resolve, push` steps are
-the first two of these and carry the same names for that reason. `Verify the
-fix delta` is independent verification, not another full review. Its outcome
-is part of `Ready for review`'s gate. The numbers order the round and do
-nothing else, because a number moves when a stage is inserted and a name does
-not. [`0005`](../../docs/notes/0005-steps-are-cited-by-name.md) is the
-decision.
+`undertake`'s `Review the head` and `Fix, answer, resolve, push` steps are
+the first two of these stages. `Verify the fix delta` is independent
+verification, not another full review. Its outcome is part of `Ready for
+review`'s gate.
 
 **A round entered on findings that already exist starts at `Fix, answer,
 resolve, push`.** Half the register arrives that way — *"address the review
@@ -80,9 +79,9 @@ somebody asked to have answered, which is worse than not firing at all.
 `Review the head` is for a head nobody has reviewed yet; `Does it go again?`
 still decides what happens after.
 
-**A standalone review ends after `Review the head`.** It reads the history,
-reviews the requested pull request, publishes a submitted review, and reports
-the result. It does not enter `Fix, answer, resolve, push`, resolve its new
+**A standalone review ends after `Review the head`.** It reads the relevant
+history, reviews the requested pull request, records its result durably, and
+reports it. It does not enter `Fix, answer, resolve, push`, resolve its new
 threads, alter draft state, or merge. A request to fix or answer existing
 findings is not standalone and follows the relevant later stage.
 
@@ -90,17 +89,22 @@ findings is not standalone and follows the relevant later stage.
 1 — Review the head
 ===================
 
-**Wait for CI to report on the pushed head first.** A pull request opened
-seconds ago has its checks queued, and a queued check is not a passing one — a
-review that reads it as either answer is reviewing the runner, not the code.
-The wait ends when every check has reported, whichever way it reported: a red
-check is a fact about the branch, not a reason to hold the review, and
-`Fix, answer, resolve, push` is where it is answered.
+**Review a stable pushed head without waiting for CI.** Queued or running
+checks are not passing checks, but do not prevent independent review. Review
+and CI may proceed concurrently. Bind review evidence to the reviewed SHA;
+if the head changes, apply the review-scope and fix-delta rules below. An
+observed CI failure goes to `Fix, answer, resolve, push`. The caller's
+readiness gate requires current-head green CI or established no-applicable-CI
+evidence.
 
-First **read the complete review record**, then run the harness's review
-surface against the pull request. The record and current head tell the reviewer
-what has already been considered; the reference file names both the reader and
-the publication route.
+Reuse an existing review or CI watch for the same head rather than starting
+duplicates. An unavailable CI wait does not prevent review.
+
+First **read the relevant review record**, then use an independent human or
+agent review of the pull request. Existing credible review can satisfy this
+stage when it covers the relevant current content; do not repeat it merely
+because it used a different account, method, or GitHub review event. The
+reference file names the default invocation and recording routes.
 
 How to wait
 -----------
@@ -127,14 +131,18 @@ discipline each mechanism needs. What follows holds whichever one is in use.
   names a workflow-run read, a run for the head that is not terminal blocks the
   verdict, and a read that cannot establish what has registered is an incomplete
   observation, not a pass. The calls are the reference's.
-- **An empty answer is not an answer.** Nothing from either endpoint, on a head
-  pushed seconds ago, means nothing has registered yet rather than that
-  everything passed — *every check has reported* is otherwise vacuously true of
-  a pull request nothing has looked at. Keep an actual continuation for another read.
-  **The exception is a partial watch that cannot observe registration and
-  cannot wake itself.** Its reference must say so; it rejects the empty result
-  and stops under *A surface that can neither block nor wake itself cannot
-  wait*, rather than hiding an unbounded poll behind the word *waiting*.
+- **An empty inventory is unknown until absence is established.** A newly
+  pushed head may still register checks. Establish a no-applicable-CI result
+  only from complete, current repository workflow configuration, applicable
+  required-check context (including branch rules and rulesets), and the
+  event, base, head and changed paths that select workflows for this change.
+  Account for other configured check providers too. If any applicable check
+  may still register, keep the result pending; a known missing required check
+  is never a pass. Denied, malformed, truncated or failed reads leave absence
+  unknown. Record the evidence and conclusion as **no applicable CI**, not
+  as checks passed. Reassess it when the head or relevant configuration changes.
+  A partial watch that cannot establish absence or wake itself reports its
+  continuation limit rather than hiding an unbounded poll.
 - **A wake that is not about a check is still just a read.** The round is its
   own loudest source of the other kind: a review that posts a thread per
   finding, and a reply to every one. None of that is a check reporting, so none
@@ -144,17 +152,15 @@ discipline each mechanism needs. What follows holds whichever one is in use.
 - **Bound each observation window to fifteen minutes, not task ownership.**
   On expiration, read the head and CI again. If work is still nonterminal,
   renew the bounded observation through the harness's supported continuation.
-  Do not review, mark it human-blocked, or require another user prompt merely
-  because a window ended. Report changed conditions, not repeated timeout
-  notices. A genuine observation failure requires diagnosis; a surface without
-  a working continuation reports that precise limit under the rule below.
+  Do not mark it human-blocked or require another user prompt merely because
+  a window ended. Review may proceed while CI remains pending.
+  Report changed conditions, not repeated timeout notices. Diagnose a genuine
+  observation failure; report an unsupported continuation under the rule below.
 
 **Never a `sleep`, in the foreground or in the background.** A sleep is a
 timer, not a test of the thing waited on — it expires while the checks are
 still queued as readily as it expires long after they went green. Backgrounded,
-it is also the failure this mechanism was written for: a job named *"Wait ~3
-minutes for CI"* that sits until it times out and never brings the session back
-to the loop.
+it sits until it times out and never brings the session back to the loop.
 
 **No unmanaged shell wait where the session is unattended**, regardless of
 which command-line clients are installed. A foreground watch is bounded by
@@ -163,15 +169,12 @@ as a process the session can inspect and stop. Use the harness's supervised
 process service when its reference documents one; a service is not an
 unmanaged shell job. `sleep` remains forbidden as a substitute for observing
 CI.
-[`0006`](../../docs/notes/0006-waiting-for-ci.md) records the original
-decision; this rule clarifies the supervised-service boundary.
 
 **A surface that can neither block nor wake itself cannot wait.** Read the
-checks once, and where they have not all reported, say so and stop. A wait a
-session only claims to perform is worse than the stop. Whether the surface in
-use is one of these is the reference file's answer, not a guess made here —
-and one harness answers yes for every unattended session on it, so this is the
-ordinary path there rather than the degraded one.
+checks once and apply the absence-evidence rule above. If CI is still unknown
+or pending, report the continuation limit. Review can still proceed; readiness
+requires green CI or established no-applicable-CI evidence. The harness
+reference identifies whether this limit applies.
 
 
 Name the level
@@ -202,87 +205,56 @@ use is.
 Review record, not transcript
 -----------------------------
 
-**Every reviewer carries a bounded brief and a publication contract.** What
-disqualifies a dispatch is not that it is a subagent — the constitution reaches
-every subagent here, through `SubagentStart` — it is a dispatch with no rubric
-bounding what it reviews and no route landing its findings as resolvable
-threads under a submitted `COMMENT` review. What stays forbidden is a dispatch missing either half.
+Read [`references/review-record.md`](references/review-record.md) before
+briefing the reviewer, publishing any review or finding, or recording a
+result — the complete recording contract: method selection, history reading,
+anchoring, freshness checks, and durable evidence. What binds here:
 
-**At `Review the head` the reviewer is still the harness's named review
-surface, and only that surface.** It supplies both by being named, along with
-the effort level `Name the level` binds and the measured resolvable-thread
-contract; whether a panel of briefed subagents should replace it is a
-question this rule does not answer. `Verify the fix delta` is where a briefed
-subagent is a reviewer: the reference file states its brief and its
-publication route rather than leaving either assumed.
+**Independent review needs a bounded scope and a durable result.** The author
+cannot substitute self-review. Give an invoked reviewer the requirements,
+reviewed revision, relevant prior findings and dispositions, and a route for
+recording the result on the pull request. **Use the active harness route's
+default review surface unless the operator explicitly selects another
+independent review method**; honor that selection for its stated scope, stop
+a superseded invocation before starting its replacement, and report a precise
+gap when the method is unavailable or its coverage incomplete. Selection
+alone is not a completed review.
 
-**Read the complete GitHub review history before each review.** Read submitted
-reviews and every inline thread, including resolved and outdated threads, their
-replies, and the recorded dispositions. Paginate to the end; the newest page
-is not the history. Give the reviewer that history, the reviewed SHA, and the
-current head rather than leaving the prior decision only in the author's
-context.
+**Read enough history to preserve decisions and avoid duplicate findings.**
+Pass that context to the reviewer, not just the author's verdict; reconstruct
+the full history on resume without reliable state, a dispute, or a gap.
+**Keep actionable findings durable**: inline threads on valid diff anchors
+where available, a summary or comment otherwise — never invent an anchor. A
+clean review needs a concise durable result too; no particular account,
+GitHub review event, or comment format is required. Link existing human or
+agent review rather than republishing it, and check the existing record
+before posting so a resumed run does not duplicate findings.
 
-**Every actionable line-specific finding is an inline thread in a submitted
-`COMMENT` review.** The event is `COMMENT`: a review round states findings, and
-approving or requesting changes is the human reviewer's verdict to give, not
-this stage's. Anchor each finding to the reviewed commit, path, side, and a
-valid diff line — or, across more than one line, a start and end that both fall
-in the diff.
-Use a suggestion block only where it makes the concrete replacement clearer;
-it never replaces the explanation of the defect. A finding with no valid
-anchor, and a clean review, goes in the submitted review summary. Never invent
-an anchor.
-
-**Use the surface's native publication where it has one; otherwise publish its
-returned findings through the available GitHub route.** Read the surface output
-and existing review record first, and compare against the recorded review
-identifier rather than the finding text, so a resumed run does not post the
-same review twice. A reviewer returning findings locally is not permission to
-leave them in the transcript.
-
-**Re-read the head and re-validate every anchor immediately before
-publication.** The head can move while the review is being prepared, and an
-anchor validated against the old diff then lands on the wrong line or is
-rejected. Publication keeps the reviewed SHA it was produced against; it never
-re-attributes findings to a head they did not review.
-
-**A publication that does not complete is reported, never rounded up.** An
-absent GitHub client, a changed head, an invalid anchor, a permission problem,
-or a GitHub rejection each leaves the findings intact and the recording step
-named as incomplete. Never claim a durable review.
-
-**One finding has one conversation.** A repeated finding links to the earlier
-thread and disposition rather than reopening the argument. A recommendation
-that reverses a recorded decision names the decision and its new evidence or
-changed constraint. A prior decision is evidence, not immunity from a
-demonstrated defect.
-
-**A local review with no pull request still returns its findings and says that
-GitHub recording is unavailable.** It does not create a pull request to obtain
-a record.
-
-**Record the reviewed SHA, review identifier, findings, and dispositions on the
-pull request.** That record defines the scope, links the summary and threads,
-and gives a resumed session the evidence it needs to enforce the bound. The
-harness route names the durable format. Where the record is posted as its own
-comment rather than folded into the submitted review, the active route adds
-`provenance`'s block. Omp's wrapper appends it to the comment automatically.
-
+**Check freshness and anchors immediately before publication.** Keep the
+reviewed revision attached to its result; if the head moved, compare the
+relevant content — unchanged content retains evidence, behavioral changes
+require the applicable new review. **Report incomplete recording, never claim
+it succeeded.** **One finding has one conversation**: a repeated finding
+links to the earlier thread and disposition; reversing a recorded decision
+names the decision and its new evidence. A local review with no pull request
+returns its findings and says GitHub recording is unavailable; it does not
+create a pull request to obtain a record. Published artifacts follow ordinary
+`provenance`.
 
 2 — Fix, answer, resolve, push
 ==============================
 
-Every finding gets a verdict, on its thread, and the thread is closed:
+Every substantive finding gets a durable disposition. Reply on its thread
+when it has one, and close the thread after answering:
 
-1. **Implemented** — fix it, reply saying so, resolve the thread.
-2. **Rejected** — reply with the reason, and resolve it anyway. A rejection is
+1. **Implemented** — fix it, record the fix, and resolve any thread.
+2. **Rejected** — record the reason, and resolve any thread. A rejection is
    an answer; only silence is not.
 3. **Deferred** — only where the user asks for it. The agent does not propose a
    deferral: `judgement-call` names "leave a TODO" as the option that is never
    a real one, so a deferral the agent offers is the noise that skill deletes.
-   When the user does defer, reply naming what was deferred and to where, then
-   resolve — an open thread would claim the question is still live.
+   When the user does defer, record what was deferred and to where, then
+   resolve any thread — an open thread would claim the question is still live.
 4. **A repeat finding** — a reviewer opening a new thread for something already
    rejected in an earlier round — is resolved with the same message as before.
    A fresh variation invites a fresh argument over a question that was already
@@ -291,10 +263,12 @@ Every finding gets a verdict, on its thread, and the thread is closed:
 5. **Never left open silently.** The rule the other four exist to serve.
 
 
+After triaging the findings, the owner may send the mechanical corrections as one bounded batch to a `routine` worker when that avoids a long mundane fix loop. The owner keeps judgment-dependent dispositions, thread answers and scope control, and supplies the relevant findings, files, acceptance and named checks. Do not dispatch one worker per finding. The owner remains responsible for integration; the worker's corrections are not independent review. `Verify the fix delta` remains an independent pass after the pushed batch, unchanged.
+
 Every reviewer uses this protocol — the agent's own findings, a human's, a
-bot's, or locally returned output. GitHub threads are the durable record, so a
-reviewer that did not create them is followed by publication rather than a
-transcript-only degradation.
+bot's, or locally returned output. For findings recorded in a summary or
+comment rather than threads, record each disposition there or in a linked
+follow-up. No substantive finding may disappear in a transcript-only exchange.
 
 The reply
 ---------
@@ -304,7 +278,7 @@ never have to parse a paragraph to learn whether the finding was implemented or
 rejected. No thanks, no apologies, no restating the finding, and no poetry in
 an actionable reply. The active route supplies `provenance` for every
 body-bearing write, including individual finding replies. On Omp, the wrapper
-appends and deduplicates the block on each review, reply, and completion notice;
+appends and deduplicates the block on each review and reply;
 do not format it in those bodies. Other routes follow `provenance`'s block rules.
 
 A rejection carries its reason and stops. *"Rejected — `n` is bounded by the
@@ -320,8 +294,7 @@ identifiers below are GitHub's, so the trap is the same whichever client makes
 the call.
 
 **The two calls take different identifiers, and only one of them is a field.**
-Measured 2026-09-06: resolve wants the thread's `id`, a `PRRT_…` node ID, read
-directly. Reply wants a number that appears nowhere as a field — the
+Resolve wants the thread's `id`, a `PRRT_…` node ID, read directly. Reply wants a number that appears nowhere as a field — the
 `#discussion_r…` suffix of the comment's `html_url`, so
 `…/pull/25#discussion_r3943994364` means `commentId: 3943994364`. Do not
 substitute the thread ID into the reply: it is the identifier that *is*
@@ -339,16 +312,17 @@ for verification. Per-finding verification is prohibited.
 3 — Verify the fix delta
 =========================
 
-**Verify a behavioral delta independently after the batch is pushed and CI has
-reported for that head.** Passing CI does not replace this pass. A red result
-does not approve the head or satisfy the caller's readiness gate.
+**Verify a behavioral delta independently after the batch is pushed.** The
+verification may overlap CI on that head. Passing CI does not replace this pass.
+A red result does not approve the head or satisfy the caller's readiness gate.
 
-Give one reviewer the recorded full-review SHA, current SHA, original findings,
-and their recorded dispositions. It verifies that implemented fixes solve their
-findings and do not regress affected behavior. It may read surrounding code and
-affected callers. It must not restart a full pull-request audit, solicit style
-work, or accept the author's verdict as verification. The harness route names
-the concrete invocation.
+Give one independent human or agent reviewer the prior reviewed revision,
+current revision, relevant original findings, and recorded dispositions.
+It verifies that implemented fixes solve their findings and do not regress
+affected behavior. It may read surrounding code and affected callers. It must
+not restart a full pull-request audit, solicit style work, or accept the
+author's verdict as verification. The harness route names a concrete invocation;
+existing independent review that covers this delta can also supply the result.
 
 Classify the pull-request content delta, not commit provenance. A change to
 behavior, a contract, or a workflow rule requires a pass, including Markdown
@@ -358,41 +332,36 @@ does not. Mixed changes require a pass. This content comparison also applies
 after a rebase, amend, or squash: a missing ancestor is never evidence of no
 change.
 
-**A pushed fix batch always earns the pass that confirms it.** Verification of
-a pushed fix is never refused for having spent a budget: an unverified fix
-sitting on a pull request is worse than the pass that would have read it, and
-a caller left holding one has no way to reach its own gate. The bound below
-counts what actually goes wrong — fixes that do not converge — rather than
-passes as such.
+**Every behavioral fix batch needs the pass that confirms it.** Do not refuse
+verification of a pushed fix because an arbitrary pass budget was spent.
 
 **The loop ends on the first clean pass.** A pass that records concrete
-defects earns one batched correction, pushed, with CI results obtained, and
-one more targeted pass over that correction delta and its regression risk.
-That repeats while the passes keep finding defects.
+defects earns one batched correction, pushed, and one more targeted pass over
+that correction delta and its regression risk. CI runs independently; observed
+failures enter the correction path. Repeat while passes keep finding defects.
 
-**Three consecutive passes that each record defects is the wall**, in the
-sense `undertake`'s operational escalation policy gives it: the corrections are
-not converging, and a fourth attempt is the push-through that rule forbids.
-Stop there. Post the outstanding defects on the pull request, leave (or
-return) the pull request in draft, keep the caller's watch armed, and say in
-one line what is blocking. An incomplete pass and an unavailable reviewer
-stop unattended progress the same way, and neither is approval.
+**Escalate evidence of non-convergence, not a count of passes.** Repeated
+failure to resolve the same defect, or evidence that the current correction
+approach cannot converge, may stop unattended progress. Record the specific
+defect, attempted corrections and evidence on the pull request; leave (or
+return) it in draft, keep the caller's watch armed, and report the condition
+and concrete resume path. A new distinct repairable defect, a late bot finding,
+or an unavailable reviewer alone is not evidence of non-convergence.
 
-The count runs from the first pass of the scope. A clean pass resets nothing,
-because a clean pass ends the loop. Commits, resumes, rewrites, late bot
-findings, and further CI fixes are not passes and do not move the count; only
-a pass that records defects moves it. A materially changed scope runs `Review
-the head` as a new full round and starts a new count; it does not disguise a
-reset as a fix.
+An incomplete pass or unavailable reviewer does not approve the change: keep
+the pull request draft and obtain the missing independent verification through
+an available route. A material scope change runs `Review the head` as a new
+full round.
 
 Rejected findings remain closed unless new evidence defeats the recorded
-rejection. Repeating a rejected finding without that evidence is not a defect
-and does not consume a pass.
+rejection. Repeating a rejected finding without that evidence is not a defect.
 
-Record every pass on the pull request: reviewed SHA, verified SHA, pass number,
-original findings and dispositions, outcome, actionable defects, and whether
-the wall was reached. Record reviewer token usage where the harness exposes it;
-otherwise record `unavailable`, never an estimate or a telemetry service.
+Record a concise result on the pull request, or link an existing independent
+result: what revision or content and fixes were checked, whether they passed,
+and any remaining defects or coverage limits. Preserve enough prior results
+to recognize repeated unresolved defects and failed approaches without a fixed
+verification template, pass counter, state token, usage record, or
+reviewer-transcript inspection.
 
 
 
@@ -406,52 +375,21 @@ comment reflow, changelog line, or clean base merge does not. The classification
 is content-based, so rewritten history preserves the existing scope when its
 pull-request content is unchanged.
 
-Review-cycle completion notice
-------------------------------
-
-**Post a separate top-level PR conversation comment only when a non-standalone
-round is complete.** Keep the normal submitted `COMMENT` review and every
-`Review verification` record unchanged. The notice starts with
-completed head SHA. The active route supplies `provenance`; Omp's wrapper
-appends it automatically, so the notice body carries no new block.
-
-Completion requires green CI for that head, every finding's required
-disposition and resolved thread, and a clean required independent verification
-pass. A clean full review with no fixes needs no invented delta pass. Pending,
-failed, or unregistered CI; outstanding findings; incomplete or unavailable
-verification; and the non-convergence wall do not qualify.
-
-Before publication, re-read the pull request head and conversation comments.
-The head must still be the one the notice names. Do not post another notice
-whose heading and SHA already identify that completed head; a later completed
-round at a different head may receive one. If publication fails, report that
-failure and do not claim success.
-
-This notice reports the review cycle, not merge readiness. It never approves,
-merges, changes draft state, or replaces `undertake`'s first-readiness report.
-A standalone review ends at `Review the head` and never posts it.
-`undertake`'s `The gate` and `embark`'s `Land the pull request` read this
-notice, which is why a completed round that starts no new review posts it
-before the round returns to its caller, the clean full review included. The
-harness reference names the read and publication route.
-
 
 Where it stops and waits
 ========================
 
-- **CI still running**, before `Review the head`. A wait, not a question —
-  nothing is asked, and nothing proceeds on a check that has not reported.
-  `How to wait` keeps ownership across bounded observation windows where the
-  harness supports continuation. A window timeout is not a task blocker.
+- **CI still running** does not block review. At readiness it remains a wait,
+  not a pass; `How to wait` preserves supported continuation.
 - **A finding whose fix is a real trade-off**, in the sense `judgement-call`
   gives that phrase: two defensible approaches differing in something the user
   owns. That skill owns the gate, and it is the gate for every question this
   round would otherwise ask. A finding whose fix the standard already picks is
   not one of these — fix it and say so.
-- **Fixes that will not converge**, at `Verify the fix delta`: three
-  consecutive passes each recording defects. A report, not a question — the
-  defects go on the pull request, it stays draft, and nothing waits on an
-  answer.
+- **Fixes that will not converge**, at `Verify the fix delta`: specific
+  evidence of repeated failure to resolve a defect or a failed correction
+  approach. Record the evidence and resume path on the pull request; it stays
+  draft. Distinct repairable defects alone do not stop the loop.
 
 Everything else runs through. No permission is asked to fix a finding, to
 reply, to resolve, or to push.
@@ -467,6 +405,5 @@ Non-goals
   and a skill that answered its own review is the wrong judge of it.
 - **Does not fire on reading a review.** "What did the reviewer say about the
   retry loop" is a question; answer it, and do not start a round.
-- **Does not minimise superseded comments.** That is `pr-threads`' other half,
-  retired to the attic rather than shipped: it is a GraphQL mutation the GitHub
-  MCP does not expose, reachable only from a laptop on a personal token.
+- **Does not minimise superseded comments.** It is a GraphQL mutation the
+  GitHub MCP does not expose.

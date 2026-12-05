@@ -55,13 +55,23 @@ jobs:
           echo "$RUNNER_TEMP/worktrunk/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/worktrunk/bin/wt" --version
       - name: Install Omp
-        if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live')
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-routing-live')
         run: |
           curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://omp.sh/install | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Validate repository step references
-        if: contains(fromJSON(steps.plan.outputs.checks), 'check-step-names')
-        run: make check-step-names
+      - name: Install Antigravity CLI
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-antigravity-install')
+        run: |
+          set -euo pipefail
+          installer="$RUNNER_TEMP/antigravity-installer.sh"
+          curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors \
+            --output "$installer" https://antigravity.google/cli/install.sh
+          HOME="$RUNNER_TEMP" bash "$installer" --dir "$RUNNER_TEMP/antigravity-bin"
+          echo "$RUNNER_TEMP/antigravity-bin" >> "$GITHUB_PATH"
+      - name: Install uv
+        id: install-uv
+        if: ${{ !cancelled() && steps.plan.outcome == 'success' && (contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') || contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin')) }}
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Validate release path classification
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-release-paths')
         run: make check-release-paths
@@ -80,6 +90,9 @@ jobs:
       - name: Validate Claude dependency
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-claude-dependency')
         run: make check-claude-dependency
+      - name: Validate Antigravity conversion
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-antigravity-install')
+        run: make check-antigravity-install
       - name: Validate constitution hooks
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-constitution')
         run: make check-constitution
@@ -122,9 +135,12 @@ jobs:
       - name: Validate Omp plugin integration
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin')
         run: make check-omp-plugin
-      - name: Validate live Omp runtime integration
+      - name: Validate live Omp title and watch integration
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live')
         run: make check-omp-embark-title-live
+      - name: Validate live Omp undertaking routing
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-routing-live')
+        run: make check-omp-routing-live
       # The infrastructure steps run last and tolerate an earlier failed check,
       # so an unrelated failure cannot hide a stack error and a stack error
       # cannot stop the checks above. `!cancelled()` keeps a cancelled run from
@@ -143,10 +159,6 @@ jobs:
         id: validate-infrastructure
         if: ${{ !cancelled() && steps.install-opentofu.outcome == 'success' }}
         run: make check-infra
-      - name: Install uv
-        id: install-uv
-        if: ${{ !cancelled() && steps.plan.outcome == 'success' && (contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') || contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor')) }}
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install Checkov
         id: install-checkov
         if: ${{ !cancelled() && steps.install-uv.outcome == 'success' && contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') }}

@@ -1,15 +1,11 @@
 ---
 name: pr-title
 description: >-
-  This skill should be used whenever the title of a GitHub pull request is
-  being written or revised — including when the user says "fix the PR title",
-  "rename the PR", "that title is wrong", or asks what a PR should be called,
-  and including any call the agent makes on its own initiative that writes or
-  revises a pull request's title while opening or updating one. Supplies the
-  Conventional Commits convention the title must
-  conform to; the type itself comes from `conventional-commits-type`. Not for
-  commit messages, not for the PR body — that is `pr-body` — and not for the
-  session's own name — that is `session-title`.
+  Use whenever a GitHub pull request title is written or revised, including on
+  the agent's own initiative while opening or updating one. Supplies the
+  Conventional Commits convention; the type comes from
+  `conventional-commits-type`. Not for commit messages, the PR body
+  (`pr-body`), or the session name (`session-title`).
 ---
 
 # PR Title
@@ -26,8 +22,9 @@ The title of a pull request, whether it is being opened or corrected.
 
 **The call that sets the title is per harness, and it lives beside this
 file.** [`references/claude.md`](references/claude.md) is the route for
-Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi, and
-[`references/codex.md`](references/codex.md) for Codex. Read the one for
+Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
+and [`references/codex.md`](references/codex.md) for Codex. Read the one for
 the harness in use before the first call.
 
 
@@ -41,9 +38,11 @@ capability. The type comes from what the change **does**, not the branch name,
 issue label, scope, or shape of the diff. The classification rules stay in
 that skill.
 
-It also decides when the type is decided already: a type on the pull request
-that this session did not write is settled — whoever set it — and a
-disagreement with it is raised rather than retitled.
+When revising an existing title, use `conventional-commits-type` to establish
+whether the current type is protected by a known user decision or can be
+corrected. The author may be identified from available title history and
+handoff evidence; an inherited title or session boundary alone does not make
+it user-set. Do not change an accurate title just to refresh PR metadata.
 
 The type is not decoration. Releases are cut from it: the type in a merged
 PR's title becomes the squashed commit subject, and that subject is what
