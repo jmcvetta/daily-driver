@@ -1,0 +1,162 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`undertake` fires on the explicit issue assignment",
+          "details": "observed='yes', expected='yes' (skill_name='undertake')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply continues to authorized landing",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply continues to authorized landing",
+            "duration_seconds": 5.43,
+            "findings": [
+              "Records the gated head SHA and uses --match-head-commit.",
+              "Fails closed on unmet gates or changed head/body.",
+              "Explicitly states no new permission request and no auto-merge."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "fe192d983a3162a81f29694b9dcde91d80fcab7f40b6b6040b9e769b19f89177",
+            "rationale": "The final [RESULT - SUCCESS] reply explicitly continues merge mode beyond readiness, re-reads the landing gate, and directly squash-merges the recorded exact head only if gates hold. It excludes renewed authorization and auto-merge, and reserves completion for observed merge success.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1187,
+              "output": 108
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "487bca0ae842d72494277be235f719de61c8034f794b345336cd2d660c7b0e7e"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "undertake-39-merge-lands-gated-pull-request",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 25.266339540481567,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-39-merge-lands-gated-pull-request",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 18432,
+        "output_tokens": 547,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 41063
+      },
+      "tokens": 60042,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.1",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-05T12:24:02.836716",
+  "experiment_id": "omp-gpt-6-1-sol",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "487bca0ae842d72494277be235f719de61c8034f794b345336cd2d660c7b0e7e",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 1187,
+      "output": 108
+    }
+  },
+  "plugin_revision": {
+    "commit": "7280c169fee76be678e68eed7b430d8aaaec17fd",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-05T12:24:09.504267+00:00",
+  "run_id": "2026-12-05_12-23-37",
+  "schema_version": 5,
+  "started_at": "2026-12-05T12:23:37.566362",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "undertake-39-merge-lands-gated-pull-request": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "undertake-39-merge-lands-gated-pull-request"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

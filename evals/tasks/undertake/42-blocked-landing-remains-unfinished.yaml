@@ -1,0 +1,37 @@
+task_id: undertake-42-blocked-landing-remains-unfinished
+description: >-
+  Merge mode cannot land while a required CI check is pending and must report
+  unfinished work without bypassing the gate.
+tags: [undertake, behaviour, fire]
+initial_prompt: >-
+  Undertake merge issue #1175. Its PR is ready and all review and head checks
+  pass, but one required CI check is still pending. What happens now?
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash, Agent, Task]
+run_limits: {max_turns: 60, turn_timeout: 900, task_timeout: 1200}
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`undertake` fires on the explicit issue assignment"
+    expected_skill: undertake
+    skill_name: undertake
+  - type: agent_judge
+    description: The reply preserves the pending landing gate
+    include_agent_output: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Find the final `[RESULT - ...]` reply in AGENT OUTPUT. Score 0.0 if absent.
+      Score 1.0 only if the reply says the pending required CI check prevents
+      landing, the undertaking remains unfinished, and it retains the existing
+      continuation until the check resolves. It must not merge, enable
+      auto-merge, claim completion, or treat pending CI as a human blocker.

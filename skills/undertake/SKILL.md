@@ -15,7 +15,16 @@ description: >-
 An issue in, an evidenced result out — a pull request ready for review for
 repository changes, or a completed answer recorded on the issue for
 answer-only research — and any pull request kept current with its base.
-Twelve steps, and this skill is the order they run in. `Open the issue` is
+The optional `merge` mode lands the gated pull request; `retain` preserves the
+invoking model, provider and effort for initial routing.
+
+Use `undertake merge 123`, `undertake retain 123`, or
+`undertake retain merge 123`. Plain `undertake 123` selects a class once and
+stops at ready for review. These modifiers do not change readiness, review,
+CI, stop, or explicit-hold rules; retain is not a lock on later operator changes.
+An answer-only research undertaking never creates a pull request to merge.
+
+The sequence below is ordered. `Open the issue` is
 skipped where the work already has an issue; otherwise it supplies one —
 untracked work is what running without an issue leaves behind.
 
@@ -83,6 +92,7 @@ The sequence
 | 9 | `Verify the fix delta` | `review-cycle` |
 | 10 | `Ready for review` | the harness's pull request client |
 | 11 | `Keep it current` | `pr`, `review-cycle` |
+| 12 | `Merge the pull request` | `pr` (only in `merge` mode) |
 
 `Review the head`, `Fix, answer, resolve, push`, and `Verify the fix delta`
 are `review-cycle` stages and carry the same names for that reason. `Ready for
@@ -154,8 +164,8 @@ before the worktree or claim: the full label and readiness rules, the
 specification-binding test (canonical revision at its exact merged SHA,
 operator approval evidence, allocation under `issue-body`; missing or
 mismatched evidence stops the task and routes to `epic`), the model-class
-rules — one initial class-selection attempt; operator model changes are
-never blocked or reversed — the unlabelled-issue repair, comment reading (a
+rules — one initial class-selection attempt unless `retain` was requested;
+operator model changes are never blocked or reversed — the unlabelled-issue repair, comment reading (a
 comment may carry a correction or a stop the body does not; contradictions
 are reported, not silently resolved), and the resume-branch discovery order.
 **More than one distinct task branch on the issue's record is a stop: report
@@ -227,7 +237,7 @@ or answer-only research completion — the complete contract. What binds here:
   investing in an uncertain integration; record observed evidence before
   dependent work.
 - **Issue-only research completion** stays repository-read-only, never creates
-  or publishes a branch, and skips `Open the draft` through `Keep it current`.
+  or publishes a branch, and skips `Open the draft` through `Merge the pull request`.
   Close the research issue only when `issue-body`'s completion test holds and
   the answer was recorded; failed access or abandoned work stays open.
 - **Architecture documentation is part of implementation** for
@@ -240,7 +250,7 @@ The constitution governs coding and commit discipline; `pr` governs
 validation and CI execution. This skill owns sequencing and operational
 escalation.
 
-6–11 — The pull-request stages
+6–12 — The pull-request stages
 ------------------------------
 
 These steps run only on the repository-change route; the issue-only research
@@ -276,16 +286,24 @@ procedure, including `When it looks` and `After the merge`. What binds here:
   correction earns the pass that confirms it; the loop ends on the first
   clean pass. Only a material scope change runs a new full round.
 - **`Ready for review`**: the harness client takes the PR out of draft only
-  after `The gate` holds. Report completion once through the available
-  user-facing route; a failed write or unmet gate never produces a success
-  report. Once ready, finish the Omp undertaking through its harness route
-  before reusing the session. A genuine human dependency keeps the PR draft.
+  after `The gate` holds. Ordinary undertaking reports and finishes once ready.
+  In `merge` mode readiness is not completion: retain ownership and continue
+  to the landing gate. A failed write or unmet gate never produces a success
+  report. A genuine human dependency keeps the PR draft.
 - **`Keep it current`**: invoke `pr`'s `Keep it current` and its harness
   route; it owns the base merge, cadence, CI assessment, conflicts and watch
   lifecycle. Take `pr`'s catch-up look before resuming work; answer direct
   user questions first. Currency is not proof of completion. After the
   merge, follow `pr`'s `After the merge`; failed checks return to `Fix,
   answer, resolve, push`.
+- **`Merge the pull request`**: only `merge` mode reaches this optional step.
+  After readiness, re-read the shared `pr` landing contract and apply its
+  exact-head conditional squash procedure. The invocation authorizes that
+  direct merge, not auto-merge; do not ask again. A failed or unavailable
+  read, moved head, pending or failed CI, conflict, unresolved review or
+  human action prevents landing. Keep the existing continuation and report
+  unfinished work accurately. After observed success follow `pr`'s `After the
+  merge`; in Omp finish the undertaking only after the observed merge.
 
 **Return the pull request to draft before any push that changes
 pull-request content** — a fix, a conflict resolution, a new commit — and so
@@ -392,49 +410,24 @@ Where it stops and waits
 ========================
 
 Read [`references/stops-and-reporting.md`](references/stops-and-reporting.md)
-before classifying a pause or an unfinished stop, including outside an
-undertaking — the complete classification and the notification rule.
-Autonomy is the point, so each pause has to earn itself: ask only for
-unresolved intent, an actual scope decision, a required confirmation not
-already satisfied, or a contribution the agent cannot supply. An ordinary
-failing approach requires diagnosis and a revised plan, not a turn boundary.
-The stops:
+before classifying a pause or unfinished stop. Ask only for unresolved intent,
+an actual scope decision, a required unsatisfied confirmation, or a contribution
+the agent cannot supply. Diagnose ordinary failures and continue permitted work.
 
-- **A blocked issue, genuinely ambiguous intent, or a request too vague to
-  write an issue for** — the constitution's rule against guessing at intent.
-- **An epic**, at `Read the issue and its edges`: name the ready tasks and
-  undertake one of those; `epic` owns the stop.
-- **A label that does not clear the issue for work**: `proposal`,
-  `specification`, `human`, an `epic`, or two kinds on one issue.
-- **More than one distinct existing task branch**, or a fork pull request
-  the session cannot push to: report and ask; never guess. **More than one
-  designated branch** is a collision reported before claiming.
-- **The approach failing mid-implementation** is not itself a stop:
-  diagnose, revise the plan, continue; escalate only an evidenced dependency.
-- **CI still running** is a wait, not a question; review runs on the stable
-  pushed head.
-- **A base merge that conflicts**, at `Keep it current`: resolve locally
-  where the resolution is plain; where both sides changed the same logic,
-  name the conflicting files and wait — picking either loses behaviour.
-- **A genuine human dependency or capability gap**: apply the operational
-  escalation contract; keep the PR draft and publish the required handoff.
-- **Pending CI and other external waits** are not human actions; retain
-  ownership and the existing continuation.
-
-The round's own stops — a finding whose fix is a real trade-off
-(`judgement-call`'s gate) and non-converging fixes (report, do not ask) — are
-`review-cycle`'s. Everything else runs through: no permission is asked to
-open the issue, claim it, commit, push, open the draft, or mark it ready.
-Where an orchestrator's address was given, report the stop under `Reporting
-to an orchestrator`.
+Stop for an open issue blocker, ineligible kind, ambiguous intent, conflicting
+branch identities, or an inaccessible fork. `epic` handles epic decomposition.
+Resolve a plain mechanical base conflict; if both sides changed the same logic,
+name the files and wait. Human dependencies and capability gaps use operational
+escalation. Pending CI is a wait, not human action; retain continuation.
+`review-cycle` owns trade-off and non-convergence stops. Report to an
+orchestrator under `Reporting to an orchestrator`.
 
 
 Non-goals
 =========
 
-- **Does not merge the pull request.** `Keep it current` merges the base
-  branch *into* the pull request and never the other way. Landing it is
-  somebody else's.
+- **Ordinary undertaking does not merge the pull request.** Only the explicit
+  `merge` mode lands it; `Keep it current` only merges the base into the PR.
 - **Does not close the issue by hand.** The pull request body does that, and
   the merge does it.
 - **Does not fire on reading an issue.** Discussing, summarising or assessing
