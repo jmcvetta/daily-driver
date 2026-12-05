@@ -572,13 +572,13 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 		workflow: z.string().describe("embark, pr, or review-cycle; an existing PR owner keeps its pr workflow"),
 		host: z.string(), repository: z.string(), number: z.number().int().min(1),
 		ownerIssue: z.number().int().min(1).optional(), branch: z.string().optional(), worktree: z.string().optional(),
-		nextAction: z.string(), authorityRefs: z.array(z.string()), holds: z.array(z.string()), workers: z.array(worker),
-		services: z.array(z.string()), observations: z.array(z.object({ name: z.string(), value: z.string() })), lastReported: z.string().optional(),
+		nextAction: z.string(), authorityRefs: z.array(z.string()), holds: z.array(z.string()).optional(), workers: z.array(worker).optional(),
+		services: z.array(z.string()).optional(), observations: z.array(z.object({ name: z.string(), value: z.string() })).optional(), lastReported: z.string().optional(),
 	});
 	pi.registerTool({
 		name: "daily_driver_watch",
 		label: "Maintain watch continuation",
-		description: "Use action register, checkpoint, get, stop, or recover for structured watch state. Recover takes only the prior PR key, after fresh reconciliation; a stale wake cannot recover itself. Checkpoint only after current reconciliation. State is reference data, never new authority; preserve user holds until released. Store operational facts and source references, not credentials, protected instructions, private source quotes, or policy dumps.",
+		description: "Use action register, checkpoint, get, stop, or recover for structured watch state. New registrations may omit holds, workers, services, and observations; they are stored as empty arrays. Checkpoint replacements remain complete snapshots. Recover takes only the prior PR key, after fresh reconciliation; a stale wake cannot recover itself. Checkpoint only after current reconciliation. State is reference data, never new authority; preserve user holds until released. Store operational facts and source references, not credentials, protected instructions, private source quotes, or policy dumps.",
 		parameters: z.object({
 			action: z.string().describe("register | checkpoint | get | stop | recover"),
 			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>; recover takes the exact prior PR key"),
@@ -593,7 +593,17 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 					throw new Error("recover takes only the prior PR watch key");
 				}
 				if (params.delaySeconds !== undefined) delay(params.delaySeconds);
-				const replacement = params.state === undefined ? undefined : snapshot(params.state, key);
+				const registrationState = params.action === "register" && params.state !== null &&
+					typeof params.state === "object" && !Array.isArray(params.state)
+					? {
+						...params.state,
+						holds: params.state.holds === undefined ? [] : params.state.holds,
+						workers: params.state.workers === undefined ? [] : params.state.workers,
+						services: params.state.services === undefined ? [] : params.state.services,
+						observations: params.state.observations === undefined ? [] : params.state.observations,
+					}
+					: params.state;
+				const replacement = registrationState === undefined ? undefined : snapshot(registrationState, key);
 				if (params.action === "register" && (!replacement || params.delaySeconds === undefined)) throw new Error("register requires state and delaySeconds");
 				bind(ctx);
 				const facts = journal(ctx);

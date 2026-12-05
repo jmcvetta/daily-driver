@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+* Allow new structured watch registrations to omit holds, workers, services and observations; store explicit empty collections while keeping checkpoint snapshots complete and existing watch facts intact ([#1159](https://github.com/jmcvetta/daily-driver/issues/1159)).
 
 * Inspect interpreter execution positions instead of ordinary arguments in the Omp worktree guard, while preserving nested-shell, input-redirection and primary-checkout protection ([#1084](https://github.com/jmcvetta/daily-driver/issues/1084)).
 * Scale naming-correction records to risk: bounded internal renames use the ordinary issue-to-PR path, while broad, public, stateful or coordinated audits retain durable evidence and compatibility review ([#1078](https://github.com/jmcvetta/daily-driver/issues/1078)).

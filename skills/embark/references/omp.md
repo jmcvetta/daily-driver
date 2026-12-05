@@ -216,11 +216,12 @@ PR evidence; do not claim cross-shutdown recovery.
 Register one `daily_driver_watch` backstop with action `register`, delaySeconds
 `600`, and key `embark:<host>/<owner>/<repo>#<epic>` (host and repository
 normalized to lowercase). Supply state with workflow `embark`, host, repository,
-epic number, `nextAction`, `authorityRefs`, `holds`, `workers`, `services`,
-and `observations`; include branch, worktree, ownerIssue and lastReported where
-applicable. Record worker issue/job IDs, relevant PRs and exact compared
-values, not policy dumps or credentials. Authority references are not approval;
-holds persist until the user releases them.
+epic number, `nextAction` and `authorityRefs`; `holds`, `workers`, `services`,
+and `observations` may be omitted for a new registration and default to empty
+arrays. Supply branch, worktree, ownerIssue, lastReported and any recorded
+operational facts where applicable. Record worker issue/job IDs, relevant PRs
+and exact compared values, not policy dumps or credentials. Authority
+references are not approval; holds persist until the user releases them.
 
 Use `get` to recover the current record. After relevant current reads or
 permitted work, `checkpoint` the latest snapshot and 600-second delay; an
