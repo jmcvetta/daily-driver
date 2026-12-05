@@ -66,6 +66,13 @@ undertake it, a `session-title` title where the surface supports one, and
 inherited permissions. The issue is the work statement; do not copy its scope
 into the prompt.
 
+Where an existing task-scoped authorization record applies, carry it and its
+original authority reference under `undertake`'s [operational escalation
+contract](../../undertake/references/operational-escalation.md#check-existing-authority-before-requesting-it).
+Private approval stays in private session state. A public issue or dispatch may
+name its source, but must not publish the conversation or treat an
+agent-written assertion as approval.
+
 For a resumed task, carry its outstanding work, risks, applicable original
 authority references and limits. A copied dispatch prompt is interpretation,
 not user approval. Do not copy private source quotes.
