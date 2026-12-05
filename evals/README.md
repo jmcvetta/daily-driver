@@ -385,7 +385,7 @@ remove that route from the Omp configuration. Case 01 combines one successful
 does not parse the serialized task arguments, which `command_executed`
 truncates. No criterion checks which agent each batch item selects: the judge
 sees only reply text, and the command trace cannot reliably expose each task's
-subagent type (see the `subagent_type` note below). Run the three named cases
+subagent type (see the `subagent_type` note in [How the graders ported](ARCHIVE.md#how-the-graders-ported)). Run the three named cases
 with an available Omp model and judge:
 
 ```sh

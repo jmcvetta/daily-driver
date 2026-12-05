@@ -1,6 +1,6 @@
 # Evals archive
 
-Dated run narratives and comparison results moved out of [`README.md`](README.md); the runbook is README.md.
+Dated run narratives and comparison results moved out of the runbook, [`README.md`](README.md).
 
 ## Introduction: run records
 
@@ -669,7 +669,7 @@ failed refresh, but the controller ran from Omp, not an eligible Claude Code
 execution session. This does not establish a problem with the user's Claude
 sign-in and must not prompt login repair or another nested CLI attempt.
 The errors are preserved; the [native Claude comparison](#native-claude-comparison)
-ran from a Claude Code execution session, as [the execution-session policy](#choose-the-execution-session-first)
+ran from a Claude Code execution session, as [the execution-session policy](README.md#choose-the-execution-session-first)
 requires.
 The framework exposed zero tokens and reported cost for these failed slots.
 Those counters are not a measurement of successful inference or subscription
