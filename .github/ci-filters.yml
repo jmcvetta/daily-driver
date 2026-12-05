@@ -139,11 +139,18 @@ check-omp-plugin:
   - 'skills/*/SKILL.md'
 check-omp-embark-title-live:
   - 'scripts/check-omp-embark-title-live.py'
-  - 'scripts/check-omp-routing-live.py'
-  - 'extensions/role-default-helper.mjs'
-  - 'extensions/undertaking-routing.mjs'
   - 'extensions/watch-continuation.mjs'
   - 'extensions/daily-driver.js'
   - 'skills/embark/**'
   - 'skills/session-title/**'
+  - 'evals/coder-eval-omp/src/coder_eval_omp/launch.py'
+  - 'evals/coder-eval-omp/src/coder_eval_omp/tools.py'
+check-omp-routing-live:
+  - 'scripts/check-omp-routing-live.py'
+  # The routing suite imports its Omp fixture from the title/watch suite.
+  - 'scripts/check-omp-embark-title-live.py'
+  - 'extensions/daily-driver.js'
+  - 'extensions/role-default-helper.mjs'
+  - 'extensions/undertaking-routing.mjs'
+  - 'evals/coder-eval-omp/src/coder_eval_omp/launch.py'
   - 'evals/coder-eval-omp/src/coder_eval_omp/tools.py'
