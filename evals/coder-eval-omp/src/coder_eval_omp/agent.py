@@ -53,6 +53,7 @@ from pydantic import model_validator
 
 from coder_eval.agent import Agent
 from coder_eval.errors import AgentConfigError, AgentCrashError, TurnTimeoutError
+from coder_eval.errors.categories import ErrorCategory, RETRY_CONFIG, RetryConfig
 from coder_eval.models import (
     AgentState,
     ApiRoute,
@@ -99,6 +100,10 @@ from .rpc import (
 from .launch import OMP_CONFIG, child_env, reject_tool_flags, rpc_argv
 from .tools import ToolSelection, UnenforceableToolList, select_tools
 
+
+if os.environ.get("CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK") == "1":
+    # The cohort runner checks each isolated attempt before dispatching another.
+    RETRY_CONFIG[ErrorCategory.AGENT_RATE_LIMIT] = RetryConfig()
 
 logger = logging.getLogger(__name__)
 

@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Reject eval tasks that invoke the metered Anthropic API judge.
+"""Reject unsupported judge configurations in selected eval task files.
 
-`llm_judge` calls Anthropic's API directly. This project does not use metered
-Anthropic access, even when an API key or another transport is configured.
-Claude judging uses `agent_judge` through the subscription-backed Claude Code
-SDK and must run from a Claude Code web or CLI session.
+`llm_judge` calls Anthropic's API directly and is not supported. The optional
+`--require-agent-judges-disabled` guard also checks the exact judge-materialized
+task files that an Omp evaluation will pass to coder-eval.
 
 This preflight only inspects task YAML. It never reads credentials or probes
-the execution environment. See `evals/README.md` for the execution-session
-handoff and the supported route.
+the execution environment.
 """
 
 from __future__ import annotations
@@ -48,14 +46,30 @@ def has_enabled_llm_judge(task: object) -> bool:
     return False
 
 
+def has_enabled_agent_judge(task: object) -> bool:
+    """True if a task carries an active agent_judge criterion."""
+    if not isinstance(task, dict):
+        return False
+    criteria = task.get("success_criteria")
+    return isinstance(criteria, list) and any(
+        isinstance(criterion, dict)
+        and criterion.get("type") == "agent_judge"
+        and criterion.get("enabled", True) is not False
+        for criterion in criteria
+    )
+
+
 def main(argv: list[str]) -> int:
-    if not argv:
+    require_agent_judges_disabled = "--require-agent-judges-disabled" in argv
+    task_paths = [arg for arg in argv if arg != "--require-agent-judges-disabled"]
+    if not task_paths:
         print("evals-preflight: no task files given; nothing to check")
         return 0
 
     offending: list[tuple[str, str]] = []
+    agent_judge_offending: list[tuple[str, str]] = []
     read_errors: list[str] = []
-    for arg in argv:
+    for arg in task_paths:
         path = Path(arg)
         try:
             text = path.read_text(encoding="utf-8")
@@ -67,9 +81,12 @@ def main(argv: list[str]) -> int:
         except yaml.YAMLError as exc:
             read_errors.append(f"{arg}: invalid YAML ({exc})")
             continue
+        task_id = task.get("task_id") if isinstance(task, dict) else None
+        task_id = task_id or arg
         if has_enabled_llm_judge(task):
-            task_id = task.get("task_id") if isinstance(task, dict) else None
-            offending.append((arg, task_id or arg))
+            offending.append((arg, task_id))
+        if require_agent_judges_disabled and has_enabled_agent_judge(task):
+            agent_judge_offending.append((arg, task_id))
 
     if read_errors:
         for error in read_errors:
@@ -81,8 +98,10 @@ def main(argv: list[str]) -> int:
         )
         return 1
 
-    if not offending:
-        print(f"evals-preflight: no enabled llm_judge criteria in {len(argv)} task file(s)")
+    if not offending and not agent_judge_offending:
+        print(f"evals-preflight: no enabled llm_judge criteria in {len(task_paths)} task file(s)")
+        if require_agent_judges_disabled:
+            print("evals-preflight: no enabled agent_judge criteria in selected task files")
         return 0
 
     print(
@@ -99,6 +118,10 @@ def main(argv: list[str]) -> int:
         "change the backend. See evals/README.md.",
         file=sys.stderr,
     )
+    if agent_judge_offending:
+        print("error: enabled agent_judge criteria remain in the selected Omp task files:", file=sys.stderr)
+        for arg, task_id in agent_judge_offending:
+            print(f"  - {task_id} ({arg})", file=sys.stderr)
     return 1
 
 

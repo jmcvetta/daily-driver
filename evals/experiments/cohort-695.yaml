@@ -5,10 +5,10 @@ baseline:
   base_revision: c799b001df621cf8a2ce4594cc9069b2bc187329
   input_sha256:
     experiments: 26083071a0d9007ba0b94d2bd1ddf347bd341c233a7685d6ed399429cda083d9
-    tasks_and_rubrics: 4278fff70d43d0e9bb0f2edeaee814aea7ae5c7b874893c6f75b1014268c4c04
+    tasks_and_rubrics: d60b73a707bf338d88213b34e400f0c51714ea28ceacba2c48be4660d9ac2dcd
     fixtures: 7bceacbbcba3b0688361f38e5ddfd4a8646d86f308d54cdc440d941ff379c73c
     judge_and_calibration: 1dc01f69d292c3544d60739b5d3910c8e57fbdd2580fd408d70b312df0e67c36
-  hash_definition: SHA-256 of sha256sum --zero output over each sorted, named input set
+  hash_definition: SHA-256 of sha256sum --zero output over sorted named inputs using repository-relative paths
 judge:
   id: omp-gpt-6.1-sol
   model: openai-codex/gpt-6.1-sol
@@ -34,7 +34,7 @@ smoke:
   case: session-title/04-starting-an-issue
   variant: with-plugin
   repeats: 1
-  template: make evals-run-omp EXPERIMENT=<smoke-experiment> RUN=evals/runs/695/<route>-smoke TASKS=tasks/session-title/04-starting-an-issue.yaml REPEATS=1 JOBS=1 JUDGE=omp-gpt-6.1-sol
+  template: make evals-run-cohort-695 EXPERIMENT=<smoke-experiment> RUN=evals/runs/695/<route>-smoke JUDGE=omp-gpt-6.1-sol
 routes:
   - id: gpt-6-luna
     model: openai-codex/gpt-6-luna

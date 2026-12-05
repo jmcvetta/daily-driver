@@ -952,19 +952,20 @@ robust model comparison.
 
 Before dispatch, check the manifest against its pinned task, fixture, rubric,
 experiment and judge inputs. Use only the route and case entries in the
-manifest. Run one with-plugin behavior smoke for one route at a time, through
-the isolated runner, before that route's cohort. The smoke must establish real
-inference, the requested route and effort, treatment loading, terminal grading
-and recorder output. Keep smoke results separate from cohort metrics. Do not
-run fixture actions against live targets.
+manifest. Run one with-plugin trigger smoke for one route at a time, through
+the isolated runner, before that route's cohort. A smoke confirms route
+selection, effective model/thinking evidence and skill triggering; it does not
+grade behavior. Keep smoke results separate from cohort metrics. Do not run
+fixture actions against live targets.
 
-Start each account and provider at concurrency one. Stop new dispatch on quota
-or rate-limit pushback. Preserve the terminal record and the failed
-prerequisite; never retry until green, switch route, purchase usage, change a
-plan, copy credentials, change a default role or exceed the manifest. Record
-the exact explicit run directory and experiment with `make evals-record`.
-Missing served identity or usage is `unreported`. Report computed Vercel cash
-separately from Codex and Kimi subscription allowance.
+Start each account and provider at concurrency one. The runner dispatches one
+task/variant attempt at a time and stops before the next dispatch on quota or
+rate-limit pushback. Preserve the terminal record and the failed prerequisite;
+never retry until green, switch route, purchase usage, change a plan, copy
+credentials, change a default role or exceed the manifest. Record the exact
+explicit run directory and experiment with `make evals-record`. Missing served
+identity or usage is `unreported`. Report computed Vercel cash separately from
+Codex and Kimi subscription allowance.
 
 The nine named routes are the three approved `openai-codex` Omp subjects, five
 approved first-party Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
@@ -979,16 +980,16 @@ The run plan is explicit and serial:
    not invoke the generic planner.
 2. Check the selected Omp subject and the `omp-gpt-6.1-sol` judge route without
    dispatching a fixture or inference request. Do not run the broad setup glob.
-3. For each route, run its one with-plugin smoke in a fresh named directory,
-   inspect the terminal result and record it before starting that route's
-   cohort. Stop on provider pushback.
-4. Run each route's two-variant, one-repeat cohort serially in a fresh named
-   directory. Record with the exact experiment and judge; render the results
-   and route tables after records are committed.
+3. For each route, run its one with-plugin trigger smoke in a fresh named
+   directory and record it before starting that route's cohort. A smoke does
+   not establish behavior quality. Stop on provider pushback.
+4. Run each route's two-variant, one-repeat cohort in a fresh named directory.
+   The approved runner serializes attempts and preserves incomplete attempts;
+   never use `runs/latest`, a generic planner or an unlisted route.
 
 An incomplete route remains explicitly incomplete with its precise
 prerequisite. Catalog visibility or startup alone does not prove inference.
-Do not claim completed evidence for a route that lacks a terminal smoke record.
+Do not claim behavior evidence from a trigger-only smoke.
 
 ### Preflight commands
 

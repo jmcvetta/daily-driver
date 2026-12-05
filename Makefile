@@ -47,6 +47,11 @@ COHORT_695_CODER_EVAL := TELEMETRY_ENABLED=false uv tool run --isolated --python
 	--from coder-eval==$(CODER_EVAL_VERSION) \
 	--with typer==0.24.1 \
 	--with-editable "$(CURDIR)/evals/coder-eval-omp" coder-eval
+# The serial runner and coder-eval share this isolated Omp-only tool environment.
+COHORT_695_RUNNER := TELEMETRY_ENABLED=false uv tool run --isolated --python 3.13 \
+	--from coder-eval==$(CODER_EVAL_VERSION) \
+	--with typer==0.24.1 \
+	--with-editable "$(CURDIR)/evals/coder-eval-omp" python3
 
 # The Omp arms' environment, for every target. Omp reads the Vercel AI Gateway
 # key from AI_GATEWAY_API_KEY; a Claude Code cloud container exports it as
@@ -442,15 +447,19 @@ COHORT_695_SMOKE_EXPERIMENTS := \
 	evals/experiments/smoke-695-inkling-2-small.yaml \
 	evals/experiments/smoke-695-k3.1-pro.yaml
 COHORT_695_EXPERIMENTS_ALL := $(COHORT_695_EXPERIMENTS) $(COHORT_695_SMOKE_EXPERIMENTS)
-COHORT_695_SELECTED_TASKS = $(if $(filter $(EXPERIMENT),$(COHORT_695_SMOKE_EXPERIMENTS)),tasks/session-title/04-starting-an-issue.yaml,$(COHORT_695_TASKS))
+COHORT_695_SELECTED_TASKS = $(subst tasks/,tasks-judged/,$(if $(filter $(EXPERIMENT),$(COHORT_695_SMOKE_EXPERIMENTS)),tasks/session-title/04-starting-an-issue.yaml,$(COHORT_695_TASKS)))
 
 .PHONY: evals-validate-cohort-695 evals-preflight-cohort-695 evals-run-cohort-695
 evals-validate-cohort-695:
 	uv run --frozen python3 scripts/evals-variants.py $(COHORT_695_EXPERIMENTS_ALL)
-	$(MAKE) evals-preflight-cohort-695
+	uv run --frozen python3 scripts/evals-snapshot.py
+	uv run --frozen python3 scripts/evals-judge.py preflight --judge omp-gpt-6.1-sol
+	@set -e; for experiment in $(COHORT_695_EXPERIMENTS_ALL); do \
+		$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --dry-run --experiment "$$experiment" --judge omp-gpt-6.1-sol; \
+	done
 
 evals-preflight-cohort-695:
-	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py $(COHORT_695_TASKS)
+	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(subst tasks/,tasks-judged/,$(COHORT_695_TASKS))
 
 # One explicit route at a time. This target avoids the generic planner and
 # broad experiment discovery; the manifest pins every permitted experiment.
@@ -461,12 +470,9 @@ evals-run-cohort-695:
 	@test ! -e "$(RUN)" || { echo "RUN already exists; preserve the existing attempt" >&2; exit 1; }
 	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
 	uv run --frozen python3 scripts/evals-variants.py "$(EXPERIMENT)"
-	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py $(COHORT_695_SELECTED_TASKS)
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
-	cd evals && $(COHORT_695_CODER_EVAL) run --run-dir ../$(RUN) --max-parallel 1 --repeats 1 -e ../$(EXPERIMENT) \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(COHORT_695_SELECTED_TASKS); status=$$?; \
-	$(MAKE) -C .. evals-record RUN=$(RUN) EXPERIMENT=$(EXPERIMENT) JUDGE=$(JUDGE) JOBS=1; \
-	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
+	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
+	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(COHORT_695_SELECTED_TASKS)
 
 # The reviewer-quality cohort is opt-in and does not run workflow ablations.
 # The two OpenCode Go arms and the seven Vercel arms are validated and planned
