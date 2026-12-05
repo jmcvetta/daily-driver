@@ -210,6 +210,8 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 
 	pi.on("session_start", async (_event, ctx) => {
 		recovery.state = "unavailable";
+		// A deferred bind belongs to the session that started it, never to a later one.
+		pending = undefined;
 		if (initialize) await initialize();
 		({ Database } = await import("bun:sqlite"));
 		const metadata = lstatSync(databasePath);

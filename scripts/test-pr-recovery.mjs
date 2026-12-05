@@ -267,6 +267,16 @@ try {
 			assert.equal(fresh.controls.recovery.state, "ready");
 			const owner = f.start(); await owner.startup(); f.database.query("UPDATE owners SET heartbeat=0").run(); await owner.startup();
 			assert.equal(owner.timers.size, 1);
+			// A refused later session_start leaves no earlier deferred bind behind.
+			const stale = f.start({ session: "stale" }); await stale.startup();
+			assert.equal(stale.controls.recovery.state, "pending-persistence");
+			process.env.DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER = "another-owner";
+			await assert.rejects(stale.startup(), /owner differs/);
+			delete process.env.DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER;
+			writeFileSync(f.file("stale"), JSON.stringify({ type: "session", id: "stale" }) + "\n", { mode: 0o600 });
+			stale.tick(); await stale.fire("turn_end");
+			assert.equal(stale.controls.recovery.state, "unavailable");
+			assert.equal(f.owner("stale"), undefined);
 		} finally { await f.close(); }
 	}
 	// A rebind request cannot substitute another process for the recorded live owner.
