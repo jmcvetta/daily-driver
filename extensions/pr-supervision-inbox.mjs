@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -27,6 +27,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	let running;
 	let carrier = false;
 	let bound = false;
+	let pending;
 	const z = pi.zod;
 	const now = () => Date.now() / 1000;
 	bindLegacyAdmissionReader?.((identity, token, epoch) => {
@@ -63,9 +64,19 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			authentication:authentication(ctx,model)};
 	}
 
+	// Omp writes a fresh session's JSONL lazily, once its history holds an
+	// assistant message. Absence is never identity evidence: it defers a fresh
+	// bind, and it refuses an owner whose recorded file has gone missing.
+	// A file without a complete first line is still being written.
+	function onDisk(ctx) {
+		const file = ctx.sessionManager.getSessionFile();
+		return Boolean(file) && existsSync(file) && readFileSync(file, "utf8").indexOf("\n") > 0;
+	}
+
 	function persisted(ctx, existing) {
 		const file = ctx.sessionManager.getSessionFile();
-		if (!file || existing && realpathSync(file) !== realpathSync(existing.file)) {
+		if (!file || !existsSync(file)) throw new Error("PR inbox persisted session file is missing; refusing replacement");
+		if (existing && realpathSync(file) !== realpathSync(existing.file)) {
 			throw new Error("PR inbox persisted session file changed; refusing replacement");
 		}
 		const header = readFileSync(file, "utf8").split("\n").slice(0, 3).filter(Boolean)
@@ -75,6 +86,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	}
 
 	recovery.request = ctx => {
+		if (pending) throw new Error("PR inbox owner session is not yet persisted; supervision is not bound");
 		if (!bound || !database || ctx.sessionManager.getSessionId() !== owner) throw new Error("PR inbox live owner differs");
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (!existing || JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
@@ -130,6 +142,11 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 
 	function tick(ctx) {
 		if (!database || ctx.sessionManager.getSessionId() !== owner) return;
+		if (pending) {
+			bindWhenPersisted(ctx);
+			if (pending) return;
+		}
+		if (!bound) return;
 		const actual = route(ctx);
 		const updated = recovery.state === "ready" ? database.query(`UPDATE owners SET heartbeat=?,provider=?,model=?,effort=?,authentication=?
 			WHERE session=? AND process=?`).run(now(), actual.provider, actual.model, actual.effort, actual.authentication, owner, processIdentity) :
@@ -178,6 +195,10 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	function close(ctx) {
 		if (timer) ctx.clearTimer(timer);
 		timer = undefined;
+		// Running evidence never drains here. Omp emits session_shutdown before it
+		// aborts a running turn, and a paused loop's notice can arrive after the next
+		// loop starts, so shutdown cannot prove a turn ended. An abandoned delivery
+		// stays fenced (fail closed) and a stop drain reports its timeout.
 		if (database) {
 			database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
 			database.close();
@@ -186,12 +207,15 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		legacyAdmissionQuery = undefined;
 		owner = undefined;
 		active = undefined;
+		pending = undefined;
 		bound = false;
 		recovery.state = "unavailable";
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
 		recovery.state = "unavailable";
+		// A deferred bind belongs to the session that started it, never to a later one.
+		pending = undefined;
 		if (initialize) await initialize();
 		({ Database } = await import("bun:sqlite"));
 		const metadata = lstatSync(databasePath);
@@ -228,6 +252,27 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		if (carrier && ctx.agent.kind !== "main" || expectedAgent && JSON.stringify(binding(ctx)) !== JSON.stringify(expectedAgent)) {
 			throw new Error("PR inbox agent binding changed; refusing replacement");
 		}
+		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
+		if (timer) ctx.clearTimer(timer);
+		timer = undefined;
+		if (!existing && !carrier && ctx.sessionManager.getSessionFile() && !onDisk(ctx)) {
+			// A fresh owner: bind once Omp has written the session file.
+			pending = {target, expected};
+			recovery.state = "pending-persistence";
+			timer = ctx.setInterval(() => tick(ctx), 1000);
+			return;
+		}
+		bind(ctx, target, expected);
+	});
+
+	// Every identity, binding, takeover and stop check throws a "PR ..." error.
+	// Anything else, such as a busy database or a partial line, is transient.
+	function refusal(error) {
+		return error instanceof Error && /^(PR |Stopped PR )/.test(error.message);
+	}
+
+	/** Bind the live owner after every persisted-identity and binding check holds. */
+	function bind(ctx, target, expected) {
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (existing && JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
 			throw new Error("PR inbox recorded agent binding changed; refusing replacement");
@@ -278,12 +323,30 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 					actual.effort,processIdentity,now(),actual.authentication,JSON.stringify(binding(ctx)));
 			}
 		}).immediate();
+		pending = undefined;
 		bound = true;
 		recovery.state = recoveryState;
-		timer = ctx.setInterval(() => tick(ctx), 1000);
+		timer ??= ctx.setInterval(() => tick(ctx), 1000);
 		if (recovery.state === "ready") recovery.accept(ctx);
 		else ctx.ui?.notify?.("PR inbox rebind-required: use supervisor status and explicit rebind; no work is admitted", "warning");
-	});
+	}
+
+	/**
+	 * Bind a pending fresh owner once its session file exists; otherwise keep
+	 * waiting. A refusal ends the wait and leaves the owner unbound; a transient
+	 * failure, such as a busy database, is retried on the next event or tick.
+	 */
+	function bindWhenPersisted(ctx) {
+		if (!pending || !database || ctx.sessionManager.getSessionId() !== owner || !onDisk(ctx)) return;
+		try {
+			bind(ctx, pending.target, pending.expected);
+		} catch (error) {
+			if (!refusal(error)) return;
+			pending = undefined;
+			recovery.state = "unavailable";
+			ctx.ui?.notify?.(`PR inbox owner was not bound: ${error.message}`, "error");
+		}
+	}
 	pi.on("session_shutdown", (_event, ctx) => close(ctx));
 	pi.on("before_agent_start", (event, ctx) => {
 		if (recovery.state !== "ready" && event.prompt?.includes("DAILY_DRIVER_PR_DELIVERY")) { ctx.abort(); return; }
@@ -303,7 +366,17 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			running = active;
 		}
 	});
-	pi.on("tool_call", (event) => {
+	pi.on("tool_call", (event, ctx) => {
+		if (pending) {
+			bindWhenPersisted(ctx);
+			// No delivery can exist before the bind, so ordinary first-turn tools run;
+			// PR supervision itself waits for the persisted owner identity.
+			if (pending) {
+				if (!event.toolName.startsWith("daily_driver_pr_") ||
+					event.toolName === "daily_driver_pr_supervisor_control" && event.input.operation === "status") return;
+				return {block:true,reason:"PR inbox owner session is not yet persisted; supervision is not bound"};
+			}
+		}
 		if (recovery.state !== "ready") {
 			if (event.toolName === "daily_driver_pr_supervisor_control" && ["status","rebind"].includes(event.input.operation)) return;
 			return {block:true,reason:"PR inbox rebind-required; only supervisor status and rebind are admitted"};
@@ -337,7 +410,13 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		}
 		if (active && !valid(active)) return { block: true, reason: "PR delivery was fenced or stopped; do no work" };
 	});
-	pi.on("agent_end", event => { if (event.isTerminal !== false) endWork(); });
+	pi.on("turn_end", (_event, ctx) => bindWhenPersisted(ctx));
+	pi.on("agent_end", (event, ctx) => {
+		bindWhenPersisted(ctx);
+		// Omp's extension agent_end marks a paused loop with willContinue; only the
+		// run's final agent_end ends the delivery turn and its running evidence.
+		if (!event.willContinue && event.isTerminal !== false) endWork();
+	});
 	pi.registerTool({
 		name: "daily_driver_pr_inbox_receipt",
 		label: "Acknowledge PR inbox receipt",
