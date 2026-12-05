@@ -72,6 +72,44 @@ the session trailer alone. Never infer an address from Git author settings,
 model or provider names, or historical commits, and never change configuration
 to obtain one. Invalid or multiline values fail preparation.
 
+**A helper identity failure has one narrow recovery.** It applies only when
+a native `draft.commit` call without `amend: true` fails because the helper
+reports the committer or author identity as not configured. An amendment that
+fails this way stops and is reported; this route never amends. Other helper
+failures do not use it.
+
+1. In the task worktree, run `git config --get user.name >/dev/null` and
+   `git config --get user.email >/dev/null`. Use only their exit status; do
+   not show or record the identity. These reads include conditional and
+   system configuration. If either fails, stop the commit and report that the
+   repository has no configured Git identity.
+2. Before staging, read `git diff HEAD -- <path>` for each intended path; it
+   shows staged and unstaged changes. If a path also holds changes that are
+   not this task's, stop and coordinate: staging the path would commit them.
+   Then stage each intended path with `git add -- <path>`, never `git add .`,
+   `git add -A` or `git commit -a`, and confirm with
+   `git diff --cached --name-only` that the index contains only those paths.
+   If it does not, stop and coordinate. Preserve unrelated staged or unstaged
+   work; do not commit or reset it.
+3. Create a private message file outside the worktree with `mktemp`. Write the
+   subject, a blank line and the same prepared body to it. Run this one
+   command, so the commit takes the configured identity and not an inherited
+   environment value:
+
+   ```sh
+   env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL -u EMAIL git commit --file <message-file>
+   ```
+
+   Remove the file after the commit succeeds or the route is abandoned.
+   A failed hook keeps the file for a retry after the fix.
+
+Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
+options. Apart from the `env -u` removal in the commit command above, never
+set, change or export Git configuration, identity environment variables or
+credentials to make either route succeed. The
+[`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
+is the precedent for this plain-Git exception.
+
 For an amendment, prepare the existing commit body again, preserving its
 substantive content and trailers; the tool does not accumulate duplicate
 attribution. Use native `draft.commit` with `amend: true` only when its

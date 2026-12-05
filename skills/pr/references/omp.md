@@ -126,6 +126,17 @@ restart. When the user stops maintenance, kill `proc://<name>` and do not
 restart it on a stale wake. Stop any separate CI watcher through
 `review-cycle`'s route.
 
+With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first and set
+the service `cwd` to its registered task worktree. The script then binds the
+record's current shadow authority epoch and sends every update through the
+supervisor store. An accepted, failed or interrupted request is retained
+across restart and is never sent again until a changed head, current ancestry
+or terminal PR settles it. Exit 4 means the registration or worktree could not
+be verified, or a stop, hold or epoch change fenced the watcher. Inspect the
+supervisor status; a release needs a new launch, which still honors any
+retained request. Killing the service does not prove that GitHub settled a
+request; use the supervisor's `stop` control before a stop-time push.
+
 The detached service supplies mechanical updates across client exits. It does
 not replace `review-cycle`'s bounded CI watcher or the owner continuation below.
 

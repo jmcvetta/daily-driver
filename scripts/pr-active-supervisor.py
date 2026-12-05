@@ -63,6 +63,11 @@ class ActiveSupervisor:
                                       ("update_evidence","TEXT"),("control_next","REAL NOT NULL DEFAULT 0")):
                 if name not in columns:
                     self.db.execute(f"ALTER TABLE authorities ADD COLUMN {name} {declaration}")
+            # Each accepted fresh read is kept immutably; ack_evidence keeps only the latest.
+            self.db.execute("""CREATE TABLE IF NOT EXISTS accepted_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, identity TEXT NOT NULL,
+                epoch INTEGER NOT NULL, generation INTEGER NOT NULL,
+                observation_started REAL NOT NULL, accepted REAL NOT NULL, snapshot TEXT NOT NULL)""")
 
     def close(self):
         """Release the local database without releasing or stopping durable actors."""
@@ -308,6 +313,128 @@ class ActiveSupervisor:
                 WHERE identity=?""", (SHADOW.canonical(evidence),
                 None if settled else actor["update_head"], None if settled else actor["update_started"], key))
 
+    def _issue_update(self, key, snapshot, source, admissible):
+        """Revalidate staleness, commit admission, then issue and record one request.
+
+        The caller holds the per-PR mutation guard. `admissible` runs inside the
+        admission transaction and raises SHADOW.Fenced when the caller's
+        authority no longer permits a write. Returns the fresh pre-update
+        observation and whether an expected-head request was issued.
+        """
+        latest = source.observe_currency()
+        with self.ledger.transaction():
+            admissible()
+            actor = self.db.execute("SELECT update_head FROM authorities WHERE identity=?", (key,)).fetchone()
+            admitted = (not actor["update_head"] and latest["state"] == "OPEN"
+                and latest["head"] == snapshot["head"] and latest["base"] == snapshot["base"]
+                and latest["base_sha"] == snapshot["base_sha"] and latest["currency"] == "update_candidate")
+            if admitted:
+                request = {"expected_head": latest["head"], "started": self.clock(), "outcome": "admitted"}
+                self.db.execute("""UPDATE authorities SET update_head=?,update_started=?,update_evidence=?
+                    WHERE identity=?""", (latest["head"], request["started"], SHADOW.canonical(request), key))
+        if not admitted:
+            return latest, False
+        try:
+            source.update(latest["head"])
+        except BaseException as error:
+            request["outcome"] = "unknown"
+            if isinstance(error, UpdateConflict):
+                request["response"] = "conflict"
+            self.db.execute("""UPDATE authorities SET update_evidence=?
+                WHERE identity=? AND update_head=?""", (SHADOW.canonical(request), key, latest["head"]))
+            raise
+        request["outcome"] = "accepted"
+        self.db.execute("UPDATE authorities SET update_evidence=? WHERE identity=? AND update_head=?",
+            (SHADOW.canonical(request), key, latest["head"]))
+        return latest, True
+
+    def legacy_bind(self, url, worktree):
+        """Bind a configured legacy watcher to one registered shadow authority epoch.
+
+        The PR identity comes from the exact URL. The watcher's directory must
+        be the record's registered task worktree. Any mismatch raises ValueError
+        and grants no write permission.
+        """
+        host, repository, number = SHADOW.pull_request_url(url)
+        key = SHADOW.identity(host, repository, number)
+        context = json.loads(self.ledger.get(key)["context"])
+        evidence = self.worktree_evidence(context["worktree"], context["branch"])
+        if any(context.get(field) != value for field, value in evidence.items()):
+            raise ValueError("registered task worktree differs")
+        root = subprocess.check_output(["git", "-C", str(worktree), "rev-parse", "--show-toplevel"],
+                                       text=True, timeout=15).strip()
+        if Path(root).resolve() != Path(context["worktree"]).resolve():
+            raise ValueError("legacy watcher is not running in the registered task worktree")
+        record = self.ledger.get(key)
+        actor = self.db.execute("SELECT state,epoch FROM authorities WHERE identity=?", (key,)).fetchone()
+        if record["stopped"] or record["held"]:
+            raise ValueError("stopped or held PR cannot bind a legacy watcher")
+        if actor is None or actor["state"] != "shadow":
+            raise ValueError("legacy watcher requires current shadow authority")
+        return {"identity": key, "epoch": actor["epoch"]}
+
+    def legacy_currency(self, key, epoch, source=None):
+        """Run one configured legacy currency tick through durable request accounting.
+
+        A retained request is accounted on an observation taken under the
+        per-PR mutation guard, so evidence older than another writer's
+        admission never settles it. Only the bound shadow epoch, unstopped and
+        unheld, may admit. Returns a result of terminal, fenced, pending,
+        conflict, current, changed, accepted, unknown or unavailable.
+        """
+        source = source or self.source(key)
+        def admissible():
+            record = self.ledger.get(key)
+            actor = self.db.execute("SELECT state,epoch FROM authorities WHERE identity=?", (key,)).fetchone()
+            if (record["stopped"] or record["held"] or actor is None
+                    or actor["state"] != "shadow" or actor["epoch"] != epoch):
+                raise SHADOW.Fenced("legacy watcher authority was stopped, held or superseded")
+        def retained():
+            return self.db.execute("SELECT update_head,update_started,update_evidence FROM authorities WHERE identity=?",
+                                   (key,)).fetchone()
+        with self.mutation_guard(key):
+            try:
+                snapshot = source.observe_currency()
+            except SHADOW.ObservationError as error:
+                return {"result": "unavailable", "diagnostic": str(error)}
+            if retained()["update_head"]:
+                self._account_update(key, snapshot)
+            pending = retained()
+            if snapshot["state"] != "OPEN":
+                return {"result": "terminal", "state": snapshot["state"]}
+            try:
+                with self.ledger.transaction():
+                    admissible()
+            except SHADOW.Fenced as error:
+                return {"result": "fenced", "diagnostic": str(error), "pending": bool(pending["update_head"])}
+            if pending["update_head"] and snapshot["currency"] == "conflict":
+                # A conflict on the retained head stays a conflict stop on every launch.
+                return {"result": "conflict", "head": snapshot["head"], "pending": True}
+            if pending["update_head"]:
+                evidence = json.loads(pending["update_evidence"] or "{}")
+                return {"result": "pending", "head": pending["update_head"], "outcome": evidence.get("outcome"),
+                        "age": self.clock() - pending["update_started"]}
+            if snapshot["currency"] in ("conflict", "current"):
+                return {"result": snapshot["currency"], "head": snapshot["head"]}
+            try:
+                latest, issued = self._issue_update(key, snapshot, source, admissible)
+            except SHADOW.Fenced as error:
+                return {"result": "fenced", "diagnostic": str(error), "pending": False}
+            except UpdateConflict:
+                return {"result": "conflict", "head": snapshot["head"], "pending": True}
+            except SHADOW.ObservationError as error:
+                if retained()["update_head"]:
+                    return {"result": "unknown", "head": snapshot["head"], "diagnostic": str(error)}
+                return {"result": "unavailable", "diagnostic": str(error)}
+            if not issued:
+                return {"result": "changed", "head": latest["head"]}
+            # As in reconcile, account at once; unavailable evidence keeps it retained.
+            try:
+                self._account_update(key, source.observe_currency())
+            except SHADOW.ObservationError:
+                pass
+            return {"result": "accepted", "head": latest["head"]}
+
     def drain_control(self, key, source=None, timeout=30):
         """Account for prior requests and owned work; never reactivate fenced work."""
         state = self.status(key)
@@ -409,30 +536,13 @@ class ActiveSupervisor:
                         elif self.clock() - actor["update_started"] > 120:
                             raise SHADOW.ObservationError("server update has not settled; diagnose before retry")
                     elif snapshot["currency"] == "update_candidate":
-                        latest = source.observe_currency()
-                        with self.ledger.transaction():
+                        def admissible():
                             current = self.ledger.get(key)
                             if (current["epoch"] != epoch or current["lease_owner"] != writer
                                     or current["lease_until"] <= self.clock() or current["stopped"] or current["held"]):
                                 raise SHADOW.Fenced("lease expired or actor superseded during pre-update observation")
-                            admitted = (latest["state"] == "OPEN" and latest["head"] == snapshot["head"]
-                                and latest["base"] == snapshot["base"] and latest["base_sha"] == snapshot["base_sha"]
-                                and latest["currency"] == "update_candidate")
-                            if admitted:
-                                request = {"expected_head": latest["head"], "started": self.clock(), "outcome": "admitted"}
-                                self.db.execute("""UPDATE authorities SET update_head=?,update_started=?,update_evidence=?
-                                    WHERE identity=?""", (latest["head"], request["started"], SHADOW.canonical(request), key))
-                        if admitted:
-                            try:
-                                source.update(latest["head"])
-                            except BaseException:
-                                request["outcome"] = "unknown"
-                                self.db.execute("""UPDATE authorities SET update_evidence=?
-                                    WHERE identity=? AND update_head=?""", (SHADOW.canonical(request), key, latest["head"]))
-                                raise
-                            request["outcome"] = "accepted"
-                            self.db.execute("UPDATE authorities SET update_evidence=? WHERE identity=? AND update_head=?",
-                                (SHADOW.canonical(request), key, latest["head"]))
+                        latest, issued = self._issue_update(key, snapshot, source, admissible)
+                        if issued:
                             snapshot = source.observe_currency()
                             self._account_update(key, snapshot)
                         else:
@@ -466,6 +576,7 @@ class ActiveSupervisor:
                 or delivery["generation"] != generation or delivery["fence"] != fence
                 or delivery["admission"] != admission):
             return {"acknowledged": False, "reason": "stale, stopped or held delivery"}
+        started = self.clock()
         fresh = (source or self.source(key)).observe()
         with self.ledger.transaction():
             record = self.ledger.get(key)
@@ -482,7 +593,30 @@ class ActiveSupervisor:
             self.db.execute("UPDATE deliveries SET status='received',receipt=? WHERE identity=?", (self.clock(), key))
             self.db.execute("UPDATE authorities SET acknowledged=MAX(acknowledged,?),ack_evidence=? WHERE identity=?",
                             (generation, json.dumps(fresh), key))
-            return {"acknowledged": True, "generation": generation, "head": fresh["head"], "observed": fresh}
+            observation = self._accept_observation(key, actor["epoch"], generation, started, fresh)
+            return {"acknowledged": True, "generation": generation, "head": fresh["head"], "observed": fresh,
+                    "observationId": observation}
+
+    def _accept_observation(self, key, epoch, generation, started, snapshot):
+        """Insert one immutable accepted snapshot inside the caller's transaction."""
+        cursor = self.db.execute("""INSERT INTO accepted_observations
+            (identity,epoch,generation,observation_started,accepted,snapshot) VALUES (?,?,?,?,?,?)""",
+            (key, epoch, generation, started, self.clock(), SHADOW.canonical(snapshot)))
+        return cursor.lastrowid
+
+    def accepted_observation(self, key, observation_id):
+        """Resolve an ACK's evidence reference for this PR identity, or return None.
+
+        A reference never resolves under another PR identity and never falls
+        back to the latest acknowledgment.
+        """
+        row = self.db.execute("SELECT * FROM accepted_observations WHERE id=? AND identity=?",
+                              (observation_id, key)).fetchone()
+        if row is None:
+            return None
+        return {"observationId": row["id"], "identity": row["identity"], "epoch": row["epoch"],
+                "generation": row["generation"], "observation_started": row["observation_started"],
+                "accepted": row["accepted"], "observed": json.loads(row["snapshot"])}
 
     def legacy_wake(self, key, operation, token=None, epoch=None, context=None):
         """Lease queued old-route wakes without expiring already-running owner work."""
@@ -559,10 +693,22 @@ class ActiveSupervisor:
                 raise ValueError("stopped or held PR cannot transfer")
             if actor["legacy_running"]:
                 raise ValueError("legacy owner work is running; drain it before transfer")
+            inventory = {"services": services, "timers": cancelled_timers, "watches": watches or []}
+            if actor["state"] == "transferring":
+                # A retry keeps the first saved inventory and fence; it is the only rollback map.
+                try:
+                    saved = json.loads(actor["legacy"])
+                except (TypeError, ValueError):
+                    saved = None
+                if not isinstance(saved, dict):
+                    return {"refused": "saved rollback inventory is missing or unreadable"}
+                if saved != json.loads(json.dumps(inventory)):
+                    return {"refused": "transfer retry does not match the saved rollback inventory"}
+                return self.status(key)
             self.db.execute("""UPDATE authorities SET state='transferring',epoch=epoch+1,legacy=?,error=NULL,
                 legacy_delivery=NULL,legacy_running=0,legacy_deadline=NULL,
                 legacy_context=NULL,legacy_attempts=0 WHERE identity=?""",
-                (json.dumps({"services": services, "timers": cancelled_timers, "watches":watches or []}), key))
+                (json.dumps(inventory), key))
             self.db.execute("UPDATE records SET epoch=epoch+1,lease_owner=NULL,lease_until=0 WHERE identity=?", (key,))
         return self.status(key)
 
@@ -712,6 +858,10 @@ def service_control(operation, service, context):
         raise RuntimeError("legacy actor did not reach the requested stopped/running state")
 
 
+class UpdateConflict(SHADOW.ObservationError):
+    """Report a server update-branch refusal because the PR conflicts with its base."""
+
+
 class GitHub(SHADOW.GitHub):
     """Extend authoritative reads with only the server update-branch mutation."""
 
@@ -722,6 +872,11 @@ class GitHub(SHADOW.GitHub):
                    "-f", f"expected_head_sha={head}"]
         try:
             subprocess.run(command, check=True, capture_output=True, text=True, timeout=20)
+        except subprocess.CalledProcessError as error:
+            # Only the conflict classification is kept; server text is not persisted.
+            if "Cannot update PR branch due to conflicts" in (error.stderr or "") + (error.stdout or ""):
+                raise UpdateConflict("server update-branch reported a base conflict") from error
+            raise SHADOW.ObservationError("server update-branch unavailable; reread before retry") from error
         except (OSError, subprocess.SubprocessError) as error:
             raise SHADOW.ObservationError("server update-branch unavailable; reread before retry") from error
 
@@ -759,6 +914,12 @@ def main():
     acknowledge.add_argument("--generation", type=int, required=True)
     acknowledge.add_argument("--fence", type=int, required=True)
     acknowledge.add_argument("--admission", required=True)
+    bind = sub.add_parser("legacy-bind", help="private: bind a configured legacy currency watcher")
+    bind.add_argument("--url", required=True)
+    bind.add_argument("--worktree", required=True, type=Path)
+    currency = sub.add_parser("legacy-currency", help="private: one configured legacy currency tick")
+    currency.add_argument("identity")
+    currency.add_argument("--epoch", required=True, type=int)
     sub.add_parser("run")
     sub.add_parser("initialize")
     args = parser.parse_args()
@@ -791,6 +952,10 @@ def main():
                         print(json.dumps(states), flush=True)
                         previous = states
                     threading.Event().wait(1)
+        elif args.command == "legacy-bind":
+            output = actor.legacy_bind(args.url, args.worktree)
+        elif args.command == "legacy-currency":
+            output = actor.legacy_currency(args.identity, args.epoch)
         elif args.command == "acknowledge":
             output = actor.acknowledge(args.identity, args.generation, args.fence, args.admission)
         elif args.command == "rebind":

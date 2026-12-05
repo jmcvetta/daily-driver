@@ -190,13 +190,20 @@ Changed actionable observations coalesce into one generation. The owner tool
 `daily_driver_pr_supervisor_acknowledge` makes a complete authoritative GitHub
 read and rechecks admission transactionally before it accepts the current
 generation. Its returned `observed` evidence is the work input: the owner must
-not inventory GitHub first, or act and acknowledge afterward. Rejection grants
-no authority. An accepted read is not completion, independent review, green CI
-or readiness; a later decision or mutation boundary still needs applicable
-fresh evidence. Changed heads, stopped/held actors and superseded admissions
-reject stale work. Delivery attempts and failures before admission share a
-bounded retry budget; missing context or activation failures cannot spawn a new
-process forever.
+not inventory GitHub first, or act and acknowledge afterward. Each accepted
+read also gets an immutable private row in `accepted_observations`, and the
+ACK returns its `observationId`. The internal
+`ActiveSupervisor.accepted_observation` lookup resolves that reference, for
+the same PR identity only, to the exact snapshot with its authority epoch,
+generation and read/accept times after later polling, acceptances or restart;
+no owner tool or CLI command reads it yet. Rows are kept; this slice adds no
+retention rule. `ack_evidence` keeps only the latest accepted read. Rejection
+grants no authority and stores no evidence. An accepted read is not
+completion, independent review, green CI or readiness; a later decision or
+mutation boundary still needs applicable fresh evidence. Changed heads,
+stopped/held actors and superseded admissions reject stale work. Delivery
+attempts and failures before admission share a bounded retry budget; missing
+context or activation failures cannot spawn a new process forever.
 
 ### Cold child recovery
 
@@ -361,6 +368,23 @@ must establish termination before recovery can clear that record. There is no
 automatic fallback maintenance on failure. Stop also stops recorded old
 services. Merge/close observations retain terminal evidence and leave the due
 set. Registration and rollback preserve stops and holds.
+
+A configured legacy currency watcher (`scripts/pr-keep-current.sh` with
+`DAILY_DRIVER_PR_SUPERVISOR` set) uses the same accounting while the record is
+in shadow. Its private `legacy-bind` entry point derives the identity from the
+exact PR URL, verifies the registered task worktree and returns the current
+shadow authority epoch. Each `legacy-currency` tick takes the per-PR mutation
+guard, reads currency under it, and accounts for a retained request before any
+new admission. It admits only for that epoch, unstopped and unheld. A conflict
+on a retained head is reported as a conflict on every launch, and an unsettled
+request older than 120 seconds is reported for diagnosis, never replayed. A
+configured but unregistered PR is refused; it never falls back to the
+in-memory route. Admission
+commits before the PUT; the outcome is recorded in the same fields. The shell
+has no PUT of its own on this route. A superseded epoch fences the watcher; a
+new launch binds the current epoch but still honors an outstanding request.
+An interrupted admission stays unresolved until positive evidence. Without the
+configuration the script keeps its in-memory route and that route's limits.
 
 After an authorized conflict resolution is pushed, release any explicit hold
 and reconcile the same identity; do not create another actor.

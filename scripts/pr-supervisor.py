@@ -43,6 +43,15 @@ def identity(host, repository, number):
     return f"{host.lower()}/{repository.lower()}/{number}"
 
 
+def pull_request_url(url):
+    """Parse an exact HTTPS PR URL into its host, repository and number."""
+    parsed = urlparse(url)
+    match = re.fullmatch(r"/([^/]+/[^/]+)/pull/([1-9][0-9]*)", parsed.path)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment or not match:
+        raise ValueError("an exact HTTPS PR URL is required")
+    return parsed.hostname, match[1], int(match[2])
+
+
 def canonical(value):
     """Serialize normalized evidence consistently for durable comparisons."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
@@ -496,12 +505,12 @@ def main():
         control.add_argument("--reason", required=True)
     args = parser.parse_args()
     if args.command == "currency":
-        parsed = urlparse(args.url)
-        match = re.fullmatch(r"/([^/]+/[^/]+)/pull/([1-9][0-9]*)", parsed.path)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment or not match:
+        try:
+            host, repository, number = pull_request_url(args.url)
+        except ValueError:
             parser.error("currency requires an exact HTTPS PR URL")
         try:
-            source = GitHub(parsed.hostname, match[1], int(match[2]), "")
+            source = GitHub(host, repository, number, "")
             print(json.dumps(source.observe_currency(), sort_keys=True))
         except (ObservationError, ValueError) as error:
             parser.exit(1, f"currency observation failed: {error}\n")
