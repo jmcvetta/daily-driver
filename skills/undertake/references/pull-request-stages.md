@@ -85,16 +85,18 @@ owns the content comparison and rejected-finding evidence rule.
 
 The harness pull-request client takes it out of draft only after `The gate`
 below holds. `review-cycle` supplies the review evidence the gate consumes.
-After the ready write succeeds, deliver a concise completion report through
-the available user-facing route. It does not add a gate condition; a failed
-write or unmet gate never produces a success report.
+After the ready write succeeds, ordinary undertaking reports completion.
+In `merge` mode, readiness is not completion: retain ownership, re-read the
+shared landing gate, and report completion only after observed merge success.
+A failed write or unmet gate never produces a success report.
 
 Before reporting completion, confirm the requested work and required review
 and approval are complete. Report checks, attributed judgments, failures,
 risks and unknowns accurately; keep private sources out of public text.
 
-Once the pull request is ready, finish the Omp undertaking through its harness
-route before reusing the session for another issue.
+Once an ordinary undertaking's pull request is ready, finish the Omp
+undertaking through its harness route before reusing the session. In `merge`
+mode finish only after the merge succeeds.
 
 Marking a draft ready is a natural moment to reach for a review, and the
 branch was already reviewed at `Review the head` — whether that review is
@@ -112,12 +114,11 @@ pausing. On resume, revalidate the evidence and return through the gate.
 Pending CI and other external waits use their existing continuation.
 
 When the gate clears, mark the pull request ready. Existing supervision
-continues without a second owner. Report the task, linked pull request,
-successful `Ready for review` transition, and any material limitations once.
-A normal completion response is sufficient; do not require a fixed opening or
-duplicate the report for separate recipients. If a child’s output reaches only
-its orchestrator, the orchestrator must visibly relay it to the user. A failed
-delivery does not undo readiness or cause a retry loop.
+continues without a second owner. For ordinary undertaking report the task,
+linked pull request, successful `Ready for review` transition, and material
+limitations once. In `merge` mode proceed to `Merge the pull request` instead.
+If a child's output reaches only its orchestrator, the orchestrator must visibly
+relay it to the user. A failed delivery does not undo readiness or cause a retry.
 
 11 — Keep it current
 --------------------
@@ -142,6 +143,17 @@ non-converging correction, human action, or evidence blocker reports the
 outstanding condition and actual resume path; it does not call the undertaking
 complete. Where the harness has no owner continuation, report that limitation
 at `Open the draft`.
+
+12 — Merge the pull request
+---------------------------
+
+Only an explicit `merge` invocation reaches this step. Read
+[`pr`'s shared landing contract](../../pr/references/land-the-pull-request.md)
+and use the active harness route. Re-read the entire landing gate after the
+ready transition, then conditionally squash the recorded head in the same turn.
+The invocation authorizes the direct merge, not auto-merge. An unmet gate or
+failed merge retains the existing continuation and is not completion. Follow
+`pr`'s `After the merge` after observed success; never close the issue by hand.
 
 After the merge
 ---------------

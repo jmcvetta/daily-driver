@@ -70,6 +70,11 @@ implement the issue, gather verification evidence, and open a pull request for
 review. Results depend on the task and the active harness; a request does not
 guarantee success or a merge.
 
+Use `undertake merge 123` to merge after all review and landing gates pass,
+`undertake retain 123` to keep the invoking model and effort, or
+`undertake retain merge 123` for both. Plain `undertake 123` stops at ready
+for review. Answer-only research does not create a pull request.
+
 For work that needs research before implementation, use `epic` to coordinate
 discovery. Use `embark` to run eligible research, then work through the
 specification interactively. After the specification is approved and merged

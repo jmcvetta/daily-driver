@@ -55,6 +55,9 @@ credentials or controls are unavailable, name the class, attempted target,
 failure and actual retained route, then continue ordinary work immediately
 without confirmation, repair or replacement dispatch. Explicit cancellation
 remains stopped. Later operator choices and resume never reselect.
+For `retain`, skip initial selection and any selection-driven handoff; keep
+the invoking model, provider and effort while still assessing class and
+readiness. Later operator changes remain authoritative.
 
 **Issue-only research writes use the issue client.** With no resume branch,
 this route skips `task-worktree`; do not create or publish a branch. If a
@@ -92,10 +95,11 @@ The pull request
 | `The gate` | Read review evidence | Use `review-cycle`'s review and thread routes as needed; compare reviewed content with the current head |
 | `The gate` | Read the Blockers section | `gh pr view <number> --json body`, where `pr-body`'s Blockers section sits |
 | `Ready for review` | Take it out of draft | `gh pr ready <number>` |
-| `Ready for review` | Report the result | After the successful ready write, give one concise completion report through the available user-facing route. Name the task, linked PR, `Ready for review` outcome, and material limitations. A normal final response is sufficient; no fixed opening or telemetry write is required |
+| `Ready for review` | Report the result | For ordinary undertaking, report the task, linked PR, ready outcome and material limitations once. In merge mode report completion only after observed merge |
 | `Ready for review` | Relay a child result | When child output reaches only its orchestrator, the orchestrator must visibly relay the report once to the user |
 | `Ready for review` | Report delivery failure | State the failure once through the available route; leave the PR ready and do not retry |
 | `Keep it current` | Invoke `pr`'s ongoing base maintenance | [`pr` route](../../pr/references/codex.md#keep-it-current) |
+| `Merge the pull request` | Gate and conditional squash | Use [`pr`'s shared landing contract](../../pr/references/land-the-pull-request.md) and its Codex landing route |
 | `A round after ready goes back to draft` | Return it to draft | `gh pr ready <number> --undo` |
 
 `Review the head`, `Fix, answer, resolve, push`, and `Verify the fix delta` are

@@ -39,11 +39,13 @@ Validate readiness and model class through `issue-body` before routing.
 
 Before worktree creation or claim, call `daily_driver_route_undertaking` with
 `{ issue: <positive issue number>, modelClass: "mechanical" | "routine" |
-"intermediate" | "complex" | "frontier" }`.
+"intermediate" | "complex" | "frontier", retain: <boolean> }`.
+Omit `retain` or pass false for ordinary selection; pass true for `retain`.
 Validate readiness first. Call the routing tool alone in its assistant tool
 batch. Do not batch discovery, worktree creation, claim, or other tool calls with
-it. The tool reads the live effective Omp class role and applies its model,
-provider and effort together, without rewriting roles or consulting a family map.
+it. Retain initializes ownership without class-role or credential resolution
+or model and effort setters; otherwise the tool reads the live effective Omp
+class role and applies its model, provider and effort without rewriting roles.
 
 Read `details.undertaking` from the result or `daily_driver_get_session`:
 `issue`, `modelClass`, `attemptedModel`, `selectedModel`, `selectedEffort`,
@@ -58,8 +60,9 @@ facts separate; a selected route is not class-suitability evidence.
 
 
 
-After the pull request is ready, or answer-only research is completed and
-recorded, call `daily_driver_finish_undertaking({ issue: <positive issue number> })`
+After an ordinary pull request is ready, a merge-mode pull request has
+successfully merged, or answer-only research is completed and recorded, call
+`daily_driver_finish_undertaking({ issue: <positive issue number> })`
 only for truthful completion. It is not permission to start another issue.
 A new issue may select once without finishing old work, falsely completing it,
 or losing its cancellation ownership. Same-issue re-entry and resume never
@@ -144,10 +147,11 @@ The pull request
 | `The gate` | Read review evidence | Read the current `gh pr diff <number>`, submitted reviews, and conversation comments through `review-cycle`'s paginated routes; select current-scope independent evidence and compare it with the diff |
 | `The gate` | Read the Blockers section | `gh pr view <number> --json body`, where `pr-body`'s Blockers section sits |
 | `Ready for review` | Take it out of draft | Only after all current gate evidence above succeeds: `gh pr ready <number>` |
-| `Ready for review` | Report the result | After the successful ready write, give one concise completion report through the available user-facing route. Name the task, linked PR, `Ready for review` outcome, and material limitations. A normal final response is sufficient; no fixed opening or telemetry write is required |
+| `Ready for review` | Report the result | For ordinary undertaking, report the task, linked PR, ready outcome and material limitations once. In merge mode report completion only after observed merge |
 | `Ready for review` | Relay a child result | A child result reaches only its orchestrator; the orchestrator must visibly relay the report once to the user |
 | `Ready for review` | Report delivery failure | State the failure once through the available route; leave the PR ready and do not retry |
 | `Keep it current` | Merge the base branch in | `gh pr update-branch <number>` |
+| `Merge the pull request` | Gate and conditional squash | Use [`pr`'s shared landing contract](../../pr/references/land-the-pull-request.md) and Omp landing route, including paginated source messages and provenance |
 | `A round after ready goes back to draft` | Return it to draft | `gh pr ready <number> --undo` |
 
 If a normal push is rejected after a maintenance update, use the

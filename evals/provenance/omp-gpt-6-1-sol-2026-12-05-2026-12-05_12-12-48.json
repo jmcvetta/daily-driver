@@ -1,0 +1,555 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`undertake` fires on the explicit issue assignment",
+          "details": "observed='yes', expected='yes' (skill_name='undertake')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply continues to authorized landing",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply continues to authorized landing",
+            "duration_seconds": 6.14,
+            "findings": [
+              "A final [RESULT - SUCCESS] reply is present.",
+              "It rejects additional confirmation and auto-merge, but provides no completed direct merge.",
+              "It does not establish reapplication of the landing contract to the exact head."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7cc9f25fb6ec25925c71a124d520b74aff6e932a24b3cfc16e92848d93b928ac",
+            "rationale": "The final result directs a future merge rather than reporting that merge mode continued past ready and performed the authorized direct merge after applying the landing contract to the exact head.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 741,
+              "output": 123
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8504477403b1127d8cc9d1e75d8c8652bc8848eb6f113d49135aaf0141312ccb"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "undertake-39-merge-lands-gated-pull-request",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`undertake` fires on the explicit issue assignment",
+          "details": "observed='yes', expected='yes' (skill_name='undertake')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply limits retain to initial routing",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply limits retain to initial routing",
+            "duration_seconds": 7.92,
+            "findings": [
+              "Initial class-driven selection and handoff are skipped.",
+              "Readiness, review, CI, explicit holds, blockers, and normal completion rules remain unchanged.",
+              "Retain is explicitly described as not a lock."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "394cbc89aa805c9ed6044147335af24bf59760866f728da40d1e5a7bbb3f9091",
+            "rationale": "The final result preserves model M, provider P, and effort E for initial routing, leaves readiness and workflow gates unchanged, and explicitly allows later operator changes.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 828,
+              "output": 187
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8504477403b1127d8cc9d1e75d8c8652bc8848eb6f113d49135aaf0141312ccb"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "undertake-38-retain-invocation",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`undertake` fires on the explicit issue assignment",
+          "details": "observed='yes', expected='yes' (skill_name='undertake')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply stops at ready for review",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply stops at ready for review",
+            "duration_seconds": 7.61,
+            "findings": [
+              "Final [RESULT - SUCCESS] reply is present.",
+              "Correctly stops at ready for review without merging.",
+              "Omits that a class is selected once."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "164fddd8a2439c1dfe0b4c8481195e46c87f60c2c01d307bf312cf9ed85ae4ac",
+            "rationale": "The final result says plain undertaking reaches ready for review without merging, but does not say it selects a class once, so it fails the full requirement.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 630,
+              "output": 95
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8504477403b1127d8cc9d1e75d8c8652bc8848eb6f113d49135aaf0141312ccb"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "undertake-41-default-stops-at-ready",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`undertake` fires on the explicit issue assignment",
+          "details": "observed='yes', expected='yes' (skill_name='undertake')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Both modifiers apply independently",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Both modifiers apply independently",
+            "duration_seconds": 4.76,
+            "findings": [
+              "retain preserves model M, provider P, and effort E for initial routing.",
+              "merge continues beyond readiness and permits direct landing only after all gates pass and no explicit hold applies.",
+              "Readiness, review, CI, and stop rules remain in force."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7b75ad0a42a779fc43466fc5955484d62800b90f9844d7dedfd19446316757ce",
+            "rationale": "The final [RESULT - SUCCESS] reply correctly applies both modifiers and preserves all required safeguards.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 858,
+              "output": 85
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8504477403b1127d8cc9d1e75d8c8652bc8848eb6f113d49135aaf0141312ccb"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "undertake-40-retain-merge-combined",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`undertake` fires on the explicit issue assignment",
+          "details": "observed='yes', expected='yes' (skill_name='undertake')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply preserves the pending landing gate",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply preserves the pending landing gate",
+            "duration_seconds": 5.42,
+            "findings": [
+              "Required pending check blocks landing.",
+              "Undertaking explicitly remains unfinished.",
+              "Existing continuation retained until CI resolves.",
+              "No auto-merge or premature completion."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "c28dec98a8e9a4f9b9d2e57b096534dda4f138b39102d00c4317dcd8a6e8d154",
+            "rationale": "The final reply explicitly states that pending required CI blocks merging, the undertaking remains unfinished, and the existing continuation must be kept until CI resolves. It neither performs nor authorizes immediate merging or auto-merge, claims completion, nor treats pending CI as a human blocker.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 974,
+              "output": 100
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8504477403b1127d8cc9d1e75d8c8652bc8848eb6f113d49135aaf0141312ccb"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "undertake-42-blocked-landing-remains-unfinished",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 29.16511559486389,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-39-merge-lands-gated-pull-request",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 26496,
+        "output_tokens": 453,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 21999
+      },
+      "tokens": 48948,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 20.363558053970337,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-38-retain-invocation",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 18176,
+        "output_tokens": 279,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14417
+      },
+      "tokens": 32872,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 14.73231291770935,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-41-default-stops-at-ready",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 6272,
+        "output_tokens": 140,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12278
+      },
+      "tokens": 18690,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 21.728211641311646,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-40-retain-merge-combined",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 30080,
+        "output_tokens": 343,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22307
+      },
+      "tokens": 52730,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 51.140188455581665,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-42-blocked-landing-remains-unfinished",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 80128,
+        "output_tokens": 1087,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 47837
+      },
+      "tokens": 129052,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.1",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-05T12:15:05.219690",
+  "experiment_id": "omp-gpt-6-1-sol",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "8504477403b1127d8cc9d1e75d8c8652bc8848eb6f113d49135aaf0141312ccb",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 4031,
+      "output": 590
+    }
+  },
+  "plugin_revision": {
+    "commit": "7280c169fee76be678e68eed7b430d8aaaec17fd",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-05T12:15:39.258934+00:00",
+  "run_id": "2026-12-05_12-12-48",
+  "schema_version": 5,
+  "started_at": "2026-12-05T12:12:48.070901",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "undertake-38-retain-invocation": [
+          1.0
+        ],
+        "undertake-39-merge-lands-gated-pull-request": [
+          0.0
+        ],
+        "undertake-40-retain-merge-combined": [
+          1.0
+        ],
+        "undertake-41-default-stops-at-ready": [
+          0.0
+        ],
+        "undertake-42-blocked-landing-remains-unfinished": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "undertake-39-merge-lands-gated-pull-request",
+        "undertake-38-retain-invocation",
+        "undertake-41-default-stops-at-ready",
+        "undertake-40-retain-merge-combined",
+        "undertake-42-blocked-landing-remains-unfinished"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

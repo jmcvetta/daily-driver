@@ -65,7 +65,7 @@ function fakeSession(options = {}) {
 	let closed = false;
 	const schema = () => ({ describe() { return this; }, int() { return this; }, min() { return this; }, optional() { return this; } });
 	const pi = {
-		zod: { object: value => value, string: schema, number: schema },
+		zod: { object: value => value, string: schema, number: schema, boolean: schema },
 		on(name, handler) { const list = handlers.get(name) ?? []; list.push(handler); handlers.set(name, list); },
 		registerTool: tool => tools.set(tool.name, tool),
 		registerCommand: (name, command) => commands.set(name, command),
@@ -107,7 +107,7 @@ function fakeSession(options = {}) {
 		ui: { notify: (message, type) => calls.notifications.push({ message, type }), setStatus() {} },
 	};
 	Object.defineProperty(ctx, "model", { get: () => current });
-	const api = installUndertakingRouting(pi, async () => settings, options.onCompleted, options.onStopping, options.hasOwnerPr);
+	const api = installUndertakingRouting(pi, options.getSettings ?? (async () => settings), options.onCompleted, options.onStopping, options.hasOwnerPr);
 	async function fire(name, payload = {}) {
 		for (const handler of handlers.get(name) ?? []) {
 			const result = await handler({ type: name, ...payload }, ctx);
@@ -185,6 +185,65 @@ export default function registerUndertakingRoutingChecks(check) {
 		assert.deepEqual(s.calls.effort, ["low"]);
 		assert.equal(s.current(), MECHANICAL);
 		assert.equal(s.effort(), "low");
+	});
+
+	routingCheck("retention persists ownership without resolving the class route", async create => {
+		const s = await create({
+			current: FOREIGN, effort: "medium",
+			getSettings: () => { throw new Error("class settings must not be read"); },
+			getApiKey: () => { throw new Error("class credentials must not be read"); },
+		});
+		s.ctx.models.resolve = () => { throw new Error("class model must not be resolved"); };
+		const result = await s.route({ modelClass: "mechanical", retain: true });
+		assert.notEqual(result.isError, true);
+		assert.equal(result.details.undertaking.status, "retained");
+		assert.equal(result.details.undertaking.capability, "retained");
+		assert.equal(result.details.undertaking.selectedModel, qualified(FOREIGN));
+		assert.equal(result.details.undertaking.selectedEffort, "medium");
+		assert.equal(result.details.undertaking.attemptedModel, null);
+		assert.equal(s.entries.at(-1).data.lifecycle, "active");
+		assert.equal(s.entries.at(-1).data.owners[0].issue, 755);
+		assert.deepEqual(s.calls.models, []);
+		assert.deepEqual(s.calls.effort, []);
+		const resumed = await create({ entries: structuredClone(s.entries), current: TERRA, effort: "low" });
+		assert.equal(resumed.describe().undertaking.status, "retained");
+		assert.equal(resumed.describe().undertaking.capability, "retained");
+		assert.notEqual((await resumed.route({ modelClass: "complex" })).isError, true);
+		assert.equal(resumed.current(), TERRA);
+		assert.equal(resumed.effort(), "low");
+		assert.deepEqual(resumed.calls.models, []);
+		assert.deepEqual(resumed.calls.effort, []);
+		assert.notEqual((await resumed.finish()).isError, true);
+	});
+
+	routingCheck("retention reports unavailable route metadata without losing ownership", async create => {
+		const s = await create();
+		s.setCurrent(null);
+		s.setEffort(undefined);
+		const result = await s.route({ retain: true });
+		assert.match(result.content[0].text, /metadata is unavailable/);
+		assert.equal(result.details.undertaking.selectedModel, null);
+		assert.equal(s.entries.at(-1).data.lifecycle, "active");
+		assert.deepEqual(s.calls.models, []);
+		assert.deepEqual(s.calls.effort, []);
+		assert.notEqual((await s.finish()).isError, true);
+	});
+
+	routingCheck("retained ownership can be cancelled", async create => {
+		const s = await create();
+		await s.route({ retain: true });
+		await s.command("cancel 755");
+		assert.equal(s.entries.at(-1).data.lifecycle, "cancelled");
+		assertGap(await s.finish());
+		assertGap(await s.route({ retain: true }));
+	});
+
+	routingCheck("retention validates issue class and option before ownership", async create => {
+		const s = await create();
+		assertGap(await s.route({ issue: 0, retain: true }));
+		assertGap(await s.route({ modelClass: "unknown", retain: true }));
+		assertGap(await s.route({ retain: "true" }));
+		assert.equal(s.entries.length, 0);
 	});
 
 	for (const afterResponse of [false, true]) {

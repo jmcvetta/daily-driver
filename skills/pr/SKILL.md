@@ -116,6 +116,15 @@ harness that cannot provide it. Continue other permitted repair and readiness
 work under the original assignment; ordinary recovery does not require a new
 request.
 
+Landing a pull request
+----------------------
+
+When an invoking workflow and user authority permit landing, read the shared
+[`landing contract`](references/land-the-pull-request.md) before its gate or
+merge. It supplies the ordered PR-level reads, exact-head squash procedure,
+and active-harness routes. It grants no merge authority by itself; ordinary PR
+maintenance and readiness never imply permission to merge.
+
 After the merge
 ---------------
 
