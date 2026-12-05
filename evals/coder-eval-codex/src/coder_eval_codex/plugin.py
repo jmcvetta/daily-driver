@@ -15,14 +15,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from .agent import AGENT_KIND, CodexCLIAgent, CodexCLIAgentConfig
+from .agent import AGENT_KIND, CodexDailyDriverAgent, CodexDailyDriverAgentConfig
 
 
 def register(registry: Any) -> None:
-    """Bind `codex-daily-driver` to its CLI driver and config class.
+    """Bind `codex-daily-driver` to its agent and config classes.
 
     Idempotent: re-registering the same pair is allowed by the registry, which
     rejects only a second plugin trying to shadow the kind with a different
     implementation.
     """
-    registry.register(AGENT_KIND, CodexCLIAgentConfig)(CodexCLIAgent)
+    registry.register(AGENT_KIND, CodexDailyDriverAgentConfig)(CodexDailyDriverAgent)

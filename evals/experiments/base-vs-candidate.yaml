@@ -46,9 +46,7 @@ defaults:
 
   agent:
     type: claude-code
-    model: claude-sonnet-5-5
-    sdk_options:
-      effort: high
+    model: claude-sonnet-5
     permission_mode: acceptEdits
     allowed_tools: [Skill]
 

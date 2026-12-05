@@ -103,7 +103,8 @@ from .tools import ToolSelection, UnenforceableToolList, select_tools
 
 if os.environ.get("CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK") == "1":
     # The cohort runner checks each isolated attempt before dispatching another.
-    RETRY_CONFIG[ErrorCategory.AGENT_RATE_LIMIT] = RetryConfig()
+    for category in (ErrorCategory.AGENT_RATE_LIMIT, ErrorCategory.AGENT_API_ERROR):
+        RETRY_CONFIG[category] = RetryConfig()
 
 logger = logging.getLogger(__name__)
 

@@ -63,6 +63,18 @@ def pushback_reason(result: dict[str, Any]) -> str | None:
     return match.group(0) if match else None
 
 
+
+def _has_record_artifact(output: str) -> bool:
+    """True only when recorder output names an existing JSON artifact."""
+    for line in output.splitlines():
+        candidate = Path(line.strip())
+        if not line.strip() or candidate.suffix != ".json":
+            continue
+        path = candidate if candidate.is_absolute() else ROOT / candidate
+        if path.is_file():
+            return True
+    return False
+
 def run(args: argparse.Namespace) -> int:
     manifest = load_yaml(MANIFEST)
     experiment_path = (ROOT / args.experiment).resolve()
@@ -155,7 +167,7 @@ def run(args: argparse.Namespace) -> int:
                 return 1
 
             reason = pushback_reason(task_results[0])
-            recorded = subprocess.run(
+            recording = subprocess.run(
                 [
                     "make",
                     "evals-record",
@@ -167,14 +179,22 @@ def run(args: argparse.Namespace) -> int:
                 cwd=ROOT,
                 env=env,
                 check=False,
+                capture_output=True,
+                text=True,
             )
+            if recording.stdout:
+                print(recording.stdout, end="")
+            if recording.stderr:
+                print(recording.stderr, end="", file=sys.stderr)
+            recorded_file = _has_record_artifact(recording.stdout)
+            recorded_ok = recording.returncode == 0 and recorded_file
             if reason:
                 marker = {
                     "attempt": attempt_dir.relative_to(ROOT).as_posix(),
                     "task_id": task_results[0].get("task_id"),
                     "variant_id": variant_id,
                     "reason": reason,
-                    "recorded": recorded.returncode == 0,
+                    "recorded": recorded_ok,
                     "next_dispatch": "stopped",
                 }
                 (run_root / "provider-pushback.json").write_text(
@@ -183,9 +203,9 @@ def run(args: argparse.Namespace) -> int:
                 )
                 print(f"cohort runner: provider pushback observed; no further attempts dispatched: {reason}", file=sys.stderr)
                 return 2
-            if recorded.returncode:
-                print(f"cohort runner: could not record {run_id}; stopping", file=sys.stderr)
-                return recorded.returncode
+            if not recorded_ok:
+                print(f"cohort runner: could not verify a record for {run_id}; stopping", file=sys.stderr)
+                return recording.returncode or 1
             if task.returncode:
                 print(f"cohort runner: runner exited {task.returncode}; stopping", file=sys.stderr)
                 return task.returncode

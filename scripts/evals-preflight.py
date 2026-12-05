@@ -47,16 +47,19 @@ def has_enabled_llm_judge(task: object) -> bool:
 
 
 def has_enabled_agent_judge(task: object) -> bool:
-    """True if a task carries an active agent_judge criterion."""
+    """True if either task criterion list contains an active agent_judge."""
     if not isinstance(task, dict):
         return False
-    criteria = task.get("success_criteria")
-    return isinstance(criteria, list) and any(
-        isinstance(criterion, dict)
-        and criterion.get("type") == "agent_judge"
-        and criterion.get("enabled", True) is not False
-        for criterion in criteria
-    )
+    for key in ("success_criteria", "post_failure_criteria"):
+        criteria = task.get(key)
+        if isinstance(criteria, list) and any(
+            isinstance(criterion, dict)
+            and criterion.get("type") == "agent_judge"
+            and criterion.get("enabled", True) is not False
+            for criterion in criteria
+        ):
+            return True
+    return False
 
 
 def main(argv: list[str]) -> int:

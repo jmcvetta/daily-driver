@@ -2,13 +2,23 @@ manifest_version: 2
 issue: 695
 status: frozen
 baseline:
-  base_revision: c799b001df621cf8a2ce4594cc9069b2bc187329
+  base_revision: d2a52e76a42ca0f31b931cba78ae24904a9bde89
   input_sha256:
     experiments: 26083071a0d9007ba0b94d2bd1ddf347bd341c233a7685d6ed399429cda083d9
-    tasks_and_rubrics: d60b73a707bf338d88213b34e400f0c51714ea28ceacba2c48be4660d9ac2dcd
-    fixtures: 7bceacbbcba3b0688361f38e5ddfd4a8646d86f308d54cdc440d941ff379c73c
+    tasks_and_rubrics: 3ddda5a4d36f2e5db53eb1cd3ad56ae998847213f6971f7ddcaabb4d38e1bbb2
+    fixtures: 5ad37654ce350ec74183f2cd0c0fb69a138d9f49ee258ca4089582610c95d89f
     judge_and_calibration: 1dc01f69d292c3544d60739b5d3910c8e57fbdd2580fd408d70b312df0e67c36
   hash_definition: SHA-256 of sha256sum --zero output over sorted named inputs using repository-relative paths
+  superseded_snapshot:
+    base_revision: c799b001df621cf8a2ce4594cc9069b2bc187329
+    input_sha256:
+      tasks_and_rubrics: d60b73a707bf338d88213b34e400f0c51714ea28ceacba2c48be4660d9ac2dcd
+      fixtures: 7bceacbbcba3b0688361f38e5ddfd4a8646d86f308d54cdc440d941ff379c73c
+    superseded_by: d2a52e76a42ca0f31b931cba78ae24904a9bde89
+    differences:
+      - tasks/issue/01-open-a-task-issue.yaml still forbids posting and now grades a current grounded task handoff.
+      - tasks/undertake/10-ready-is-marked-not-asked.yaml still uses the offline mock and now grades ready-before-report without tracker telemetry.
+      - fixtures/undertake-readiness/shared changed to support the current readiness contract.
 judge:
   id: omp-gpt-6.1-sol
   model: openai-codex/gpt-6.1-sol
