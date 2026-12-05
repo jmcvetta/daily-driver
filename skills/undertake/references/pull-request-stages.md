@@ -5,10 +5,11 @@ These stages apply to repository changes. Answer-only research completes at
 
 ## Open the draft
 
-Push the task branch and invoke `pr` to open a draft whose body closes the
-assigned issue. On resume, adopt the existing PR. Opening or reusing the draft
-starts common currency supervision. Follow `pr-body` for any human-action
-blocker and `human` label. The push runs the project's CI gates.
+Push the task branch and invoke `pr` to open a draft whose closing reference
+lets the PR merge close the assigned issue; do not close that issue by hand.
+On resume, adopt the existing PR. Opening or reusing the draft starts common
+currency supervision. Follow `pr-body` for any human-action blocker and
+`human` label. The push runs the project's CI gates.
 
 ## Review the head
 

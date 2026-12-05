@@ -54,9 +54,11 @@ undoing readiness.
 
 Report the unfinished condition and actual resume path; send each stop to the
 orchestrator when one is named. For a genuine unresolved human handoff, use the
-harness notification route before the chat handoff; a child reports to its
-orchestrator instead. Ask only for unresolved intent, a scope decision, a
-required confirmation, or a contribution the agent cannot supply.
+harness notification route before the chat handoff, with a stable semantic key
+for the required contribution rather than the attempt. The notification
+supplements the durable record and chat. A child reports to its orchestrator
+instead. Ask only for unresolved intent, a scope decision, a required
+confirmation, or a contribution the agent cannot supply.
 
 - An open blocker, ambiguous issue or request too vague to specify: identify it
   and wait.
