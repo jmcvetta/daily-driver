@@ -67,9 +67,10 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	// Omp writes a fresh session's JSONL lazily, once its history holds an
 	// assistant message. Absence is never identity evidence: it defers a fresh
 	// bind, and it refuses an owner whose recorded file has gone missing.
+	// A file without a complete first line is still being written.
 	function onDisk(ctx) {
 		const file = ctx.sessionManager.getSessionFile();
-		return Boolean(file) && existsSync(file);
+		return Boolean(file) && existsSync(file) && readFileSync(file, "utf8").indexOf("\n") > 0;
 	}
 
 	function persisted(ctx, existing) {
@@ -85,6 +86,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	}
 
 	recovery.request = ctx => {
+		if (pending) throw new Error("PR inbox owner session is not yet persisted; supervision is not bound");
 		if (!bound || !database || ctx.sessionManager.getSessionId() !== owner) throw new Error("PR inbox live owner differs");
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (!existing || JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
@@ -245,18 +247,26 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			throw new Error("PR inbox agent binding changed; refusing replacement");
 		}
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
+		if (timer) ctx.clearTimer(timer);
+		timer = undefined;
 		if (!existing && !carrier && ctx.sessionManager.getSessionFile() && !onDisk(ctx)) {
 			// A fresh owner: bind once Omp has written the session file.
 			pending = {target, expected};
+			recovery.state = "pending-persistence";
 			timer = ctx.setInterval(() => tick(ctx), 1000);
 			return;
 		}
 		bind(ctx, target, expected);
 	});
 
+	// Every identity, binding, takeover and stop check throws a "PR ..." error.
+	// Anything else, such as a busy database or a partial line, is transient.
+	function refusal(error) {
+		return error instanceof Error && /^(PR |Stopped PR )/.test(error.message);
+	}
+
 	/** Bind the live owner after every persisted-identity and binding check holds. */
 	function bind(ctx, target, expected) {
-		pending = undefined;
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (existing && JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
 			throw new Error("PR inbox recorded agent binding changed; refusing replacement");
@@ -307,6 +317,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 					actual.effort,processIdentity,now(),actual.authentication,JSON.stringify(binding(ctx)));
 			}
 		}).immediate();
+		pending = undefined;
 		bound = true;
 		recovery.state = recoveryState;
 		timer ??= ctx.setInterval(() => tick(ctx), 1000);
@@ -314,10 +325,21 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		else ctx.ui?.notify?.("PR inbox rebind-required: use supervisor status and explicit rebind; no work is admitted", "warning");
 	}
 
-	/** Bind a pending fresh owner once its session file exists; otherwise keep waiting. */
+	/**
+	 * Bind a pending fresh owner once its session file exists; otherwise keep
+	 * waiting. A refusal ends the wait and leaves the owner unbound; a transient
+	 * failure, such as a busy database, is retried on the next event or tick.
+	 */
 	function bindWhenPersisted(ctx) {
 		if (!pending || !database || ctx.sessionManager.getSessionId() !== owner || !onDisk(ctx)) return;
-		bind(ctx, pending.target, pending.expected);
+		try {
+			bind(ctx, pending.target, pending.expected);
+		} catch (error) {
+			if (!refusal(error)) return;
+			pending = undefined;
+			recovery.state = "unavailable";
+			ctx.ui?.notify?.(`PR inbox owner was not bound: ${error.message}`, "error");
+		}
 	}
 	pi.on("session_shutdown", (_event, ctx) => close(ctx));
 	pi.on("before_agent_start", (event, ctx) => {

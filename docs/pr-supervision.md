@@ -57,10 +57,13 @@ fences again at delivery and before tool calls.
 Omp writes a new session's JSONL lazily, once its history holds an assistant
 message, so the file does not exist at that session's `session_start`. A fresh
 owner with no recorded row therefore binds later: on `tool_call`, `turn_end`,
-`agent_end` or the one-second tick, once the file exists. The deferred bind
-runs every persisted-identity, agent-binding, live-owner and stop check. Until
-then no delivery is admitted and PR supervision tools other than `status` are
-blocked. A missing file is never accepted for an owner that already has a row.
+`agent_end` or the one-second tick, once the file has a complete first line.
+The deferred bind runs every persisted-identity, agent-binding, live-owner and
+stop check. Until then recovery reports `pending-persistence`, no delivery is
+admitted, and PR supervision tools other than `status` are blocked. A refused
+check ends the wait, leaves the owner unbound and notifies; a transient
+failure is retried. A missing file is never accepted for an owner that already
+has a row.
 
 The bounded `python3 scripts/probe-pr-inbox.py` proof uses an actual transient
 systemd user service with `Restart=on-failure`, not an installed watch. It
