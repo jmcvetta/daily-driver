@@ -83,7 +83,7 @@ print(json.dumps(listed))
 	const node = {optional() { return this; },int() { return this; },min() { return this; },
 		max() { return this; },describe() { return this; }};
 	const tools = new Map();
-	const pi = {zod:{object:value=>({...value,optional() {return this;}}),string:()=>node,number:()=>node,array:()=>node,enum:()=>node},
+	const pi = {zod:{object:value=>({...value,optional() {return this;}}),string:()=>node,number:()=>node,array:()=>node,enum:()=>node,boolean:()=>node},
 		registerTool:tool=>tools.set(tool.name,tool)};
 	let timersTaken = 0;
 	const service = installPrSupervisorTools(pi, {takeTimers() { timersTaken++; return []; },restoreTimers() { return []; },
