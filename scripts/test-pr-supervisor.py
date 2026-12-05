@@ -7,6 +7,7 @@ implemented by the shadow consumer and are not represented as passing coverage.
 """
 from concurrent.futures import ThreadPoolExecutor
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -228,8 +229,15 @@ if args[3] == "graphql":
     raise SystemExit(0)
 assert args[3:5] == ["--method", "GET"], args
 endpoint = args[-1]
+if endpoint in state.get("errors", []):
+    print("private server response")
+    print("private process output", file=sys.stderr)
+    raise SystemExit(1)
 if endpoint.endswith("/pulls/7"):
     sequence = state["pr"]
+    value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
+elif endpoint in state.get("sequences", {}):
+    sequence = state["sequences"][endpoint]
     value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
 else:
     value = state["responses"][endpoint.split("/repos/example/project/")[1]]
@@ -259,6 +267,49 @@ class GitHubConsumerTests(unittest.TestCase):
             "pulls/7/comments?per_page=100": [[]]}}
         self.environment = {**os.environ, "PATH": str(self.base) + os.pathsep + os.environ["PATH"],
                             "SHADOW_FIXTURE": str(self.fixture)}
+
+    def prepare_watch(self):
+        self.timestamp = "2026-12-01T12:00:00Z"
+        self.pr.update(number=7, id=723, node_id="PR_723", draft=False,
+            labels=[{"name": "zeta"}, {"name": "alpha"}], requested_reviewers=[{"login": "ada"}],
+            requested_teams=[{"slug": "reviewers"}], updated_at=self.timestamp, comments=0, review_comments=0)
+        self.pr["head"]["ref"] = "task"
+        self.pr["base"]["repo"] = {"full_name": "example/project"}
+        self.state["threads"] = [self.thread_page([], 0)]
+        self.ref = f"commits/{'a' * 40}"
+        self.workflow_endpoint = f"actions/runs?head_sha={'a' * 40}&per_page=100"
+        responses = self.state["responses"]
+        responses["pulls/7/requested_reviewers"] = {"users": self.pr["requested_reviewers"],
+                                                  "teams": self.pr["requested_teams"]}
+        responses["branches/release"]["name"] = "release"
+        responses[f"compare/{'b' * 40}...{'a' * 40}"]["base_commit"] = {"sha": "b" * 40}
+        responses[f"{self.ref}/check-suites?per_page=100"] = [
+            {"total_count": 1, "check_suites": [{"id": 400, "head_sha": "a" * 40}]}]
+        self.check = {**check(), "head_sha": "a" * 40}
+        self.all_checks = f"{self.ref}/check-runs?filter=all&per_page=100"
+        responses[self.all_checks] = [{"total_count": 1, "check_runs": [self.check]}]
+        responses[f"{self.ref}/check-runs?per_page=100"] = [{"total_count": 1, "check_runs": [self.check]}]
+
+    @staticmethod
+    def thread_page(nodes, total, cursor=None):
+        return {"data": {"repository": {"pullRequest": {"id": "PR_723", "reviewThreads": {
+            "nodes": nodes, "totalCount": total,
+            "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}}}}
+
+    def watch(self, *, database=None):
+        self.fixture.write_text(json.dumps(self.state))
+        args = [sys.executable, str(SCRIPT)]
+        if database is not None:
+            args += ["--database", str(database)]
+        return subprocess.run(args + ["watch-observe", "--host", "enterprise.example",
+            "--repository", "example/project", "--number", "7"], capture_output=True,
+            env=self.environment, text=True, timeout=20)
+
+    def assert_watch_unavailable(self, result, diagnostic):
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(diagnostic, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def observe(self):
         self.fixture.write_text(json.dumps(self.state))
@@ -431,6 +482,102 @@ class GitHubConsumerTests(unittest.TestCase):
             {"total_count":True,"check_runs":[check()]}]
         with self.assertRaises(SUPERVISOR.ObservationError):
             self.observe()
+
+    def test_watch_cli_reports_exact_pr_evidence_without_opening_a_ledger(self):
+        self.prepare_watch()
+        self.pr["comments"] = 1
+        comment = "private review content"
+        responses = self.state["responses"]
+        responses["issues/7/comments?per_page=100"] = [[
+            {"id": 10, "updated_at": self.timestamp, "body": comment}]]
+        responses["pulls/7/reviews?per_page=100"] = [[
+            {"id": 20, "submitted_at": self.timestamp, "state": "COMMENTED", "body": ""}]]
+        self.state["threads"] = [
+            self.thread_page([{"id": "thread_B", "isResolved": True, "isOutdated": False}], 2, "cursor"),
+            self.thread_page([{"id": "thread_A", "isResolved": False, "isOutdated": True}], 2)]
+        old_check = {**self.check, "id": 2, "conclusion": "failure"}
+        responses[self.all_checks] = [{"total_count": 2, "check_runs": [old_check]},
+                                     {"total_count": 2, "check_runs": [self.check]}]
+        responses[f"{self.ref}/statuses?per_page=100"] = [[
+            {"id": 30, "context": "external", "state": "error"}], [
+            {"id": 31, "context": "external", "state": "success"}]]
+        current = {**workflow(identifier=41, attempt=2, status="in_progress", conclusion=None),
+                   "pull_requests": [{"id": 723, "number": 7}]}
+        excluded = {**workflow(identifier=42), "pull_requests": [{"id": 930, "number": 7}]}
+        responses[self.workflow_endpoint] = [{"total_count": 2, "workflow_runs": [excluded, current]}]
+        responses["actions/runs/41/attempts/1"] = workflow(identifier=41, conclusion="failure")
+        database = self.base / "unexpected.sqlite"
+        run = self.watch(database=database)
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        self.assertFalse(database.exists())
+        self.assertNotIn(comment, run.stdout)
+        observed = json.loads(run.stdout)
+        self.assertEqual(observed, {
+            "identity": "enterprise.example/example/project/7", "head": "a" * 40,
+            "base": "release", "base_sha": "b" * 40, "state": "OPEN", "currency": "current",
+            "ancestry": {"merge_base_sha": "b" * 40, "behind_by": 0}, "ci": "in_flight",
+            "inventory": {"checks": [[1, "completed", "success"], [2, "completed", "failure"]],
+                          "statuses": [[30, "external", "error"], [31, "external", "success"]],
+                          "workflows": [[41, 1, "completed", "failure"], [41, 2, "in_progress", None]]},
+            "failures": [],
+            "metadata": {"draft": False, "labels": ["alpha", "zeta"], "reviewers": ["ada"], "teams": ["reviewers"]},
+            "feedback": [["issues/7/comments", 10, self.timestamp, None, hashlib.sha256(comment.encode()).hexdigest()],
+                         ["pulls/7/reviews", 20, self.timestamp, "COMMENTED", hashlib.sha256(b"").hexdigest()],
+                         ["threads", "thread_A", False, True], ["threads", "thread_B", True, False]]})
+
+    def test_watch_reports_current_failures_even_with_running_ci(self):
+        self.prepare_watch()
+        self.check["conclusion"] = "failure"
+        self.state["responses"][self.workflow_endpoint] = [{"total_count": 1, "workflow_runs": [
+            workflow(identifier=41, status="queued", conclusion=None)]}]
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        evidence = json.loads(run.stdout)
+        self.assertEqual(evidence["ci"], "in_flight")
+        self.assertEqual(evidence["failures"], ["run:1:0:failure"])
+
+    def test_watch_rejects_missing_metadata_and_truncated_feedback(self):
+        self.prepare_watch()
+        teams = self.pr.pop("requested_teams")
+        self.assert_watch_unavailable(self.watch(), "malformed authoritative")
+        self.pr["requested_teams"] = teams
+        requested = self.state["responses"]["pulls/7/requested_reviewers"]
+        requested["teams"] = []
+        self.assert_watch_unavailable(self.watch(), "review requests changed or are incomplete")
+        requested["teams"] = teams
+        self.pr["comments"] = 1
+        self.assert_watch_unavailable(self.watch(), "incomplete PR comment")
+        self.pr["comments"] = 0
+        self.state["threads"] = [self.thread_page([], 1)]
+        self.assert_watch_unavailable(self.watch(), "incomplete review-thread")
+
+    def test_watch_rejects_overlapping_check_pages_even_if_counts_match(self):
+        self.prepare_watch()
+        self.state["responses"][self.all_checks] = [
+            {"total_count": 2, "check_runs": [self.check]}, {"total_count": 2, "check_runs": [self.check]}]
+        self.assert_watch_unavailable(self.watch(), "duplicate GitHub inventory")
+
+    def test_watch_rejects_different_identity_or_live_base_after_inventory(self):
+        self.prepare_watch()
+        changed = copy.deepcopy(self.pr)
+        changed["id"] += 1
+        self.state["pr"] = [self.pr, changed]
+        self.assert_watch_unavailable(self.watch(), "changed during watch observation")
+        self.state["pr"] = [self.pr]
+        branch = self.state["responses"]["branches/release"]
+        self.state["sequences"] = {"/repos/example/project/branches/release": [
+            branch, {**branch, "commit": {"sha": "d" * 40}}]}
+        self.assert_watch_unavailable(self.watch(), "changed during watch observation")
+
+    def test_watch_rejects_unavailable_workflow_attempt_without_raw_diagnostics(self):
+        self.prepare_watch()
+        self.state["responses"][self.workflow_endpoint] = [
+            {"total_count": 1, "workflow_runs": [workflow(identifier=41, attempt=2)]}]
+        self.state["errors"] = ["/repos/example/project/actions/runs/41/attempts/1"]
+        run = self.watch()
+        self.assert_watch_unavailable(run, "GitHub actions read unavailable")
+        self.assertNotIn("private server response", run.stderr)
+        self.assertNotIn("private process output", run.stderr)
 
 
 if __name__ == "__main__":

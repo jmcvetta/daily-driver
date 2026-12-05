@@ -328,6 +328,13 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 		recoverLegacy(session) {
 			return backend("recover-legacy", [session]);
 		},
+		/** Read current authority without starting or transferring supervision. */
+		async watchOwnership(identity) {
+			const record = await backend("status", [identity]);
+			if (record.stopped || record.held) return "unavailable";
+			if (record.authority?.state === "active") return record.host_running ? "managed" : "unavailable";
+			return record.authority?.state === "shadow" ? "legacy" : "unavailable";
+		},
 		async allowsLegacy(identity) {
 			const state = await backend("status", [identity]);
 			return !state.stopped && !state.held && state.authority.state === "shadow";

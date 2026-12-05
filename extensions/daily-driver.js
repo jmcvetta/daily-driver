@@ -2851,7 +2851,11 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		return routingSettings.get(ctx.cwd);
 	}
 	const notificationPolicy = installNotificationPolicy(pi, settingsFor, notificationDependencies);
-	const watchContinuations = installWatchContinuations(pi);
+	const watchContinuations = installWatchContinuations(pi, { supervisor: async record => {
+		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
+		const { host, repository, number } = record.state;
+		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
+	} });
 	const undertakingRouting = installUndertakingRouting(
 		pi,
 		settingsFor,

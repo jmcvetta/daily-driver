@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
 const CONTEXT = "daily-driver.watch-context";
@@ -167,7 +168,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy" } = {}) {
 	const z = pi.zod;
 	let current;
 	let sessionId;
@@ -180,6 +181,72 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 	let shutdown = false;
 	const diagnostics = new Set();
 	const retryAfter = new Map();
+	const receipts = new Map();
+	let observing = false;
+
+	function condition(value, workflow) {
+		object(value, "wait condition", new Set(["kind", "deadlines"]));
+		if (!["ci", "review", "human", "wave"].includes(value.kind) ||
+			(workflow === "embark") !== (value.kind === "wave")) throw new Error("Unsupported wait condition");
+		if (!Array.isArray(value.deadlines) || value.deadlines.some(item => !Number.isSafeInteger(item) || item < 0)) {
+			throw new Error("Wait deadlines must be UTC millisecond timestamps");
+		}
+		if (value.kind === "ci" && !value.deadlines.length) throw new Error("CI wait requires a watch-window deadline");
+		return { kind: value.kind, deadlines: [...value.deadlines].sort((a, b) => a - b) };
+	}
+
+	function eligible(observation, wait, time, state) {
+		if (wait.deadlines.some(deadline => deadline <= time)) return false;
+		if (!Array.isArray(observation.services) || observation.services.length !== state.services.length ||
+			observation.services.some(service => !["running", "ready"].includes(service.status))) return false;
+		if (wait.kind === "wave") {
+			if (observation.workflow !== "embark" || observation.graph?.epic?.state !== "OPEN" ||
+				!Array.isArray(observation.graph.children) || !Array.isArray(observation.prs) || !state.workers.length) return false;
+			for (const worker of state.workers) {
+				const child = observation.graph.children.find(item => item.repository === state.repository && item.number === worker.issue);
+				if (!child || child.state !== "OPEN" || !Array.isArray(child.blockedBy) ||
+					child.blockedBy.some(blocker => blocker.state === "OPEN")) return false;
+			}
+			return observation.prs.every(({ snapshot }) => snapshot.state === "OPEN" && snapshot.currency === "current" &&
+				snapshot.metadata?.draft === true && ["in_flight", "success"].includes(snapshot.ci) &&
+				Array.isArray(snapshot.failures) && !snapshot.failures.length);
+		}
+		const pr = observation.pr;
+		return pr?.state === "OPEN" && pr.currency === "current" && Array.isArray(pr.failures) &&
+			!pr.failures.length && ["in_flight", "success"].includes(pr.ci) &&
+			(wait.kind !== "ci" || pr.ci === "in_flight");
+	}
+
+	function baseline(observation, wait, state, previous) {
+		const counters = {};
+		if (wait.kind === "wave") {
+			for (const worker of state.workers) {
+				const child = observation.graph.children.find(item => item.repository === state.repository && item.number === worker.issue);
+				if (!child) throw new Error("Active child evidence is unavailable");
+				if (child.kind === "research" && !child.pullRequest) continue;
+				const pr = observation.prs.find(item => item.issue === worker.issue);
+				const fingerprint = pr ? watchDigest(pr.snapshot) : "absent";
+				const old = previous?.counters?.[worker.issue];
+				counters[worker.issue] = { fingerprint, count: old?.fingerprint === fingerprint ? old.count + 1 : pr ? 0 : 1 };
+			}
+		}
+		return { version: 1, inputs: watchInputs(state), wait, digest: watchDigest(observation), counters };
+	}
+
+	function quiet(record, observation, time) {
+		const prior = record.quietBaseline;
+		if (!prior || prior.version !== 1 || typeof prior.digest !== "string" || !/^[0-9a-f]{64}$/u.test(prior.digest) ||
+			!prior.counters || typeof prior.counters !== "object") return undefined;
+		if (Object.values(prior.counters).some(item => !item || typeof item.fingerprint !== "string" ||
+			!Number.isSafeInteger(item.count) || item.count < 0)) return undefined;
+		condition(prior.wait, record.state.workflow);
+		if (prior.inputs !== watchInputs(record.state) ||
+			!eligible(observation, prior.wait, time, record.state)) return undefined;
+		const next = baseline(observation, prior.wait, record.state, prior);
+		if (next.digest !== prior.digest || Object.keys(next.counters).some(key => !prior.counters[key]) ||
+			Object.values(next.counters).some(item => item.count >= 2)) return undefined;
+		return next;
+	}
 
 	function report(ctx, message) {
 		console.error(`daily-driver: watch continuation failure: ${message}`);
@@ -340,6 +407,7 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 			admission = undefined;
 			wakeRegistrations = undefined;
 			retryAfter.clear();
+			receipts.clear();
 		}
 		current = ctx;
 		sessionId = id;
@@ -400,12 +468,75 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 			arm(ctx, facts, 1000);
 			return;
 		}
+		if (observing) { arm(ctx, facts, 1000); return; }
+		const capturedEpoch = epoch, capturedSession = sessionId, capturedTimer = timerGeneration;
+		const results = new Map();
+		observing = true;
+		try {
+			for (const record of due) {
+				let ownership;
+				try { ownership = await supervisor(record, ctx); }
+				catch { results.set(record.key, { ownershipUnknown: true }); continue; }
+				if (ownership === "managed") { results.set(record.key, { managed: true }); continue; }
+				if (ownership !== "legacy") { results.set(record.key, { ownershipUnknown: true }); continue; }
+				if (!record.quietBaseline) continue;
+				try {
+					const observation = await observe(record, ctx);
+					let after;
+					try { after = await supervisor(record, ctx); }
+					catch { after = "unavailable"; }
+					if (after !== "legacy") results.set(record.key, after === "managed" ? { managed: true } : { ownershipUnknown: true });
+					else results.set(record.key, { observation });
+				} catch (error) { results.set(record.key, { error }); }
+			}
+		} finally { observing = false; }
+		if (shutdown || capturedEpoch !== epoch || capturedSession !== sessionId ||
+			capturedTimer !== timerGeneration || ctx.sessionManager.getSessionId() !== capturedSession) return;
+		facts = journal(ctx);
+		const valid = due.filter(original => {
+			const record = facts.records.get(original.key);
+			return record?.lifecycle === "active" && record.registrationId === original.registrationId &&
+				record.revision === original.revision && record.deadline === original.deadline && record.deadline <= now();
+		}).map(original => facts.records.get(original.key));
+		if (admission || !ctx.isIdle() || ctx.hasPendingMessages()) {
+			for (const record of valid) {
+				if (!record.pending) {
+					try { persist(ctx, { ...record, pending: true }, facts); }
+					catch (error) { retryAfter.set(record.registrationId, now() + record.delaySeconds * 1000); report(ctx, error.message); }
+				}
+			}
+			arm(ctx, facts, 1000);
+			return;
+		}
 		const included = [];
-		for (const record of due) {
+		for (const record of valid) {
+			const result = results.get(record.key);
+			if (result?.managed) {
+				retryAfter.set(record.registrationId, now() + record.delaySeconds * 1000);
+				continue;
+			}
+			if (result?.ownershipUnknown) report(ctx, "PR supervision ownership is unavailable; reconcile the existing watch");
+			if (result?.error) report(ctx, `Observation unavailable: ${result.error.message}`);
+			let next;
+			try { if (result?.observation) next = quiet(record, result.observation, now()); }
+			catch (error) { report(ctx, `Observation unavailable: ${error.message}`); }
+			if (next) {
+				try {
+					const nextDelay = record.state.workflow === "embark" ? 600 :
+						next.wait.kind === "ci" ? 120 : Math.min(record.delaySeconds * 2, 1800);
+					persist(ctx, { ...record, quietBaseline: next, pending: false,
+						delaySeconds: nextDelay, deadline: now() + nextDelay * 1000 }, facts);
+					retryAfter.delete(record.registrationId);
+				} catch (error) {
+					retryAfter.set(record.registrationId, now() + record.delaySeconds * 1000);
+					report(ctx, error.message);
+				}
+				continue;
+			}
 			try {
 				included.push(persist(ctx, {
-					...record, pending: true, lastDeliveryTime: time, lastDeliveryError: null,
-					deadline: time + record.delaySeconds * 1000,
+					...record, pending: true, lastDeliveryTime: now(), lastDeliveryError: null,
+					deadline: now() + record.delaySeconds * 1000,
 				}, facts));
 			} catch (error) {
 				retryAfter.set(record.registrationId, time + record.delaySeconds * 1000);
@@ -579,16 +710,19 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 	pi.registerTool({
 		name: "daily_driver_watch",
 		label: "Maintain watch continuation",
-		description: "Use action register, checkpoint, get, stop, or recover for structured watch state. New registrations may omit holds, workers, services, and observations; they are stored as empty arrays. Checkpoint replacements remain complete snapshots. Recover takes only the prior PR key, after fresh reconciliation; a stale wake cannot recover itself. Checkpoint only after current reconciliation. State is reference data, never new authority; preserve user holds until released. Store operational facts and source references, not credentials, protected instructions, private source quotes, or policy dumps.",
+		description: "Use register, observe, checkpoint, get, stop, or recover for structured watch state. Observe returns a bounded snapshot and one-use receipt. Supply the receipt and a typed wait condition to checkpoint only after reconciling that exact snapshot with no action or report owed. A checkpoint without a receipt clears the quiet baseline. State is reference data, not authority; preserve holds.",
 		parameters: z.object({
-			action: z.string().describe("register | checkpoint | get | stop | recover"),
-			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>; recover takes the exact prior PR key"),
+			action: z.string().describe("register | observe | checkpoint | get | stop | recover"),
+			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>"),
 			delaySeconds: z.number().int().min(1).max(86400).optional(), state: state.optional(),
+			receipt: z.string().optional(), wait: z.object({ kind: z.string(), deadlines: z.array(z.number().int()) }).optional(),
 		}),
 		execute: async (_id, params, _signal, _onUpdate, ctx) => {
 			try {
-				object(params, "watch parameters", new Set(["action", "key", "delaySeconds", "state"]));
-				if (!["register", "checkpoint", "get", "stop", "recover"].includes(params.action)) throw new Error("Unknown watch action");
+				object(params, "watch parameters", new Set(["action", "key", "delaySeconds", "state", "receipt", "wait"]));
+				if (!["register", "observe", "checkpoint", "get", "stop", "recover"].includes(params.action)) throw new Error("Unknown watch action");
+				if (params.action !== "checkpoint" && (params.receipt !== undefined || params.wait !== undefined)) throw new Error("Receipt and wait apply only to checkpoint");
+				if ((params.receipt === undefined) !== (params.wait === undefined)) throw new Error("Receipt and wait must be supplied together");
 				const key = canonicalKey(params.key);
 				if (params.action === "recover" && (params.state !== undefined || params.delaySeconds !== undefined)) {
 					throw new Error("recover takes only the prior PR watch key");
@@ -625,6 +759,28 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 				}
 				const existing = facts.records.get(key);
 				if (params.action === "get") return response(existing ? `Watch ${key}: ${existing.lifecycle}.` : `Watch ${key} not found.`, existing ? { found: true, record: structuredClone(existing) } : { found: false });
+				if (params.action === "observe") {
+					if (existing?.lifecycle !== "active" || params.state !== undefined || params.delaySeconds !== undefined) throw new Error("observe requires only an active watch key");
+					const observedEpoch = epoch, observedSession = sessionId;
+					receipts.delete(existing.registrationId);
+					if (observing) throw new Error("A watch observation is already in progress");
+					let observed;
+					observing = true;
+					try {
+						if (await supervisor(existing, ctx) !== "legacy") throw new Error("PR supervision ownership is unavailable or managed elsewhere");
+						observed = await observe(existing, ctx);
+						if (await supervisor(existing, ctx) !== "legacy") throw new Error("PR supervision ownership changed");
+					} finally { observing = false; }
+					const fresh = journal(ctx).records.get(key);
+					if (shutdown || observedEpoch !== epoch || observedSession !== sessionId || ctx.sessionManager.getSessionId() !== observedSession ||
+						fresh?.lifecycle !== "active" || fresh.registrationId !== existing.registrationId || fresh.revision !== existing.revision) {
+						throw new Error("Watch changed during observation");
+					}
+					const receipt = randomUUID();
+					receipts.set(existing.registrationId, { receipt, epoch, sessionId, revision: existing.revision,
+						inputs: watchInputs(existing.state), observation: observed });
+					return response(JSON.stringify({ receipt, snapshot: observed }), { receipt, snapshot: observed });
+				}
 				if (params.action === "recover") return recover(ctx, facts, key, existing);
 				if (replacement && existing?.state && replacement.ownerIssue !== existing.state.ownerIssue) throw new Error("Watch owner identity cannot change");
 				if (params.action === "stop") {
@@ -641,10 +797,20 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 				if (params.action === "register" && existing) return response(`Watch ${key} is already ${existing.lifecycle}.`, { registered: false, existing: true, ...metadata(existing) });
 				if (params.action === "checkpoint" && existing?.lifecycle !== "active") throw new Error("checkpoint requires an active watch");
 				const effectiveDelay = params.delaySeconds ?? existing.delaySeconds;
+				let quietBaseline;
+				if (params.receipt !== undefined) {
+					const saved = receipts.get(existing.registrationId);
+					const wait = condition(params.wait, existing.state.workflow);
+					if (!saved || saved.receipt !== params.receipt || saved.epoch !== epoch || saved.sessionId !== sessionId ||
+						saved.revision !== existing.revision || saved.inputs !== watchInputs(replacement ?? existing.state) ||
+						!eligible(saved.observation, wait, now(), replacement ?? existing.state)) throw new Error("Observation receipt is stale, mismatched, or ineligible");
+					quietBaseline = baseline(saved.observation, wait, replacement ?? existing.state);
+				}
 				const record = persist(ctx, {
 					...(existing ?? { schema: 1, sessionId: facts.id, registrationId: randomUUID(), key, revision: 0, lifecycle: "active", lastDeliveryTime: null, lastDeliveryError: null }),
-					state: replacement ?? existing.state, delaySeconds: effectiveDelay, deadline: now() + effectiveDelay * 1000, pending: false,
+					quietBaseline, state: replacement ?? existing.state, delaySeconds: effectiveDelay, deadline: now() + effectiveDelay * 1000, pending: false,
 				}, facts);
+				receipts.delete(record.registrationId);
 				retryAfter.delete(record.registrationId);
 				arm(ctx, facts);
 				return response(`${params.action === "register" ? "Registered" : "Checkpointed"} watch ${key}.`, { [params.action === "register" ? "registered" : "checkpointed"]: true, ...metadata(record) });
@@ -661,6 +827,7 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 			admission = undefined;
 			wakeRegistrations = undefined;
 			retryAfter.clear();
+			receipts.clear();
 			shutdown = false;
 			bind(ctx);
 			arm(ctx);
@@ -672,6 +839,7 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 		clearTimer();
 		admission = undefined;
 		wakeRegistrations = undefined;
+		receipts.clear();
 		current = undefined;
 	});
 	for (const event of ["session_compact", "session_clear"]) {
@@ -752,7 +920,7 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 				if (existing) { keys.push(existing.key); continue; }
 				// A rollback is a new watch incarnation; prior stop tombstones
 				// remain intact even across session rewind and repeated recovery.
-				const { recoveredFrom, ...snapshot } = record;
+				const { recoveredFrom, quietBaseline, ...snapshot } = record;
 				const key = `${baseKey(record.key)}:run:${randomUUID()}`;
 				keys.push(persist(ctx, { ...snapshot, key, registrationId: randomUUID(), revision: 0,
 					pending: false, lastDeliveryError: null }, facts).key);
