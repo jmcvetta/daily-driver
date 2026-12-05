@@ -7,6 +7,11 @@ The existing [Omp maintenance route](../skills/pr/references/omp.md) remains
 authoritative unless an explicitly configured owner completes a per-PR transfer.
 No real PR's ownership was transferred as integration proof.
 
+Remote head fencing does not see unpublished owner commits. The owner
+reconciles a proven maintenance-only remote advance through the
+[Omp recovery route](../skills/pr/references/omp.md#recovering-an-unpublished-task-commit);
+neither supervisor takes ownership of the local worktree.
+
 ## Bounded capability evidence
 
 On 2026-11-24, installed Omp 19.1.1 completed an isolated local proof:
