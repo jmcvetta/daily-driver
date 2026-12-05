@@ -77,10 +77,13 @@ class Provider(BaseHTTPRequestHandler):
                         if mode == "queued":
                             with actor.ledger.transaction():
                                 actor.db.execute("UPDATE authorities SET legacy_running=0 WHERE identity=?",(identity,))
-                        elif mode == "hold":
-                            actor.control(identity,"hold","fixture hold before supervised tool boundary")
-                        elif mode == "stop":
-                            actor.control(identity,"stop","fixture stop before supervised tool boundary")
+                        elif mode in ("hold","stop"):
+                            # This callback runs inside the legacy turn the drain waits for, so a
+                            # blocking drain here would wait on itself. Publish the fence and let
+                            # the drain report the still-running turn at once.
+                            fenced = actor.control(identity,mode,f"fixture {mode} before supervised tool boundary",timeout=0)
+                            assert fenced["control"]["operation"] == mode, fenced["control"]
+                            assert fenced["control"]["drain"] != "complete", fenced["control"]
                         elif mode == "transfer":
                             with actor.ledger.transaction():
                                 actor.db.execute("UPDATE authorities SET state='active' WHERE identity=?",(identity,))
