@@ -230,3 +230,15 @@ An edge is binary and carries no reason. Keep a note in the body when it says
 something the edge cannot: that the block covers only part of the issue, or
 which of a blocker's several defects actually bite. Delete the line whose whole
 content is "blocked on #199" — that is duplicate state, and it will rot.
+
+
+Expiry
+======
+
+The bundled fallback exists for an environment whose native clients cannot
+reach blocked-by and blocking edges. Delete it when every supported environment
+has a native client with those read and write capabilities. Keep this skill:
+the relationship policy is independent of the transport.
+
+Background, endpoints and the probe tables:
+[`jmcvetta/career`, `docs/issue-dependencies.md`](https://github.com/jmcvetta/career/blob/master/docs/issue-dependencies.md).

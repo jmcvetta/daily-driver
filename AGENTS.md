@@ -66,4 +66,15 @@ Before running an evaluation, choose its judge and execution session with
 the [evaluation runbook](evals/README.md#choose-the-execution-session-first).
 Its Omp restriction applies to evaluation controllers on the judge route, not
 to ordinary issue implementation. An authorized run still needs its execution
-session; a missing session is not a missing spending approval.
+session; a missing session is not a missing spending approval. Do not restart
+an unsupported evaluation controller or infer the route from a local CLI probe;
+continue independent eligible work and report only what actually ran.
+
+### Resume-branch push authorization
+
+The user's standing decision in
+[#719](https://github.com/jmcvetta/daily-driver/issues/719), reconfirmed in
+[#817](https://github.com/jmcvetta/daily-driver/issues/817), authorizes
+`undertake` in this repository to push a resume branch named in an issue's
+record and to open or update its pull request. Invoking `undertake` on that
+issue supplies the consent.

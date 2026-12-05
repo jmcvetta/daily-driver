@@ -9,7 +9,7 @@ this one.
 Stopping a delegation
 =====================
 
-**The delegation namespace's tools are not specified here.** Stopping is
+**The delegation namespace has never been driven, and its tools are not specified here.** Stopping is
 specified against the `multi_agent_v1` namespace rather than against its
 tools, the way dispatch is in `embark`'s
 [`codex.md`](../../embark/references/codex.md): a Codex session

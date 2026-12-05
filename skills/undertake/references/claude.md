@@ -143,7 +143,8 @@ must agree with the designation, or with the adopted resume branch.
 **A resume branch differing from the designation is not a collision.** The
 adopted remote branch is the task's push/PR head. Invoking `undertake` on an
 issue whose record names a resume branch gives permission to push that branch
-and open or update its pull request. A linked open PR, a `stand-down` handoff's `Branch:` line, or a
+and open or update its pull request, unless the repository's own instructions
+withhold it. A linked open PR, a `stand-down` handoff's `Branch:` line, or a
 claim's branch link supplies the branch identity. The invocation supplies
 consent; no permission sentence needs to be repeated in the prompt.
 
