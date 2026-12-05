@@ -11,7 +11,7 @@ This plan removes repeated confirmation and hand-maintained status records. It d
 
 | Item | Decision |
 | ---- | -------- |
-| Session title | Required. Remove downstream re-confirmation only where both title denials are observed on the harness; otherwise keep a one-line pointer. |
+| Session title | Required. Remove downstream re-confirmation only where both title denials are observed on that harness (Omp; Claude Code remote sessions only); otherwise keep a one-line pointer. |
 | Workflow step numbers | Remove numbering. Keep stable step names and their order; replace the numeric-citation check with a named-reference check. |
 | Empty watch reminder | Emit only when `watches` is non-empty or `dueKeys` is non-empty. |
 | Status records | Derive what GitHub and the harness record from live state. Keep authored ownership, opt-out and recovery records; define authority and restart recovery per field. |
@@ -22,11 +22,11 @@ This plan removes repeated confirmation and hand-maintained status records. It d
 
 ## 1. Keep the title gate; stop re-confirming it
 
-**Evidence.** Omp gates the first issue comment and dispatch in `extensions/daily-driver.js:2556-2566`; Claude Code gates the first issue or PR comment and session dispatch in `hooks/title-gate.py`, wired by `hooks/hooks.json:48-78`. `skills/session-title/SKILL.md` requires the harness route before the first title call and states the denial for those two harnesses. Antigravity has no agent-callable setter or gate (`skills/session-title/references/antigravity.md`); Codex has no shell fallback (`skills/session-title/references/codex.md`). The cited plan-authoring session hit the Omp gate on its first dispatch and GitHub write. The requirement is restated in `undertake/SKILL.md`, `undertake/references/claim.md:16`, `embark/SKILL.md` and `.omp/skills/fix-daily-driver-bugs/SKILL.md`.
+**Evidence.** Omp gates the first issue comment and dispatch in `extensions/daily-driver.js:2556-2566`. Claude Code gates the first issue or PR comment and session dispatch only in remote sessions with `CLAUDE_CODE_REMOTE` set (`hooks/title-gate.py:21-25`, wired by `hooks/hooks.json:48-78`); a laptop session has no title surface. `skills/session-title/SKILL.md` requires the harness route before the first title call and states the denial for those two harnesses. Antigravity has no agent-callable setter or gate (`skills/session-title/references/antigravity.md`); Codex has no shell fallback (`skills/session-title/references/codex.md`). The cited plan-authoring session hit the Omp gate on its first dispatch and GitHub write. The requirement is restated in `undertake/SKILL.md`, `undertake/references/claim.md:16`, `embark/SKILL.md` and `.omp/skills/fix-daily-driver-bugs/SKILL.md`.
 
 **Change.** Keep the gate, the `Title the session` step, the 30-character budget and the fixed bug-triage title. Record which supported harnesses deny both the first issue comment and first dispatch before a title is set. Remove the repeated prose verification only in skills whose harness coverage is recorded; elsewhere keep a one-line pointer to `session-title` instead of deleting the reminder. Downstream steps say only what they do after the gate has been satisfied.
 
-**Acceptance.** Omp and Claude Code deny the first issue comment and dispatch before the title is set and allow them after it; the observation is recorded per harness. No shared title prose is removed from a harness without that evidence. Antigravity and Codex keep a one-line requirement naming their documented limitation.
+**Acceptance.** Omp and Claude Code remote sessions deny the first issue comment and dispatch before the title is set and allow them after it; the observation is recorded per harness and mode. No shared title prose is removed from a harness without that evidence. Claude Code laptop sessions, Antigravity and Codex keep a one-line requirement naming their documented limitation.
 
 ## 2. Remove workflow step numbering
 
