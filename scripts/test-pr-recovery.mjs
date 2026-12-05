@@ -450,7 +450,14 @@ else:
 			// A stale token in the persisted input binds nothing either.
 			branch.push({ type: "message", message: { role: "user", content: message.replace(/ (\S+)\n/, " stale-token\n") } });
 			assert.equal((await supervise({})).details.observationId, undefined);
-			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } });
+			// An admitted delivery whose turn ended unaccepted is not re-bound by a newer prompt.
+			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
+				{ type: "message", message: { role: "user", content: "An unrelated newer prompt" } });
+			assert.equal((await supervise({})).details.observationId, undefined);
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
+			// A persisted empty revive prompt after the delivery input does not hide it.
+			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
+				{ type: "message", message: { role: "user", content: "" } });
 			const accepted = await supervise({});
 			assert.ok(accepted.details.observationId, "the persisted delivery input binds the admitted delivery");
 			const row = f.database.query("SELECT status,running,admission FROM deliveries WHERE identity=?").get(identity);

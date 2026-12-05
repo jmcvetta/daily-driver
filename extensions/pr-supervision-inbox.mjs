@@ -135,7 +135,10 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		for (let index = branch.length - 1; index >= 0; index--) {
 			const entry = branch[index];
 			if (entry?.type !== "message" || ["assistant", "toolResult"].includes(entry.message?.role)) continue;
-			token = messageText(entry.message).match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+			// An empty input, such as a persisted empty revive prompt, is not a new prompt.
+			const text = messageText(entry.message);
+			if (!text.trim()) continue;
+			token = text.match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
 			break;
 		}
 		if (!token) return undefined;
