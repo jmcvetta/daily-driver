@@ -299,7 +299,7 @@ def main() -> int:
     unknown_row = next(line for line in table.splitlines() if line.startswith("| unreported"))
     check(
         "render_table: passes and findings are computed over known values only",
-        "| claude-sonnet-5 | 2 | 40 min | 1.5 | 0.5 |" in table and "| 1 | 0.0 |" in unknown_row,
+        "| claude-sonnet-5 | 2 | 40 min | 1.5 | 0.5 |" in table and unknown_row == "| unreported | 1 | n/a | 1 | 0.0 | 0% |",
     )
     unavailable_table = mt.render_table(
         [

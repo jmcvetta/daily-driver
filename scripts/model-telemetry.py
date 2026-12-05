@@ -497,11 +497,11 @@ def load_all_records() -> list[dict[str, Any]]:
 
 def render_table(records: list[dict[str, Any]]) -> str:
     """Markdown table, one row per model: count, median elapsed minutes,
-    median review passes, findings per pull request, and rerun rate. Review
-    passes and findings use only records where they are known; a model with
-    none reads `n/a`. Medians,
-    not means -- a single very long undertaking should not move every other
-    model's row.
+    median review passes, findings per pull request, and rerun rate. Medians,
+    not means, for elapsed time and passes -- a single very long undertaking
+    should not move every other model's row. Review passes and findings are
+    conditional on a `Review verification` comment existing: they use only
+    records where they are known, and a model with none reads `n/a`.
     """
     by_model: dict[str, list[dict[str, Any]]] = {}
     for record in records:
@@ -541,6 +541,8 @@ def write_readme(records: list[dict[str, Any]]) -> None:
         "Refresh a repository with `make model-telemetry REPO=owner/repo`, or "
         "`python3 scripts/model-telemetry.py owner/repo --refresh` to re-fetch "
         "records already on disk.\n\n"
+        "Median review passes and Findings/PR cover only pull requests with a "
+        "`Review verification` comment; `n/a` means none had one.\n\n"
         f"Sources: {', '.join(repos) if repos else 'none yet'}.\n\n"
         f"{table}"
     )

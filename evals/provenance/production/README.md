@@ -4,6 +4,8 @@ Per-model rework mined from `undertake` claims, historical readiness reports whe
 
 Refresh a repository with `make model-telemetry REPO=owner/repo`, or `python3 scripts/model-telemetry.py owner/repo --refresh` to re-fetch records already on disk.
 
+Median review passes and Findings/PR cover only pull requests with a `Review verification` comment; `n/a` means none had one.
+
 Sources: jmcvetta/daily-driver.
 
 | Model | PRs | Median elapsed | Median review passes | Findings/PR | Rerun rate |
