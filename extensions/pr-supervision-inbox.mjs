@@ -129,16 +129,20 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		const session = ctx.sessionManager.getSessionId();
 		if (session !== owner) return undefined;
 		const branch = ctx.sessionManager.getBranch?.() ?? [];
+		// Only the newest input counts: a later prompt without a marker ends the
+		// search, so an old delivery never re-binds an unrelated turn.
 		let token;
-		for (let index = branch.length - 1; index >= 0 && !token; index--) {
+		for (let index = branch.length - 1; index >= 0; index--) {
 			const entry = branch[index];
 			if (entry?.type !== "message" || ["assistant", "toolResult"].includes(entry.message?.role)) continue;
 			token = messageText(entry.message).match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+			break;
 		}
 		if (!token) return undefined;
 		const candidate = {identity: token[1], generation: Number(token[2]), fence: Number(token[3]), admission: token[4]};
 		const bound = database.transaction(() => {
-			if (!valid(candidate)) return false;
+			// Only a still-admitted row binds; an accepted (received) delivery is done.
+			if (!valid(candidate, true)) return false;
 			const row = database.query("SELECT running FROM deliveries WHERE identity=?").get(candidate.identity);
 			if (row.running && row.running !== candidate.admission) return false;
 			database.query("UPDATE deliveries SET running=? WHERE identity=? AND admission=?")

@@ -462,6 +462,14 @@ else:
 			await child.fire("agent_end", {});
 			const settled = f.database.query("SELECT status,running FROM deliveries WHERE identity=?").get(identity);
 			assert.deepEqual([settled.status, settled.running], ["received", null]);
+			// A later turn binds nothing from the accepted delivery's old marker,
+			// whether its newest input lacks a marker or the old marker is still newest.
+			assert.equal((await supervise({})).details.observationId, undefined);
+			branch.push({ type: "message", message: { role: "user", content: "An unrelated later prompt" } });
+			const later = await supervise({});
+			assert.equal(later.details.observationId, undefined);
+			assert.equal(later.details.fresh.head, "a".repeat(40), "an unbound call makes its own fresh read");
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
 		} finally { process.env.PATH = priorPath; await f.close(); }
 	}
 	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers passed");

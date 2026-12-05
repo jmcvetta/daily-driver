@@ -225,9 +225,9 @@ separate values.
 A delivery asks the owner to call the operation first. The runtime binds the
 call to its own current delivery: the turn that starts with the delivery
 marker, or, for a revived subagent whose turn starts with an empty `revive`
-prompt, the session's latest persisted delivery input. The store must confirm
-that exact admitted row for the session; model output and tool results never
-bind one. Acceptance captures
+prompt, a delivery marker in the session's newest persisted input. The store
+must confirm that exact row for the session, still admitted; model output,
+tool results and an accepted delivery's old marker never bind one. Acceptance captures
 the admission, obligation revision and ledger evidence, makes one fresh read,
 then rechecks in one short transaction: authority epoch, stop and hold, owner,
 unresolved expected-head update, revision, and the delivery's generation,
