@@ -62,6 +62,22 @@ maintenance and reports the old route's cold-recovery limitation.
 The legacy service/continuation sections below apply only while that route
 remains authoritative. Do not install their wakes alongside an active supervisor.
 
+Ordinary pre-push commits
+-------------------------
+
+An agent-authored commit made before pushing a PR branch follows the
+[`provenance` Omp commit contract](../../provenance/references/omp.md#commits),
+including a direct PR with no issue or undertaking. Prepare the message with
+`daily_driver_commit_message`, prefer Omp's native selective commit, and use
+the documented narrow recovery when the helper's identity failure, unchanged
+`HEAD` and index, verified Git identity, and named-path-only staging all hold.
+That preference is not an unconditional selective-only rule; a generic
+preference for selective commits does not stop the recovery. An independently
+imposed prohibition still controls: name the commit and the dependent push or
+PR as unfinished, preserve the worktree, and do not demand an upstream fix or
+a new approval prompt for a permitted recovery. Resume the authorized push and
+PR after the recovery. Do not restate the recovery procedure here.
+
 - **Checking whether a pull request already exists for the branch.**
   `gh pr view` (or `gh pr list --head <branch>`) finds it.
 - **Opening a new pull request.** `daily_driver_gh_write({ args: ["pr", "create", "--draft", "--title", <title>, "--body-file", <path>] })`, for the initial
