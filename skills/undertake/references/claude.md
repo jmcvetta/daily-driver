@@ -53,6 +53,9 @@ Before worktree or claim, attempt automatic class-appropriate selection once
 through Claude Code's supported mechanism, preserving the invoking family and
 provider where its mapping applies. Prefer a supported in-session route; a full
 undertaking handoff is available under `The implementor` below.
+For `retain`, skip this initial selection and any selection-driven handoff;
+keep the invoking model, provider and effort while still assessing class and
+readiness. Later operator changes remain authoritative.
 
 The Claude Agent SDK's host-only `Query.setModel` is not an agent-callable
 switch. Do not invent one or apply Omp role semantics here. If the class target,
@@ -99,6 +102,7 @@ The pull request
 | `The gate` | Read the Blockers section | `mcp__github__pull_request_read`, method `get` — `body`, where `pr-body`'s Blockers section sits |
 | `Ready for review` | Take it out of draft | `mcp__github__update_pull_request`, `draft: false` |
 | `Keep it current` | Invoke `pr`'s ongoing base maintenance | [`pr` route](../../pr/references/claude.md#keep-it-current) |
+| `Merge the pull request` | Gate and conditional squash | Use [`pr`'s shared landing contract](../../pr/references/land-the-pull-request.md) and its Claude landing route |
 | `A round after ready goes back to draft` | Return it to draft | `mcp__github__update_pull_request`, `draft: true` |
 
 `Review the head`, `Fix, answer, resolve, push`, and `Verify the fix delta` are
@@ -184,14 +188,15 @@ The orchestrator
 
 `SKILL.md`'s `Reporting to an orchestrator` applies where the system prompt
 names an orchestrator session id — `embark`'s dispatch puts it there. When the
-child's result reaches only that session, deliver the concise readiness report
-to the orchestrator with one one-shot Routine:
+child's result reaches only that session, deliver one one-shot Routine. For
+ordinary mode report readiness; for `merge` mode report completion only after
+the observed merge:
 
 | Field of `mcp__Claude_Code_Remote__create_trigger` | Value |
 | ---- | ----- |
 | `persistent_session_id` | The orchestrator's session id |
 | `run_once_at` | The next whole UTC minute plus one, RFC3339 |
-| `prompt` | The concise report: task, linked PR, ready outcome, and material limitations |
+| `prompt` | The concise report: task, linked PR, mode-appropriate outcome, and material limitations |
 | `name` | A short title for the report |
 | `initiation` | `own_followup` |
 

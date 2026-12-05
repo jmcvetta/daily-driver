@@ -266,7 +266,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			selectedEffort: state.selectedEffort, attemptedModel: state.attemptedModel,
 			invokingModel: state.invokingModel, invokingEffort: state.invokingEffort,
 			observedModel: state.observedModel, observedEffort: state.observedEffort,
-			status: state.status, reason: state.reason, retired: state.retired,
+			status: state.status, capability: state.capability, reason: state.reason, retired: state.retired,
 		};
 	}
 
@@ -348,11 +348,12 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 
 	pi.registerTool({
 		name: "daily_driver_route_undertaking",
-		label: "Select undertaking model class",
-		description: "Apply the effective Omp class role once for a new undertaking. Selection failures are informational; later operator choices remain authoritative.",
+		label: "Initialize undertaking model route",
+		description: "Initialize undertaking ownership and either retain the invoking route or apply the effective Omp class role once. Later operator choices remain authoritative.",
 		parameters: pi.zod.object({
 			issue: pi.zod.number().int().min(1),
 			modelClass: pi.zod.string(),
+			retain: pi.zod.boolean().optional(),
 		}),
 		execute: async (_id, params, signal, _update, ctx) => {
 			const sessionId = ctx.sessionManager.getSessionId();
@@ -365,8 +366,9 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			if (!selectionInFlight) selecting.delete(sessionId);
 			if (signal?.aborted || isCancelled(previous)) return result("Undertaking selection is cancelled.", true);
 			if (selectionInFlight) return result("Initial selection is already in progress. Ordinary work can continue.");
-			if (!Number.isSafeInteger(params.issue) || params.issue < 1 || !CLASSES.includes(params.modelClass)) {
-				return result("A valid issue and required model class are mandatory.", true);
+			if (!Number.isSafeInteger(params.issue) || params.issue < 1 || !CLASSES.includes(params.modelClass) ||
+				(params.retain !== undefined && typeof params.retain !== "boolean")) {
+				return result("A valid issue, required model class, and optional retain boolean are mandatory.", true);
 			}
 			const existing = history(sessionId).get(params.issue);
 			if (existing?.cancelled) return result("This undertaking was cancelled and cannot restart.", true);
@@ -396,6 +398,19 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			selecting.add(sessionId);
 			publish(ctx, state);
 			try {
+				if (params.retain) {
+					state.status = "retained";
+					state.capability = "retained";
+					state.selectedModel = selector(invoking);
+					state.selectedEffort = invokingEffort ?? null;
+					state.observedModel = selector(modelNow());
+					state.observedEffort = effortNow() ?? null;
+					await save(state);
+					check();
+					return result(state.selectedModel && invokingEffort !== undefined
+						? "Invoking model and effort retained; no class selection was attempted."
+						: "Class selection skipped; invoking model or effort metadata is unavailable.");
+				}
 				const settings = await getSettings(ctx);
 				check();
 				state.attemptedModel = settings?.getModelRole(params.modelClass) ?? null;

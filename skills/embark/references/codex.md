@@ -44,21 +44,11 @@ exists to reach.
 | `Open the sessions` | Dispatch one implementor per eligible child issue, concurrently | `multi_agent_v1`, one delegation per child issue in a single wave |
 | `Post the muster roll` | Comment on the epic | `gh issue comment <number> --body-file <path>` |
 | `Take the wave` | Read each child body and claim comments | `gh issue view <number> --json body,comments,state` |
-| `Land the pull request` | Read draft, merge state, head SHA, labels, and body | `gh pr view <number> --json isDraft,mergeStateStatus,headRefOid,labels,body` |
-| `Land the pull request` | Diagnose a blocked gate | `gh pr view <number> --json headRefOid,reviewDecision,statusCheckRollup`; current-head checks, statuses, and workflow runs through `review-cycle`'s `references/codex.md` |
-| `Land the pull request` | Read review threads | `review-cycle`'s `references/codex.md` thread read |
-| `Land the pull request` | Read relevant review evidence and finding dispositions | `review-cycle`'s `references/codex.md` review and conversation routes |
+| `Land the pull request` | Read and conditionally merge the gated PR | `pr`'s shared [landing contract](../../pr/references/land-the-pull-request.md#harness-routes) |
 | `Watch the wave` | Read child acceptance criteria and outcome evidence | `gh issue view <number> --json body,comments,state` |
-| `Land the pull request` | Squash merge the gated head | `gh pr merge <number> --squash --match-head-commit <headRefOid>` |
 | `Close the epic` | Comment with child outcome evidence or an unsupported claim | `gh issue comment <number> --body-file <path>` |
 | `Close the epic` | Close as completed | `gh issue close <number> --reason completed` |
 
-Apply `undertake`'s `Review evidence` predicate to the relevant records and
-the gated `headRefOid`; read more history only when needed to establish it.
-
-The merge is one conditional `gh pr merge` call for a task pull request after
-the gate holds. `--match-head-commit <headRefOid>` makes it fail closed if the
-task session pushes after the read.
 `Close the epic` posts its evidence comment before `gh issue close`, and never
 calls the latter when a child outcome is unsupported or landing is by hand.
 Read the delivered outcome against the story's own completion contract: a

@@ -265,42 +265,19 @@ its pull request where one exists, and its session before acting at
 
 Reached from `Watch the wave` on every wake, once for every story pull request
 in the wave, and returns there. A story with no pull request by design, such as
-answer-only research, has nothing to land here. Read
-[`references/land-the-pull-request.md`](references/land-the-pull-request.md)
-before taking the landing reads or merging — the complete gate and merge
-procedure.
+answer-only research, has nothing to land here. Read `pr`'s shared
+[`landing contract`](../pr/references/land-the-pull-request.md) before taking
+the landing reads or merging. This skill never clears a draft. A failed gate
+stops the merge only; return to `Watch the wave` to steer permitted
+continuation. Record material decisions or exceptions where recoverable; do
+not duplicate current PR gate state on the epic. A later wake that finds the
+same state stays silent.
 
-**The landing gate is a read, not a judgement.** It follows `undertake`'s
-`Ready is a gate, not a step`: take the reads in order, record the head SHA
-with the state read, and let the first condition that does not hold stop this
-pull request. The five reads:
 
-1. **The pull request is not a draft.** `undertake` clears the draft at `Ready
-   for review`; this skill never does.
-2. **Its merge state is `clean`.** Only `clean` is a yes here; `behind`,
-   `dirty`, `unstable` and `unknown` belong to the task session or to a wait,
-   and `blocked` is an unresolved merge gate, not proof a person must approve.
-   Read current-head CI, review requirements, threads and human blockers
-   through `review-cycle`'s routes and the harness reference; keep the
-   existing continuation while the gate is unresolved.
-3. **No review thread is unresolved.**
-4. **The current head has complete review evidence**, under `undertake`'s
-   `Review evidence` predicate.
-5. **No human action is owed**: neither the `human` label nor `pr-body`'s
-   human-action blocker.
-
-A failed read stops the merge only; return to `Watch the wave` to steer
-permitted continuation. The merge is conditional on the recorded head SHA; a
-moved head fails the call closed and the next wake repeats the whole gate.
-Post a landing record only after the merge call returns success.
-
-When all five reads hold and the roll says `Landing: by hand`, report the
+When the shared gate holds and the roll says `Landing: by hand`, report the
 merge-ready pull request once and return without merging. When it says
-`Landing: orchestrator`, squash merge the recorded head in the same turn —
-the repository is squash-only and the pull request title is the squash
-subject, load-bearing for release-please. No summary first, no permission
-sought, no turn ending on an intention to merge later; a conditional direct
-merge call, not GitHub auto-merge.
+`Landing: orchestrator`, use the shared conditional merge in the same turn.
+Post a landing record only after the merge call returns success.
 
 7 — Recover a session
 ---------------------

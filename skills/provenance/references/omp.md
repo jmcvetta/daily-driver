@@ -72,11 +72,27 @@ the session trailer alone. Never infer an address from Git author settings,
 model or provider names, or historical commits, and never change configuration
 to obtain one. Invalid or multiline values fail preparation.
 
+**Native selective commit is a preference, not a prohibition.** This route
+prefers Omp's native selective commit and takes it whenever it works. A native
+attempt that meets the confirmed identity condition below is an ordinary
+error, so that preference does not forbid the recovery that follows: use the
+recovery without requesting an Omp fix when no higher-priority instruction
+expressly forbids a plain Git commit. A generic preference for selective
+commits is not such a prohibition and does not stop the commit.
+
 **A helper identity failure has one narrow recovery.** It applies only when
 a native `draft.commit` call without `amend: true` fails because the helper
 reports the committer or author identity as not configured. An amendment that
 fails this way stops and is reported; this route never amends. Other helper
 failures do not use it.
+
+**Reconcile the worktree around the native attempt.** Before it, record the
+target worktree's `HEAD` with `git rev-parse HEAD` and its staged paths with
+`git diff --cached --name-only`. After an identity error, repeat both reads.
+Use the recovery only when both reads match. If `HEAD` moved, the index
+changed, or the outcome is uncertain, do not run the recovery and do not retry
+as a second commit: inspect and report the actual state, and preserve any
+commit the helper did create.
 
 1. In the task worktree, run `git config --get user.name >/dev/null` and
    `git config --get user.email >/dev/null`. Use only their exit status; do
@@ -102,6 +118,11 @@ failures do not use it.
 
    Remove the file after the commit succeeds or the route is abandoned.
    A failed hook keeps the file for a retry after the fix.
+
+**A higher-priority prohibition wins.** Where an applicable instruction
+expressly forbids a plain Git commit, create no fallback commit and preserve
+the worktree. Name the commit and the operations that depend on it as
+unfinished, and continue independent permitted work.
 
 Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
 options. Apart from the `env -u` removal in the commit command above, never
