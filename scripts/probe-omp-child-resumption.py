@@ -287,8 +287,10 @@ export default function(pi) {
             legacy_actor = LEGACY_ACTIVE.ActiveSupervisor(LEGACY_DATABASE)
             try:
                 for number, mode in enumerate(("valid","queued","hold","stop","transfer","token","epoch","missing"), start=10):
-                    context = {"session":"legacy-fixture-owner","worktree":str(base / "sandbox"),
-                        "branch":"legacy-proof","task":"bounded legacy admission query proof"}
+                    # Registration requires a registered non-primary task worktree; reuse the
+                    # linked fixture worktree the active proof provisioned, on its own branch.
+                    context = {"session":"legacy-fixture-owner","worktree":str(base / "active-task"),
+                        "branch":"isolated-proof","task":"bounded legacy admission query proof"}
                     registered = legacy_actor.register("isolated.example","fixture/legacy",number,"fixture-author",context)
                     identity = registered["identity"]
                     admitted = legacy_actor.legacy_wake(identity,"admit",context={
