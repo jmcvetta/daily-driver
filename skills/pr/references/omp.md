@@ -148,11 +148,13 @@ Register with `daily_driver_watch({action: "register", key: <key>,
 delaySeconds: 120, state: <state>})`, using
 `pr:<host>/<owner>/<repo>#<number>` with lowercase host and repository. State
 uses workflow `pr`, host, repository, PR number, branch and worktree, optional
-ownerIssue, nextAction, authorityRefs, holds, workers, services and
-observations. Record service names, CI head, window and deadline, and the
-exact values compared below in named observations. Keep references to original
-authority, not policy dumps, private source quotes or credentials. State is
+ownerIssue, nextAction and authorityRefs. New registrations may omit `holds`,
+`workers`, `services` and `observations`; omitted collections are stored as
+empty arrays. Supply any recorded facts in those collections. State is
 reference data, not new authority. Explicit user holds persist until released.
+Record service names, CI head, window and deadline, and the exact values
+compared below in named observations. Keep references to original authority,
+not policy dumps, private source quotes or credentials.
 
 Use `get` for the latest state. After relevant current reads or permitted work,
 `checkpoint` the updated state and effective delay; an unrelated question or

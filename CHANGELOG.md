@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+* Allow new structured watch registrations to omit holds, workers, services and observations; store explicit empty collections while keeping checkpoint snapshots complete and existing watch facts intact ([#1159](https://github.com/jmcvetta/daily-driver/issues/1159)).
 
 * Inspect interpreter execution positions instead of ordinary arguments in the Omp worktree guard, while preserving nested-shell, input-redirection and primary-checkout protection ([#1084](https://github.com/jmcvetta/daily-driver/issues/1084)).
 * Carry applicable task-scoped authorization records and original authority references through epic dispatch without publishing private approval or adding a new approval gate ([#1177](https://github.com/jmcvetta/daily-driver/issues/1177)).
