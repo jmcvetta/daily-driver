@@ -222,7 +222,12 @@ Attempts, next-attempt time and admission stay on the delivery row.
 Observation generation, obligation revision and admission identity are
 separate values.
 
-A delivery asks the owner to call the operation first. Acceptance captures
+A delivery asks the owner to call the operation first. The runtime binds the
+call to its own current delivery: the turn that starts with the delivery
+marker, or, for a revived subagent whose turn starts with an empty `revive`
+prompt, the session's latest persisted delivery input. The store must confirm
+that exact admitted row for the session; model output and tool results never
+bind one. Acceptance captures
 the admission, obligation revision and ledger evidence, makes one fresh read,
 then rechecks in one short transaction: authority epoch, stop and hold, owner,
 unresolved expected-head update, revision, and the delivery's generation,

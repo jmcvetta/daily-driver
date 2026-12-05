@@ -270,7 +270,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 				handoffResult = {refused:`handoff stopped: ${error.message}; no second authority switch is attempted`};
 			}
 		}
-		const current = recovery.currentDelivery?.();
+		const current = recovery.currentDelivery?.(ctx);
 		const delivery = current && current.identity === identity ? current : undefined;
 		const continuation = params.continuation === undefined ? undefined : {
 			...("nextAction" in params.continuation ? {nextAction:params.continuation.nextAction} : {}),

@@ -383,6 +383,7 @@ else:
 			const supervise = params => live.tool("daily_driver_pr_supervise").execute("supervise", { url, ...params }, undefined, undefined, live.ctx);
 			const accepted = await supervise({});
 			assert.equal(accepted.details.outcome, "observed");
+			assert.ok(accepted.details.observationId, "the bound delivery was accepted, not merely observed");
 			assert.equal(accepted.details.obligation.nextAction, "observe_current_head");
 			assert.equal(accepted.details.coverage.kind, "gap", "no running controller is a reported gap, not coverage");
 			await assert.rejects(supervise({ continuation: { waitFor: { kind: "ci", ref: "head" }, evidenceRefs: [{ toolCallId: "missing" }] } }),
@@ -397,6 +398,70 @@ else:
 			await live.fire("agent_end", {});
 			const row = f.database.query("SELECT status,running FROM deliveries WHERE identity=?").get(identity);
 			assert.deepEqual([row.status, row.running], ["received", null], "a waiting obligation does not retry on turn end");
+		} finally { process.env.PATH = priorPath; await f.close(); }
+	}
+	// A revived subagent's turn starts with an empty "revive" prompt. Its delivery
+	// is bound from its own persisted input, never from model output or tool results.
+	{
+		const f = fixture();
+		const priorPath = process.env.PATH;
+		try {
+			const bin = join(f.root, "bin");
+			mkdirSync(bin);
+			writeFileSync(join(bin, "gh"), `#!/usr/bin/env python3
+import json, sys
+args = sys.argv[1:]
+if "graphql" in args:
+ print(json.dumps([{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":False,"endCursor":None}}}}}}]))
+ raise SystemExit
+endpoint = args[-1]
+if endpoint == "/repos/fixture/project/pulls/7":
+ print(json.dumps({"head":{"ref":"task","sha":"a"*40},"base":{"ref":"release","sha":"b"*40},"state":"open","merged":False,
+  "mergeable":True,"mergeable_state":"clean","draft":True,"labels":[],"requested_reviewers":[]}))
+elif endpoint == "/repos/fixture/project/branches/release":
+ print(json.dumps({"commit":{"sha":"b"*40}}))
+elif "/compare/" in endpoint:
+ print(json.dumps({"merge_base_commit":{"sha":"b"*40},"behind_by":0}))
+elif "/check-runs?" in endpoint:
+ print(json.dumps([{"total_count":1,"check_runs":[{"id":1,"status":"completed","conclusion":"success"}]}]))
+elif "/actions/runs?" in endpoint:
+ print(json.dumps([{"total_count":0,"workflow_runs":[]}]))
+else:
+ print("[[]]")
+`);
+			chmodSync(join(bin, "gh"), 0o755);
+			process.env.PATH = bin + delimiter + priorPath;
+			const branch = [];
+			const child = f.start({ branch, agent: childAgent }); await child.startup();
+			f.database.query("UPDATE authorities SET state='active' WHERE identity=?").run(identity);
+			f.database.query("INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt) VALUES (?,'owner',1,1,?,'pending',0)")
+				.run(identity, JSON.stringify({ kind: "pr-supervisor-work", version: 2, identity,
+					observed: { head: "a".repeat(40), base: "release", base_sha: "b".repeat(40), currency: "current", state: "OPEN" },
+					proposal: { reasons: ["registered"], next_action: "owner_gate" } }));
+			child.tick();
+			const message = child.messages[0];
+			await child.fire("before_agent_start", { prompt: "", reason: "revive" });
+			const supervise = params => child.tool("daily_driver_pr_supervise").execute("supervise", { url, ...params }, undefined, undefined, child.ctx);
+			// The marker echoed by the model or a tool binds nothing.
+			branch.push({ type: "message", message: { role: "assistant", content: [{ type: "text", text: message }] } },
+				{ type: "message", message: { role: "toolResult", toolCallId: "echo", content: [{ type: "text", text: message }] } });
+			assert.equal((await supervise({})).details.observationId, undefined);
+			assert.equal(f.database.query("SELECT status FROM deliveries WHERE identity=?").get(identity).status, "admitted");
+			// A stale token in the persisted input binds nothing either.
+			branch.push({ type: "message", message: { role: "user", content: message.replace(/ (\S+)\n/, " stale-token\n") } });
+			assert.equal((await supervise({})).details.observationId, undefined);
+			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } });
+			const accepted = await supervise({});
+			assert.ok(accepted.details.observationId, "the persisted delivery input binds the admitted delivery");
+			const row = f.database.query("SELECT status,running,admission FROM deliveries WHERE identity=?").get(identity);
+			assert.deepEqual([row.status, row.running], ["received", row.admission]);
+			branch.push({ type: "message", message: { role: "toolResult", toolCallId: "ci-read", toolName: "bash",
+				content: [{ type: "text", text: `${url}: checks green` }] } });
+			const waiting = await supervise({ continuation: { waitFor: { kind: "merge", ref: "head" }, evidenceRefs: [{ toolCallId: "ci-read" }] } });
+			assert.deepEqual(waiting.details.next, { kind: "wait", waitFor: { kind: "merge", ref: "head" } });
+			await child.fire("agent_end", {});
+			const settled = f.database.query("SELECT status,running FROM deliveries WHERE identity=?").get(identity);
+			assert.deepEqual([settled.status, settled.running], ["received", null]);
 		} finally { process.env.PATH = priorPath; await f.close(); }
 	}
 	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers passed");

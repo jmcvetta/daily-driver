@@ -106,7 +106,49 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	recovery.accept = () => { recovery.state = "ready"; };
 	recovery.process = processIdentity;
 	// The runtime's own current delivery binds supervise calls; text is not authority.
-	recovery.currentDelivery = () => running && valid(running) ? {...running} : undefined;
+	recovery.currentDelivery = ctx => {
+		if (running && valid(running)) return {...running};
+		return ctx ? bindFromBranch(ctx) : undefined;
+	};
+
+	// Text of one persisted message, whatever content shape it uses.
+	function messageText(message) {
+		const content = message?.content;
+		if (typeof content === "string") return content;
+		return Array.isArray(content) ? content.map(part => typeof part?.text === "string" ? part.text : "").join("\n") : "";
+	}
+
+	// A revived subagent's turn starts with reason "revive" and an empty prompt,
+	// so its delivery never reaches before_agent_start. Bind it from this
+	// session's own latest persisted delivery input instead: the runtime wrote
+	// that message, its admission token is minted only at admission, and the
+	// store must confirm the exact admitted row for this session. Model output
+	// and tool results never bind a delivery.
+	function bindFromBranch(ctx) {
+		if (!database || recovery.state !== "ready") return undefined;
+		const session = ctx.sessionManager.getSessionId();
+		if (session !== owner) return undefined;
+		const branch = ctx.sessionManager.getBranch?.() ?? [];
+		let token;
+		for (let index = branch.length - 1; index >= 0 && !token; index--) {
+			const entry = branch[index];
+			if (entry?.type !== "message" || ["assistant", "toolResult"].includes(entry.message?.role)) continue;
+			token = messageText(entry.message).match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+		}
+		if (!token) return undefined;
+		const candidate = {identity: token[1], generation: Number(token[2]), fence: Number(token[3]), admission: token[4]};
+		const bound = database.transaction(() => {
+			if (!valid(candidate)) return false;
+			const row = database.query("SELECT running FROM deliveries WHERE identity=?").get(candidate.identity);
+			if (row.running && row.running !== candidate.admission) return false;
+			database.query("UPDATE deliveries SET running=? WHERE identity=? AND admission=?")
+				.run(candidate.admission, candidate.identity, candidate.admission);
+			return true;
+		}).immediate();
+		if (!bound) return undefined;
+		running = active = candidate;
+		return {...candidate};
+	}
 	recovery.noteRevision = (identity, revision) => {
 		if (running?.identity === identity && Number.isSafeInteger(revision)) running.revision = revision;
 	};
