@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
+import { observeWatch } from "../extensions/watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
 const CONTEXT = "daily-driver.watch-context";
@@ -261,6 +262,25 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		await s.advance(120_000);
 		assert.equal(s.sent.length, 1);
 	});
+
+	for (const kind of ["review", "human"]) {
+		watchCheck(`unchanged adjudicated ${kind} wait backs off quietly`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "success", failures: [] }, services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind, deadlines: [] } }));
+			await s.advance(120_000);
+			assert.equal(s.sent.length, 0);
+			assert.equal((await s.record(PR)).deadline, 360_000);
+		});
+	}
+
+	watchCheck("ended owned wave worker makes observation unavailable", async create => {
+		const s = await create();
+		s.ctx.getAsyncJobSnapshot = () => ({ running: [] });
+		await assert.rejects(observeWatch({ state: state({ services: [] }) }, s.ctx), /worker is not running/u);
+	});
 	for (const change of ["failure", "unregistered", "review"]) {
 		watchCheck(`changed ${change} evidence wakes`, async create => {
 			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight",
@@ -364,7 +384,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 1);
 	});
 
-	for (const change of ["checkpoint", "stop", "branch", "session", "user", "native"]) {
+	for (const change of ["checkpoint", "hold", "stop", "transfer", "branch", "session", "user", "native"]) {
 		watchCheck(`late observation cannot consume ${change}`, async create => {
 			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
 			let release, entered;
@@ -381,7 +401,9 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const advancing = s.advance(120_000);
 			await waiting;
 			if (change === "checkpoint") ok(await s.call({ action: "checkpoint", key: PR }));
+			if (change === "hold") ok(await s.call({ action: "checkpoint", key: PR, state: prState({ workers: [], services: [], holds: ["hold"] }) }));
 			if (change === "stop") ok(await s.call({ action: "stop", key: PR }));
+			if (change === "transfer") s.service.stopPr(s.ctx, "github.com/example/project/73");
 			if (change === "branch") { s.setBranch([]); await s.fire("session_branch"); }
 			if (change === "session") { s.setSessionId("another-session"); await s.fire("session_switch"); }
 			if (change === "user") s.setBusy(true);
@@ -390,6 +412,8 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			await advancing;
 			assert.equal(s.sent.length, 0);
 			if (change === "checkpoint") assert.equal((await s.record(PR)).quietBaseline, undefined);
+			if (change === "hold") assert.deepEqual((await s.record(PR)).state.holds, ["hold"]);
+			if (change === "transfer") assert.equal((await s.record(PR)).lifecycle, "stopped");
 			if (change === "stop") assert.equal((await s.record(PR)).lifecycle, "stopped");
 			if (change === "user" || change === "native") assert.equal((await s.record(PR)).pending, true);
 		});
