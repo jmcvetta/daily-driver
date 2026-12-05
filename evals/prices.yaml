@@ -92,3 +92,9 @@ models:
     cache_write: 0.000000125
     source: https://platform.claude.com/docs/en/about-claude/pricing
     read_on: 2026-10-18
+  kimi-code/k3.1-pro:
+    unpriced_reason: >-
+      Kimi Code is separate from the pay-as-you-go Kimi API, so the API model
+      rate card does not price Kimi Code allowance usage.
+    source: https://platform.kimi.ai/docs/guide/product-plans.md
+    read_on: 2026-12-05

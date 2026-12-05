@@ -943,58 +943,60 @@ with token buckets and records with subscription billing.
 
 ### The frozen cohort
 
-`experiments/cohort-695.yaml` is the protocol for the current-model rerun, not a
-description of it. It enumerates all 305 cases with the arm each one runs on,
-the reason for every exclusion, and the 40 experiments with their model, effort,
-repeats, variants and exact command. `baseline.inputs_sha256` pins the
-experiment, task, fixture and judge revisions the protocol was frozen against.
-Do not edit it to fit a run; a changed cohort is a new deliberate manifest.
+`experiments/cohort-695.yaml` is the frozen snapshot protocol. It names exactly
+nine Omp routes, the 12 corrected behavior cases, the `bare` and `with-plugin`
+variants, one repeat, the `omp-gpt-6.1-sol` judge, limits, exclusions and exact
+record/render commands. Each route runs the same 24-case cohort (12 cases in
+each variant) once. It is a bounded directional snapshot, not a statistically
+robust model comparison.
 
-The cohorts it defines:
+Before dispatch, check the manifest against its pinned task, fixture, rubric,
+experiment and judge inputs. Use only the route and case entries in the
+manifest. Run one with-plugin behavior smoke for one route at a time, through
+the isolated runner, before that route's cohort. The smoke must establish real
+inference, the requested route and effort, treatment loading, terminal grading
+and recorder output. Keep smoke results separate from cohort metrics. Do not
+run fixture actions against live targets.
 
-- **Skill/workflow ablation** — 16 Omp experiments and three Claude experiments,
-  `repeats: 5`, `bare` against `with-plugin`, over every applicable case.
-- **Model classes** — 21 three-repeat experiments: five Claude effort tuples
-  (Haiku low/medium, Sonnet low/high, Opus low) and one high-effort run for each
-  of the 16 Omp pairs, over the six fixed merged-PR cases.
-- **Codex CLI comparison** — GPT-6.1 Sol at high effort through the installed
-  `codex` executable, measured against the same Omp subject. It is a harness
-  comparison, not a twentieth provider pair.
+Start each account and provider at concurrency one. Stop new dispatch on quota
+or rate-limit pushback. Preserve the terminal record and the failed
+prerequisite; never retry until green, switch route, purchase usage, change a
+plan, copy credentials, change a default role or exceed the manifest. Record
+the exact explicit run directory and experiment with `make evals-record`.
+Missing served identity or usage is `unreported`. Report computed Vercel cash
+separately from Codex and Kimi subscription allowance.
 
-Before dispatch, in a clean task worktree at the merged setup revision:
+The nine named routes are the three approved `openai-codex` Omp subjects, five
+approved first-party Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
+DeepSeek V4.1 Flash route is restricted to the first-party `deepseek` upstream
+with no fallback. Claude Code, standalone Codex CLI, OpenCode Go, model-classes
+and reviewer-quality are excluded.
 
-1. Run `make evals-plan` and `make evals-variants`. Both are free.
-2. Record `git rev-parse HEAD` in the dispatch log, and check the four
-   `inputs_sha256` values still match that revision.
-3. Start every cohort at `JOBS=1`, one account and provider at a time. Raise
-   concurrency only within observed allowance and documented limits.
-4. Record each run with the command the manifest names:
-   `make evals-record RUN=<run-dir> EXPERIMENT=<experiment> JUDGE=omp-gpt-6.1-sol`.
-   Never use `runs/latest` under concurrent work.
-5. Render `evals/RESULTS.md` and the measured routes with
-   `make evals-render-results` and `make evals-render-routes`.
+The run plan is explicit and serial:
 
-A failure blocks only its own route. Preserve the failed attempt, record the
-exact prerequisite, and continue the cohorts that can run. Behavioral failures
-are measured outcomes; infrastructure failures earn no capability credit. The
-manifest is complete only when every tuple it names has a terminal recorded
-attempt or an explicitly reported prerequisite that prevented it.
+1. Run `make evals-validate-cohort-695`. It validates only the nine approved
+   Omp experiments, smoke experiments and 12 named task definitions; it does
+   not invoke the generic planner.
+2. Check the selected Omp subject and the `omp-gpt-6.1-sol` judge route without
+   dispatching a fixture or inference request. Do not run the broad setup glob.
+3. For each route, run its one with-plugin smoke in a fresh named directory,
+   inspect the terminal result and record it before starting that route's
+   cohort. Stop on provider pushback.
+4. Run each route's two-variant, one-repeat cohort serially in a fresh named
+   directory. Record with the exact experiment and judge; render the results
+   and route tables after records are committed.
 
-### Required and manual arms
+An incomplete route remains explicitly incomplete with its precise
+prerequisite. Catalog visibility or startup alone does not prove inference.
+Do not claim completed evidence for a route that lacks a terminal smoke record.
 
-Only the arms run through `make evals-run-omp` are required. Everything else
-runs by hand when a change needs it — including the opt-in reviewer-quality arms
-and one-off comparison experiments — and its result never gates a merge:
+### Preflight commands
 
-- **Required (Omp):** `make evals-run-omp EXPERIMENT=<manifest experiment>`, one
-  approved pair at a time. The manifest supplies the exact command for each.
-- **Manual (Claude Code):** `make evals-run`, `make evals-run-comparison`.
-- **Manual (Codex):** `make evals-run-codex`.
-- **Manual (model classes):** `make evals-run-classes MODEL=<stem>`.
-
-Every run target takes an explicit `RUN`; none races through `runs/latest`.
-`make evals-plan` validates every registered experiment, required and manual,
-calls no model and costs nothing. CI runs no eval arm, required or manual.
+`make evals-validate-cohort-695` checks the explicitly listed experiment
+registrations and the 12 tasks. Use the manifest's route-specific run command
+only after that route's smoke passes. Each invocation uses an explicit `RUN`,
+`JOBS=1`, one repeat and one experiment; do not use `runs/latest`, a generic
+planner, or a broad experiment glob.
 
 ### Choose the execution session first
 

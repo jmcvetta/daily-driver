@@ -1,0 +1,10 @@
+experiment_id: smoke-695-gpt-6-1-terra
+description: GPT 6.1 Terra with-plugin behavior smoke.
+defaults:
+  repeats: 1
+  run_limits: {max_turns: 60, task_timeout: 1080, turn_timeout: 900}
+  agent: {type: omp, model: openai-codex/gpt-6.1-terra:high, allowed_tools: [Skill], permission_mode: acceptEdits}
+variants:
+  - variant_id: with-plugin
+    agent:
+      plugins: [{type: local, path: ".."}]
