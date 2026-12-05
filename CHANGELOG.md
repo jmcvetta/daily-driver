@@ -89,6 +89,24 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.84.0](https://github.com/jmcvetta/daily-driver/compare/v0.83.0...v0.84.0) (2026-12-05)
+
+
+### Features
+
+* **pr:** recover unpublished task commits after maintenance ([#1178](https://github.com/jmcvetta/daily-driver/issues/1178)) ([628263d](https://github.com/jmcvetta/daily-driver/commit/628263d1d4cb3928b7824c7ac68ef4b3b3839223))
+* **undertake:** add merge and retain modes ([2914dea](https://github.com/jmcvetta/daily-driver/commit/2914dea0378ee6fba895a6e5f6a616451a868d25))
+* **undertake:** add merge and retain modes ([#1183](https://github.com/jmcvetta/daily-driver/issues/1183)) ([2914dea](https://github.com/jmcvetta/daily-driver/commit/2914dea0378ee6fba895a6e5f6a616451a868d25))
+* **watch:** allow omitted registration collections ([#1180](https://github.com/jmcvetta/daily-driver/issues/1180)) ([888275a](https://github.com/jmcvetta/daily-driver/commit/888275a3942b54fcf82981833c970ebf1af28ab0))
+
+
+### Bug Fixes
+
+* **embark:** carry authorization through dispatch ([#1179](https://github.com/jmcvetta/daily-driver/issues/1179)) ([cfcb58b](https://github.com/jmcvetta/daily-driver/commit/cfcb58b49f364d93b1e2c0c52e4d958b5229a1f1))
+* **omp:** bind the PR inbox owner after Omp persists the session ([#1174](https://github.com/jmcvetta/daily-driver/issues/1174)) ([692dbb3](https://github.com/jmcvetta/daily-driver/commit/692dbb3a35f72908c71ea9509c8bc865e3ede92e))
+* **omp:** preserve PR supervision after completion ([#1161](https://github.com/jmcvetta/daily-driver/issues/1161)) ([7280c16](https://github.com/jmcvetta/daily-driver/commit/7280c169fee76be678e68eed7b430d8aaaec17fd))
+* **provenance:** allow Omp commit recovery after a false identity error ([#1182](https://github.com/jmcvetta/daily-driver/issues/1182)) ([4a4922a](https://github.com/jmcvetta/daily-driver/commit/4a4922aabfa0f0968789fe3080a6ed733043ffa1))
+
 ## [0.83.0](https://github.com/jmcvetta/daily-driver/compare/v0.82.0...v0.83.0) (2026-12-03)
 
 
