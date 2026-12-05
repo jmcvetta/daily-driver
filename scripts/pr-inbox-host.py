@@ -196,6 +196,7 @@ def activate(inbox, owner, omp, timeout=90):
             targets = [key for key in targets if key in due]
             if not targets:
                 return "stopped-or-idle"
+            target_generations = {key: inbox.get(key)["generation"] for key in targets}
             inbox.db.execute("INSERT INTO activations(session,token,targets) VALUES (?,?,?)",
                              (owner["session"], token, json.dumps(targets)))
         try:
@@ -264,8 +265,10 @@ def activate(inbox, owner, omp, timeout=90):
                     # End after the current turn. A retry scheduled for later is
                     # not unfinished work of this activation.
                     if not inbox.due_targets(owner["session"], time.time()):
-                        received = inbox.db.execute("SELECT 1 FROM deliveries WHERE session=? AND status='received' LIMIT 1",
-                                                    (owner["session"],)).fetchone()
+                        received = any((row := inbox.get(key)) is not None
+                                       and row["session"] == owner["session"]
+                                       and row["generation"] == generation and row["status"] == "received"
+                                       for key, generation in target_generations.items())
                         return "received" if received else "turn-ended"
             raise TimeoutError("owner receipt deadline exceeded")
         finally:

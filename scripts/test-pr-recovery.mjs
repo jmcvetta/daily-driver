@@ -177,6 +177,24 @@ try {
 				await turn.close();
 				assert.ok(running(), `${shape} turn must keep its running evidence at shutdown`);
 			}
+			const restarted = f.start(); await restarted.startup();
+			f.database.query("UPDATE deliveries SET status='pending',next_attempt=0,running=NULL WHERE identity=?").run(identity);
+			restarted.tick();
+			await restarted.fire("before_agent_start", { prompt: restarted.messages[0] });
+			const previousAdmission = running();
+			assert.ok(previousAdmission);
+			restarted.ctx.sessionManager.getSessionId = () => "fresh";
+			restarted.ctx.sessionManager.getSessionFile = () => f.file("fresh");
+			await restarted.startup();
+			assert.equal(restarted.controls.recovery.state, "pending-persistence");
+			assert.equal(restarted.timers.size, 1, "only the fresh session's timer remains");
+			assert.equal(f.owner().heartbeat, 0, "the old owner no longer has a live binding");
+			writeFileSync(f.file("fresh"), '{"type":"session","id":"different-session"}\n');
+			restarted.tick();
+			assert.equal(restarted.controls.recovery.state, "unavailable");
+			assert.equal(restarted.timers.size, 0, "a final refusal disarms the timer");
+			await restarted.fire("agent_end");
+			assert.equal(running(), previousAdmission, "a new session's end cannot drain the prior binding");
 		} finally { await f.close(); }
 	}
 	// Even a valid repository, branch name, and owner cannot substitute another worktree.
@@ -238,6 +256,13 @@ try {
 			fresh.tick(); await fresh.fire("turn_end");
 			assert.equal(f.owner("fresh"), undefined);
 			// A file still being written, or a line that does not parse yet, keeps the owner pending.
+			// A path can exist but fail to read while Omp is persisting it.
+			mkdirSync(f.file("fresh"));
+			fresh.tick();
+			assert.equal(await fresh.fire("tool_call", { toolName: "bash", input: {} }), undefined);
+			assert.equal(fresh.controls.recovery.state, "pending-persistence");
+			assert.equal(f.owner("fresh"), undefined);
+			rmSync(f.file("fresh"), { recursive: true });
 			for (const partial of ["", '{"type":"session","id":"fresh"}', '{"type":"sess\n']) {
 				writeFileSync(f.file("fresh"), partial, { mode: 0o600 });
 				fresh.tick(); await fresh.fire("turn_end");
@@ -269,6 +294,7 @@ try {
 			writeFileSync(f.file("fresh"), JSON.stringify({ type: "session", id: invalid === "header" ? "other" : "fresh" }) + "\n");
 			await fresh.fire("turn_end");
 			assert.equal(fresh.controls.recovery.state, "unavailable");
+			assert.equal(fresh.timers.size, 0);
 			assert.match(fresh.notifications.at(-1)[0], invalid === "header" ? /identity changed/ : /owner is live/);
 			if (invalid === "header") assert.equal(f.owner("fresh"), undefined);
 			else assert.equal(f.owner("fresh").process, "another-process");
@@ -566,6 +592,10 @@ else:
 					proposal: { reasons: ["registered"], next_action: "owner_gate" } }));
 			child.tick();
 			const message = child.messages[0];
+			const relay = (body, from = childAgent.parentId, fromParent = true) => ({
+				type: "custom_message", customType: "irc:incoming", content: `<irc>\n${body}\n</irc>`,
+				details: { from, message: body, fromParent },
+			});
 			await child.fire("before_agent_start", { prompt: "", reason: "revive" });
 			const supervise = params => child.tool("daily_driver_pr_supervise").execute("supervise", { url, ...params }, undefined, undefined, child.ctx);
 			// The marker echoed by the model or a tool binds nothing.
@@ -576,16 +606,19 @@ else:
 			// A stale token in the persisted input binds nothing either.
 			branch.push({ type: "message", message: { role: "user", content: message.replace(/ (\S+)\n/, " stale-token\n") } });
 			assert.equal((await supervise({})).details.observationId, undefined);
+			// A peer cannot bind even if it replays the exact marker.
+			branch.push(relay(message, "Other", false));
+			assert.equal((await supervise({})).details.observationId, undefined);
 			// An admitted delivery whose turn ended unaccepted is not re-bound by a newer prompt.
-			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
+			branch.push(relay(message),
 				{ type: "message", message: { role: "user", content: "An unrelated newer prompt" } });
 			assert.equal((await supervise({})).details.observationId, undefined);
 			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
-			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
+			branch.push(relay(message),
 				{ type: "message", message: { role: "user", content: [{ type: "image", data: "", mimeType: "image/png" }] } });
 			assert.equal((await supervise({})).details.observationId, undefined, "an image-only prompt is a new prompt");
 			// A persisted empty revive prompt after the delivery input does not hide it.
-			branch.push({ type: "message", message: { role: "user", content: [{ type: "text", text: message }] } },
+			branch.push(relay(message),
 				{ type: "message", message: { role: "user", content: "" } });
 			const accepted = await supervise({});
 			assert.ok(accepted.details.observationId, "the persisted delivery input binds the admitted delivery");

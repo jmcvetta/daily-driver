@@ -84,22 +84,26 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			authentication:authentication(ctx,model)};
 	}
 
-	// Omp writes a fresh session's JSONL lazily, once its history holds an
-	// assistant message. Absence is never identity evidence: it defers a fresh
-	// bind, and it refuses an owner whose recorded file has gone missing.
-	// A file without a complete first line is still being written.
-	function onDisk(ctx) {
+	// A fresh journal may not exist or may still be incomplete. A recorded
+	// owner cannot use that window to replace its persisted identity.
+	function persisted(ctx, existing, deferred = false) {
 		const file = ctx.sessionManager.getSessionFile();
-		return Boolean(file) && existsSync(file) && readFileSync(file, "utf8").indexOf("\n") > 0;
-	}
-
-	function persisted(ctx, existing) {
-		const file = ctx.sessionManager.getSessionFile();
-		if (!file || !existsSync(file)) throw new Error("PR inbox persisted session file is missing; refusing replacement");
+		if (!file || existing && !existsSync(file)) {
+			throw new Error("PR inbox persisted session file is missing; refusing replacement");
+		}
 		if (existing && realpathSync(file) !== realpathSync(existing.file)) {
 			throw new Error("PR inbox persisted session file changed; refusing replacement");
 		}
-		const header = readFileSync(file, "utf8").split("\n").slice(0, 3).filter(Boolean)
+		let journal;
+		try {
+			journal = readFileSync(file, "utf8");
+		} catch (error) {
+			if (error?.code !== "ENOENT") throw error;
+			if (deferred && !existing) return;
+			throw new Error("PR inbox persisted session file is missing; refusing replacement");
+		}
+		if (deferred && journal.indexOf("\n") <= 0) return;
+		const header = journal.split("\n", 3).filter(Boolean)
 			.map(line => JSON.parse(line)).find(entry => entry.type === "session");
 		if (header?.id !== owner) throw new Error("PR inbox persisted session identity changed");
 		return file;
@@ -123,19 +127,13 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		return ctx ? bindFromBranch(ctx) : undefined;
 	};
 
-	// Text of one persisted message, whatever content shape it uses.
-	function messageText(message) {
-		const content = message?.content;
-		if (typeof content === "string") return content;
-		return Array.isArray(content) ? content.map(part => typeof part?.text === "string" ? part.text : "").join("\n") : "";
+	function deliveryToken(text) {
+		return text?.match(/^DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)(?:\r?\n|$)/);
 	}
 
-	// A revived subagent's turn starts with reason "revive" and an empty prompt,
-	// so its delivery never reaches before_agent_start. Bind it from this
-	// session's own latest persisted delivery input instead: the runtime wrote
-	// that message, its admission token is minted only at admission, and the
-	// store must confirm the exact admitted row for this session. Model output
-	// and tool results never bind a delivery.
+	// Revived children receive their parent's input as a native IRC journal
+	// entry, even when before_agent_start has an empty prompt. The latest input
+	// may supply a candidate; only the exact owner's admitted store row binds it.
 	function bindFromBranch(ctx) {
 		if (!database || recovery.state !== "ready") return undefined;
 		const session = ctx.sessionManager.getSessionId();
@@ -146,15 +144,27 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		let token;
 		for (let index = branch.length - 1; index >= 0; index--) {
 			const entry = branch[index];
-			if (entry?.type !== "message" || ["assistant", "toolResult"].includes(entry.message?.role)) continue;
-			// An empty input, such as a persisted empty revive prompt, is not a new prompt.
-			const content = entry.message?.content;
-			// Only content that is literally empty text is skipped; an image or other
-			// non-text input is a new prompt and ends the search.
-			const empty = typeof content === "string" ? !content.trim() : Array.isArray(content) &&
-				content.every(part => part?.type === "text" && !String(part.text ?? "").trim());
-			if (empty) continue;
-			token = messageText(entry.message).match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+			if (entry?.type === "custom_message") {
+				if (entry.customType === "irc:incoming") {
+					const relay = entry.details;
+					if (ctx.agent.kind === "sub" && relay?.fromParent === true && relay.from === ctx.agent.parentId &&
+						typeof relay.message === "string") token = deliveryToken(relay.message);
+					break;
+				}
+				// Native user-attributed custom prompts also supersede older input.
+				if (entry.attribution === "user") break;
+				continue;
+			}
+			if (entry?.type !== "message" || entry.message?.role !== "user") continue;
+			const {content} = entry.message;
+			// Empty revive input does not hide the relay; an image-only prompt does.
+			if (typeof content === "string") {
+				if (!content.trim()) continue;
+				token = deliveryToken(content);
+			} else if (Array.isArray(content)) {
+				if (content.every(part => part?.type === "text" && !String(part.text ?? "").trim())) continue;
+				token = deliveryToken(content.map(part => typeof part?.text === "string" ? part.text : "").join("\n"));
+			}
 			break;
 		}
 		if (!token) return undefined;
@@ -259,30 +269,34 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			throw error;
 		}
 	}
-	function close(ctx) {
-		if (timer) ctx.clearTimer(timer);
+	function clearTimer(ctx) {
+		if (timer !== undefined) ctx.clearTimer(timer);
 		timer = undefined;
+	}
+
+	function close(ctx) {
+		clearTimer(ctx);
 		// Running evidence never drains here. Omp emits session_shutdown before it
 		// aborts a running turn, and a paused loop's notice can arrive after the next
 		// loop starts, so shutdown cannot prove a turn ended. An abandoned delivery
 		// stays fenced (fail closed) and a stop drain reports its timeout.
 		if (database) {
-			database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
+			if (bound) database.query("UPDATE owners SET heartbeat=0 WHERE session=? AND process=?").run(owner, processIdentity);
 			database.close();
 		}
 		database = undefined;
 		legacyAdmissionQuery = undefined;
 		owner = undefined;
 		active = undefined;
+		running = undefined;
 		pending = undefined;
+		carrier = false;
 		bound = false;
 		recovery.state = "unavailable";
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
-		recovery.state = "unavailable";
-		// A deferred bind belongs to the session that started it, never to a later one.
-		pending = undefined;
+		close(ctx);
 		if (initialize) await initialize();
 		({ Database } = await import("bun:sqlite"));
 		const metadata = lstatSync(databasePath);
@@ -321,13 +335,11 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			throw new Error("PR inbox agent binding changed; refusing replacement");
 		}
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
-		if (timer) ctx.clearTimer(timer);
-		timer = undefined;
-		if (!existing && !carrier && ctx.sessionManager.getSessionFile() && !onDisk(ctx)) {
-			// A fresh owner: bind once Omp has written the session file.
+		if (!existing && !carrier && ctx.sessionManager.getSessionFile()) {
 			pending = {target, expected};
 			recovery.state = "pending-persistence";
-			timer = ctx.setInterval(() => tick(ctx), 1000);
+			bindWhenPersisted(ctx);
+			if (pending) timer = ctx.setInterval(() => tick(ctx), 1000);
 			return;
 		}
 		bind(ctx, target, expected);
@@ -340,12 +352,13 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	}
 
 	/** Bind the live owner after every persisted-identity and binding check holds. */
-	function bind(ctx, target, expected) {
+	function bind(ctx, target, expected, deferred = false) {
 		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
 		if (existing && JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
 			throw new Error("PR inbox recorded agent binding changed; refusing replacement");
 		}
-		const sessionFile = persisted(ctx,existing);
+		const sessionFile = persisted(ctx, existing, deferred);
+		if (!sessionFile) return;
 		const actual = route(ctx);
 		if (!actual.provider || !actual.model) throw new Error("PR inbox requires a persisted routed owner");
 		if (carrier) {
@@ -405,12 +418,13 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	 * failure, such as a busy database, is retried on the next event or tick.
 	 */
 	function bindWhenPersisted(ctx) {
-		if (!pending || !database || ctx.sessionManager.getSessionId() !== owner || !onDisk(ctx)) return;
+		if (!pending || !database || ctx.sessionManager.getSessionId() !== owner) return;
 		try {
-			bind(ctx, pending.target, pending.expected);
+			bind(ctx, pending.target, pending.expected, true);
 		} catch (error) {
 			if (!refusal(error)) return;
 			pending = undefined;
+			clearTimer(ctx);
 			recovery.state = "unavailable";
 			ctx.ui?.notify?.(`PR inbox owner was not bound: ${error.message}`, "error");
 		}
@@ -418,7 +432,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	pi.on("session_shutdown", (_event, ctx) => close(ctx));
 	pi.on("before_agent_start", (event, ctx) => {
 		if (recovery.state !== "ready" && event.prompt?.includes("DAILY_DRIVER_PR_DELIVERY")) { ctx.abort(); return; }
-		const token = event.prompt?.match(/DAILY_DRIVER_PR_DELIVERY (\S+) (\d+) (\d+) (\S+)/);
+		const token = deliveryToken(event.prompt);
 		if (!token) { active = undefined; return; }
 		active = {identity: token[1], generation: Number(token[2]), fence: Number(token[3]), admission: token[4]};
 		const admitted = database?.transaction(() => {

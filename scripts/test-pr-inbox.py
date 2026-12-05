@@ -182,6 +182,10 @@ class InboxTests(unittest.TestCase):
             (session,file,cwd,provider,model,effort,process,heartbeat,authentication,agent)
             VALUES ('owner',?,?,'fixture','proof','high','old',0,'config','{}')""", (str(session_file), str(base)))
         owner = dict(self.inbox.db.execute("SELECT * FROM owners").fetchone())
+        # Historical receipts for this owner must not count as this turn's receipt.
+        other = "isolated.example/fixture/project/99"
+        self.inbox.enqueue(other, "owner", 1, {"issue": 99}, now=0)
+        self.inbox.db.execute("UPDATE deliveries SET status='received',receipt=1 WHERE identity=?", (other,))
         fake = base / "omp"
         # The fake owner admits the delivery, ends its turn without progress, and
         # the turn settlement leaves a retry scheduled for later.
@@ -195,7 +199,7 @@ sys.stdin.readline()
 print(json.dumps({{"type": "response", "id": "owner-identity", "success": True,
                    "data": {{"sessionId": "owner", "model": {{"provider": "fixture", "id": "proof"}}}}}}), flush=True)
 database = sqlite3.connect({str(self.path)!r}, isolation_level=None)
-database.execute("UPDATE deliveries SET status='pending',attempts=attempts+1,next_attempt=9e9,fence=fence+1")
+database.execute("UPDATE deliveries SET status='pending',attempts=attempts+1,next_attempt=9e9,fence=fence+1 WHERE identity=?", ({IDENTITY!r},))
 print(json.dumps({{"type": "agent_start"}}), flush=True)
 print(json.dumps({{"type": "agent_end"}}), flush=True)
 sys.stdin.read()

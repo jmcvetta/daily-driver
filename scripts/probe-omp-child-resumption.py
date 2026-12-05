@@ -301,7 +301,8 @@ export default function(pi) {
             active_proof = importlib.util.module_from_spec(active_spec)
             active_spec.loader.exec_module(active_proof)
             active_summary = active_proof.run(base, env, inbox, owner)
-            assert ("isolated.example/fixture/active/8",3) not in DELIVERIES, DELIVERIES
+            assert [generation for identity, generation in DELIVERIES if identity == active_proof.IDENTITY] == \
+                active_summary["native_work_acceptances"], DELIVERIES
             LEGACY_ACTIVE = active_proof.ACTIVE
             LEGACY_DATABASE = inbox.path
             LEGACY_FILE = base / "legacy-tool-input.txt"

@@ -65,19 +65,20 @@ owner with no recorded row therefore binds later: on `tool_call`, `turn_end`,
 `agent_end` or the one-second tick, once the file has a complete first line.
 The deferred bind runs every persisted-identity, agent-binding, live-owner and
 stop check. Until then recovery reports `pending-persistence`, no delivery is
-admitted, and PR supervision tools other than `status` are blocked. A refused
-check ends the wait, leaves the owner unbound and notifies; a transient
-failure is retried. A missing file is never accepted for an owner that already
-has a row.
+admitted, and only supervision `inspect` is allowed. A transient read failure
+or incomplete journal is retried. A final refusal leaves the owner unbound,
+disarms the timer and notifies. A missing file is never accepted for an
+owner that already has a row.
 
 A delivery's `running` evidence clears only on the run's final extension
 `agent_end`. A paused loop (`willContinue`) keeps it. Omp writes the RPC
 `agent_end` frame before it runs extension `agent_end` handlers, so
 `probe-pr-inbox.py` waits a bounded time for that drain after the frame.
-Shutdown never drains it: Omp emits `session_shutdown` before it aborts a
-running turn, so shutdown cannot prove the turn ended. A run Omp disposes
-without a final `agent_end` therefore leaves its delivery fenced. A stop
-drain then reports its timeout, and the delivery is not redelivered on its own.
+Shutdown and session replacement discard local binding state but never drain
+persisted running evidence. Omp emits `session_shutdown` before it aborts a
+running turn, so shutdown cannot prove the turn ended. If Omp disposes a run
+without a final `agent_end`, a stop drain reports a timeout rather than
+claiming that delivery has quiesced.
 
 The bounded `python3 scripts/probe-pr-inbox.py` proof uses an actual transient
 systemd user service with `Restart=on-failure`, not an installed watch. It
@@ -247,12 +248,13 @@ Attempts, next-attempt time and admission stay on the delivery row.
 Observation generation, obligation revision and admission identity are
 separate values.
 
-A delivery asks the owner to call the operation first. The runtime binds the
-call to its own current delivery: the turn that starts with the delivery
-marker, or, for a revived subagent whose turn starts with an empty `revive`
-prompt, a delivery marker in the session's newest persisted input. The store
-must confirm that exact row for the session, still admitted; model output,
-tool results and an accepted delivery's old marker never bind one. Acceptance captures
+A delivery asks the owner to call the operation first. The runtime binds
+the call to the current delivery marker in the turn or the owner's latest
+persisted input. Omp records a revived child's routed parent input as a
+native IRC entry even though the start prompt is empty. The inbox verifies
+the entry's sender against the child's parent binding and requires the exact
+admitted store row for that owner. Model output, tool results and an accepted
+delivery's old marker never bind one. Acceptance captures
 the admission, obligation revision and ledger evidence, makes one fresh read,
 then rechecks in one short transaction: authority epoch, stop and hold, owner,
 unresolved expected-head update, revision, and the delivery's generation,
