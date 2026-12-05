@@ -44,15 +44,15 @@ function delay(value) {
 	return value;
 }
 
-function canonicalKey(value) {
-	text(value, "key");
+function canonicalKey(value, label = "key") {
+	text(value, label);
 	const match = KEY.exec(value);
-	if (!match) throw new Error("key must identify workflow:host/owner/repository#number, optionally with :run:<uuid>");
+	if (!match) throw new Error(`${label} must identify workflow:host/owner/repository#number, optionally with :run:<uuid>`);
 	const [, workflow, host, owner, repository, number, run = ""] = match;
-	positive(Number(number), "key number");
+	positive(Number(number), `${label} number`);
 	if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]+)?$/iu.test(host) ||
 		![owner, repository].every(part => /^[a-z0-9_.-]+$/iu.test(part) && part !== "." && part !== "..")) {
-		throw new Error("key has an invalid host or repository");
+		throw new Error(`${label} has an invalid host or repository`);
 	}
 	return `${workflow.toLowerCase()}:${host.toLowerCase()}/${owner.toLowerCase()}/${repository.toLowerCase()}#${number}${run.toLowerCase()}`;
 }
@@ -62,6 +62,7 @@ function snapshot(value, key, copy = true) {
 	if (!WORKFLOWS.has(value.workflow)) throw new Error("state.workflow is unknown");
 	text(value.host, "state.host");
 	text(value.repository, "state.repository");
+	if (!/^[^/]+\/[^/]+$/u.test(value.repository)) throw new Error("state.repository must identify owner/repository");
 	positive(value.number, "state.number");
 	if (value.ownerIssue !== undefined) positive(value.ownerIssue, "state.ownerIssue");
 	for (const field of ["branch", "worktree", "lastReported"]) {
@@ -88,7 +89,7 @@ function snapshot(value, key, copy = true) {
 		if (names.has(observation.name)) throw new Error("Observation names must be unique");
 		names.add(observation.name);
 	}
-	const identity = canonicalKey(`${value.workflow}:${value.host}/${value.repository}#${value.number}`);
+	const identity = canonicalKey(`${value.workflow}:${value.host}/${value.repository}#${value.number}`, "state identity");
 	if (identity !== baseKey(key)) throw new Error("key and state identity disagree");
 	return copy ? structuredClone({ ...value, host: value.host.toLowerCase(), repository: value.repository.toLowerCase() }) : value;
 }
@@ -570,7 +571,7 @@ export function installWatchContinuations(pi, { now = Date.now } = {}) {
 	const worker = z.object({ issue: z.number().int().min(1), jobId: z.string(), branch: z.string().optional(), pullRequest: z.number().int().min(1).optional() });
 	const state = z.object({
 		workflow: z.string().describe("embark, pr, or review-cycle; an existing PR owner keeps its pr workflow"),
-		host: z.string(), repository: z.string(), number: z.number().int().min(1),
+		host: z.string(), repository: z.string().describe("owner/repository"), number: z.number().int().min(1),
 		ownerIssue: z.number().int().min(1).optional(), branch: z.string().optional(), worktree: z.string().optional(),
 		nextAction: z.string(), authorityRefs: z.array(z.string()), holds: z.array(z.string()).optional(), workers: z.array(worker).optional(),
 		services: z.array(z.string()).optional(), observations: z.array(z.object({ name: z.string(), value: z.string() })).optional(), lastReported: z.string().optional(),
