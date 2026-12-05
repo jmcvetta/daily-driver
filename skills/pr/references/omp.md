@@ -220,10 +220,11 @@ Work only in the owned task worktree. Read the PR's actual head repository,
 branch and base; fetch those exact refs and pin their object IDs. Establish the
 last known published task tip from the owner's recorded push or actor
 observation, not from a guessed merge base. If the remote tip is already an
-ancestor of the local tip, retry the normal push. Otherwise require the
-published anchor to be an ancestor of both tips. A missing anchor, rewritten
-branch, changed ownership or incomplete history is not proof of a maintenance
-update: preserve the work and report the evidence gap.
+ancestor of the local tip, skip reconciliation and follow the pre-push content
+comparison below. Otherwise require the published anchor to be an ancestor of
+both tips. A missing anchor, rewritten branch, changed ownership or incomplete
+history is not proof of a maintenance update: preserve the work and report
+the evidence gap.
 
 Check every remote-only first-parent commit back to that anchor: it must be a
 two-parent merge whose second parent is an ancestor of the freshly fetched
@@ -258,12 +259,16 @@ squash, rebase, force push, broad staging, or skip hooks. A failed hook or
 unexpected conflict is not success; preserve the resulting state and apply
 the existing conflict and escalation rules.
 
-Push normally. If the remote moves again, fetch and reassess fresh evidence;
-bound the attempt and report repeated movement rather than looping. Reuse the
-existing maintenance owner and watch. Compare the PR content before and after
-reconciliation, return a ready PR to draft before pushing changed content,
-and apply `review-cycle` and current-head CI to the actual result. A clean
-merge alone does not prove that the PR content is unchanged.
+Before each push, compare the current published PR content against the
+content the local head would publish, using the actual PR base and freshly
+fetched refs. If the content changed, return a ready PR to draft before
+pushing; if the comparison or PR state is uncertain, stop rather than push.
+A clean merge alone does not prove that the PR content is unchanged. Then push
+normally. If the remote moves again, fetch and reassess fresh evidence and
+repeat the comparison and draft check before another push; bound the attempt
+and report repeated movement rather than looping. Reuse the existing
+maintenance owner and watch, and apply `review-cycle` and current-head CI to
+the actual result.
 
 Runtime timers stop on session shutdown; same-session resume restores journaled
 deadlines, but no watch runs across shutdown. If registration or checkpoint
