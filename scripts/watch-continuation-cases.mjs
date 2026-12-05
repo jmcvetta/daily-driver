@@ -290,6 +290,19 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		}
 	});
 
+	watchCheck("registration identifies malformed state repository separately from the key", async create => {
+		const s = await create();
+		const key = "pr:github.com/jmcvetta/daily-driver#1156";
+		const matching = prState({ repository: "jmcvetta/daily-driver", number: 1156 });
+		rejected(await s.register(key, { ...matching, repository: "daily-driver" }), /state\.repository must identify owner\/repository/u);
+		rejected(await s.register("pr:github.com/jmcvetta/daily-driver#0", matching), /key must identify/u);
+		rejected(await s.register(key, { ...matching, repository: "jmcvetta/other" }), /key and state identity disagree/u);
+		assert.equal(s.entries.length, 0);
+		assert.equal(s.timers.size, 0);
+		ok(await s.register(key, matching));
+		assert.equal((await s.record(key)).key, key);
+	});
+
 	// A conflicting owner cannot take over an existing registration or an immutable checkpoint identity.
 	watchCheck("canonical case normalization and identity conflicts preserve the owner", async create => {
 		const s = await create();
