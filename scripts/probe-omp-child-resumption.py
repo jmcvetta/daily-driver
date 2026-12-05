@@ -326,17 +326,31 @@ export default function(pi) {
                 ordinary.close()
             assert len(ORDINARY_RESULTS) == 1, ORDINARY_RESULTS
             assert "legacy-fixture-content" in ORDINARY_RESULTS[0], ORDINARY_RESULTS
+            recorded_child = dict(inbox.db.execute("SELECT * FROM owners WHERE session=?", (child["session"],)).fetchone())
             inbox.close()
-            direct = FIXTURE.Rpc(base, env, extensions=extensions, extra_args=["--resume",child["file"]],tools="read,write")
+            # A child reopened directly runs as a main session. The inbox must refuse that
+            # replacement of the recorded sub binding; the parent-mediated resume above is the
+            # supported recovery route.
+            refusal = None
+            direct = None
             try:
+                direct = FIXTURE.Rpc(base, env, extensions=extensions, extra_args=["--resume",child["file"]],tools="read,write")
                 direct.send({"id":"direct","type":"prompt","message":"CHILD_COLD_DIRECT: return the bounded constant."})
                 direct.terminal()
-                direct_state = state(direct, "direct-state", "get_state")
+            except AssertionError as error:
+                refusal = str(error)
             finally:
-                direct.close()
-            after_direct = [json.loads(line) for line in metadata_path.read_text().splitlines()][-1]
-            print(json.dumps({"original_child_agent":child["agent"],"direct_resumed_agent":after_direct["agent"],
-                "same_session_id":direct_state["sessionId"] == child["session"],
+                if direct:
+                    direct.close()
+            assert refusal and "PR inbox recorded agent binding changed; refusing replacement" in refusal, refusal
+            reopened = FIXTURE.INBOX.Inbox(base / "inbox.sqlite")
+            try:
+                after = dict(reopened.db.execute("SELECT * FROM owners WHERE session=?", (child["session"],)).fetchone())
+            finally:
+                reopened.close()
+            assert after == recorded_child, "a refused direct resume changed the recorded child owner"
+            print(json.dumps({"original_child_agent":child["agent"],
+                "direct_child_resume":"refused: recorded sub binding retained",
                 "child_header_has_parent":bool(child_header and child_header.get("parentSession")),
                 "original_children":len(agents(before)),"root_recovery":attempts,
                 "parent_adapter_receipt":host_result,

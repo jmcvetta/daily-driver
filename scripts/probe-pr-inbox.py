@@ -102,7 +102,11 @@ class Rpc:
                     continue
             self.frames.put(None)
         threading.Thread(target=collect, daemon=True).start()
-        self.until(lambda f: f.get("type") == "ready")
+        try:
+            self.until(lambda f: f.get("type") == "ready")
+        except BaseException:
+            self.close()
+            raise
 
     def send(self, command):
         """Write one supported RPC command to this process's own input."""
