@@ -200,9 +200,9 @@ The milestone
 owed. After the readiness gate holds on the current head and no hold applies,
 call `daily_driver_first_readiness({ issue, pr })`. The tool verifies the pull
 request is still a draft, reuses a report if one already exists, otherwise
-finds the earliest qualifying claim and publishes the report through the
-attributed GitHub writer. Its result includes the report status, bound head and
-timing.
+finds the earliest qualifying claim. Immediately before posting, it rechecks
+that the PR remains a draft at the same head, then posts through the attributed
+GitHub writer. Its result includes the report status, bound head and timing.
 
 Only after the tool succeeds, run `gh pr ready <number>`. The tool does not
 assess the gate or mark the pull request ready. A failed or ambiguous report

@@ -4882,6 +4882,7 @@ check("session_shutdown clears the trigger map", async () => {
 check("first readiness publishes once, reuses either marker, and rejects unsafe writes", async () => {
 	const sha = "a".repeat(40);
 	let prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	let prResponses = null;
 	let issueReads = 0;
 	let issueComments = [{
 		createdAt: "2026-12-08T10:00:00Z",
@@ -4892,7 +4893,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
-				if (args[0] === "pr") return JSON.stringify(prResponse);
+				if (args[0] === "pr") return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
 				issueReads++;
 				return JSON.stringify({ comments: issueComments });
 			},
@@ -4905,17 +4906,37 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	const tool = s.tools.get("daily_driver_first_readiness");
 	assert.deepEqual(Object.keys(tool.parameters), ["issue", "pr"]);
 	const published = await tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
-	assert.equal(published.details.status, "published");
-	assert.equal(published.details.head, sha);
-	assert.match(published.details.timing, /^Elapsed: .+, from claim \(2026-12-08T10:00:00\.000Z\) to first ready-for-review gate \(/u);
-	assert.match(writes[0][writes[0].indexOf("--body") + 1], /^# First-readiness report 🎉\n\nHead: [a-f0-9]{40}\n\nElapsed:/u);
+	assert.equal(published?.details?.status, "published", JSON.stringify(published));
+	assert.equal(published?.details?.head, sha, JSON.stringify(published));
+	assert.match(published?.details?.timing ?? "", /^Elapsed: .+, from claim \(2026-12-08T10:00:00\.000Z\) to first ready-for-review gate \(/u);
+	assert.match(writes[0][writes[0].indexOf("--body") + 1], /^# First-readiness report 🎉\n\nHead: [a-f0-9]{40}\nElapsed:/u);
 	assert.match(writes[0].at(-1), /not merge readiness/u);
 	assert.doesNotMatch(writes[0].at(-1), /^---\nModel:/mu);
 	assert.equal(issueReads, 1);
 
 	issueComments = [];
+	prResponses = [
+		{ isDraft: true, headRefOid: sha, comments: [] },
+		{ isDraft: true, headRefOid: "c".repeat(40) },
+	];
+	const changedHead = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(changedHead.isError, true);
+	assert.match(changedHead.content[0].text, /changed while the report was prepared/u);
+	assert.equal(writes.length, 1);
+	assert.equal(issueReads, 2);
+	prResponses = [
+		{ isDraft: true, headRefOid: sha, comments: [] },
+		{ isDraft: false, headRefOid: sha },
+	];
+	const noLongerDraft = await tool.execute("r3", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(noLongerDraft.isError, true);
+	assert.match(noLongerDraft.content[0].text, /changed while the report was prepared/u);
+	assert.equal(writes.length, 1);
+	assert.equal(issueReads, 3);
+
+	prResponses = null;
 	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
-	const unavailable = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	const unavailable = await tool.execute("r4", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(unavailable.details.status, "published");
 	assert.equal(unavailable.details.timing, "Elapsed: unavailable (claim timestamp not recoverable).");
 	assert.equal(writes.length, 2);
@@ -4925,20 +4946,20 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		"First-readiness report\n\nElapsed: 4 minutes.",
 	]) {
 		prResponse = { isDraft: true, headRefOid: "b".repeat(40), comments: [{ body }] };
-		const existing = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+		const existing = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
 		assert.equal(writes.length, 2);
-		assert.equal(issueReads, 2);
+		assert.equal(issueReads, 4);
 	}
 
 	prResponse = { isDraft: false, headRefOid: sha, comments: [] };
-	const nonDraft = await tool.execute("r3", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	const nonDraft = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
 	assert.equal(writes.length, 2);
 
 	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
 	writeResult = { code: 1, stdout: "", stderr: "permission denied" };
-	const failed = await tool.execute("r4", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	const failed = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(failed.isError, true);
 	assert.match(failed.content[0].text, /permission denied/u);
 	assert.equal(writes.length, 3);

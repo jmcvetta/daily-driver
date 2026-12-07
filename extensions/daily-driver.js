@@ -2898,6 +2898,13 @@ export default function dailyDriverExtension(pi, {
 			.filter(claim => Number.isFinite(claim.timestamp))
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
+		const postState = readGitHubJson([
+			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid",
+		], ctx);
+		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
+			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
+		}
+		const reportHead = postState.headRefOid;
 		const readyAt = new Date();
 		const readyAtIso = readyAt.toISOString();
 		const elapsed = claim
@@ -2906,8 +2913,7 @@ export default function dailyDriverExtension(pi, {
 		const body = [
 			"# First-readiness report 🎉",
 			"",
-			`Head: ${pullRequest.headRefOid}`,
-			"",
+			`Head: ${reportHead}`,
 			elapsed,
 			"",
 			"This report records readiness for review, not merge readiness.",
@@ -2924,7 +2930,7 @@ export default function dailyDriverExtension(pi, {
 				: "Readiness report write returned no comment URL; the result is ambiguous.",
 			);
 		}
-		return { status: "published", head: pullRequest.headRefOid, timing: elapsed };
+		return { status: "published", head: reportHead, timing: elapsed };
 	}
 	const routingSettings = new Map();
 	function settingsFor(ctx) {
