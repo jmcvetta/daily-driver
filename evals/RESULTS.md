@@ -258,3 +258,12 @@ One row per committed record, oldest first.
 | 2026-12-05 | smoke-695-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 05s |
 | 2026-12-05 | smoke-695-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 07s |
 | 2026-12-05 | smoke-695-k3-1-pro | omp | kimi-code/k3.1-pro:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 09s |
+| 2026-12-07 | smoke-695-gpt-6-luna | omp | openai-codex/gpt-6-luna:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 47s |
+| 2026-12-07 | smoke-695-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 47s |
+| 2026-12-07 | smoke-695-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 48s |
+| 2026-12-07 | smoke-695-k3-1-pro | omp | kimi-code/k3.1-pro:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 40s |
+| 2026-12-07 | smoke-695-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 1m 02s |
+| 2026-12-07 | smoke-695-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 0m 39s |
+| 2026-12-07 | smoke-695-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 16s |
+| 2026-12-07 | smoke-695-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 51s |
+| 2026-12-07 | smoke-695-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 33s |

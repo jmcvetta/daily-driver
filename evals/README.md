@@ -270,6 +270,26 @@ An incomplete route remains explicitly incomplete with its precise
 prerequisite. Catalog visibility, startup and earlier trigger-only smoke
 records do not establish behavior evidence.
 
+#### Route-validation results
+
+All nine with-plugin worktree smokes passed at high effort on Omp 19.4.8.
+The three Codex routes and Kimi Code used subscriptions; remaining allowance
+was not reported. The following USD projections multiply each smoke's
+usage by 24; different cases can use different amounts of tokens.
+
+| Gateway route | Smoke cost | 24-attempt projection | Basis |
+| --- | ---: | ---: | --- |
+| GLM 5.3 Flash | $0.008745 | $0.2099 | Z.ai-only computed cost |
+| DeepSeek V4.1 Flash | $0.007339 | $0.1761 | DeepSeek-only computed cost |
+| MiniMax M4 | $0.043567 | $1.0456 | Only published endpoint |
+| Hy4 Flash | $0.004078 | $0.0979 | Both published endpoints have the same rates |
+| Inkling 2 Small | $0.023096–$0.033182 | $0.5543–$0.7964 | Lowest and highest published endpoint rates |
+
+Total projected Vercel cash: $2.08–$2.33. The last three smoke records
+retain `unreported` cost because Omp did not identify the serving upstream.
+Their projections use recorded token buckets and the frozen public endpoint
+cards; they are conditional estimates, not charges or upper spending limits.
+
 ### Choose the execution session first
 
 Choose the subject model, judge model, and execution session separately. A

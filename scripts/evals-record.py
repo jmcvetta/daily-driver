@@ -23,7 +23,7 @@ import tree_sitter_bash
 from tree_sitter import Language, Parser
 
 
-from evals_costs import uses_omp_codex_subscription
+from evals_costs import uses_omp_codex_subscription, uses_omp_subject_subscription
 
 try:
     import yaml
@@ -340,6 +340,10 @@ def _run_cost_self_tests() -> None:
         assert cost_usd(gateway, [*reducer.price_messages, {**message(), "upstream": upstream}], gateway_cards) == UNREPORTED
     assert cost_usd(gateway, [{"tokens": {}, "upstream": "first", "timestamp": off_peak}], gateway_cards) == UNREPORTED
     assert case_price({**row, "agent_cost_usd": None, "total_cost_usd": None}, gateway, {}, "omp") == (None, "unreported")
+    for subscription in ("openai-codex/gpt-6-luna:high", "kimi-code/k3.1-pro:high"):
+        assert case_price(row, subscription, {}, "omp") == (None, "subscription")
+    for metered in ("vercel-ai-gateway/openai/gpt-6-luna:high", "vercel-ai-gateway/moonshotai/kimi-k3.1-pro:high"):
+        assert case_price(row, metered, {}, "omp") == (0.000109, "computed")
 
     missing = {"task_id": "t", "variant_id": "v", "replicate_index": 0, "status": "ERROR", "duration": 1.0}
     cost, source = case_price(missing, luna, {}, "omp")
@@ -375,13 +379,13 @@ def case_price(
     spend is unpriced -- a token-only harness -- prices the agent's tokens from
     `prices` and adds whatever judge and simulator spend was reported. Its
     `total_cost_usd` is not used, because there it holds the judge alone.
-    The exact Omp Codex subscription routes retain usage but have no measured
-    dollar charge. Missing usage leaves cost unreported. For Omp gateway
+    Codex and Kimi Code subscription routes retain token usage but have no
+    measured dollar charge. Missing usage leaves cost unreported. For Omp gateway
     attempts, a missing card leaves cost unreported without discarding the
     result. Other token-only routes without a price-table entry fail closed.
     """
     task = row_label(row)
-    if uses_omp_codex_subscription(client_name, "omp", model):
+    if uses_omp_subject_subscription(client_name, model):
         return None, "subscription"
     if _number(row.get("agent_cost_usd")):
         total = row.get("total_cost_usd")
@@ -1279,21 +1283,19 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 elif version in (4, 5):
                     source = case.get("cost_source")
                     if source == "subscription":
-                        if cost is not None or not uses_omp_codex_subscription(
+                        if cost is not None or not uses_omp_subject_subscription(
                             record.get("client", {}).get("name", ""),
-                            "omp",
                             case.get("model_requested", ""),
                         ):
                             errors.append(
-                                f"{prefix}.subscription cost requires null dollars and an approved Omp Codex model"
+                                f"{prefix}.subscription cost requires null dollars and an approved Omp subscription model"
                             )
                     elif source in ("reported", "computed"):
-                        if uses_omp_codex_subscription(
+                        if uses_omp_subject_subscription(
                             record.get("client", {}).get("name", ""),
-                            "omp",
                             case.get("model_requested", ""),
                         ):
-                            errors.append(f"{prefix}.cost_source must be subscription for this Omp Codex model")
+                            errors.append(f"{prefix}.cost_source must be subscription for this Omp subject")
                         if not _number(cost) or cost < 0:
                             errors.append(f"{prefix}.cost must be a non-negative number for cost_source {source}")
                     elif source == "unreported":
