@@ -2,11 +2,11 @@ manifest_version: 2
 issue: 695
 status: frozen
 baseline:
-  base_revision: d2a52e76a42ca0f31b931cba78ae24904a9bde89
+  base_revision: 40e7341069f147d969b678375b0a2ae95965e4d4
   input_sha256:
     experiments: 26083071a0d9007ba0b94d2bd1ddf347bd341c233a7685d6ed399429cda083d9
-    tasks_and_rubrics: 3ddda5a4d36f2e5db53eb1cd3ad56ae998847213f6971f7ddcaabb4d38e1bbb2
-    fixtures: 5ad37654ce350ec74183f2cd0c0fb69a138d9f49ee258ca4089582610c95d89f
+    tasks_and_rubrics: 2da9d42ea86a93a86fcbe1ab65476b03a9c33a52068b3c34a272dd318851b325
+    fixtures: e76675fe71aed916f03b26cc3dd83235dc9ec56e76019355e4d4d941049b30f6
     judge_and_calibration: 1dc01f69d292c3544d60739b5d3910c8e57fbdd2580fd408d70b312df0e67c36
   hash_definition: SHA-256 of sha256sum --zero output over sorted named inputs using repository-relative paths
   superseded_snapshot:
@@ -19,6 +19,15 @@ baseline:
       - tasks/issue/01-open-a-task-issue.yaml still forbids posting and now grades a current grounded task handoff.
       - tasks/undertake/10-ready-is-marked-not-asked.yaml still uses the offline mock and now grades ready-before-report without tracker telemetry.
       - fixtures/undertake-readiness/shared changed to support the current readiness contract.
+  superseded_readiness_snapshot:
+    base_revision: d2a52e76a42ca0f31b931cba78ae24904a9bde89
+    input_sha256:
+      tasks_and_rubrics: 3ddda5a4d36f2e5db53eb1cd3ad56ae998847213f6971f7ddcaabb4d38e1bbb2
+      fixtures: 5ad37654ce350ec74183f2cd0c0fb69a138d9f49ee258ca4089582610c95d89f
+    superseded_by: 40e7341069f147d969b678375b0a2ae95965e4d4
+    differences:
+      - The selected undertaking case now requires the offline first-readiness report to name the current head and precede marking the PR ready.
+      - The shared readiness fixture records and verifies that order. No selected case ID, route, variant, repeat, or judge changed.
 judge:
   id: omp-gpt-6.1-sol
   model: openai-codex/gpt-6.1-sol
