@@ -123,6 +123,9 @@ jobs:
       - name: ShellCheck scripts
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-scripts')
         run: make check-scripts
+      - name: Validate CI check selection
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-ci-select')
+        run: make check-ci-select
       - name: Test Omp branch maintenance
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-pr-keep-current')
         run: make check-pr-keep-current
