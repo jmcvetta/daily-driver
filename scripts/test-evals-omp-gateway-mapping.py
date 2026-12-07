@@ -17,17 +17,31 @@ REVIEW_ROUTE = "vercel-ai-gateway/thinkingmachines/inkling-2-small:high"
 REVIEW_RESTRICTION = {REVIEW_ROUTE: ["fireworks"]}
 
 
-def validate(model: str, routes: dict[str, list[str]]) -> OmpAgentConfig:
+def validate(model: str | None, routes: dict[str, list[str]]) -> OmpAgentConfig:
     """Validate one Omp agent route configuration."""
-    return OmpAgentConfig.model_validate(
-        {"type": "omp", "model": model, "vercel_gateway_only": routes}
-    )
+    data = {"type": "omp", "vercel_gateway_only": routes}
+    if model is not None:
+        data["model"] = model
+    return OmpAgentConfig.model_validate(data)
+
+
+def assert_parent_rejected(model: str | None) -> None:
+    """Require a mapping to reject an absent or unqualified parent selector."""
+    try:
+        validate(model, REVIEW_RESTRICTION)
+    except ValidationError as exc:
+        assert "provider-qualified parent model" in str(exc)
+        return
+    raise AssertionError(f"unqualified parent model {model!r} was accepted")
 
 
 def main() -> int:
     """Check mixed-route acceptance and Gateway-parent enforcement."""
     codex_parent = "openai-codex/gpt-6.2-sol:low"
     validate(codex_parent, REVIEW_RESTRICTION)
+    assert_parent_rejected(None)
+    assert_parent_rejected("gpt-6.2-sol:low")
+    assert_parent_rejected("openai-codex/")
 
     gateway_parent = "vercel-ai-gateway/openai/gpt-6.1-sol:low"
     complete_routes = {
