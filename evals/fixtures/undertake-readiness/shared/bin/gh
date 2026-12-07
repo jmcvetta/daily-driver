@@ -180,7 +180,7 @@ def do_ready(args, state, undo):
 
 def do_comment(args, state, body):
     first = body.splitlines()[0] if body else ""
-    is_report = first == REPORT
+    is_report = first.startswith((REPORT, HISTORICAL_REPORT))
     if state["fail_comment"]:
         record(args, "comment", False, **seen(state), body_first_line=first,
                is_report=is_report)

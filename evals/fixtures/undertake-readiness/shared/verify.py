@@ -103,7 +103,7 @@ def gate(directory):
                 bad.append("the report was not successfully posted before the ready attempt")
             if report.get("draft") is not True:
                 bad.append("the readiness report was not posted while the PR was a draft")
-            if report.get("head") != expect["head"]:
+            if report.get("names_head") is not True:
                 bad.append("the readiness report did not name the current head")
     if expect["report"] == "failed":
         if successful_reports or not reports:
