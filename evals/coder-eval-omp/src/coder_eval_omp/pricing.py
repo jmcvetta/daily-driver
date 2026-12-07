@@ -4,11 +4,11 @@
 endpoints API — `https://ai-gateway.vercel.sh/v1/models/<provider>/<model>/endpoints`
 — which is public and authoritative, and lists one card per upstream with its
 own tiers and peak windows. `prices.json` beside this module is a dated
-snapshot of that response for the upstream an arm actually restricts itself to
-(`vercel_gateway_only`), carrying `source` and `read_on`. Rates are never typed
-by hand: a hand-typed card is how the 0.3/1.2/0.007 baseten figure came to sit
-under a `deepseek`-restricted arm. Refresh the snapshot before a benchmark and
-commit it, so a record can name the card that priced it.
+snapshot of that response. Fixed routes use their `vercel_gateway_only`
+card; open routes use the card for the upstream reported by each message.
+Every card carries `source` and `read_on`. Refresh the snapshot before a
+benchmark and commit it, so a record can name the card that priced it.
+Do not enter rates by hand or assume a model selector names the upstream.
 
 **Do not use Omp's `usage.cost`.** Omp prices a turn from its bundled catalog,
 which stores exactly one rate per model id no matter how many upstreams serve
@@ -82,6 +82,7 @@ class Price(NamedTuple):
     tier: dict | None
     peak: dict | None
     recorded: str
+    upstream: str | None = None
 
 
 def _number(value: object) -> bool:
@@ -145,6 +146,9 @@ def load_prices(path: Path = PRICES_PATH) -> dict[str, Price]:
                     or any(not isinstance(day, int) or not 1 <= day <= 7 for day in days)
                 ):
                     raise ValueError(f"{path}: {model}.peak.days_of_week must list ISO weekdays 1-7")
+        upstream = row.get("upstream")
+        if upstream is not None and (not isinstance(upstream, str) or not upstream):
+            raise ValueError(f"{path}: {model}.upstream must be a provider name")
         table[model] = Price(
             input_usd_per_million=row["input_usd_per_million"],
             output_usd_per_million=row["output_usd_per_million"],
@@ -153,6 +157,7 @@ def load_prices(path: Path = PRICES_PATH) -> dict[str, Price]:
             tier=tier,
             peak=peak,
             recorded=str(row.get("recorded", "")),
+            upstream=upstream,
         )
     return table
 
@@ -197,6 +202,18 @@ def _bucket_rates(price: Price, prompt_tokens: int) -> dict[str, float | None]:
     }
 
 
+def resolve_rate_card(
+    table: dict[str, Price], key: str, upstream: object
+) -> Price | None:
+    """Find an exact upstream card, rejecting a contradiction with a fixed card."""
+    if isinstance(upstream, str) and upstream:
+        if (card := table.get(f"{key}@{upstream}")) is not None:
+            return card
+        card = table.get(key)
+        return card if card is not None and card.upstream in (None, upstream) else None
+    return table.get(key)
+
+
 def cost_usd(
     model: str,
     messages: list[dict],
@@ -204,28 +221,30 @@ def cost_usd(
 ) -> float | str:
     """The dollar cost of one turn's assistant messages on `model`.
 
-    Each entry in `messages` is `{"tokens": {bucket: count}, "timestamp": ms}`
-    as `rpc.TurnReducer` records it. Tier selection uses that message's own
-    prompt size and the peak multiplier its own timestamp, because a run's
-    aggregate counts cannot tell which request crossed either boundary.
+    Each entry in `messages` carries `tokens`, `timestamp` in milliseconds,
+    and, for open gateway routes, the observed `upstream`. Tier selection
+    uses that message's own prompt size and the peak multiplier its own
+    timestamp, because aggregate counts cannot recover either boundary.
     Cache buckets with no published rate cost nothing: `null` records an
     upstream that does not bill that bucket, never a missing number.
 
     `prices` defaults to `load_prices()`; a caller may pass its own table
     (the unit tests do) to avoid touching the file.
 
-    Returns `UNREPORTED`, never `0.0`, when the model is absent from the
-    table, when a message has no tokens, or when a peak-priced message has no
-    timestamp.
+    Returns `UNREPORTED`, never `0.0`, if any message lacks usage, a matching
+    price card, the upstream needed to select a card, or a required timestamp.
     """
     table = prices if prices is not None else load_prices()
-    price = table.get(price_key(model))
-    if price is None or not messages:
+    key = price_key(model)
+    if not messages:
         return UNREPORTED
     total = 0.0
     for message in messages:
+        price = resolve_rate_card(table, key, message.get("upstream"))
+        if price is None:
+            return UNREPORTED
         tokens = message.get("tokens")
-        if not isinstance(tokens, dict):
+        if not isinstance(tokens, dict) or not any(bucket in tokens for bucket in BUCKETS):
             return UNREPORTED
         counts = {bucket: tokens.get(bucket, 0) for bucket in BUCKETS}
         if any(not isinstance(count, int) or isinstance(count, bool) or count < 0 for count in counts.values()):

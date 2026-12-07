@@ -61,6 +61,10 @@ models:
     unpriced_reason: Codex subscription usage has no per-token dollar rate.
     source: https://developers.openai.com/codex/pricing
     read_on: 2026-10-06
+  openai-codex/gpt-6.1-terra:
+    unpriced_reason: Codex subscription usage has no per-token dollar rate.
+    source: https://developers.openai.com/codex/pricing
+    read_on: 2026-11-10
   openai-codex/gpt-6.2-sol:
     unpriced_reason: Codex subscription usage has no per-token dollar rate.
     source: https://developers.openai.com/codex/pricing
@@ -92,3 +96,9 @@ models:
     cache_write: 0.000000125
     source: https://platform.claude.com/docs/en/about-claude/pricing
     read_on: 2026-10-18
+  kimi-code/k3.1-pro:
+    unpriced_reason: >-
+      Kimi Code is separate from the pay-as-you-go Kimi API, so the API model
+      rate card does not price Kimi Code allowance usage.
+    source: https://platform.kimi.ai/docs/guide/product-plans.md
+    read_on: 2026-12-05
