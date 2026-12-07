@@ -504,7 +504,7 @@ evals-judge-preflight:
 #   make evals-judge-calibrate JUDGE=omp-glm-5.3
 evals-judge-calibrate:
 	test -n "$(JUDGE)"
-	uv run --frozen python3 scripts/evals-judge.py calibrate --judge $(JUDGE)
+	uv run --frozen python3 scripts/evals-judge.py calibrate --judge $(JUDGE) --stop-on-transport-error
 
 # evals-preflight: refuse every enabled `llm_judge` criterion. `llm_judge`
 # calls Anthropic's metered API, which this project does not use even when a
