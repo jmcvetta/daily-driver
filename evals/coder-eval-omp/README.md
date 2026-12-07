@@ -66,19 +66,18 @@ can reference) are symlinked from the real `~/.omp/agent/`. Nothing else is:
 `PERSONALITY.md` and `RULES.md` would load a person's own instructions into
 the bare arm. The list is `coder_eval_omp/home.py`'s `PROVIDER_FILES`.
 
-**A row may restrict the route to one upstream.** `vercel_gateway_only:
-[deepseek]` requires `model` to be a `vercel-ai-gateway/<model>` selector, and
-`home.restrict_model_upstreams` merges the allowlist into a private
-`models.yml` as `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
+**A row may restrict Gateway routes to named upstreams.** A list restricts
+`model`, which must be a `vercel-ai-gateway/<model>` selector. A mapping
+restricts each selector it names; when the parent is itself a Gateway model,
+the mapping must include it, and it can also restrict the `modelRoles.review`
+route. This supports a non-Gateway parent with an explicitly pinned Gateway
+reviewer. The mapping is materialized in the throwaway `models.yml` as
+`providers.vercel-ai-gateway.modelOverrides.<model>.compat.
 vercelGatewayRouting.only`. Omp turns that into the request's
-`providerOptions.gateway.only`, so an unavailable upstream fails instead of
-falling back. A mapping form names several selectors and restricts each of
-them — the parent and the `modelRoles.review` model — and must include the
-parent's own selector. `home.restrict_model_routes` performs the merge once,
-so a reviewer arm has one private file with both allowlists. The merge
-preserves every other provider and setting, replaces rather than unions each
-selected allowlist, drops the model's `order` preference, and replaces the
-borrowed symlink instead of writing through it.
+`providerOptions.gateway.only`, so an unavailable upstream fails rather than
+falling back. The merge preserves every other provider and setting, replaces
+rather than unions each selected allowlist, drops the model's `order`
+preference, and replaces the borrowed symlink instead of writing through it.
 Because Omp's catalog transport for these models (`anthropic-messages`) never
 serializes the routing block, a restricted model also selects
 `api: openai-completions`, the transport that applies
