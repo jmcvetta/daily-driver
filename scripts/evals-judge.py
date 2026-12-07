@@ -1100,12 +1100,40 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     )
     return 0 if result["complete"] and result["met_acceptance_rule"] else 1
 
+
+def validate_calibration_batch(sets: list[tuple[str, str]]) -> list[tuple[Path, Path]]:
+    """Resolve calibration inputs and refuse duplicate or existing destinations before dispatch."""
+    directories: set[Path] = set()
+    outputs: set[Path] = set()
+    validated = []
+    for directory_value, output_value in sets:
+        directory_path = Path(directory_value)
+        output_path = Path(output_value)
+        try:
+            directory = directory_path.resolve()
+            output = output_path.resolve()
+        except (OSError, RuntimeError) as err:
+            raise JudgeError("config", f"cannot resolve calibration batch path: {err}") from err
+        if not directory.is_dir():
+            raise JudgeError("config", f"calibration directory is not a directory: {directory}")
+        if directory in directories:
+            raise JudgeError("config", f"duplicate calibration directory after path resolution: {directory}")
+        if output_path.exists() or output_path.is_symlink():
+            raise JudgeError("config", f"refusing existing calibration output: {output_path}")
+        if output in outputs:
+            raise JudgeError("config", f"duplicate output path after path resolution: {output}")
+        directories.add(directory)
+        outputs.add(output)
+        validated.append((directory, output))
+    return validated
+
+
 def cmd_calibrate_batch(args: argparse.Namespace) -> int:
+    paths = validate_calibration_batch(args.sets)
     judge = resolve_judge(args.judge)
     check_available(judge)
     results = []
-    for directory, output in args.sets:
-        out = Path(output)
+    for directory, out in paths:
         checkpoint = lambda value, path=out: _write_json_atomic(path, value)
         result = run_calibration(
             judge,
