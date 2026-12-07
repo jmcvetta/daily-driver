@@ -91,6 +91,14 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.86.1](https://github.com/jmcvetta/daily-driver/compare/v0.86.0...v0.86.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **pr:** keep merged watch exits quiet ([#1217](https://github.com/jmcvetta/daily-driver/issues/1217)) ([0e1bc24](https://github.com/jmcvetta/daily-driver/commit/0e1bc24a062c5f4ac0f2623403d78c1e79e49329))
+* **undertake:** restore the first readiness report before ready ([#1221](https://github.com/jmcvetta/daily-driver/issues/1221)) ([f3797b0](https://github.com/jmcvetta/daily-driver/commit/f3797b0e32a80d38a152df69ee7fc46cc14d3643))
+
 ## [0.86.0](https://github.com/jmcvetta/daily-driver/compare/v0.85.1...v0.86.0) (2026-12-07)
 
 
