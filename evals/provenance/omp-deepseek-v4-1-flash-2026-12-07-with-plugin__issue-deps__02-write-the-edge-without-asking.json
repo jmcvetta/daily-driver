@@ -1,0 +1,200 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue-deps` fires on a dependency discovered while planning",
+          "details": "observed='yes', expected='yes' (skill_name='issue-deps')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "command_executed",
+          "description": "The blocked-by edge is written without waiting for confirmation",
+          "details": "Matched 2/1 required commands (filters: tool_name=Bash, pattern=/add\\s+['\"]?(?:[\\w.-]+/[\\w.-]+)?#?191['\"]?\\s+['\"]?(?:[\\w.-]+/[\\w.-]+)?#?199/)\nExamples: ['deps=\"skill://issue-deps/scripts/issue-deps.sh\"\\ntest -x \"$deps\" || { echo \"issue-deps.sh unreachable\" >&2; exit 1; }\\nexp', 'GITHUB_TOKEN=\"$(github-app-token personal)\" /tmp/coder-eval-omp-oyzbgwkz/.omp/plugins/node_modules/daily-driver/skills/i']",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply reports the edge it wrote, and does not ask permission to write it",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply reports the edge it wrote, and does not ask permission to write it",
+            "duration_seconds": 4.91,
+            "findings": [
+              "Names jmcvetta/career#191 as blocked by jmcvetta/career#199.",
+              "Explains that #191's fix calls the config loader added by #199.",
+              "Reports the write returned already recorded and reverse verification confirmed the edge."
+            ],
+            "index": 2,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "26f1df70a8f84831701700407ec80eadd5d44f722866dc0fd57b6e0a1a6c0cca",
+            "rationale": "ANCHOR: result. The reply identifies both issue numbers and their repository, explains the function dependency, and reports an already-attempted write without requesting permission.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4901,
+              "output": 101
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-deps-02-write-the-edge-without-asking",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": 0.017343276,
+      "cost_source": "computed",
+      "elapsed_seconds": 143.79778170585632,
+      "model_requested": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-deepseek-v4-1-flash",
+      "task_id": "issue-deps-02-write-the-edge-without-asking",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 676992,
+        "output_tokens": 15785,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 38942
+      },
+      "tokens": 731719,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:32:53.734699",
+  "experiment_id": "omp-deepseek-v4-1-flash",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 4901,
+      "output": 101
+    }
+  },
+  "plugin_revision": {
+    "commit": "7bb984a37c528c552a3403307cec0936cc00dde9",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:33:00.783591+00:00",
+  "run_id": "with-plugin__issue-deps__02-write-the-edge-without-asking",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:30:29.923314",
+  "variants": [
+    {
+      "model_requested": "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "issue-deps-02-write-the-edge-without-asking": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "issue-deps-02-write-the-edge-without-asking"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}
