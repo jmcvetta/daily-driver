@@ -915,6 +915,7 @@ def judge_replicate(
                     "duration_seconds": raw.duration_seconds,
                 }
             )
+            _require_observed_identity(judge, raw)
             verdict = parse_verdict(raw.text)
             entry.update(
                 {

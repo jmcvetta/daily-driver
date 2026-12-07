@@ -159,5 +159,39 @@ class JudgeRuntimeTests(unittest.TestCase):
             self.assertEqual(example["observed_provider"], "openai-codex")
 
 
+    def test_ordinary_grading_rejects_model_or_provider_mismatch(self):
+        criterion = {"type": "agent_judge", "prompt": "rubric"}
+        cases = (
+            ("gpt-6.1-sol", "openai-codex"),
+            ("gpt-6.2-sol", "openai"),
+        )
+        for model, provider in cases:
+            with self.subTest(model=model, provider=provider):
+                calls = []
+
+                def runner(judge, system_prompt, user_message):
+                    calls.append(user_message)
+                    return JUDGE_MODULE.RouteResult(
+                        text=json.dumps({"score": 1.0, "rationale": "supported", "findings": []}),
+                        observed_model=model,
+                        observed_provider=provider,
+                    )
+
+                with (
+                    patch.object(JUDGE_MODULE, "task_criteria", return_value=[(0, criterion, "success_criteria")]),
+                    patch.object(JUDGE_MODULE, "check_portable"),
+                    patch.object(JUDGE_MODULE, "render_transcript", return_value="transcript"),
+                    patch.object(JUDGE_MODULE, "build_user_message", return_value="prompt"),
+                ):
+                    result = JUDGE_MODULE.judge_replicate(self.judge, {}, {}, runner)
+
+                entry = result["criteria"][0]
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(entry["status"], "error")
+                self.assertEqual(entry["error"]["kind"], "route_mismatch")
+                self.assertEqual(entry["observed"], {"model": model, "provider": provider})
+                self.assertNotIn("score", entry)
+
+
 if __name__ == "__main__":
     unittest.main()
