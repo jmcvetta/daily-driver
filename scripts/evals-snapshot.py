@@ -41,6 +41,7 @@ def input_paths(manifest: dict[str, Any]) -> dict[str, list[Path]]:
         "tasks_and_rubrics": tasks,
         "fixtures": fixtures,
         "judge_and_calibration": [ROOT / path for path in JUDGE_INPUTS],
+        "price_cards": [ROOT / "evals/coder-eval-omp/prices.json", ROOT / "evals/prices.yaml"],
     }
 
 

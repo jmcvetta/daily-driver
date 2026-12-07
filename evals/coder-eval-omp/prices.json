@@ -106,26 +106,17 @@
       "holiday_calendar": "cn"
     },
     "source": "https://ai-gateway.vercel.sh/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints",
-    "read_on": "2026-11-19",
-    "recorded": "2026-11-19"
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
   },
-  "vercel-ai-gateway/mistral/mistral-large-4": {
-    "input_usd_per_million": 0.7,
-    "output_usd_per_million": 2.1,
-    "cache_read_usd_per_million": 0.07,
+  "vercel-ai-gateway/minimax/minimax-m4@minimax": {
+    "input_usd_per_million": 0.8,
+    "output_usd_per_million": 3.1,
+    "cache_read_usd_per_million": 0.05,
     "cache_write_usd_per_million": null,
-    "source": "https://ai-gateway.vercel.sh/v1/models/mistral/mistral-large-4/endpoints",
-    "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
-  },
-  "vercel-ai-gateway/moonshotai/kimi-k3.1-pro": {
-    "input_usd_per_million": 2.0,
-    "output_usd_per_million": 10.0,
-    "cache_read_usd_per_million": 0.2,
-    "cache_write_usd_per_million": 2.0,
-    "source": "https://ai-gateway.vercel.sh/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
-    "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "source": "https://ai-gateway.vercel.sh/v1/models/minimax/minimax-m4/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
   },
   "vercel-ai-gateway/mistral/mistral-large-4": {
     "input_usd_per_million": 0.7,
@@ -177,30 +168,68 @@
     "read_on": "2026-11-18",
     "recorded": "2026-11-18"
   },
-  "vercel-ai-gateway/xiaomi/mimo-v2.6-pro": {
-    "input_usd_per_million": 0.435,
-    "output_usd_per_million": 0.87,
-    "cache_read_usd_per_million": 0.0036,
+  "vercel-ai-gateway/tencent/hy4-flash@fireworks": {
+    "input_usd_per_million": 0.07,
+    "output_usd_per_million": 0.281,
+    "cache_read_usd_per_million": 0.003,
     "cache_write_usd_per_million": null,
-    "source": "https://ai-gateway.vercel.sh/v1/models/xiaomi/mimo-v2.6-pro/endpoints",
-    "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "source": "https://ai-gateway.vercel.sh/v1/models/tencent/hy4-flash/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
   },
-  "vercel-ai-gateway/openai/gpt-6.1-sol": {
-    "input_usd_per_million": 2.0,
-    "output_usd_per_million": 10.0,
-    "cache_read_usd_per_million": 0.1,
-    "cache_write_usd_per_million": 2.5,
-    "tier": {
-      "prompt_tokens_at_least": 272001,
-      "input_usd_per_million": 4.0,
-      "output_usd_per_million": 15.0,
-      "cache_read_usd_per_million": 0.2,
-      "cache_write_usd_per_million": 5.0
-    },
-    "source": "https://ai-gateway.vercel.sh/v1/models/openai/gpt-6.1-sol/endpoints",
-    "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+  "vercel-ai-gateway/tencent/hy4-flash@tencent": {
+    "input_usd_per_million": 0.07,
+    "output_usd_per_million": 0.281,
+    "cache_read_usd_per_million": 0.003,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/tencent/hy4-flash/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
+  },
+  "vercel-ai-gateway/thinkingmachines/inkling-2-small@deepinfra": {
+    "input_usd_per_million": 0.285,
+    "output_usd_per_million": 0.95,
+    "cache_read_usd_per_million": 0.0285,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/thinkingmachines/inkling-2-small/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
+  },
+  "vercel-ai-gateway/thinkingmachines/inkling-2-small@fireworks": {
+    "input_usd_per_million": 0.3,
+    "output_usd_per_million": 1.0,
+    "cache_read_usd_per_million": 0.03,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/thinkingmachines/inkling-2-small/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
+  },
+  "vercel-ai-gateway/thinkingmachines/inkling-2-small@modal": {
+    "input_usd_per_million": 0.3,
+    "output_usd_per_million": 1.0,
+    "cache_read_usd_per_million": 0.03,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/thinkingmachines/inkling-2-small/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
+  },
+  "vercel-ai-gateway/thinkingmachines/inkling-2-small@nebius": {
+    "input_usd_per_million": 0.3,
+    "output_usd_per_million": 1.0,
+    "cache_read_usd_per_million": 0.06,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/thinkingmachines/inkling-2-small/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
+  },
+  "vercel-ai-gateway/thinkingmachines/inkling-2-small@togetherai": {
+    "input_usd_per_million": 0.3,
+    "output_usd_per_million": 1.0,
+    "cache_read_usd_per_million": 0.03,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/thinkingmachines/inkling-2-small/endpoints",
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
   },
   "vercel-ai-gateway/xiaomi/mimo-v2.6-pro": {
     "input_usd_per_million": 0.435,
@@ -226,7 +255,7 @@
     "cache_read_usd_per_million": 0.03,
     "cache_write_usd_per_million": null,
     "source": "https://ai-gateway.vercel.sh/v1/models/zai/glm-5.3-flash/endpoints",
-    "read_on": "2026-11-19",
-    "recorded": "2026-11-19"
+    "read_on": "2026-12-07",
+    "recorded": "2026-12-07"
   }
 }

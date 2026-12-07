@@ -833,6 +833,7 @@ evals-run-cohort-695:
 	@test ! -e "$(RUN)" || { echo "RUN already exists; preserve the existing attempt" >&2; exit 1; }
 	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
 	uv run --frozen python3 scripts/evals-variants.py "$(EXPERIMENT)"
+	uv run --frozen python3 scripts/evals-snapshot.py
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
 	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
 	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(COHORT_695_SELECTED_TASKS)

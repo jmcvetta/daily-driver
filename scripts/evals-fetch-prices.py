@@ -2,10 +2,10 @@
 """Generate `evals/coder-eval-omp/prices.json` from provider catalogs.
 
 Reads pinned Vercel AI Gateway models from their provider endpoint cards, and
-pinned OpenCode Go models from its public model catalog. Vercel arms must name
-one allowed upstream; Go arms must publish zero text input, output, and cache
-read rates. Missing or ambiguous models, changed required shapes, or nonzero
-rates fail rather than guessing.
+pinned OpenCode Go models from its public model catalog. Unrestricted gateway
+routes named in the #695 manifest capture cards keyed by model and upstream.
+Go arms must publish zero text input, output, and cache-read rates. Missing or
+ambiguous models, changed required shapes, or nonzero Go rates fail closed.
 
 Rows carry published buckets and source dates. A cache-write bucket the Go
 catalog does not publish remains null. The output is validated through the
@@ -339,6 +339,26 @@ def price_row(pricing: dict, key: str, source: str, read_on: str) -> dict:
     return row
 
 
+def snapshot_gateway_models(experiments_dir: Path) -> set[str]:
+    """Return gateway model selectors from the optional #695 manifest."""
+    path = experiments_dir / "cohort-695.yaml"
+    if not path.is_file():
+        return set()
+    manifest = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {row["model"] for row in manifest["routes"] if row["model"].startswith(GATEWAY_PREFIX)}
+
+
+def available_upstreams(payload: dict, key: str) -> set[str]:
+    """Return active endpoint names without treating catalog order as routing."""
+    endpoints = (payload.get("data") or {}).get("endpoints")
+    if not isinstance(endpoints, list):
+        raise PriceError(f"{key}: the endpoints API returned no endpoint list")
+    upstreams = {endpoint.get("provider_name") for endpoint in endpoints if endpoint.get("status", 0) == 0}
+    if not upstreams or not all(isinstance(name, str) and name for name in upstreams):
+        raise PriceError(f"{key}: the endpoints API returned no usable active upstreams")
+    return upstreams
+
+
 def fetch_endpoints(provider: str, model: str) -> Any:
     """The endpoints payload for one gateway model, over HTTPS."""
     url = ENDPOINTS_URL.format(provider=provider, model=model)
@@ -368,11 +388,17 @@ def build_table(
 ) -> dict[str, dict]:
     """The whole `prices.json` document for pinned supported provider arms."""
     table: dict[str, dict] = {}
-    for key, upstreams in restricted_arms(experiments_dir).items():
+    restricted = restricted_arms(experiments_dir)
+    for key in sorted(set(restricted) | snapshot_gateway_models(experiments_dir)):
         provider, model = split_model(key)
         payload = fetcher(provider, model)
-        pricing = select_endpoint(payload, key, upstreams)
-        table[key] = price_row(pricing, key, ENDPOINTS_URL.format(provider=provider, model=model), read_on)
+        source = ENDPOINTS_URL.format(provider=provider, model=model)
+        if key in restricted:
+            table[key] = price_row(select_endpoint(payload, key, restricted[key]), key, source, read_on)
+        else:
+            for upstream in sorted(available_upstreams(payload, key)):
+                route = f"{key}@{upstream}"
+                table[route] = price_row(select_endpoint(payload, key, (upstream,)), route, source, read_on)
 
     go_arms = opencode_go_arms(experiments_dir)
     if go_arms:
@@ -758,6 +784,11 @@ def _test_build_table() -> None:
     payloads = {
         ("deepseek", "deepseek-v4.1-flash-1017"): _payload(("baseten", {"prompt": "0.0000003", "completion": "0.0000012"}, 0), ("deepseek", DEEPSEEK_PRICING, 0)),
         ("openai", "gpt-6-luna"): _payload(("azure", LUNA_PRICING, 0), ("openai", LUNA_PRICING, 0)),
+        ("example", "open"): _payload(
+            ("first", {"prompt": "0.0000003", "completion": "0.000001"}, 0),
+            ("second", {"prompt": "0.0000004", "completion": "0.000002"}, 0),
+            ("disabled", {}, 1),
+        ),
     }
     requested: list[tuple[str, str]] = []
     go_catalog_requests: list[str] = []
@@ -789,15 +820,23 @@ def _test_build_table() -> None:
             "      model: opencode-go/beam-free:high\n",
             encoding="utf-8",
         )
+        (directory / "cohort-695.yaml").write_text(
+            "routes: [{model: vercel-ai-gateway/example/open}, {model: openai-codex/sol}]\n",
+            encoding="utf-8",
+        )
         table = build_table(directory, "2026-11-18", fetcher=fetcher, go_fetcher=go_fetcher)
-        assert sorted(requested) == [("deepseek", "deepseek-v4.1-flash-1017"), ("openai", "gpt-6-luna")]
+        assert sorted(requested) == [("deepseek", "deepseek-v4.1-flash-1017"), ("example", "open"), ("openai", "gpt-6-luna")]
         assert go_catalog_requests == [GO_MODELS_URL]
         assert set(table) == {
             "opencode-go/beam-free",
             "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017",
+            "vercel-ai-gateway/example/open@first",
+            "vercel-ai-gateway/example/open@second",
             "vercel-ai-gateway/openai/gpt-6-luna",
         }
         assert table["opencode-go/beam-free"]["source"] == GO_MODELS_URL
+        assert table["vercel-ai-gateway/example/open@first"]["output_usd_per_million"] == 1.0
+        assert table["vercel-ai-gateway/example/open@second"]["output_usd_per_million"] == 2.0
         assert table["vercel-ai-gateway/openai/gpt-6-luna"]["source"].endswith(
             "/v1/models/openai/gpt-6-luna/endpoints"
         )

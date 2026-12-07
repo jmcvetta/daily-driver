@@ -242,8 +242,13 @@ explicit run directory and experiment with `make evals-record`. Missing served
 identity or usage is `unreported`. Report computed Vercel cash separately from
 Codex and Kimi subscription allowance.
 
+Vercel cost uses committed per-message rate cards. Restricted routes use
+their pinned provider's card; other routes use the upstream Omp reports.
+Missing price or upstream evidence is `unreported`, not zero. Project each
+route's measured smoke cost across 24 attempts; this is not a provider invoice.
+
 The nine named routes are the three approved `openai-codex` Omp subjects, five
-approved first-party Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
+approved Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
 DeepSeek V4.1 Flash route is restricted to the first-party `deepseek` upstream
 with no fallback. Claude Code, standalone Codex CLI, OpenCode Go, model-classes
 and reviewer-quality are excluded.

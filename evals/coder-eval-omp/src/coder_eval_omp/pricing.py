@@ -4,11 +4,11 @@
 endpoints API — `https://ai-gateway.vercel.sh/v1/models/<provider>/<model>/endpoints`
 — which is public and authoritative, and lists one card per upstream with its
 own tiers and peak windows. `prices.json` beside this module is a dated
-snapshot of that response for the upstream an arm actually restricts itself to
-(`vercel_gateway_only`), carrying `source` and `read_on`. Rates are never typed
-by hand: a hand-typed card is how the 0.3/1.2/0.007 baseten figure came to sit
-under a `deepseek`-restricted arm. Refresh the snapshot before a benchmark and
-commit it, so a record can name the card that priced it.
+snapshot of that response. Fixed routes use their `vercel_gateway_only`
+card; open routes use the card for the upstream reported by each message.
+Every card carries `source` and `read_on`. Refresh the snapshot before a
+benchmark and commit it, so a record can name the card that priced it.
+Do not enter rates by hand or assume a model selector names the upstream.
 
 **Do not use Omp's `usage.cost`.** Omp prices a turn from its bundled catalog,
 which stores exactly one rate per model id no matter how many upstreams serve
@@ -204,28 +204,34 @@ def cost_usd(
 ) -> float | str:
     """The dollar cost of one turn's assistant messages on `model`.
 
-    Each entry in `messages` is `{"tokens": {bucket: count}, "timestamp": ms}`
-    as `rpc.TurnReducer` records it. Tier selection uses that message's own
-    prompt size and the peak multiplier its own timestamp, because a run's
-    aggregate counts cannot tell which request crossed either boundary.
+    Each entry in `messages` carries `tokens`, `timestamp` in milliseconds,
+    and, for open gateway routes, the observed `upstream`. Tier selection
+    uses that message's own prompt size and the peak multiplier its own
+    timestamp, because aggregate counts cannot recover either boundary.
     Cache buckets with no published rate cost nothing: `null` records an
     upstream that does not bill that bucket, never a missing number.
 
     `prices` defaults to `load_prices()`; a caller may pass its own table
     (the unit tests do) to avoid touching the file.
 
-    Returns `UNREPORTED`, never `0.0`, when the model is absent from the
-    table, when a message has no tokens, or when a peak-priced message has no
-    timestamp.
+    Returns `UNREPORTED`, never `0.0`, if any message lacks usage, a matching
+    price card, the upstream needed to select a card, or a required timestamp.
     """
     table = prices if prices is not None else load_prices()
-    price = table.get(price_key(model))
-    if price is None or not messages:
+    key = price_key(model)
+    if not messages:
         return UNREPORTED
     total = 0.0
     for message in messages:
+        upstream = message.get("upstream")
+        if isinstance(upstream, str) and upstream:
+            price = table.get(f"{key}@{upstream}", table.get(key))
+        else:
+            price = table.get(key)
+        if price is None:
+            return UNREPORTED
         tokens = message.get("tokens")
-        if not isinstance(tokens, dict):
+        if not isinstance(tokens, dict) or not any(bucket in tokens for bucket in BUCKETS):
             return UNREPORTED
         counts = {bucket: tokens.get(bucket, 0) for bucket in BUCKETS}
         if any(not isinstance(count, int) or isinstance(count, bool) or count < 0 for count in counts.values()):

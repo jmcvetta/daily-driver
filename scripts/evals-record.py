@@ -301,6 +301,23 @@ def _run_cost_self_tests() -> None:
     cost, source = case_price(row, deepseek, {}, "omp")
     assert (cost, source) == (0.000109, "computed"), "an Omp adapter figure is computed from published rates"
 
+    gateway = "vercel-ai-gateway/example/model:high"
+    price = table[price_key(deepseek)]
+    gateway_cards = {
+        f"{price_key(gateway)}@first": price,
+        f"{price_key(gateway)}@second": price._replace(output_usd_per_million=1.2),
+    }
+    reducer = TurnReducer()
+    reducer.feed({"type": "message_end", "message": {**reducer_message("first"), "upstreamProvider": "first"}})
+    reducer.feed({"type": "message_end", "message": {**reducer_message("second"), "upstreamProvider": "second"}})
+    mixed = cost_usd(gateway, reducer.price_messages, gateway_cards)
+    assert isinstance(mixed, float) and abs(mixed - (2 * expected + 6e-6)) < 1e-12
+    assert case_price({**row, "agent_cost_usd": mixed, "total_cost_usd": mixed}, gateway, {}, "omp") == (mixed, "computed")
+    for upstream in (None, "uncatalogued"):
+        assert cost_usd(gateway, [*reducer.price_messages, {**message(), "upstream": upstream}], gateway_cards) == UNREPORTED
+    assert cost_usd(gateway, [{"tokens": {}, "upstream": "first", "timestamp": off_peak}], gateway_cards) == UNREPORTED
+    assert case_price({**row, "agent_cost_usd": None, "total_cost_usd": None}, gateway, {}, "omp") == (None, "unreported")
+
     missing = {"task_id": "t", "variant_id": "v", "replicate_index": 0, "status": "ERROR", "duration": 1.0}
     cost, source = case_price(missing, luna, {}, "omp")
     assert (cost, source) == (None, "unreported"), "missing usage must leave cost unreported"
@@ -336,9 +353,9 @@ def case_price(
     `prices` and adds whatever judge and simulator spend was reported. Its
     `total_cost_usd` is not used, because there it holds the judge alone.
     The exact Omp Codex subscription routes retain usage but have no measured
-    dollar charge. Missing token counts and no reported price leave cost
-    unreported, never zero. Other token-only routes without a price-table entry
-    fail closed.
+    dollar charge. Missing usage leaves cost unreported. For Omp gateway
+    attempts, a missing card leaves cost unreported without discarding the
+    result. Other token-only routes without a price-table entry fail closed.
     """
     task = row_label(row)
     if uses_omp_codex_subscription(client_name, "omp", model):
@@ -355,6 +372,8 @@ def case_price(
     key = price_key(model)
     rates = prices.get(key)
     if rates is None:
+        if client_name == "omp" and key.startswith("vercel-ai-gateway/"):
+            return None, "unreported"
         raise ValueError(f"{task}: no entry for model {key} in the price table; add its rates rather than guess")
     if rates.get("unpriced_reason"):
         return None, "unreported"
