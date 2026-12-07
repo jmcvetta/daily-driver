@@ -303,6 +303,29 @@ def _run_cost_self_tests() -> None:
 
     gateway = "vercel-ai-gateway/example/model:high"
     price = table[price_key(deepseek)]
+    assert cost_usd(deepseek, [{**message(), "upstream": "baseten"}], table) == UNREPORTED
+    assert cost_usd(deepseek, [{**message(), "upstream": "deepseek"}], table) == cached
+    from coder_eval_omp.telemetry import ReviewerTelemetry  # noqa: PLC0415
+
+    inkling = "vercel-ai-gateway/thinkingmachines/inkling-2-small"
+    telemetry = ReviewerTelemetry(clock=lambda: 1.0)
+    telemetry.ingest({
+        "type": "subagent_progress",
+        "payload": {"id": "review", "progress": {"modelOverride": [inkling]}},
+    })
+    telemetry.ingest({
+        "type": "subagent_event",
+        "payload": {"id": "review", "event": {
+            "type": "message_end",
+            "message": {**reducer_message("review"), "upstreamProvider": "nebius"},
+        }},
+    })
+    review = telemetry.document(attempt=1, iteration=1, parent_model=None)["subagents"][0]
+    rate_card = table[f"{inkling}@nebius"]
+    expected_review = (1000 * rate_card.input_usd_per_million + 10 * rate_card.output_usd_per_million
+                       + 400 * rate_card.cache_read_usd_per_million) / 1_000_000
+    assert review["cost_usd"] == expected_review and review["messages"][0]["peak_multiplier"] == 1.0
+
     gateway_cards = {
         f"{price_key(gateway)}@first": price,
         f"{price_key(gateway)}@second": price._replace(output_usd_per_million=1.2),

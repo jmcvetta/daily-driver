@@ -82,6 +82,7 @@ class Price(NamedTuple):
     tier: dict | None
     peak: dict | None
     recorded: str
+    upstream: str | None = None
 
 
 def _number(value: object) -> bool:
@@ -145,6 +146,9 @@ def load_prices(path: Path = PRICES_PATH) -> dict[str, Price]:
                     or any(not isinstance(day, int) or not 1 <= day <= 7 for day in days)
                 ):
                     raise ValueError(f"{path}: {model}.peak.days_of_week must list ISO weekdays 1-7")
+        upstream = row.get("upstream")
+        if upstream is not None and (not isinstance(upstream, str) or not upstream):
+            raise ValueError(f"{path}: {model}.upstream must be a provider name")
         table[model] = Price(
             input_usd_per_million=row["input_usd_per_million"],
             output_usd_per_million=row["output_usd_per_million"],
@@ -153,6 +157,7 @@ def load_prices(path: Path = PRICES_PATH) -> dict[str, Price]:
             tier=tier,
             peak=peak,
             recorded=str(row.get("recorded", "")),
+            upstream=upstream,
         )
     return table
 
@@ -197,6 +202,18 @@ def _bucket_rates(price: Price, prompt_tokens: int) -> dict[str, float | None]:
     }
 
 
+def resolve_rate_card(
+    table: dict[str, Price], key: str, upstream: object
+) -> Price | None:
+    """Find an exact upstream card, rejecting a contradiction with a fixed card."""
+    if isinstance(upstream, str) and upstream:
+        if (card := table.get(f"{key}@{upstream}")) is not None:
+            return card
+        card = table.get(key)
+        return card if card is not None and card.upstream in (None, upstream) else None
+    return table.get(key)
+
+
 def cost_usd(
     model: str,
     messages: list[dict],
@@ -223,11 +240,7 @@ def cost_usd(
         return UNREPORTED
     total = 0.0
     for message in messages:
-        upstream = message.get("upstream")
-        if isinstance(upstream, str) and upstream:
-            price = table.get(f"{key}@{upstream}", table.get(key))
-        else:
-            price = table.get(key)
+        price = resolve_rate_card(table, key, message.get("upstream"))
         if price is None:
             return UNREPORTED
         tokens = message.get("tokens")

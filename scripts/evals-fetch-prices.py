@@ -394,7 +394,10 @@ def build_table(
         payload = fetcher(provider, model)
         source = ENDPOINTS_URL.format(provider=provider, model=model)
         if key in restricted:
+            if len(restricted[key]) != 1:
+                raise PriceError(f"{key}: a fixed price requires exactly one allowed upstream")
             table[key] = price_row(select_endpoint(payload, key, restricted[key]), key, source, read_on)
+            table[key]["upstream"] = restricted[key][0]
         else:
             for upstream in sorted(available_upstreams(payload, key)):
                 route = f"{key}@{upstream}"
@@ -835,6 +838,7 @@ def _test_build_table() -> None:
             "vercel-ai-gateway/openai/gpt-6-luna",
         }
         assert table["opencode-go/beam-free"]["source"] == GO_MODELS_URL
+        assert table["vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017"]["upstream"] == "deepseek"
         assert table["vercel-ai-gateway/example/open@first"]["output_usd_per_million"] == 1.0
         assert table["vercel-ai-gateway/example/open@second"]["output_usd_per_million"] == 2.0
         assert table["vercel-ai-gateway/openai/gpt-6-luna"]["source"].endswith(

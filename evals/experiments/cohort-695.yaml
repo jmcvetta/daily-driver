@@ -8,7 +8,7 @@ baseline:
     tasks_and_rubrics: 07895a871247a141886eed91e8736fe016e39ec1afc4353fa9c2c3ffe1d998ca
     fixtures: e76675fe71aed916f03b26cc3dd83235dc9ec56e76019355e4d4d941049b30f6
     judge_and_calibration: 1dc01f69d292c3544d60739b5d3910c8e57fbdd2580fd408d70b312df0e67c36
-    price_cards: da51d71aaa24e3b3d940ba6802f9c296830ddcc0e095d73f7008abfd958d6fc3
+    price_cards: 76c1fc766c69d2800221c90c359d68d84223a1ff0ad4671ea34bafc16c131f43
   hash_definition: SHA-256 of sha256sum --zero output over sorted named inputs using repository-relative paths
   superseded_snapshot:
     base_revision: c799b001df621cf8a2ce4594cc9069b2bc187329

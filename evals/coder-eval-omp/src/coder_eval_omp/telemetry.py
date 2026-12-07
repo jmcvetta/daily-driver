@@ -27,7 +27,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from .pricing import UNREPORTED, cost_usd, load_prices, peak_multiplier, price_key as price_selector
+from .pricing import UNREPORTED, cost_usd, load_prices, peak_multiplier, price_key, resolve_rate_card
 
 #: File in the task sandbox. The collector reads this name.
 EVIDENCE_FILENAME = "omp-reviewer-telemetry.json"
@@ -266,9 +266,10 @@ class ReviewerTelemetry:
             record = self._subagents[subagent_id]
             messages = list(record["messages"])
             requested = record["requested_models"][0] if record["requested_models"] else None
-            card = table.get(price_selector(requested)) if requested else None
+            key = price_key(requested) if requested else None
             enriched = []
             for message in messages:
+                card = resolve_rate_card(table, key, message.get("upstream_provider")) if key else None
                 entry = dict(message)
                 entry["peak_multiplier"] = (
                     peak_multiplier(card.peak, message.get("timestamp_ms")) if card is not None else None
@@ -283,13 +284,14 @@ class ReviewerTelemetry:
                         "cache_creation_input_tokens": message["usage"]["cache_write"],
                     },
                     "timestamp": message["timestamp_ms"],
+                    "upstream": message.get("upstream_provider"),
                 }
                 for message in messages
                 if message.get("usage") is not None
             ]
             cost = UNREPORTED
             if requested and messages and len(priced) == len(messages):
-                cost = cost_usd(requested, priced)
+                cost = cost_usd(requested, priced, table)
             elapsed = (record["ended_monotonic"] or self._clock()) - record["started_monotonic"]
             generation = sum(
                 message["duration_ms"]

@@ -33,7 +33,8 @@
     "cache_write_usd_per_million": 1.875,
     "source": "https://ai-gateway.vercel.sh/v1/models/alibaba/qwen4-max/endpoints",
     "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "recorded": "2026-11-18",
+    "upstream": "alibaba"
   },
   "vercel-ai-gateway/deepseek/deepseek-v4-pro-0813": {
     "input_usd_per_million": 0.66,
@@ -70,7 +71,8 @@
     },
     "source": "https://ai-gateway.vercel.sh/v1/models/deepseek/deepseek-v4-pro-0813/endpoints",
     "read_on": "2026-11-19",
-    "recorded": "2026-11-19"
+    "recorded": "2026-11-19",
+    "upstream": "deepseek"
   },
   "vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017": {
     "input_usd_per_million": 0.15,
@@ -107,7 +109,8 @@
     },
     "source": "https://ai-gateway.vercel.sh/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints",
     "read_on": "2026-12-07",
-    "recorded": "2026-12-07"
+    "recorded": "2026-12-07",
+    "upstream": "deepseek"
   },
   "vercel-ai-gateway/minimax/minimax-m4@minimax": {
     "input_usd_per_million": 0.8,
@@ -125,7 +128,8 @@
     "cache_write_usd_per_million": null,
     "source": "https://ai-gateway.vercel.sh/v1/models/mistral/mistral-large-4/endpoints",
     "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "recorded": "2026-11-18",
+    "upstream": "mistral"
   },
   "vercel-ai-gateway/moonshotai/kimi-k3.1-pro": {
     "input_usd_per_million": 2.0,
@@ -134,7 +138,8 @@
     "cache_write_usd_per_million": 2.0,
     "source": "https://ai-gateway.vercel.sh/v1/models/moonshotai/kimi-k3.1-pro/endpoints",
     "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "recorded": "2026-11-18",
+    "upstream": "moonshotai"
   },
   "vercel-ai-gateway/openai/gpt-6-luna": {
     "input_usd_per_million": 0.1,
@@ -150,7 +155,8 @@
     },
     "source": "https://ai-gateway.vercel.sh/v1/models/openai/gpt-6-luna/endpoints",
     "read_on": "2026-11-19",
-    "recorded": "2026-11-19"
+    "recorded": "2026-11-19",
+    "upstream": "openai"
   },
   "vercel-ai-gateway/openai/gpt-6.1-sol": {
     "input_usd_per_million": 2.0,
@@ -166,7 +172,8 @@
     },
     "source": "https://ai-gateway.vercel.sh/v1/models/openai/gpt-6.1-sol/endpoints",
     "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "recorded": "2026-11-18",
+    "upstream": "openai"
   },
   "vercel-ai-gateway/tencent/hy4-flash@fireworks": {
     "input_usd_per_million": 0.07,
@@ -238,7 +245,8 @@
     "cache_write_usd_per_million": null,
     "source": "https://ai-gateway.vercel.sh/v1/models/xiaomi/mimo-v2.6-pro/endpoints",
     "read_on": "2026-11-18",
-    "recorded": "2026-11-18"
+    "recorded": "2026-11-18",
+    "upstream": "xiaomi"
   },
   "vercel-ai-gateway/zai/glm-5.3": {
     "input_usd_per_million": 1.4,
@@ -247,7 +255,8 @@
     "cache_write_usd_per_million": null,
     "source": "https://ai-gateway.vercel.sh/v1/models/zai/glm-5.3/endpoints",
     "read_on": "2026-11-19",
-    "recorded": "2026-11-19"
+    "recorded": "2026-11-19",
+    "upstream": "zai"
   },
   "vercel-ai-gateway/zai/glm-5.3-flash": {
     "input_usd_per_million": 0.15,
@@ -256,6 +265,7 @@
     "cache_write_usd_per_million": null,
     "source": "https://ai-gateway.vercel.sh/v1/models/zai/glm-5.3-flash/endpoints",
     "read_on": "2026-12-07",
-    "recorded": "2026-12-07"
+    "recorded": "2026-12-07",
+    "upstream": "zai"
   }
 }
