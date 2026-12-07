@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI model shortlist and Vercel AI Gateway prices</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    max-width: 78rem;
+    margin: auto;
+    padding: 2rem clamp(1rem, 2vw, 2rem) 3rem;
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 .5rem; font-size: 1.5rem; line-height: 1.25; }
+  p { max-width: 55rem; }
+  .scroll { overflow-x: auto; margin: 1.25rem 0; }
+  table { border-collapse: collapse; width: 100%; min-width: 48rem; }
+  th, td {
+    padding: .45rem .65rem;
+    border-bottom: 1px solid color-mix(in srgb, CanvasText 22%, transparent);
+    text-align: left;
+    vertical-align: top;
+  }
+  thead th { border-bottom-width: 2px; vertical-align: bottom; }
+  tbody th { font-weight: 500; }
+  .numeric { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  thead th button {
+    all: unset;
+    display: block;
+    width: 100%;
+    cursor: pointer;
+    text-align: inherit;
+  }
+  thead th button:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  th[aria-sort="ascending"] button::after { content: " \25B4"; }
+  th[aria-sort="descending"] button::after { content: " \25BE"; }
+  thead th[aria-sort] { background: color-mix(in srgb, Canvas 85%, Highlight 15%); }
+  tbody tr:nth-child(even) { background: color-mix(in srgb, Canvas 95%, CanvasText 5%); }
+  .price-sort { display: block; margin-top: .25rem; font-size: .875rem; font-weight: 400; }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<main>
+<h1 id="shortlist-title">AI model shortlist and Vercel AI Gateway prices</h1>
+<p>Snapshot: <time datetime="2026-12-07">7 December 2026</time>. The shortlist includes downloadable models and hosted-only comparisons. Benchmark scores, availability, and rates can change.</p>
+<p id="sort-help">Select a column heading to sort; select it again to reverse the order. Parameters sort by total count. Use the price selector to compare input, output, cache read, or cache write rates. Unknown counts and unlisted rates sort last.</p>
+
+<div class="scroll" role="region" aria-labelledby="shortlist-title" tabindex="0">
+<table id="shortlist" aria-describedby="sort-help pricing">
+  <caption class="visually-hidden">Model benchmark scores, parameter counts, and Gateway token prices</caption>
+  <thead>
+    <tr>
+      <th scope="col"><button type="button" disabled>Model</button></th>
+      <th scope="col" class="numeric" data-numeric aria-sort="descending"><button type="button" disabled>Index</button></th>
+      <th scope="col" class="numeric" data-numeric><button type="button" disabled>Total / active parameters</button></th>
+      <th scope="col"><button type="button" disabled>Why consider it</button></th>
+      <th scope="col" class="numeric" data-numeric>
+        <button type="button" disabled>Vercel AI Gateway</button>
+        <label class="price-sort">Sort price by
+          <select id="price-metric" disabled>
+            <option value="input">Input</option>
+            <option value="output">Output</option>
+            <option value="cache-read">Cache read</option>
+            <option value="cache-write">Cache write</option>
+          </select>
+        </label>
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row"><a href="https://vercel.com/ai-gateway/models/openai/gpt-6.2-sol">GPT‑6.2 Sol</a></th>
+      <td class="numeric"><data value="57">57</data></td>
+      <td class="numeric">Not disclosed</td>
+      <td>Closed-weight quality baseline. Averaged $1.01 per Index task vs. Kimi’s $3.68 at the same uncached token rates.</td>
+      <td class="numeric"><data data-rate="input" value="2">$2.00</data> / <data data-rate="output" value="10">$10.00</data> / <data data-rate="cache-read" value="0.10">$0.10</data><br>Cache write <data data-rate="cache-write" value="2.50">$2.50</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/moonshotai/Kimi-K3.1-Pro">Kimi K3.1 Pro</a></th>
+      <td class="numeric"><data value="47">47</data></td>
+      <td class="numeric"><data value="2800">2.8T</data> / 104B</td>
+      <td>Strongest downloadable model here; text and images. Custom license.</td>
+      <td class="numeric"><data data-rate="input" value="2">$2.00</data> / <data data-rate="output" value="10">$10.00</data> / <data data-rate="cache-read" value="0.20">$0.20</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://vercel.com/ai-gateway/models/minimax/minimax-m4">MiniMax M4</a></th>
+      <td class="numeric"><data value="47">47</data></td>
+      <td class="numeric"><data value="2740">2.74T</data> / 66B</td>
+      <td>Lower-cost challenger to Kimi for long coding tasks. Text and images, 1M context; <a href="https://github.com/MiniMax-AI/MiniMax-M4">weights pending</a>.</td>
+      <td class="numeric"><data data-rate="input" value="0.80">$0.80</data> / <data data-rate="output" value="3.10">$3.10</data> / <data data-rate="cache-read" value="0.05">$0.05</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://vercel.com/ai-gateway/models/meta/muse-wonder-1.0">Muse Wonder</a></th>
+      <td class="numeric"><data value="44">44</data></td>
+      <td class="numeric">Not disclosed</td>
+      <td>Meta’s closed-weight flagship. Vercel supports text, images, and PDFs with 1M context. Score is for <a href="https://artificialanalysis.ai/models/muse-wonder">Wonder at Max effort</a>, not Wonder Full.</td>
+      <td class="numeric"><data data-rate="input" value="4">$4.00</data> / <data data-rate="output" value="20">$20.00</data> / <data data-rate="cache-read" value="0.20">$0.20</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://vercel.com/ai-gateway/models/alibaba/qwen4-max">Qwen4 Max</a></th>
+      <td class="numeric"><data value="43">43</data></td>
+      <td class="numeric"><data value="2400">2.4T</data> / 71B</td>
+      <td>Closed-weight flagship for coding and visual reasoning; 1M context.</td>
+      <td class="numeric"><data data-rate="input" value="1.50">$1.50</data> / <data data-rate="output" value="4.50">$4.50</data> / <data data-rate="cache-read" value="0.075">$0.075</data><br>Cache write <data data-rate="cache-write" value="1.875">$1.875</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://vercel.com/ai-gateway/models/zai/glm-5.4">GLM‑5.4</a></th>
+      <td class="numeric"><data value="42">42</data></td>
+      <td class="numeric">Not disclosed</td>
+      <td>Closed-weight flagship; text and images, 1M context.</td>
+      <td class="numeric"><data data-rate="input" value="1.40">$1.40</data> / <data data-rate="output" value="4.40">$4.40</data> / <data data-rate="cache-read" value="0.18">$0.18</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://vercel.com/ai-gateway/models/stepfun/step-5">StepFun Step 5</a></th>
+      <td class="numeric"><data value="40">40</data></td>
+      <td class="numeric">Not disclosed</td>
+      <td>Fast closed-weight option with video input and 1M context.</td>
+      <td class="numeric"><data data-rate="input" value="1">$1.00</data> / <data data-rate="output" value="2.70">$2.70</data> / <data data-rate="cache-read" value="0.10">$0.10</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/Amazon-FMR/Ergo">Amazon Ergo</a></th>
+      <td class="numeric"><data value="38">38</data></td>
+      <td class="numeric"><data value="1100">1.1T</data> / 55B</td>
+      <td>Fast text-only coding model. The 4-bit download is 626 GB. Custom license.</td>
+      <td class="numeric"><data data-rate="input" value="1">$1.00</data> / <data data-rate="output" value="3">$3.00</data> / <data data-rate="cache-read" value="0.03">$0.03</data><br>Cache write <data data-rate="cache-write" value="1.25">$1.25</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/tencent/Hy4">Tencent Hy4</a></th>
+      <td class="numeric"><data value="35">35</data></td>
+      <td class="numeric"><data value="774">~774B</data> / ~50B</td>
+      <td>Text and images. Custom terms for large model-hosting businesses.</td>
+      <td class="numeric"><data data-rate="input" value="0.417">$0.417</data> / <data data-rate="output" value="1.2505">$1.2505</data> / <data data-rate="cache-read" value="0.021">$0.021</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017">DeepSeek V4.1 Flash 1017</a></th>
+      <td class="numeric"><data value="32">32</data></td>
+      <td class="numeric"><data value="552">552B</data> / 16B</td>
+      <td>Strong coding and image input under MIT.</td>
+      <td class="numeric"><data data-rate="input" value="0.30">$0.30</data> / <data data-rate="output" value="1.20">$1.20</data> / <data data-rate="cache-read" value="0.007">$0.007</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview">Baidu ERNIE 5.5 Flash Preview</a></th>
+      <td class="numeric"><data value="31">31</data></td>
+      <td class="numeric"><data value="280">280B</data> / 14B</td>
+      <td>Smaller, text-only preview under Apache 2.0.</td>
+      <td class="numeric">Not listed</td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/thinkingmachines/Inkling-2-Small">Inkling 2 Small</a></th>
+      <td class="numeric"><data value="31">31</data></td>
+      <td class="numeric"><data value="594">594B</data> / 17B</td>
+      <td>Text and images under Apache 2.0. The 4-bit checkpoint calls for at least 500 GB aggregate VRAM.</td>
+      <td class="numeric"><data data-rate="input" value="0.30">$0.30</data> / <data data-rate="output" value="1">$1.00</data> / <data data-rate="cache-read" value="0.03">$0.03</data></td>
+    </tr>
+    <tr>
+      <th scope="row"><a href="https://huggingface.co/zai-org/GLM-5.3-Flash">GLM‑5.3 Flash</a></th>
+      <td class="numeric"><data value="28">28</data></td>
+      <td class="numeric"><data value="320">320B</data> / 18B</td>
+      <td>Lower-cost multimodal model with 1M context under MIT.</td>
+      <td class="numeric"><data data-rate="input" value="0.15">$0.15</data> / <data data-rate="output" value="0.50">$0.50</data> / <data data-rate="cache-read" value="0.03">$0.03</data></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p id="pricing">Prices are US dollars per million tokens, in input / output / cache read order. Cache write is shown where separately listed. Rates can vary by provider, region, and speed tier.</p>
+<p>Sources: <a href="https://ai-gateway.vercel.sh/v1/models">Vercel AI Gateway catalog</a> and <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis Intelligence Index</a>.</p>
+<p id="sort-status" role="status" class="visually-hidden"></p>
+</main>
+
+<script>
+  const table = document.getElementById("shortlist");
+  const tbody = table.tBodies[0];
+  const headers = Array.from(table.tHead.rows[0].cells);
+  const publishedRows = Array.from(tbody.rows);
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const status = document.getElementById("sort-status");
+  const priceMetric = document.getElementById("price-metric");
+  const priceHeader = priceMetric.closest("th");
+  let sortIndex = table.querySelector("[aria-sort]").cellIndex;
+  let sortDirection = -1;
+
+  const sortBy = (header, direction) => {
+    const index = header.cellIndex;
+    const numeric = header.hasAttribute("data-numeric");
+    const price = header === priceHeader;
+    const selector = price ? `data[data-rate="${priceMetric.value}"]` : "data";
+    const rows = publishedRows.map(row => {
+      const cell = row.cells[index];
+      const data = numeric ? cell.querySelector(selector) : null;
+      const value = numeric ? (data ? Number(data.value) : null) : cell.textContent.trim();
+      return { row, value };
+    });
+    rows.sort((a, b) => {
+      if (a.value === null) return b.value === null ? 0 : 1;
+      if (b.value === null) return -1;
+      return (numeric ? a.value - b.value : collator.compare(a.value, b.value)) * direction;
+    });
+    tbody.replaceChildren(...rows.map(({ row }) => row));
+
+    headers[sortIndex].removeAttribute("aria-sort");
+    const order = direction === 1 ? "ascending" : "descending";
+    header.setAttribute("aria-sort", order);
+    sortIndex = index;
+    sortDirection = direction;
+    const label = price ? `${priceMetric.selectedOptions[0].text} price` : header.querySelector("button").textContent;
+    status.textContent = `Sorted by ${label}, ${order}.`;
+  };
+
+  for (const header of headers) {
+    const button = header.querySelector("button");
+    button.addEventListener("click", () => {
+      sortBy(header, sortIndex === header.cellIndex ? -sortDirection : 1);
+    });
+    button.disabled = false;
+  }
+  priceMetric.addEventListener("change", () => {
+    sortBy(priceHeader, sortIndex === priceHeader.cellIndex ? sortDirection : 1);
+  });
+  priceMetric.disabled = false;
+</script>
+</body>
+</html>
