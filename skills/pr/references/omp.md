@@ -360,6 +360,6 @@ Known-running CI retains the structured owner continuation or supervised wait;
 a detached service alone is not an owner continuation. Checkpoint only after
 actual reconciliation, not merely because a turn occurred.
 
-For an undertaking, continue its review and ready gate through
+For an undertaking, continue its review, ready gate, and milestone through
 [`undertake`'s route](../../undertake/references/omp.md). A direct PR has no
-undertaking claim.
+undertaking claim or first readiness report to publish.
