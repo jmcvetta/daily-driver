@@ -1,4 +1,4 @@
-# GPT-6 Luna at high effort; helper roles use Codex, with Luna as the only Vercel route.
+# GPT-6 Luna at high effort; all parent, helper, judge, and reviewer roles use subscriptions.
 modelRoles:
   default: openai-codex/gpt-6.2-sol:low
   smol: openai-codex/gpt-6.2-sol:low
@@ -13,7 +13,7 @@ modelRoles:
   mechanical: openai-codex/gpt-6.2-sol:low
   implementation: openai-codex/gpt-6.2-sol:low
   reasoning: openai-codex/gpt-6.2-sol:low
-  review: vercel-ai-gateway/openai/gpt-6-luna:high
+  review: openai-codex/gpt-6-luna:high
 task:
   maxConcurrency: 1
   maxRecursionDepth: 1
