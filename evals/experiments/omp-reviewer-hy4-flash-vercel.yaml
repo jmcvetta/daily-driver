@@ -1,11 +1,11 @@
 # The Hy4 Flash reviewer arm.
 #
-# Same shape as the other Vercel reviewer arms: fixed parent, helpers and
-# judge, one reviewer route, first-party upstreams only.
+# Same shape as the other Vercel reviewer arms: fixed Codex parent and
+# helpers, one reviewer route, first-party upstreams only.
 experiment_id: omp-reviewer-hy4-flash-vercel
 description: >-
   Reviewer finding quality on eight frozen local diffs. Hy4 Flash at high
-  effort; parent and helpers fixed to GPT-6.1 Sol.
+  effort; parent and helpers fixed to GPT-6.2 Sol through Codex.
 defaults:
   repeats: 5
   run_limits:
@@ -14,9 +14,8 @@ defaults:
     task_timeout: 900
   agent:
     type: omp
-    model: vercel-ai-gateway/openai/gpt-6.1-sol:low
+    model: openai-codex/gpt-6.2-sol:low
     vercel_gateway_only:
-      vercel-ai-gateway/openai/gpt-6.1-sol: [openai]
       vercel-ai-gateway/tencent/hy4-flash: [tencent]
     record_reviewer_telemetry: true
     permission_mode: acceptEdits
@@ -30,7 +29,7 @@ defaults:
     - command: 'cat omp-reviewer-telemetry.json'
 variants:
   - variant_id: reviewer
-    description: Fixed plugin, parent and helpers; Hy4 Flash reviewer on the Vercel gateway.
+    description: Fixed Codex parent and helpers; Hy4 Flash reviewer on Vercel.
     agent:
       plugins:
         - type: local
