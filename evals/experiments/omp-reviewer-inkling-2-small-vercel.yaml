@@ -4,7 +4,7 @@
 experiment_id: omp-reviewer-inkling-2-small-vercel
 description: >-
   Reviewer finding quality on eight frozen local diffs. Inkling 2 Small at high
-  effort through Fireworks; parent and helpers fixed to GPT-6.1 Sol.
+  effort through Fireworks; parent and helpers fixed to GPT-6.2 Sol via Codex.
 defaults:
   repeats: 5
   run_limits:
@@ -13,10 +13,9 @@ defaults:
     task_timeout: 900
   agent:
     type: omp
-    model: vercel-ai-gateway/openai/gpt-6.1-sol:low
+    model: openai-codex/gpt-6.2-sol:low
     vercel_gateway_only:
-      vercel-ai-gateway/openai/gpt-6.1-sol: [openai]
-      vercel-ai-gateway/thinkingmachines/inkling-2-small: [fireworks]
+      vercel-ai-gateway/thinkingmachines/inkling-2-small:high: [fireworks]
     record_reviewer_telemetry: true
     permission_mode: acceptEdits
     allowed_tools: [Read, Bash, Task, Write, wait]
