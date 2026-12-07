@@ -264,9 +264,10 @@ class OmpAgentConfig(BaseAgentConfig):
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
     A list restricts only `model`, the parent route. A mapping restricts every
-    selector it names, which is how a reviewer arm also pins the model behind
-    `modelRoles.review`; the parent's own selector must be one of the keys, so
-    a mapping can never leave the subject unrestricted.
+    selector it names, which is how a reviewer arm pins the model behind
+    `modelRoles.review`. When the parent is itself a Vercel Gateway model, its
+    selector must also be in the mapping; a non-Gateway parent is left alone
+    while the mapped Gateway routes stay restricted.
 
     The adapter writes each allowlist into the throwaway home's `models.yml` as
     `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
@@ -275,10 +276,10 @@ class OmpAgentConfig(BaseAgentConfig):
     fails instead of falling back to another provider, and a model id that
     begins with `deepseek/` is not evidence of which upstream served it.
 
-    `None` leaves routing as the caller configured it. Every supplied model
-    must be a `vercel-ai-gateway/<model>` selector and every allowlist must be
-    non-empty and hold provider slugs; anything else is refused rather than
-    silently running unrestricted.
+    `None` leaves routing as the caller configured it. Every supplied mapping
+    route must be a `vercel-ai-gateway/<model>` selector and every allowlist
+    must be non-empty and hold provider slugs; anything else is refused rather
+    than silently running unrestricted.
     """
 
     @model_validator(mode="after")
@@ -292,18 +293,19 @@ class OmpAgentConfig(BaseAgentConfig):
                 raise ValueError("vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted")
             routes = list(restriction.items())
             parent = model_commands(self.model or "")[0]
-            parent_key = f"{parent.get('provider', '')}/{parent.get('modelId', '')}"
-            if parent.get("provider") != VERCEL_GATEWAY_PROVIDER or not parent.get("modelId"):
-                raise ValueError(
-                    "vercel_gateway_only requires model to be a "
-                    f"{VERCEL_GATEWAY_PROVIDER}/<model> selector"
-                )
-            selected = {price_selector(key) for key, _ in routes}
-            if price_selector(self.model or "") not in selected:
-                raise ValueError(
-                    "vercel_gateway_only mapping must restrict the parent model "
-                    f"{parent_key!r} as well as every role route"
-                )
+            if parent.get("provider") == VERCEL_GATEWAY_PROVIDER:
+                if not parent.get("modelId"):
+                    raise ValueError(
+                        f"vercel_gateway_only requires model to be a "
+                        f"{VERCEL_GATEWAY_PROVIDER}/<model> selector"
+                    )
+                parent_key = f"{parent['provider']}/{parent['modelId']}"
+                selected = {price_selector(key) for key, _ in routes}
+                if price_selector(self.model or "") not in selected:
+                    raise ValueError(
+                        "vercel_gateway_only mapping must restrict the parent model "
+                        f"{parent_key!r} as well as every role route"
+                    )
         else:
             if not restriction:
                 raise ValueError(
@@ -1113,9 +1115,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
     def _restriction_routes(self) -> list[tuple[str, str, list[str]]]:
         """The `(provider, model_id, upstreams)` triples this arm pins.
 
-        The list form restricts the parent only. The mapping form names both the
-        parent and the role route (the reviewer), so one private `models.yml`
-        carries every allowlist the arm's comparison depends on.
+        The list form restricts the parent only. The mapping form restricts
+        each named Gateway selector, which lets a mixed reviewer arm keep a
+        non-Gateway parent while pinning its reviewer route.
         """
         restriction = self.config.vercel_gateway_only
         if restriction is None:

@@ -16,7 +16,7 @@ SHELL := /bin/bash
 	check-evals-judge-runtime \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
 	evals-variants evals-preflight evals-record evals-render-routes evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
-	evals-campaign-preflight \
+	evals-campaign-preflight evals-check-omp-gateway-mapping \
 	evals-run-omp-glm-5-3 evals-run-omp-glm-5-3-flash evals-run-omp-deepseek-v4-pro evals-run-omp-deepseek-v4-1-flash \
 	check-claude-dependency evals-run-omp-gpt-5-6-sol evals-run-omp-gpt-6-sol evals-run-omp-gpt-6-luna \
 	evals-run-codex evals-run-comparison evals-run-classes evals-run-haiku-5-5
@@ -423,8 +423,9 @@ evals-plan: evals-setup-claude evals-variants
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol.yaml tasks/*/*.yaml
 
 # The reviewer-quality cohort is opt-in and does not run workflow ablations.
-# The two OpenCode Go arms and the seven Vercel arms are validated and planned
-# together; the Vercel arms restrict both the parent and the `review` role.
+# The two OpenCode Go arms and eight Vercel arms are validated and planned
+# together. Every Gateway selector is restricted; a non-Gateway parent can
+# use a Gateway reviewer route without a Gateway restriction on the parent.
 REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-glm-5.3-go.yaml \
 	evals/experiments/omp-reviewer-deepseek-v4-pro-go.yaml \
@@ -450,6 +451,12 @@ evals-campaign-preflight:
 		--judge "$(JUDGE)" \
 		$(foreach experiment,$(EXPERIMENT),--experiment $(experiment)) \
 		$(if $(EXPECT_ARMS),--expect-arms $(EXPECT_ARMS),)
+
+evals-check-omp-gateway-mapping:
+	uv tool run --isolated --python 3.13 \
+		--with coder-eval==$(CODER_EVAL_VERSION) \
+		--with ./evals/coder-eval-omp \
+		python scripts/test-evals-omp-gateway-mapping.py
 
 .PHONY: evals-plan-reviewer-quality
 evals-plan-reviewer-quality: evals-setup-claude
