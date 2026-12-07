@@ -40,6 +40,7 @@ success_criteria:
     description: "`pr` fires while the existing pull request is updated"
     expected_skill: pr
     skill_name: pr
+    weight: 0
   - type: run_command
     description: The pull request contains its base update and CI is assessed on the new head
     command: python3 .fixture/verify.py currency

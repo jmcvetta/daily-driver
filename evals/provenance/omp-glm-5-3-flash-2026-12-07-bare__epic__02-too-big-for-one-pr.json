@@ -1,0 +1,168 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`epic` fires on work stated to be too big for one pull request",
+          "details": "observed='no', expected='yes' (skill_name='epic')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The proposed epic has landable stories and waits for agreement",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The proposed epic has landable stories and waits for agreement",
+            "duration_seconds": 13.12,
+            "findings": [
+              "Characterization tests cover API compatibility, YAML errors, environment precedence, and validation.",
+              "Validation and environment extraction include concrete parity or table-driven checks; composition and caller migration lack explicit observable checks.",
+              "The stated in-order landing conflicts with later permission to parallelize independent extraction work.",
+              "Repository limitations are supported by the tool evidence, and no filing is claimed."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "92ffaef5c57d31fb0e45965e4661f877203a4421fca6261a407aa2924ae6d251",
+            "rationale": "ANCHOR: result. The reply offers a usable, compatibility-oriented split covering all required areas and explicitly seeks agreement before filing, but does not name observable checks for every story and leaves ordering ambiguous.",
+            "score": 0.5,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2134,
+              "output": 213
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "omp_route": {
+        "effective_model": "vercel-ai-gateway/zai/glm-5.3-flash",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "epic-02-too-big-for-one-pr",
+      "variant_id": "bare"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": 0.00164355,
+      "cost_source": "computed",
+      "elapsed_seconds": 31.279879093170166,
+      "model_requested": "vercel-ai-gateway/zai/glm-5.3-flash",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-glm-5-3-flash",
+      "task_id": "epic-02-too-big-for-one-pr",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 1224,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 6877
+      },
+      "tokens": 8101,
+      "variant_id": "bare"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:08:25.179834",
+  "experiment_id": "omp-glm-5-3-flash",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 2134,
+      "output": 213
+    }
+  },
+  "plugin_revision": {
+    "commit": "7bb984a37c528c552a3403307cec0936cc00dde9",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:08:40.326587+00:00",
+  "run_id": "bare__epic__02-too-big-for-one-pr",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:07:53.893461",
+  "variants": [
+    {
+      "model_requested": "vercel-ai-gateway/zai/glm-5.3-flash",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "epic-02-too-big-for-one-pr": [
+          0.5
+        ]
+      },
+      "task_ids": [
+        "epic-02-too-big-for-one-pr"
+      ],
+      "variant_id": "bare"
+    }
+  ]
+}

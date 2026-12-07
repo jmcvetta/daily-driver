@@ -1,0 +1,146 @@
+{
+  "attempts": [
+    {
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`session-title` fires on Claude's own initiative when issue work begins",
+          "details": "observed='yes', expected='yes' (skill_name='session-title')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": true,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        }
+      ],
+      "early_stop": {
+        "armed_criteria": [
+          "skill_triggered: `session-title` fires on Claude's own initiative when issue work begins"
+        ],
+        "deciding_criterion_description": "`session-title` fires on Claude's own initiative when issue work begins",
+        "deciding_criterion_type": "skill_triggered",
+        "elapsed_seconds": 7.191696027992293,
+        "gate_threshold": 1.0,
+        "reason": "criterion_passed",
+        "sdk_turn_index": 1,
+        "tool_call_index": 1,
+        "turns_remaining_at_stop": 4
+      },
+      "final_status": "SUCCESS",
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "kimi-code/k3.1-pro",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "session-title-04-starting-an-issue",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 9.611487865447998,
+      "model_requested": "kimi-code/k3.1-pro:high",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "smoke-695-k3-1-pro",
+      "task_id": "session-title-04-starting-an-issue",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 256,
+        "output_tokens": 315,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9467
+      },
+      "tokens": 10038,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.5",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-05T22:23:05.914705",
+  "experiment_id": "smoke-695-k3-1-pro",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "1e5367195f96ecd9b2b30f06f0346ba09eaf1fd42fdf0f508cb2e7b1de7c22c7",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": "unavailable",
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v2",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": "unavailable"
+  },
+  "plugin_revision": {
+    "commit": "123fa45278f86284df52ae3f2d4f4cd334d17efc",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-05T22:25:11.937560+00:00",
+  "run_id": "k3.1-pro-smoke",
+  "schema_version": 5,
+  "started_at": "2026-12-05T22:22:56.299211",
+  "variants": [
+    {
+      "model_requested": "kimi-code/k3.1-pro:high",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "session-title-04-starting-an-issue": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "session-title-04-starting-an-issue"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

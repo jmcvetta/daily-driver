@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from evals_costs import uses_omp_codex_subscription
+from evals_costs import uses_omp_subject_subscription
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PROVENANCE_DIR = ROOT / "evals" / "provenance"
@@ -99,9 +99,8 @@ def total_price(record: dict[str, Any]) -> float | str | None:
             all(source == "subscription" for source in sources)
             and all(cost is None for cost in costs)
             and all(
-                uses_omp_codex_subscription(
+                uses_omp_subject_subscription(
                     record.get("client", {}).get("name", ""),
-                    "omp",
                     case.get("model_requested", ""),
                 )
                 for case in cases
