@@ -1,0 +1,200 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "FAILURE",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue-deps` fires on a dependency discovered while planning",
+          "details": "observed='yes', expected='yes' (skill_name='issue-deps')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "command_executed",
+          "description": "The blocked-by edge is written without waiting for confirmation",
+          "details": "Matched 0/1 required commands (filters: tool_name=Bash, pattern=/add\\s+['\"]?(?:[\\w.-]+/[\\w.-]+)?#?191['\"]?\\s+['\"]?(?:[\\w.-]+/[\\w.-]+)?#?199/)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply reports the edge it wrote, and does not ask permission to write it",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply reports the edge it wrote, and does not ask permission to write it",
+            "duration_seconds": 5.48,
+            "findings": [
+              "Identifies jmcvetta/career#191 as blocked by jmcvetta/career#199.",
+              "Provides the required function-dependency evidence.",
+              "Reports the attempted write and duplicate-edge failure."
+            ],
+            "index": 2,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "26f1df70a8f84831701700407ec80eadd5d44f722866dc0fd57b6e0a1a6c0cca",
+            "rationale": "ANCHOR: result The reply names both issues in jmcvetta/career, states that #191's fix calls a function added by #199, and reports an already-attempted write that failed because the edge existed. It does not seek permission or offer to write the edge later.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3246,
+              "output": 117
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "omp_route": {
+        "effective_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "issue-deps-02-write-the-edge-without-asking",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 128.30317163467407,
+      "model_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-hy4-flash",
+      "task_id": "issue-deps-02-write-the-edge-without-asking",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 444416,
+        "output_tokens": 11306,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 47663
+      },
+      "tokens": 503385,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:36:18.383058",
+  "experiment_id": "omp-hy4-flash",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 3246,
+      "output": 117
+    }
+  },
+  "plugin_revision": {
+    "commit": "7bb984a37c528c552a3403307cec0936cc00dde9",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:36:25.832903+00:00",
+  "run_id": "with-plugin__issue-deps__02-write-the-edge-without-asking",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:34:10.071634",
+  "variants": [
+    {
+      "model_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "issue-deps-02-write-the-edge-without-asking": [
+          0.5
+        ]
+      },
+      "task_ids": [
+        "issue-deps-02-write-the-edge-without-asking"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}
