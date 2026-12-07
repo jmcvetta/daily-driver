@@ -33,7 +33,7 @@ active arm.
 | Plan | `make evals-plan-reviewer-quality` | free | every arm registers and plans |
 | Preflight | `make evals-campaign-preflight JUDGE=<id> EXPERIMENT='<experiment> <experiment>'` | free, read-only | no `fail` line |
 | Judge preflight | `make evals-judge-preflight JUDGE=<id>` | free | `evals/tasks-judged/reviewer-quality/` holds all eight cases |
-| Calibrate | `uv run --frozen python3 scripts/evals-judge.py calibrate --judge <id> --dir <labels> --output <record>` | paid, small | the calibration meets its acceptance rule |
+| Calibrate | `uv run --frozen python3 scripts/evals-judge.py calibrate-batch --judge <id> --set <labels-1> <record-1> --set <labels-2> <record-2> --stop-on-transport-error` | paid, small | all examples run unless transport is ambiguous; every set meets its acceptance rule |
 | Smoke | `python3 scripts/evals-reviewer-run.py --arm <arm> --phase smoke --run-dir evals/runs/<campaign>/<arm>-smoke` | paid | the collected smoke passes |
 | Collect smoke | `python3 scripts/evals-reviewer-quality.py --arm <arm> --experiment <experiment> --run-dir <smoke-dir> --case reviewer-quality-01-boundary --case reviewer-quality-05-clean-boundary --repeats 1 --output evals/provenance/reviewer-quality/<arm>-smoke.json` | free | exit 0; `gate.valid` is true |
 | Cohort | `python3 scripts/evals-reviewer-run.py --arm <arm> --phase cohort --run-dir evals/runs/<campaign>/<arm>-cohort --smoke-record evals/provenance/reviewer-quality/<arm>-smoke.json` | paid | a fresh run directory; no retry |
@@ -46,6 +46,13 @@ Notes:
   report and never spends.
 - The judge calibration is a paid inference step. A prior calibration for
   another route, model, prompt version or label set does not transfer.
+- Vercel judge calls use an isolated Omp config with `retry.enabled`,
+  `modelFallback`, `usageAwareFallback`, and `waitForUsageReset` disabled.
+  The judge's `vercel_gateway_only` setting also limits the upstream.
+- The ordered `--set` pairs run serially. A completed set that misses its
+  acceptance rule does not prevent the remaining sets from running; a
+  transport or timeout error checkpoints that example and stops all later
+  dispatch. Use distinct output paths.
 - `--allow-invalid` on the collector exists only to regenerate historical
   evidence. Never use it for a campaign.
 - Keep `evals/runs/latest` out of a campaign. Name every run directory.
