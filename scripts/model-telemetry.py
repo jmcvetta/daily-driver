@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Mine per-model rework from undertaking claims and review comments.
 
-Claims carry model provenance; historical first-readiness reports may also
-carry elapsed time and provenance. `review-cycle` posts `Review verification`
-comments with pass, findings and outcome. Missing historical timing remains
+Claims carry model provenance; first-readiness reports, where a pull request
+has one, also carry elapsed time and provenance. `review-cycle` posts `Review
+verification` comments with pass, findings and outcome. Missing timing remains
 unavailable; this analysis never requires a report to be published.
 
 This script walks a repository's merged pull requests, keeps the ones that
@@ -533,7 +533,7 @@ def write_readme(records: list[dict[str, Any]]) -> None:
     repos = sorted({r["repo"] for r in records})
     body = (
         "# Production provenance\n\n"
-        "Per-model rework mined from `undertake` claims, historical readiness "
+        "Per-model rework mined from `undertake` claims, first readiness "
         "reports where available, and `review-cycle`'s `Review verification` comments, by "
         "`scripts/model-telemetry.py`. Each pull request under a repository "
         "directory here is one JSON record; this table is `render_table` over "

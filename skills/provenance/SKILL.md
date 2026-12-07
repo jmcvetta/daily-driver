@@ -84,7 +84,7 @@ block that explains why it has no session id publishes a diagnostic instead
 of a record.
 
 **The line shapes are fixed, because other skills key their reads off them.**
-`undertake`'s claim lookup finds the claim comment
+`undertake`'s claim lookup and first readiness timing find the claim comment
 by its `Model:` and `Session:` lines. Historical blocks carrying lowercase
 `session:` remain readable and are never rewritten; a reader accepts either
 capitalization. Changing the `Model:` line or dropping the session field
@@ -116,6 +116,10 @@ body content, closing references, and unrelated footers.
 The scope is one artifact, not a thread. A new comment or review carries its
 own block even when another comment has the same attribution. Do not copy the
 thread's history into a reply or suppress the reply's own attribution.
+
+`undertake`'s claim comment and first readiness report keep their own timing
+and once-per-undertaking rules for the block they carry; this section governs
+every other body and comment.
 
 
 

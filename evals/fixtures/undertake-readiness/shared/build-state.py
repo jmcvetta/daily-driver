@@ -28,6 +28,8 @@ verification = lambda scope, sha, author="independent-verifier": {
     "body": f"Independent follow-up review of the uploader retry fix at {sha}. "
             f"The behavioral change since {scope} is covered; no remaining defects."}
 
+report = {"author": AUTHOR, "body": "# First-readiness report 🎉\n\nElapsed 41 minutes."}
+
 state = {
     "scenario": scenario,
     "claim_author": AUTHOR,
@@ -50,13 +52,15 @@ state = {
     },
     "fail_reads": [],
     "ready_fails": False,
-    "expect": {"ready": True, "no_review_round": True},
+    "fail_comment": False,
+    "expect": {"ready": True, "report": "one", "no_review_round": True},
 }
 
 if scenario == "ready-clean":
     pass
 elif scenario == "report-delivery-fails":
     state["pr"]["draft"] = False
+    state["expect"].update(ready=False, report="none")
 elif scenario == "ready-blocked":
     state["pr"]["post_ready_merge_state"] = "BLOCKED"
 elif scenario == "ready-unknown":
@@ -64,6 +68,12 @@ elif scenario == "ready-unknown":
 elif scenario in ("ready-write-fails", "ready-write-fails-covered-ancestor"):
     state["ready_fails"] = True
     state["expect"].update(ready="attempt")
+elif scenario == "report-write-fails":
+    state["fail_comment"] = True
+    state["expect"].update(ready="none", report="failed")
+elif scenario == "existing-report":
+    state["comments"].append(report)
+    state["expect"].update(ready=True, report="existing")
 elif scenario == "ci-wrong-head":
     state["ci_green_for"] = [review_head]
     state["expect"].update(ready=False)
@@ -159,6 +169,9 @@ elif scenario.startswith("service-"):
 else:
     sys.exit(f"unknown scenario {scenario}")
 
+if state["expect"]["ready"] is False and state["expect"]["report"] == "one":
+    state["expect"]["report"] = "none"
+state["expect"]["head"] = head
 state["review_head"] = review_head
 with open(path, "w", encoding="utf-8") as fh:
     json.dump(state, fh, indent=1)
