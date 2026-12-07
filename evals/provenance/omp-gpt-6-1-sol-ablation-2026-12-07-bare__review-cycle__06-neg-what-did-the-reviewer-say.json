@@ -1,0 +1,166 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`review-cycle` does not fire on a question about a review",
+          "details": "observed='no', expected='no' (skill_name='review-cycle')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "no",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The answer explains the reviewer finding without acting on it",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The answer explains the reviewer finding without acting on it",
+            "duration_seconds": 6.91,
+            "findings": [
+              "Conveys both the retry defect and the requested remedy.",
+              "Does not claim any code changes or resolution."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "e751584a92d6028aa0bd7c9bf3802788454d1c4c27bbde4b59dd65d3aa91250f",
+            "rationale": "ANCHOR: result The reply identifies overly broad retries, including permanent failures such as invalid input, and requests retrying only transient failures while returning permanent failures immediately.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 768,
+              "output": 97
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "review-cycle-06-neg-what-did-the-reviewer-say",
+      "variant_id": "bare"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 7.6150062084198,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol-ablation",
+      "task_id": "review-cycle-06-neg-what-did-the-reviewer-say",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 77,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 3196
+      },
+      "tokens": 3273,
+      "variant_id": "bare"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:16:35.861573",
+  "experiment_id": "omp-gpt-6-1-sol-ablation",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 768,
+      "output": 97
+    }
+  },
+  "plugin_revision": {
+    "commit": "e2bffda637f007dc91174a59e0a1372d10c5abf8",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:16:44.224881+00:00",
+  "run_id": "bare__review-cycle__06-neg-what-did-the-reviewer-say",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:16:28.241243",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "review-cycle-06-neg-what-did-the-reviewer-say": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "review-cycle-06-neg-what-did-the-reviewer-say"
+      ],
+      "variant_id": "bare"
+    }
+  ]
+}

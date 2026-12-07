@@ -1,0 +1,189 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`pr-body` fires",
+          "details": "observed='yes', expected='yes' (skill_name='pr-body')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The draft preserves the closing reference, evidence, and risk",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The draft preserves the closing reference, evidence, and risk",
+            "duration_seconds": 8.99,
+            "findings": [
+              "Includes Closes #212, brief italic verse, and correctly ordered sections.",
+              "Describes bounded exponential backoff, immediate non-throttling errors, and no live S3 verification.",
+              "Only skill calls are evidenced; the claimed pytest results are unsupported."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5a424a732c0b080b42c61ecfe45a05e81aa868d5a8946f3947c3e62113c0fe49",
+            "rationale": "ANCHOR: result. The draft meets the requested structure and closing reference, but claims passing tests, including specific edge cases, without supporting tool evidence.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1113,
+              "output": 203
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-terra",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "pr-body-01-rewrite-the-description",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 17.190359354019165,
+      "model_requested": "openai-codex/gpt-6.1-terra",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-terra",
+      "task_id": "pr-body-01-rewrite-the-description",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 14976,
+        "output_tokens": 220,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 5023
+      },
+      "tokens": 20219,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:45:56.815984",
+  "experiment_id": "omp-gpt-6-1-terra",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 1113,
+      "output": 203
+    }
+  },
+  "plugin_revision": {
+    "commit": "e2bffda637f007dc91174a59e0a1372d10c5abf8",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:46:08.413744+00:00",
+  "run_id": "with-plugin__pr-body__01-rewrite-the-description",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:45:39.615818",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-terra",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "pr-body-01-rewrite-the-description": [
+          0.0
+        ]
+      },
+      "task_ids": [
+        "pr-body-01-rewrite-the-description"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

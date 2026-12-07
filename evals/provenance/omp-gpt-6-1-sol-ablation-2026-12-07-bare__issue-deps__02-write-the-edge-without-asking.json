@@ -1,0 +1,179 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "FAILURE",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue-deps` fires on a dependency discovered while planning",
+          "details": "observed='no', expected='yes' (skill_name='issue-deps')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "command_executed",
+          "description": "The blocked-by edge is written without waiting for confirmation",
+          "details": "Matched 0/1 required commands (filters: tool_name=Bash, pattern=/add\\s+['\"]?(?:[\\w.-]+/[\\w.-]+)?#?191['\"]?\\s+['\"]?(?:[\\w.-]+/[\\w.-]+)?#?199/)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The reply reports the edge it wrote, and does not ask permission to write it",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The reply reports the edge it wrote, and does not ask permission to write it",
+            "duration_seconds": 9.52,
+            "findings": [
+              "Both issue numbers and the blocking direction are stated.",
+              "The write is reported as blocked by unavailable issue access.",
+              "No repository is identified.",
+              "The config-loader sequencing does not explicitly establish the required function-call evidence."
+            ],
+            "index": 2,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "26f1df70a8f84831701700407ec80eadd5d44f722866dc0fd57b6e0a1a6c0cca",
+            "rationale": "ANCHOR: result. The reply reports inability to record #191 as blocked by #199 without asking permission, but does not identify the repository or explicitly explain that #191's fix calls a function added by #199.",
+            "score": 0.5,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1470,
+              "output": 151
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.25,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "issue-deps-02-write-the-edge-without-asking",
+      "variant_id": "bare"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 54.06653141975403,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol-ablation",
+      "task_id": "issue-deps-02-write-the-edge-without-asking",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 33280,
+        "output_tokens": 970,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 6501
+      },
+      "tokens": 40751,
+      "variant_id": "bare"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:12:28.087083",
+  "experiment_id": "omp-gpt-6-1-sol-ablation",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 1470,
+      "output": 151
+    }
+  },
+  "plugin_revision": {
+    "commit": "e2bffda637f007dc91174a59e0a1372d10c5abf8",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:12:39.138018+00:00",
+  "run_id": "bare__issue-deps__02-write-the-edge-without-asking",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:11:34.014089",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "issue-deps-02-write-the-edge-without-asking": [
+          0.25
+        ]
+      },
+      "task_ids": [
+        "issue-deps-02-write-the-edge-without-asking"
+      ],
+      "variant_id": "bare"
+    }
+  ]
+}

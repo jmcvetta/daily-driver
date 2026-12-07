@@ -112,6 +112,80 @@ class CohortRunnerTest(unittest.TestCase):
             self.assertEqual(marker["next_dispatch"], "stopped")
             self.assertFalse(marker["recorded"])
 
+    def test_resume_preserves_scored_failure_and_continues(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            evals = root / "evals"
+            experiments = evals / "experiments"
+            experiments.mkdir(parents=True)
+            provenance = evals / "provenance"
+            provenance.mkdir()
+            manifest = experiments / "cohort-695.yaml"
+            cases = ["example/01", "example/02", "example/03"]
+            experiment_path = "evals/experiments/example.yaml"
+            manifest.write_text(json.dumps({
+                "routes": [{"experiment": experiment_path, "smoke_experiment": "unused.yaml"}],
+                "cases": cases, "repeats": 1, "variants": ["bare", "with-plugin"],
+                "smoke": {"variant": "with-plugin"}, "judge": {"id": "omp-gpt-6.1-sol"},
+            }))
+            (root / experiment_path).write_text(json.dumps({
+                "experiment_id": "example", "variants": [{"variant_id": name} for name in ["bare", "with-plugin"]],
+            }))
+            dispatched = []
+            def execute(argv, *, cwd, **kwargs):
+                if argv[0] == "coder-eval":
+                    attempt = cwd / argv[argv.index("--run-dir") + 1]
+                    dispatched.append(attempt.name)
+                    variant, _, case = attempt.name.partition("__")
+                    attempt.mkdir()
+                    result = {"task_id": case, "variant_id": variant, "status": "FAILURE"}
+                    (attempt / "run.json").write_text(json.dumps({
+                        "run_id": attempt.name, "start_time": "2026-12-07",
+                        "end_time": "2026-12-08", "task_results": [result],
+                    }))
+                    return subprocess.CompletedProcess(argv, 1)
+                attempt = cwd / next(a.removeprefix("RUN=") for a in argv if a.startswith("RUN="))
+                if len(dispatched) == 1:
+                    return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+                run = json.loads((attempt / "run.json").read_text())
+                record = provenance / f"example-2026-12-07-{attempt.name}.json"
+                record.write_text(json.dumps({
+                    "experiment_id": "example", "run_id": attempt.name,
+                    "started_at": run["start_time"], "completed_at": run["end_time"],
+                    "cases": [{**run["task_results"][0], "outcome": "failed"}],
+                }))
+                return subprocess.CompletedProcess(argv, 0, stdout=str(record), stderr="")
+
+            args = Namespace(experiment=experiment_path, run_root="evals/runs/test",
+                             judge="omp-gpt-6.1-sol", dry_run=False, tasks=[], resume=False)
+            with (
+                patch.multiple(runner, ROOT=root, EVALS=evals, MANIFEST=manifest),
+                patch.object(runner.shutil, "which", return_value="coder-eval"),
+                patch.object(runner.subprocess, "run", side_effect=execute),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(runner.run(args), 1)
+                args.resume = True
+                with self.assertRaisesRegex(ValueError, "terminal run and provenance"):
+                    runner.run(args)
+                first = provenance / "example-2026-12-07-bare__example__01.json"
+                evidence = {
+                    "experiment_id": "example", "run_id": "bare__example__01",
+                    "started_at": "2026-12-07T01:00", "completed_at": "2026-12-08",
+                    "cases": [{"task_id": "example__01", "variant_id": "bare", "outcome": "failed"}],
+                }
+                first.write_text(json.dumps(evidence))
+                with self.assertRaisesRegex(ValueError, "terminal run and provenance"):
+                    runner.run(args)
+                evidence["started_at"] = "2026-12-07"
+                first.write_text(json.dumps(evidence))
+                self.assertEqual(runner.run(args), 0)
+            self.assertEqual(dispatched, [f"{variant}__{case.replace('/', '__')}" for variant in
+                                          ["bare", "with-plugin"] for case in cases])
+
 
 if __name__ == "__main__":
     unittest.main()
