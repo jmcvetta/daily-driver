@@ -8,7 +8,7 @@ judge_id: omp-vercel-gpt-6.1-sol
 route: omp
 model: vercel-ai-gateway/openai/gpt-6.1-sol
 status: validated
-calibration: ../provenance/reviewer-quality/vercel-judge-calibration.json
+calibration: ../provenance/reviewer-quality/vercel-judge-calibration-v3.json
 settings:
   thinking: "off"
   timeout_seconds: 300
