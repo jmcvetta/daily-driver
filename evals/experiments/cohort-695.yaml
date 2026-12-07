@@ -5,7 +5,7 @@ baseline:
   base_revision: 40e7341069f147d969b678375b0a2ae95965e4d4
   input_sha256:
     experiments: 26083071a0d9007ba0b94d2bd1ddf347bd341c233a7685d6ed399429cda083d9
-    tasks_and_rubrics: 2da9d42ea86a93a86fcbe1ab65476b03a9c33a52068b3c34a272dd318851b325
+    tasks_and_rubrics: 07895a871247a141886eed91e8736fe016e39ec1afc4353fa9c2c3ffe1d998ca
     fixtures: e76675fe71aed916f03b26cc3dd83235dc9ec56e76019355e4d4d941049b30f6
     judge_and_calibration: 1dc01f69d292c3544d60739b5d3910c8e57fbdd2580fd408d70b312df0e67c36
   hash_definition: SHA-256 of sha256sum --zero output over sorted named inputs using repository-relative paths
@@ -28,6 +28,12 @@ baseline:
     differences:
       - The selected undertaking case now requires the offline first-readiness report to name the current head and precede marking the PR ready.
       - The shared readiness fixture records and verifies that order. No selected case ID, route, variant, repeat, or judge changed.
+  superseded_trigger_only_snapshot:
+    tasks_and_rubrics: 2da9d42ea86a93a86fcbe1ab65476b03a9c33a52068b3c34a272dd318851b325
+    differences:
+      - Seven selected cases add semantic behavior criteria; five keep their existing behavior checks.
+      - All 12 retain skill-firing telemetry without weighting it or letting it end an attempt.
+      - The case IDs, routes, variants, repeats, fixtures, and judge are unchanged.
 judge:
   id: omp-gpt-6.1-sol
   model: openai-codex/gpt-6.1-sol

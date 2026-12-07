@@ -221,6 +221,10 @@ record/render commands. Each route runs the same 24-case cohort (12 cases in
 each variant) once. It is a bounded directional snapshot, not a statistically
 robust model comparison.
 
+Every case has behavior criteria graded independently of skill firing.
+For cases without an executable behavior check, the fixed judge grades the
+delivered answer or artifact, not whether the expected skill was loaded.
+
 Before dispatch, check the manifest against its pinned task, fixture, rubric,
 experiment and judge inputs. Use only the route and case entries in the
 manifest. The with-plugin smoke uses `task-worktree/01-isolate-new-task-omp`.
