@@ -520,12 +520,20 @@ def omp_argv(binary: str, judge: Judge, system_prompt: str, user_message: str) -
 
 
 def build_judge_home(root: Path, real_agent_dir: Path, judge: Judge | None = None) -> dict[str, str]:
-    """A throwaway Omp home holding provider files only; returns the child environment overrides."""
+    """Build an isolated Omp home with provider files and pinned judge safeguards."""
     home_dir = root / "home"
     agent_dir = home_dir / ".omp" / "agent"
     agent_dir.mkdir(parents=True)
-    # Same config the arm writes, minus skill commands: a judge loads no skill.
-    (agent_dir / "config.yml").write_text("fetch:\n  enabled: false\n")
+    # The judge makes one paid request; prevent Omp from retrying or switching models/upstreams.
+    config: dict[str, Any] = {"fetch": {"enabled": False}}
+    if judge is not None and judge.settings.get("vercel_gateway_only"):
+        config["retry"] = {
+            "enabled": False,
+            "modelFallback": False,
+            "usageAwareFallback": False,
+            "waitForUsageReset": False,
+        }
+    (agent_dir / "config.yml").write_text(yaml.safe_dump(config, sort_keys=False))
     for source in _adapter_home().inherited_files(real_agent_dir):
         (agent_dir / source.name).symlink_to(source)
     if judge is not None:

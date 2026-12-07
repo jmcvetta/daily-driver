@@ -46,6 +46,9 @@ Notes:
   report and never spends.
 - The judge calibration is a paid inference step. A prior calibration for
   another route, model, prompt version or label set does not transfer.
+- Vercel judge calls use an isolated Omp config with `retry.enabled`,
+  `modelFallback`, `usageAwareFallback`, and `waitForUsageReset` disabled.
+  The judge's `vercel_gateway_only` setting also limits the upstream.
 - The ordered `--set` pairs run serially. A completed set that misses its
   acceptance rule does not prevent the remaining sets from running; a
   transport or timeout error checkpoints that example and stops all later
