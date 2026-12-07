@@ -12,7 +12,7 @@ SHELL := /bin/bash
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
-	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor \
+	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
 	evals-variants evals-preflight evals-record evals-render-routes evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
 	evals-campaign-preflight \
@@ -115,7 +115,7 @@ ocr-set-openai-codex:
 
 # `check` remains the local all-groups convenience target. CI selects leaf
 # checks from changed inputs and runs each selected check as a named step.
-check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry
+check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry check-ci-select
 
 check-plugin-validity: check-plugin check-skills check-agents \
 	check-manifests check-claude-dependency
@@ -279,6 +279,10 @@ check-scripts:
 	shellcheck -x --source-path=SCRIPTDIR \
 		skills/*/scripts/*.sh scripts/*.sh \
 		evals/fixtures/*/shared/*.sh
+
+# Run the selector's offline planner tests.
+check-ci-select:
+	node scripts/test-ci-select.mjs
 
 # Exercise the real Omp keep-current loop against an offline GitHub client.
 check-pr-keep-current:
