@@ -123,6 +123,7 @@ def main() -> int:
             "vercel-qwen",
             "vercel-mimo",
             "vercel-mistral",
+            "vercel-inkling",
         ),
         required=True,
     )
@@ -172,6 +173,7 @@ def main() -> int:
         "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
         "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
+        "vercel-inkling": "omp-reviewer-inkling-2-small-vercel.yaml",
     }[args.arm]
     cases = sorted((ROOT / "evals/tasks-judged/reviewer-quality").glob("*.yaml"))
     if len(cases) != 8:

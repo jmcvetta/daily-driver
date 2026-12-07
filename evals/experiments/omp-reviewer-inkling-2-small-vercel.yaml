@@ -1,0 +1,36 @@
+# Inkling 2 Small at high effort, pinned to the Fireworks upstream.
+#
+# The parent, helpers and judge stay fixed; only the reviewer route differs.
+experiment_id: omp-reviewer-inkling-2-small-vercel
+description: >-
+  Reviewer finding quality on eight frozen local diffs. Inkling 2 Small at high
+  effort through Fireworks; parent and helpers fixed to GPT-6.1 Sol.
+defaults:
+  repeats: 5
+  run_limits:
+    max_turns: 16
+    turn_timeout: 900
+    task_timeout: 900
+  agent:
+    type: omp
+    model: vercel-ai-gateway/openai/gpt-6.1-sol:low
+    vercel_gateway_only:
+      vercel-ai-gateway/openai/gpt-6.1-sol: [openai]
+      vercel-ai-gateway/thinkingmachines/inkling-2-small: [fireworks]
+    record_reviewer_telemetry: true
+    permission_mode: acceptEdits
+    allowed_tools: [Read, Bash, Task, Write, wait]
+    record_task_dispatches: true
+    settle_on_async_handoff: false
+    extra_args: [--config, routes/vercel-inkling.yml]
+  post_run:
+    - command: 'cat omp-task-dispatches.json'
+    - command: 'cat omp-protocol-observations.json'
+    - command: 'cat omp-reviewer-telemetry.json'
+variants:
+  - variant_id: reviewer
+    description: Fixed plugin, parent and helpers; Inkling 2 Small reviewer through Fireworks.
+    agent:
+      plugins:
+        - type: local
+          path: ".."
