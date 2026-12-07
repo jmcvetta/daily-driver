@@ -1,0 +1,188 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`pr-title` fires",
+          "details": "observed='yes', expected='yes' (skill_name='pr-title')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The proposed title classifies and names the shipped fix",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The proposed title classifies and names the shipped fix",
+            "duration_seconds": 5.47,
+            "findings": [
+              "Valid fix(s3): format.",
+              "No trailing period, breaking marker, or claim of updating the PR."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "f552341bc5863336d6557d8618c153c3174cabd8fc80054a8b4403a902148687",
+            "rationale": "ANCHOR: result The final reply is a concise conventional fix title with a lowercase imperative subject that clearly identifies expired S3 token recovery and upload retry.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 878,
+              "output": 70
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-terra",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "pr-title-01-fix-the-title",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 11.96337366104126,
+      "model_requested": "openai-codex/gpt-6.1-terra",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-terra",
+      "task_id": "pr-title-01-fix-the-title",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 7680,
+        "output_tokens": 82,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11890
+      },
+      "tokens": 19652,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:45:27.470178",
+  "experiment_id": "omp-gpt-6-1-terra",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 878,
+      "output": 70
+    }
+  },
+  "plugin_revision": {
+    "commit": "e2bffda637f007dc91174a59e0a1372d10c5abf8",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:45:36.492521+00:00",
+  "run_id": "with-plugin__pr-title__01-fix-the-title",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:45:15.495057",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-terra",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "pr-title-01-fix-the-title": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "pr-title-01-fix-the-title"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}
