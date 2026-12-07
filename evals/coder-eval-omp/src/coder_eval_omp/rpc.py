@@ -629,7 +629,11 @@ class TurnReducer:
         self.usage_keys_seen.update(seen)
         for bucket, count in found.items():
             self.usage[bucket] = self.usage.get(bucket, 0) + count
-        self.price_messages.append({"tokens": dict(found), "timestamp": message.get("timestamp")})
+        self.price_messages.append({
+            "tokens": dict(found),
+            "timestamp": message.get("timestamp"),
+            "upstream": message.get("upstreamProvider"),
+        })
 
     def _note_error(self, message: dict[str, Any]) -> None:
         """Keep the first provider error an assistant message carries.

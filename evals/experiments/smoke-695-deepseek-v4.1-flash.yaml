@@ -1,0 +1,10 @@
+experiment_id: smoke-695-deepseek-v4-1-flash
+description: DeepSeek V4.1 Flash with-plugin behavior smoke, first-party upstream only.
+defaults:
+  repeats: 1
+  run_limits: {max_turns: 60, task_timeout: 1080, turn_timeout: 900}
+  agent: {type: omp, model: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:high, vercel_gateway_only: [deepseek], allowed_tools: [Skill], permission_mode: acceptEdits}
+variants:
+  - variant_id: with-plugin
+    agent:
+      plugins: [{type: local, path: ".."}]

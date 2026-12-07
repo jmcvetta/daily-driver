@@ -22,7 +22,8 @@ from typing import Any
 import tree_sitter_bash
 from tree_sitter import Language, Parser
 
-from evals_costs import uses_omp_codex_subscription
+
+from evals_costs import uses_omp_codex_subscription, uses_omp_subject_subscription
 
 try:
     import yaml
@@ -300,6 +301,50 @@ def _run_cost_self_tests() -> None:
     cost, source = case_price(row, deepseek, {}, "omp")
     assert (cost, source) == (0.000109, "computed"), "an Omp adapter figure is computed from published rates"
 
+    gateway = "vercel-ai-gateway/example/model:high"
+    price = table[price_key(deepseek)]
+    assert cost_usd(deepseek, [{**message(), "upstream": "baseten"}], table) == UNREPORTED
+    assert cost_usd(deepseek, [{**message(), "upstream": "deepseek"}], table) == cached
+    from coder_eval_omp.telemetry import ReviewerTelemetry  # noqa: PLC0415
+
+    inkling = "vercel-ai-gateway/thinkingmachines/inkling-2-small"
+    telemetry = ReviewerTelemetry(clock=lambda: 1.0)
+    telemetry.ingest({
+        "type": "subagent_progress",
+        "payload": {"id": "review", "progress": {"modelOverride": [inkling]}},
+    })
+    telemetry.ingest({
+        "type": "subagent_event",
+        "payload": {"id": "review", "event": {
+            "type": "message_end",
+            "message": {**reducer_message("review"), "upstreamProvider": "nebius"},
+        }},
+    })
+    review = telemetry.document(attempt=1, iteration=1, parent_model=None)["subagents"][0]
+    rate_card = table[f"{inkling}@nebius"]
+    expected_review = (1000 * rate_card.input_usd_per_million + 10 * rate_card.output_usd_per_million
+                       + 400 * rate_card.cache_read_usd_per_million) / 1_000_000
+    assert review["cost_usd"] == expected_review and review["messages"][0]["peak_multiplier"] == 1.0
+
+    gateway_cards = {
+        f"{price_key(gateway)}@first": price,
+        f"{price_key(gateway)}@second": price._replace(output_usd_per_million=1.2),
+    }
+    reducer = TurnReducer()
+    reducer.feed({"type": "message_end", "message": {**reducer_message("first"), "upstreamProvider": "first"}})
+    reducer.feed({"type": "message_end", "message": {**reducer_message("second"), "upstreamProvider": "second"}})
+    mixed = cost_usd(gateway, reducer.price_messages, gateway_cards)
+    assert isinstance(mixed, float) and abs(mixed - (2 * expected + 6e-6)) < 1e-12
+    assert case_price({**row, "agent_cost_usd": mixed, "total_cost_usd": mixed}, gateway, {}, "omp") == (mixed, "computed")
+    for upstream in (None, "uncatalogued"):
+        assert cost_usd(gateway, [*reducer.price_messages, {**message(), "upstream": upstream}], gateway_cards) == UNREPORTED
+    assert cost_usd(gateway, [{"tokens": {}, "upstream": "first", "timestamp": off_peak}], gateway_cards) == UNREPORTED
+    assert case_price({**row, "agent_cost_usd": None, "total_cost_usd": None}, gateway, {}, "omp") == (None, "unreported")
+    for subscription in ("openai-codex/gpt-6-luna:high", "kimi-code/k3.1-pro:high"):
+        assert case_price(row, subscription, {}, "omp") == (None, "subscription")
+    for metered in ("vercel-ai-gateway/openai/gpt-6-luna:high", "vercel-ai-gateway/moonshotai/kimi-k3.1-pro:high"):
+        assert case_price(row, metered, {}, "omp") == (0.000109, "computed")
+
     missing = {"task_id": "t", "variant_id": "v", "replicate_index": 0, "status": "ERROR", "duration": 1.0}
     cost, source = case_price(missing, luna, {}, "omp")
     assert (cost, source) == (None, "unreported"), "missing usage must leave cost unreported"
@@ -334,13 +379,13 @@ def case_price(
     spend is unpriced -- a token-only harness -- prices the agent's tokens from
     `prices` and adds whatever judge and simulator spend was reported. Its
     `total_cost_usd` is not used, because there it holds the judge alone.
-    The exact Omp Codex subscription routes retain usage but have no measured
-    dollar charge. Missing token counts and no reported price leave cost
-    unreported, never zero. Other token-only routes without a price-table entry
-    fail closed.
+    Codex and Kimi Code subscription routes retain token usage but have no
+    measured dollar charge. Missing usage leaves cost unreported. For Omp gateway
+    attempts, a missing card leaves cost unreported without discarding the
+    result. Other token-only routes without a price-table entry fail closed.
     """
     task = row_label(row)
-    if uses_omp_codex_subscription(client_name, "omp", model):
+    if uses_omp_subject_subscription(client_name, model):
         return None, "subscription"
     if _number(row.get("agent_cost_usd")):
         total = row.get("total_cost_usd")
@@ -354,6 +399,8 @@ def case_price(
     key = price_key(model)
     rates = prices.get(key)
     if rates is None:
+        if client_name == "omp" and key.startswith("vercel-ai-gateway/"):
+            return None, "unreported"
         raise ValueError(f"{task}: no entry for model {key} in the price table; add its rates rather than guess")
     if rates.get("unpriced_reason"):
         return None, "unreported"
@@ -472,9 +519,9 @@ _GIT_REF_COMMANDS = {
     "worktree",
 }
 _GH_REPO_COMMANDS = {"pr", "issue", "repo", "browse", "run", "release", "workflow"}
-
-
 _BASH_LANGUAGE = Language(tree_sitter_bash.language())
+
+
 
 
 def _shell_nodes(root: Any) -> list[Any]:
@@ -782,6 +829,13 @@ def run_attempts(run_dir: Path, run: dict[str, Any], root: Path) -> list[dict[st
             "early_stop": artifact.get("early_stop"),
             "max_turns_exhausted": artifact.get("max_turns_exhausted", False),
         }
+        environment = artifact.get("environment_info")
+        if isinstance(environment, dict) and "omp_model" in environment:
+            attempt["omp_route"] = {
+                "effective_model": environment.get("omp_effective_model", "unreported"),
+                "effective_thinking": environment.get("omp_effective_thinking", "unreported"),
+                "skills_loaded": environment.get("omp_skills_loaded", "unreported"),
+            }
         if attempt["max_turns_exhausted"]:
             attempt["coder_eval_status"] = attempt["final_status"]
             attempt["final_status"] = "ERROR"
@@ -1036,7 +1090,14 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
     if not isinstance(historical_client_version, str) or not historical_client_version:
         historical_client_version = "unknown"
     session_present = "CLAUDE_CODE_SESSION_ID" in os.environ
-    cases = run_cases(run, experiment["experiment_id"], requested, client_name, prices, task_sources(run_dir, run))
+    cases = run_cases(
+        run,
+        experiment["experiment_id"],
+        requested,
+        client_name,
+        prices,
+        task_sources(run_dir, run),
+    )
     apply_judge(attempts, variants, cases, judge_sidecar_rows)
     judge = judge_block(judge_manifest, judge_sidecar_rows, attempts, root)
     record = {
@@ -1222,21 +1283,19 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 elif version in (4, 5):
                     source = case.get("cost_source")
                     if source == "subscription":
-                        if cost is not None or not uses_omp_codex_subscription(
+                        if cost is not None or not uses_omp_subject_subscription(
                             record.get("client", {}).get("name", ""),
-                            "omp",
                             case.get("model_requested", ""),
                         ):
                             errors.append(
-                                f"{prefix}.subscription cost requires null dollars and an approved Omp Codex model"
+                                f"{prefix}.subscription cost requires null dollars and an approved Omp subscription model"
                             )
                     elif source in ("reported", "computed"):
-                        if uses_omp_codex_subscription(
+                        if uses_omp_subject_subscription(
                             record.get("client", {}).get("name", ""),
-                            "omp",
                             case.get("model_requested", ""),
                         ):
-                            errors.append(f"{prefix}.cost_source must be subscription for this Omp Codex model")
+                            errors.append(f"{prefix}.cost_source must be subscription for this Omp subject")
                         if not _number(cost) or cost < 0:
                             errors.append(f"{prefix}.cost must be a non-negative number for cost_source {source}")
                     elif source == "unreported":

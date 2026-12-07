@@ -270,9 +270,9 @@ rate fails rather than guessing. A cache-write rate the catalog does not
 publish stays `null`.
 
 `python3 scripts/evals-fetch-prices.py` refreshes both sources, and `--check`
-reports a stale snapshot. Vercel rows for models no restricted experiment pins
-are dropped, because an unrestricted gateway model has one card per upstream
-and nothing here can choose between them.
+reports a stale snapshot. Unrestricted Vercel routes in `cohort-695.yaml`
+keep a card for each active upstream. Other unrestricted Vercel routes are
+not included.
 
 Two things must not be used as a price:
 
@@ -285,11 +285,11 @@ Two things must not be used as a price:
 - **A hand-typed row.** Hand-keying is how the baseten figure came to sit under
   a restricted DeepSeek arm in the first place.
 
-Rows are keyed by the model identifier exactly as `omp_configs/*.yml` and an
-experiment's `agent.model` spell it (`vercel-ai-gateway/zai/glm-5.3`, not a
-bare model name); a trailing `:<level>` thinking suffix is stripped before
-lookup. A model with no row prices `total_cost_usd` as `None`
-(`coder_eval`'s own "unreported", not `0.0`).
+Rows are keyed by the model identifier, without its trailing `:<level>`
+thinking suffix. For an unrestricted route the key ends with `@<upstream>` and
+the assistant message must name that upstream. A missing card or upstream
+leaves `total_cost_usd` unreported, not `0.0`; the recorder still keeps the
+behavior result.
 
 **A card prices each message, not each run.** `pricing.cost_usd` prices every
 assistant message using that message's own prompt size for a `tier` and its own
