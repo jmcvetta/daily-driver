@@ -342,7 +342,7 @@ check-checkov:
 # trusted, so a laptop or CI install of another version fails loudly. With
 # GH_TOKEN set, zizmor also runs its online audits; without it they would
 # fail on an unauthenticated request, so the scan runs offline.
-ZIZMOR_VERSION := 1.31.1
+ZIZMOR_VERSION := 1.33.1
 check-zizmor:
 	@test "$$(zizmor --version)" = "zizmor $(ZIZMOR_VERSION)" || { echo "zizmor $(ZIZMOR_VERSION) is required; found: $$(zizmor --version 2>&1)" >&2; exit 1; }
 	@[ -n "$$GH_TOKEN" ] || echo 'GH_TOKEN is unset: running the offline audits only; CI also runs the online ones.'

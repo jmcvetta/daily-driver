@@ -136,8 +136,8 @@ The marker proves launch only, not a successful update.
 
 Read `proc://<name>` before starting. Reuse a running watch; restart an exited
 one only after inspecting and fixing its reported failure. Immediately after
-launch read it again. If it exited, report its logs and exit status. Otherwise
-write `detached` to `proc://<name>/mode` and read it back to confirm
+launch read it again. If it already exited, handle the exit as described below.
+Otherwise write `detached` to `proc://<name>/mode` and read it back to confirm
 `detached=true`. On mode failure or missing confirmation, kill the service
 and report the failure. Never claim durability without confirmation.
 
@@ -145,10 +145,17 @@ The script ticks every two minutes and requests an expected-head update only
 for proven stale ancestry, including while CI is in flight. It never judges CI,
 reviews, or readiness. Exit 0 means merged or closed; exit 3 means a conflict
 needs the owner. After resolving and pushing it, restart the watch. Thirty
-consecutive failed reads exit 2 and require investigating access before a
-restart. When the user stops maintenance, kill `proc://<name>` and do not
-restart it on a stale wake. Stop any separate CI watcher through
-`review-cycle`'s route.
+consecutive failed reads exit 2. When the user stops maintenance, kill
+`proc://<name>` and stop any separate CI watcher through `review-cycle`'s route.
+
+**A service exit is not a failure report by itself.** Ignore delayed exit
+events for a watch already stopped by the user; do not report or restart it.
+Otherwise use `gh pr view <exact-PR-URL> --json state` before classifying an
+exit, even if its code is nonzero. A verified merge or close needs only the
+terminal cleanup below, with no unsolicited failure or status message. Do
+not restart a terminal watch. If the PR is still open or its state cannot be
+verified, report an actual service failure with its diagnostics and any
+coverage gap. Investigate failed reads before restarting.
 
 With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first through
 `daily_driver_pr_supervise` and set
@@ -341,9 +348,10 @@ Check user interruptions before catch-up: answer a direct question from known
 evidence before tools, and obey a stop through the workflow's stop procedure.
 A stale wake after a user stop does no work.
 
-Before resuming PR work, read `proc://keep-current-<number>` and inspect
-failures, then run the `Base currency checkpoint`. Assess current-head CI
-through `review-cycle`'s three-source read and renewable bounded wait. Reuse
+Before resuming PR work, read `proc://keep-current-<number>` and reconcile
+any service exit as described above. For ongoing PR work, run the `Base
+currency checkpoint` and assess current-head CI through `review-cycle`'s
+three-source read and renewable bounded wait. Reuse
 these results in the ready gate in the same turn; do not start another
 catch-up look merely because the next action is marking ready.
 
