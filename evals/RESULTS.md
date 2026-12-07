@@ -267,98 +267,147 @@ One row per committed record, oldest first.
 | 2026-12-07 | smoke-695-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 16s |
 | 2026-12-07 | smoke-695-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 51s |
 | 2026-12-07 | smoke-695-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 33s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 17s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 24s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 35s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 32s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 2m 11s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 05s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 19s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 15s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 05s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 24s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 39s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 35s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 56s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 35s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 11s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 59s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 8m 45s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 3m 31s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 23s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 16s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 38s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 15s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 33s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 29s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 22s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 27s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 31s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 47s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 07s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 35s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.01 | no task completed | 1m 19s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 45s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 05s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 15s |
-| 2026-12-07 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 29s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 20s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.02 | no task completed | 10m 03s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 14s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 54s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 18s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 06s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 24s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 16s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 59s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 23s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 40s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 10s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 28s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 30s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 09s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 18s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 07s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 14s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 59s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 2m 05s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 20s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 01s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 16s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 41s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 23s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 3m 46s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 07s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 46s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 2m 15s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 15s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 14s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 09s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 17s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 1m 01s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 19s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 32s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 23s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 23s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.01 | no task completed | 0m 31s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 32s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 2m 10s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 5m 33s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 3m 56s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 11s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 12s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 09s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 28s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 56s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.01 | no task completed | 0m 37s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 17s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 12s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 13s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 23s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 27s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.01 | no task completed | 0m 25s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 21s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 0m 33s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.02 | no task completed | 1m 58s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 1m 05s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 16s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 25s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 13s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 17s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 47s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 08s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 13s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 12s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.04 | no task completed | 5m 42s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 48s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 34s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 20s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 19s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 10s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 15s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 0m 28s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 10s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 20s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 28s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 53s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 20s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 14s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.02 | $0.02 | 2m 23s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 43s |
-| 2026-12-07 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 25s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 01s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 26s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 55s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 09s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 33s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 12s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 25s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 22s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 02s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 33s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 3m 04s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 21s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 19s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 35s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 48s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 24s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 11s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 45s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 1m 54s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 1m 16s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 2m 08s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 14s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.01 | no task completed | 1m 26s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 56s |
 | 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 45s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 12s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 05s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 16s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 02s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 23s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 23s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 35s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 13s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 35s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 37s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 11s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 17s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 05s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 13s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 41s |
-| 2026-12-07 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 30s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 15s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 11s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 4m 18s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 30s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 18s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.02 | $0.02 | 2m 02s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 22s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 16s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 08s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.01 | no task completed | 0m 37s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 10s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 2m 49s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 18s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.01 | $0.01 | 1m 09s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 12s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 08s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 30s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 21s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 13s |
+| 2026-12-07 | omp-glm-5-3-flash | omp | vercel-ai-gateway/zai/glm-5.3-flash (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 32s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 11s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 16s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 21s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 08s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 3m 09s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | $0.00 | $0.00 | 0m 40s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 13s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 2m 54s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 23s |
+| 2026-12-07 | omp-deepseek-v4-1-flash | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017 (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | $0.00 | no task completed | 0m 20s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 08s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 15s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 27s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 24s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 16s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 08s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 34s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 35s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 18s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 56s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 07s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 07s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 16s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 21s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 25s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 54s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 1m 43s |
+| 2026-12-07 | omp-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 29s |
+| 2026-12-07 | omp-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 21s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 11s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 14s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 06s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 08s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 23s |
+| 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 07s |
