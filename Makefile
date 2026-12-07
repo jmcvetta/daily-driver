@@ -416,7 +416,7 @@ evals-plan: evals-setup-claude evals-variants
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol.yaml tasks/*/*.yaml
 
 # The reviewer-quality cohort is opt-in and does not run workflow ablations.
-# The two OpenCode Go arms and the seven Vercel arms are validated and planned
+# The two OpenCode Go arms and the eight Vercel arms are validated and planned
 # together; the Vercel arms restrict both the parent and the `review` role.
 REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-glm-5.3-go.yaml \
@@ -425,6 +425,7 @@ REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-luna-vercel.yaml \
 	evals/experiments/omp-reviewer-kimi-vercel.yaml \
 	evals/experiments/omp-reviewer-glm-5.3-vercel.yaml \
+	evals/experiments/omp-reviewer-glm-5.3-flash-vercel.yaml \
 	evals/experiments/omp-reviewer-qwen4-max-vercel.yaml \
 	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
 	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml
