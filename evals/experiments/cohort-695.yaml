@@ -41,65 +41,65 @@ cases:
   - task-worktree/01-isolate-new-task-omp
   - session-title/04-starting-an-issue
 smoke:
-  case: session-title/04-starting-an-issue
+  case: task-worktree/01-isolate-new-task-omp
   variant: with-plugin
   repeats: 1
-  template: make evals-run-cohort-695 EXPERIMENT=<smoke-experiment> RUN=evals/runs/695/<route>-smoke JUDGE=omp-gpt-6.1-sol
+  template: make evals-run-cohort-695 EXPERIMENT=<smoke-experiment> RUN=evals/runs/695/<route>-behavior-smoke JUDGE=omp-gpt-6.1-sol
 routes:
   - id: gpt-6-luna
     model: openai-codex/gpt-6-luna
     experiment: evals/experiments/omp-gpt-6-luna.yaml
     smoke_experiment: evals/experiments/smoke-695-gpt-6-luna.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6-luna.yaml RUN=evals/runs/695/gpt-6-luna-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6-luna.yaml RUN=evals/runs/695/gpt-6-luna-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-gpt-6-luna.yaml RUN=evals/runs/695/gpt-6-luna JUDGE=omp-gpt-6.1-sol
   - id: gpt-6.1-sol
     model: openai-codex/gpt-6.1-sol
     experiment: evals/experiments/omp-gpt-6.1-sol-ablation.yaml
     smoke_experiment: evals/experiments/smoke-695-gpt-6.1-sol.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6.1-sol.yaml RUN=evals/runs/695/gpt-6.1-sol-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6.1-sol.yaml RUN=evals/runs/695/gpt-6.1-sol-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-gpt-6.1-sol-ablation.yaml RUN=evals/runs/695/gpt-6.1-sol JUDGE=omp-gpt-6.1-sol
   - id: gpt-6.1-terra
     model: openai-codex/gpt-6.1-terra
     experiment: evals/experiments/omp-gpt-6.1-terra.yaml
     smoke_experiment: evals/experiments/smoke-695-gpt-6.1-terra.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6.1-terra.yaml RUN=evals/runs/695/gpt-6.1-terra-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6.1-terra.yaml RUN=evals/runs/695/gpt-6.1-terra-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-gpt-6.1-terra.yaml RUN=evals/runs/695/gpt-6.1-terra JUDGE=omp-gpt-6.1-sol
   - id: glm-5.3-flash
     model: vercel-ai-gateway/zai/glm-5.3-flash
     experiment: evals/experiments/omp-glm-5.3-flash.yaml
     smoke_experiment: evals/experiments/smoke-695-glm-5.3-flash.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-glm-5.3-flash.yaml RUN=evals/runs/695/glm-5.3-flash-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-glm-5.3-flash.yaml RUN=evals/runs/695/glm-5.3-flash-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-glm-5.3-flash.yaml RUN=evals/runs/695/glm-5.3-flash JUDGE=omp-gpt-6.1-sol
   - id: deepseek-v4.1-flash
     model: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017
     upstream_only: deepseek
     experiment: evals/experiments/omp-deepseek-v4.1-flash.yaml
     smoke_experiment: evals/experiments/smoke-695-deepseek-v4.1-flash.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-deepseek-v4.1-flash.yaml RUN=evals/runs/695/deepseek-v4.1-flash-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-deepseek-v4.1-flash.yaml RUN=evals/runs/695/deepseek-v4.1-flash-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-deepseek-v4.1-flash.yaml RUN=evals/runs/695/deepseek-v4.1-flash JUDGE=omp-gpt-6.1-sol
   - id: minimax-m4
     model: vercel-ai-gateway/minimax/minimax-m4
     experiment: evals/experiments/omp-minimax-m4.yaml
     smoke_experiment: evals/experiments/smoke-695-minimax-m4.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-minimax-m4.yaml RUN=evals/runs/695/minimax-m4-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-minimax-m4.yaml RUN=evals/runs/695/minimax-m4-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-minimax-m4.yaml RUN=evals/runs/695/minimax-m4 JUDGE=omp-gpt-6.1-sol
   - id: hy4-flash
     model: vercel-ai-gateway/tencent/hy4-flash
     experiment: evals/experiments/omp-hy4-flash.yaml
     smoke_experiment: evals/experiments/smoke-695-hy4-flash.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-hy4-flash.yaml RUN=evals/runs/695/hy4-flash-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-hy4-flash.yaml RUN=evals/runs/695/hy4-flash-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-hy4-flash.yaml RUN=evals/runs/695/hy4-flash JUDGE=omp-gpt-6.1-sol
   - id: inkling-2-small
     model: vercel-ai-gateway/thinkingmachines/inkling-2-small
     experiment: evals/experiments/omp-inkling-2-small.yaml
     smoke_experiment: evals/experiments/smoke-695-inkling-2-small.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-inkling-2-small.yaml RUN=evals/runs/695/inkling-2-small-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-inkling-2-small.yaml RUN=evals/runs/695/inkling-2-small-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-inkling-2-small.yaml RUN=evals/runs/695/inkling-2-small JUDGE=omp-gpt-6.1-sol
   - id: k3.1-pro
     model: kimi-code/k3.1-pro
     experiment: evals/experiments/omp-kimi-k3.1-pro-code.yaml
     smoke_experiment: evals/experiments/smoke-695-k3.1-pro.yaml
-    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-k3.1-pro.yaml RUN=evals/runs/695/k3.1-pro-smoke JUDGE=omp-gpt-6.1-sol
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-k3.1-pro.yaml RUN=evals/runs/695/k3.1-pro-behavior-smoke JUDGE=omp-gpt-6.1-sol
     cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-kimi-k3.1-pro-code.yaml RUN=evals/runs/695/k3.1-pro JUDGE=omp-gpt-6.1-sol
 limits:
   concurrency: 1

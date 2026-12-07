@@ -192,6 +192,9 @@ One row per committed record, oldest first.
 | 2026-11-10 | disclosure-claude-native-continuation-20261110 | claude-code | claude-sonnet-5 | omp-gpt-6.1-sol (run-selected) | 4 | 4/4 | $1.05 | $0.26 | 1m 32s |
 | 2026-11-10 | disclosure-claude-native-continuation-20261110 | claude-code | claude-sonnet-5 | omp-gpt-6.1-sol (run-selected) | 4 | 4/4 | $0.65 | $0.16 | 1m 42s |
 | 2026-11-10 | disclosure-claude-native-continuation-20261110 | claude-code | claude-sonnet-5 | omp-gpt-6.1-sol (run-selected) | 4 | 4/4 | $0.86 | $0.21 | 1m 58s |
+| 2026-11-10 | omp-gpt-6-1-sol-ablation | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 2/4 | subscription | subscription | 1m 50s |
+| 2026-11-10 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 2/4 | subscription | subscription | 3m 44s |
+| 2026-11-10 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 2/4 | subscription | subscription | 1m 09s |
 | 2026-11-11 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 0/2 | subscription | subscription | 1m 07s |
 | 2026-11-13 | with-without | claude-code | claude-sonnet-5 | omp-gpt-6.1-sol (run-selected) | 4 | 0/4 | $1.53 | no task completed | 4m 44s |
 | 2026-11-13 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 6 | 5/6 | subscription | subscription | 1m 00s |
@@ -207,3 +210,51 @@ One row per committed record, oldest first.
 | 2026-11-19 | classes-deepseek-v4-1-flash-gateway | omp | vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:high (requested) | not recorded | 30 | 16/30 | not recorded | not recorded | 49m 10s |
 | 2026-11-19 | classes-beam-go | omp | opencode-go/beam-free:high (requested) | not recorded | 30 | 8/30 | $0.00 | $0.00 | 37m 12s |
 | 2026-11-19 | classes-iceman-contributor-go | omp | opencode-go/iceman-contributor-free (requested) | not recorded | 10 | 0/10 | not recorded | not recorded | 0m 28s |
+| 2026-11-20 | omp-gpt-6-1-sol-workflow | omp | openai-codex/gpt-6.1-sol:high (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | not recorded | not recorded | 2m 23s |
+| 2026-11-20 | omp-gpt-6-1-sol-workflow | omp | openai-codex/gpt-6.1-sol:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 2m 18s |
+| 2026-11-23 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 0/3 | subscription | subscription | 7m 53s |
+| 2026-11-23 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | claude-code claude-sonnet-5 (task-pinned) | 1 | 0/1 | subscription | subscription | 4m 19s |
+| 2026-11-23 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | claude-code claude-sonnet-5 (task-pinned) | 1 | 0/1 | subscription | subscription | 2m 51s |
+| 2026-11-23 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 3m 42s |
+| 2026-11-23 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 0/3 | subscription | subscription | 7m 27s |
+| 2026-11-23 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 3/3 | subscription | subscription | 5m 27s |
+| 2026-11-24 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 2/3 | subscription | subscription | 2m 25s |
+| 2026-11-24 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 1/3 | subscription | subscription | 2m 12s |
+| 2026-11-24 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 3/3 | subscription | subscription | 2m 12s |
+| 2026-11-24 | omp-gpt-6-1-sol-workflow | omp | openai-codex/gpt-6.1-sol:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 31s |
+| 2026-11-24 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 2/3 | subscription | subscription | 2m 15s |
+| 2026-11-24 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 3 | 2/3 | subscription | subscription | 2m 25s |
+| 2026-11-24 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 51s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 10 | 5/10 | subscription | subscription | 5m 36s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 0/4 | subscription | subscription | 3m 47s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 2/4 | subscription | subscription | 2m 06s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 1m 12s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 10 | 6/10 | subscription | subscription | 6m 09s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 10 | 7/10 | subscription | subscription | 5m 55s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 0/2 | subscription | subscription | 1m 01s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 0/2 | subscription | subscription | 0m 52s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 0/2 | subscription | subscription | 0m 55s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 0/2 | subscription | subscription | 1m 09s |
+| 2026-11-24 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 0m 59s |
+| 2026-11-25 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-glm-5.3 (run-selected) | 6 | 0/6 | subscription | subscription | 3m 21s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 5 | 3/5 | subscription | subscription | 4m 55s |
+| 2026-11-25 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-glm-5.3 (run-selected) | 6 | 5/6 | subscription | subscription | 1m 40s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 2/2 | subscription | subscription | 1m 14s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 2/2 | subscription | subscription | 4m 10s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 36s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 20s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 3m 49s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 40s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 53s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 50s |
+| 2026-11-25 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 0/2 | subscription | subscription | 3m 26s |
+| 2026-11-26 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 1m 17s |
+| 2026-12-03 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 4m 32s |
+| 2026-12-03 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 38s |
+| 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 5 | 3/5 | subscription | subscription | 2m 17s |
+| 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 0m 50s |
+| 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 25s |
+| 2026-12-05 | smoke-695-gpt-6-luna | omp | openai-codex/gpt-6-luna:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 08s |
+| 2026-12-05 | smoke-695-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 05s |
+| 2026-12-05 | smoke-695-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 07s |
+| 2026-12-05 | smoke-695-k3-1-pro | omp | kimi-code/k3.1-pro:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 09s |

@@ -805,7 +805,9 @@ COHORT_695_SMOKE_EXPERIMENTS := \
 	evals/experiments/smoke-695-inkling-2-small.yaml \
 	evals/experiments/smoke-695-k3.1-pro.yaml
 COHORT_695_EXPERIMENTS_ALL := $(COHORT_695_EXPERIMENTS) $(COHORT_695_SMOKE_EXPERIMENTS)
-COHORT_695_SELECTED_TASKS = $(subst tasks/,tasks-judged/,$(if $(filter $(EXPERIMENT),$(COHORT_695_SMOKE_EXPERIMENTS)),tasks/session-title/04-starting-an-issue.yaml,$(COHORT_695_TASKS)))
+COHORT_695_SMOKE_TASK := tasks/task-worktree/01-isolate-new-task-omp.yaml
+COHORT_695_TASKS_FOR = $(subst tasks/,tasks-judged/,$(if $(filter $(1),$(COHORT_695_SMOKE_EXPERIMENTS)),$(COHORT_695_SMOKE_TASK),$(COHORT_695_TASKS)))
+COHORT_695_SELECTED_TASKS = $(call COHORT_695_TASKS_FOR,$(EXPERIMENT))
 
 .PHONY: evals-validate-cohort-695 evals-preflight-cohort-695 evals-run-cohort-695
 evals-validate-cohort-695:
@@ -814,9 +816,9 @@ evals-validate-cohort-695:
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge omp-gpt-6.1-sol
 	$(MAKE) evals-preflight-cohort-695
 	$(COHORT_695_RUNNER) scripts/test-evals-cohort-695.py
-	@set -e; for experiment in $(COHORT_695_EXPERIMENTS_ALL); do \
-		$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --dry-run --experiment "$$experiment" --judge omp-gpt-6.1-sol; \
-	done
+	@set -e; $(foreach experiment,$(COHORT_695_EXPERIMENTS_ALL), \
+		$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --dry-run --experiment "$(experiment)" --judge omp-gpt-6.1-sol \
+			$(call COHORT_695_TASKS_FOR,$(experiment));)
 
 evals-preflight-cohort-695:
 	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(subst tasks/,tasks-judged/,$(COHORT_695_TASKS))

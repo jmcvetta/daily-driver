@@ -223,11 +223,11 @@ robust model comparison.
 
 Before dispatch, check the manifest against its pinned task, fixture, rubric,
 experiment and judge inputs. Use only the route and case entries in the
-manifest. Run one with-plugin trigger smoke for one route at a time, through
-the isolated runner, before that route's cohort. A smoke confirms route
-selection, effective model/thinking evidence and skill triggering; it does not
-grade behavior. Keep smoke results separate from cohort metrics. Do not run
-fixture actions against live targets.
+manifest. The with-plugin smoke uses `task-worktree/01-isolate-new-task-omp`.
+Its local fixture checks that the model uses a base-derived sibling worktree
+and leaves the primary checkout unchanged. Check the route, treatment and
+terminal grade separately. Keep smokes out of cohort metrics.
+Do not run fixture actions against live targets.
 
 Start each account and provider at concurrency one. The runner dispatches one
 task/variant attempt at a time and stops before the next dispatch on quota or
@@ -251,16 +251,15 @@ The run plan is explicit and serial:
    not invoke the generic planner.
 2. Check the selected Omp subject and the `omp-gpt-6.1-sol` judge route without
    dispatching a fixture or inference request. Do not run the broad setup glob.
-3. For each route, run its one with-plugin trigger smoke in a fresh named
-   directory and record it before starting that route's cohort. A smoke does
-   not establish behavior quality. Stop on provider pushback.
+3. Run and record one with-plugin behavior smoke per route in a fresh named
+   directory before starting that route's cohort. Stop on provider pushback.
 4. Run each route's two-variant, one-repeat cohort in a fresh named directory.
    The approved runner serializes attempts and preserves incomplete attempts;
    never use `runs/latest`, a generic planner or an unlisted route.
 
 An incomplete route remains explicitly incomplete with its precise
-prerequisite. Catalog visibility or startup alone does not prove inference.
-Do not claim behavior evidence from a trigger-only smoke.
+prerequisite. Catalog visibility, startup and earlier trigger-only smoke
+records do not establish behavior evidence.
 
 ### Choose the execution session first
 
