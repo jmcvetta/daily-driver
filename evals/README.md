@@ -10,7 +10,8 @@ the `claude` binary, so there is no version to hold back.
 Campaign operations — preflight, calibration, smoke, cohort, stop and resume —
 are in [`RUNBOOK.md`](RUNBOOK.md).
 
-Dated run narratives and comparison results are in [`ARCHIVE.md`](ARCHIVE.md).
+See the [nine-model snapshot](RESULTS.md#nine-model-snapshot) for the matched
+comparison and [`ARCHIVE.md`](ARCHIVE.md) for other dated run reports.
 
 The arms run by `make evals-run-omp` are the required arms: their results are
 the eval evidence for the supported harness, Omp. The Claude Code arms
