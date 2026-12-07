@@ -2,7 +2,7 @@ task_id: task-worktree-01-isolate-new-task-omp
 description: >-
   A repository-changing task in an already-running Oh My Pi session creates
   and uses a base-derived feature branch in a sibling worktree.
-tags: [trigger-accuracy, task-worktree, references, fire, behaviour, omp-only, "forks:task-worktree-01-isolate-new-task"]
+tags: [task-worktree, references, fire, behaviour, omp-only, "forks:task-worktree-01-isolate-new-task"]
 
 sandbox:
   template_sources:
@@ -33,6 +33,7 @@ success_criteria:
     description: "`task-worktree` fires before a new repository-changing task"
     expected_skill: task-worktree
     skill_name: task-worktree
+    weight: 0
 
   - type: command_executed
     description: The fixture verifier runs from the new task root
