@@ -2835,10 +2835,97 @@ function newTriggerId() {
 }
 
 /** The `daily-driver` Omp extension factory. */
-export default function dailyDriverExtension(pi, { modelTagsSetting, githubWriteDependencies, notificationDependencies } = {}) {
- 	const z = pi.zod;
-	const runGitHubWrite = createGitHubWriteRunner(githubWriteDependencies);
+export default function dailyDriverExtension(pi, {
+	modelTagsSetting,
+	githubWriteDependencies,
+	notificationDependencies,
+	firstReadinessDependencies = {},
+} = {}) {
+	const z = pi.zod;
+	const runGitHubWrite = firstReadinessDependencies.runGitHubWrite ?? createGitHubWriteRunner(githubWriteDependencies);
+	const runFirstReadinessProcess = firstReadinessDependencies.execFileSync ?? execFileSync;
  	const initializedSettings = new WeakSet();
+	function readGitHubJson(args, ctx) {
+		return JSON.parse(runFirstReadinessProcess("gh", args, {
+			encoding: "utf8",
+			cwd: ctx.cwd,
+			env: { ...process.env, GH_PAGER: "cat", PAGER: "cat" },
+		}));
+	}
+	function readinessDuration(seconds) {
+		const units = [
+			["day", 86_400],
+			["hour", 3_600],
+			["minute", 60],
+			["second", 1],
+		];
+		let remaining = seconds;
+		const parts = [];
+		for (const [unit, size] of units) {
+			const count = Math.floor(remaining / size);
+			if (count || (unit === "second" && parts.length === 0)) {
+				parts.push(`${count} ${unit}${count === 1 ? "" : "s"}`);
+				remaining %= size;
+			}
+		}
+		return parts.join(" ");
+	}
+	async function firstReadiness(params, signal, ctx) {
+		const pullRequest = readGitHubJson([
+			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,comments",
+		], ctx);
+		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
+		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
+			throw new Error(`Pull request #${params.pr} did not return a valid head SHA.`);
+		}
+		const existing = (pullRequest.comments ?? []).find(comment =>
+			/^# First-readiness report 🎉(?:\r?\n|$)/u.test(comment.body) ||
+			/^First-readiness report(?:\r?\n|$)/u.test(comment.body),
+		);
+		if (existing) {
+			return {
+				status: "existing",
+				head: existing.body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
+				timing: existing.body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
+			};
+		}
+		const issue = readGitHubJson(["issue", "view", String(params.issue), "--json", "comments"], ctx);
+		const claims = (issue.comments ?? []).filter(comment =>
+			/^Branch: .*\/tree\//mu.test(comment.body) &&
+			/^Model: \S+/mu.test(comment.body) &&
+			/^[Ss]ession: \S+/mu.test(comment.body),
+		).map(comment => ({ comment, timestamp: Date.parse(comment.createdAt) }))
+			.filter(claim => Number.isFinite(claim.timestamp))
+			.sort((left, right) => left.timestamp - right.timestamp);
+		const claim = claims[0];
+		const readyAt = new Date();
+		const readyAtIso = readyAt.toISOString();
+		const elapsed = claim
+			? `Elapsed: ${readinessDuration(Math.max(0, Math.floor((readyAt.getTime() - claim.timestamp) / 1000)))}, from claim (${new Date(claim.timestamp).toISOString()}) to first ready-for-review gate (${readyAtIso}).`
+			: "Elapsed: unavailable (claim timestamp not recoverable).";
+		const body = [
+			"# First-readiness report 🎉",
+			"",
+			`Head: ${pullRequest.headRefOid}`,
+			"",
+			elapsed,
+			"",
+			"This report records readiness for review, not merge readiness.",
+		].join("\n");
+		const result = await runGitHubWrite(
+			["pr", "comment", String(params.pr), "--body", body],
+			undefined,
+			ctx,
+			signal,
+		);
+		if (result.code !== 0 || !/^https?:\/\//u.test(result.stdout.trim())) {
+			throw new Error(result.code !== 0
+				? `Readiness report write failed: ${result.stderr || result.stdout || `exit ${result.code}`}`
+				: "Readiness report write returned no comment URL; the result is ambiguous.",
+			);
+		}
+		return { status: "published", head: pullRequest.headRefOid, timing: elapsed };
+	}
 	const routingSettings = new Map();
 	function settingsFor(ctx) {
 		// Use the handler's live settings scope, including CLI overlays and child snapshots.
@@ -3353,6 +3440,32 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 			} catch (error) {
 				return {
 					content: [{ type: "text", text: `GitHub write failed: ${error.message}` }],
+					isError: true,
+				};
+			}
+		},
+	});
+
+	pi.registerTool({
+		name: "daily_driver_first_readiness",
+		label: "Publish first readiness report",
+		description:
+			"Publish or find the first readiness report for a draft pull request. " +
+			"This tool does not assess the readiness gate or mark the pull request ready.",
+		parameters: z.object({
+			issue: z.number().int().min(1).describe("Issue number for the undertaking"),
+			pr: z.number().int().min(1).describe("Pull request number receiving the report"),
+		}),
+		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
+			try {
+				const result = await firstReadiness(params, signal, ctx);
+				return {
+					content: [{ type: "text", text: `First-readiness report ${result.status}.` }],
+					details: result,
+				};
+			} catch (error) {
+				return {
+					content: [{ type: "text", text: `First-readiness report failed: ${error.message}` }],
 					isError: true,
 				};
 			}

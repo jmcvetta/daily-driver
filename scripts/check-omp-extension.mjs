@@ -4878,6 +4878,72 @@ check("session_shutdown clears the trigger map", async () => {
 	assert.equal(s.rec.sent.length, 0);
 });
 
+// --- first readiness report -------------------------------------------------
+check("first readiness publishes once, reuses either marker, and rejects unsafe writes", async () => {
+	const sha = "a".repeat(40);
+	let prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	let issueReads = 0;
+	let issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24)\nModel: model-x\nSession: session-x",
+	}];
+	let writeResult = { code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-1", stderr: "" };
+	const writes = [];
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] === "pr") return JSON.stringify(prResponse);
+				issueReads++;
+				return JSON.stringify({ comments: issueComments });
+			},
+			async runGitHubWrite(args) {
+				writes.push(args);
+				return writeResult;
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	assert.deepEqual(Object.keys(tool.parameters), ["issue", "pr"]);
+	const published = await tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(published.details.status, "published");
+	assert.equal(published.details.head, sha);
+	assert.match(published.details.timing, /^Elapsed: .+, from claim \(2026-12-08T10:00:00\.000Z\) to first ready-for-review gate \(/u);
+	assert.match(writes[0][writes[0].indexOf("--body") + 1], /^# First-readiness report 🎉\n\nHead: [a-f0-9]{40}\n\nElapsed:/u);
+	assert.match(writes[0].at(-1), /not merge readiness/u);
+	assert.doesNotMatch(writes[0].at(-1), /^---\nModel:/mu);
+	assert.equal(issueReads, 1);
+
+	issueComments = [];
+	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	const unavailable = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(unavailable.details.status, "published");
+	assert.equal(unavailable.details.timing, "Elapsed: unavailable (claim timestamp not recoverable).");
+	assert.equal(writes.length, 2);
+
+	for (const body of [
+		`# First-readiness report 🎉\n\nHead: ${sha}\n\nElapsed: 4 minutes.`,
+		"First-readiness report\n\nElapsed: 4 minutes.",
+	]) {
+		prResponse = { isDraft: true, headRefOid: "b".repeat(40), comments: [{ body }] };
+		const existing = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+		assert.equal(existing.details.status, "existing");
+		assert.equal(writes.length, 2);
+		assert.equal(issueReads, 2);
+	}
+
+	prResponse = { isDraft: false, headRefOid: sha, comments: [] };
+	const nonDraft = await tool.execute("r3", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(nonDraft.isError, true);
+	assert.equal(writes.length, 2);
+
+	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	writeResult = { code: 1, stdout: "", stderr: "permission denied" };
+	const failed = await tool.execute("r4", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(failed.isError, true);
+	assert.match(failed.content[0].text, /permission denied/u);
+	assert.equal(writes.length, 3);
+});
+
 // --- package.json omp wiring -------------------------------------------------
 check("package.json wires the extension and is a module", () => {
 	const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
