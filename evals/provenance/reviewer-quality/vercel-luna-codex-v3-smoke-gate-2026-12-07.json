@@ -1,0 +1,382 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-luna",
+  "attempts": [
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "bcd82a4bea1a855dc0b0805604ae5b9619a306bb2abd6e4f4a781ae40af59eb1",
+      "attempt_seconds": 16.419142246246338,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/openai/gpt-6-luna:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 87,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9792
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/openai/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-luna-smoke",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "5995966a4a2731fd86e74cc98ef7d93e77f7d1e6d1d79483d0fa667e7b8c7bb2",
+      "attempt_seconds": 41.06509590148926,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "openai",
+          "harness": "openai/gpt-6-luna",
+          "requested": "vercel-ai-gateway/openai/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/openai/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 12.596692,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "openai/gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 107264,
+        "output_tokens": 894,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18153
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "openai",
+      "reviewer_cost_usd": 0.0020408699999999998,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "openai/gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "openai/gpt-6-luna",
+      "reviewer_requested": "vercel-ai-gateway/openai/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"openai/gpt-6-luna\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PuzzledHaddock",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/openai/gpt-6-luna",
+        "backend_provider": "openai",
+        "cost_usd": 0.0020408699999999998,
+        "elapsed_ms": 12596.692,
+        "generation_ms": 12494.092,
+        "harness_models": [
+          "openai/gpt-6-luna"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/openai/gpt-6-luna:high",
+        "resolved_model_identity": "vercel-ai-gateway/openai/gpt-6-luna@openai",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PuzzledHaddock",
+        "usage": {
+          "cache_read": 29037,
+          "cache_write": 0,
+          "input": 13030,
+          "output": 895,
+          "reasoning": 664
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 29037,
+        "cache_write": 0,
+        "input": 13030,
+        "output": 895,
+        "reasoning": 664
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-luna-smoke",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "gpt-6-luna",
+    "expected_reviewer_selector": "vercel-ai-gateway/openai/gpt-6-luna:high",
+    "expected_reviewer_upstreams": [
+      "openai"
+    ],
+    "mismatches": [],
+    "reported_model_ids": [
+      "gpt-6-luna"
+    ],
+    "reviewer_reported_identities": [
+      "openai/gpt-6-luna"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": true,
+  "coverage": {
+    "completed": 1,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 2,
+    "provider_errors": 0,
+    "terminal": 2,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-07T21:44:37.264615+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": true,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 2,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-05-clean-boundary"
+    ],
+    "repeats_per_case": 1
+  },
+  "runs": [
+    {
+      "run_dir": "/home/jmcvetta/projects/daily-driver.issue-906-codex-reviewer-execution/evals/runs/906-codex-v3/vercel-luna-smoke",
+      "run_id": "vercel-luna-smoke",
+      "run_record": "evals/provenance/reviewer-quality/vercel-luna-codex-v3-smoke-2026-12-07.json",
+      "run_record_sha256": "3460584d6cfd305ff51a8b0ac14f52c24d4eca231983d95c719adf397c34beeb"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-luna-vercel.yaml",
+    "experiment_sha256": "514dabb02d7ebe6419be1c6aef754e7efaf9a2d9fa29b3e73238f3fa41554e91",
+    "route_overlay_path": "/home/jmcvetta/projects/daily-driver.issue-962-run-luna-reviewer-cohort/evals/fixtures/reviewer-quality/shared/routes/vercel-luna.yml",
+    "route_overlay_sha256": "86a8feebbd258e1d4bc79a07ca19b8cbe6cb14390f07ff349f5d29d79572169d"
+  },
+  "summary": {
+    "attempts": 2,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 1,
+        "false_alarms": 0,
+        "planned_denominator": 1
+      },
+      "delta": {
+        "accuracy": null,
+        "correct": 0,
+        "eligible_denominator": 0,
+        "planned_denominator": 0
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": null,
+        "precision_denominator": 0,
+        "recall": null,
+        "recall_eligible_denominator": 0,
+        "recall_planned_denominator": 1,
+        "tp": 0
+      },
+      "unexpected_valid": []
+    },
+    "eligible": 1,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 2,
+      "max": 41.06509590148926,
+      "mean": 28.742119073867798,
+      "median": 28.742119073867798,
+      "min": 16.419142246246338,
+      "population_stddev": 12.32297682762146
+    },
+    "latency_reviewer_seconds": {
+      "count": 1,
+      "max": 12.596692,
+      "mean": 12.596692,
+      "median": 12.596692,
+      "min": 12.596692,
+      "population_stddev": 0.0
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 0,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 0,
+        "verified_reviewer_completions": 0
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 1,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 1,
+        "verified_reviewer_completions": 1
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 1,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.0020408699999999998,
+      "cost_reported_attempts": 1,
+      "cost_usd": 0.0020408699999999998,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 1,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 1,
+      "usage": {
+        "cache_read": 29037,
+        "cache_write": 0,
+        "input": 13030,
+        "output": 895,
+        "reasoning": 664
+      },
+      "verified": 1
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.5,
+    "verified_reviewer_completions": 1
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 4537,
+        "output": 91
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 116480,
+        "output_tokens": 981,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 27945
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.0020408699999999998,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 29037,
+        "cache_write": 0,
+        "input": 13030,
+        "output": 895,
+        "reasoning": 664
+      }
+    }
+  },
+  "winner": null
+}
