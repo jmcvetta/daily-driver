@@ -20,3 +20,12 @@ A same-session re-entry posts no second claim. Report another session's claim
 as a collision, except when a stand-down handoff names the branch or the user
 handed the issue over to continue it. In either resume case, post this session's
 claim with the adopted identity.
+
+**The claim's timestamp is the undertaking's clock start.** Its `created_at` is
+what [`the-milestone.md`](the-milestone.md) reads back when the pull request
+first passes the ready-for-review gate, through resumes and later draft states.
+No timestamp is written into the claim for that purpose: the durable start is
+the post, not a line in it. Where more than one comment carries the claim's
+shape, the earliest of them is the start; a later claim does not restart a
+clock already running. A claim that was never posted leaves the report with no
+start to read, and the report states the timing as unavailable.

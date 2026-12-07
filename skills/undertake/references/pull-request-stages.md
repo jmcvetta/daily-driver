@@ -33,7 +33,9 @@ requires a new full review round; compare content rather than commit ancestry.
 
 ## Ready for review
 
-Apply `The gate` and use the active harness client to mark the PR ready. Report
+Apply `The gate`, publish the first readiness report under
+[`the-milestone.md`](the-milestone.md), then use the active harness client to
+mark the PR ready. Report
 an ordinary undertaking once ready and finish it through the active harness
 route. In `merge` mode, continue to the landing contract and finish only after
 observed merge. Supervision continues without a second owner. Report checks,
@@ -72,4 +74,5 @@ evidence under `review-cycle`'s comparison.
 Return a ready PR to draft before a content-changing push, including a fix,
 new commit or hand-resolved conflict. A clean base merge at `Keep it current`
 changes no PR content and is the exception. Apply the same gate before the
-next ready transition.
+next ready transition; the existing first readiness report is reused, never
+duplicated or rewritten.

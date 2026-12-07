@@ -22,10 +22,14 @@ changed head needs current-head CI.
 6. **No owed human action.** Resolve any `pr-body` human-action blocker and
    corresponding PR label before readiness.
 
-When the reads agree and no explicit user hold applies, mark ready in the same
-turn, without asking the user to certify the gate. If the write fails, revalidate
-the gate before retrying. A status question leaves an explicit hold in force;
-an agent-authored reminder is not a user hold.
+When the reads agree and no explicit user hold applies, publish the first
+readiness report under [`the-milestone.md`](the-milestone.md) and then mark
+ready, in the same turn, without asking the user to certify the gate. A failed
+report write leaves the pull request draft with no ready attempt. If the ready
+write fails, preserve the report and revalidate the gate before retrying. A
+status question leaves an explicit hold in force; an agent-authored reminder is
+not a user hold. While a hold applies, publish no report and mark nothing
+ready.
 
 ## Review evidence
 
