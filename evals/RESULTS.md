@@ -267,3 +267,27 @@ One row per committed record, oldest first.
 | 2026-12-07 | smoke-695-minimax-m4 | omp | vercel-ai-gateway/minimax/minimax-m4:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 1m 16s |
 | 2026-12-07 | smoke-695-hy4-flash | omp | vercel-ai-gateway/tencent/hy4-flash:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 51s |
 | 2026-12-07 | smoke-695-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 33s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 23s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 38s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 27s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 47s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 45s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 15s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 14s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 18s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 06s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 24s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 59s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 28s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 1m 30s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 2m 05s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 16s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 0m 23s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 3m 46s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 5m 33s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 28s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 43s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 09s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 33s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 3m 04s |
+| 2026-12-07 | omp-kimi-k3-1-pro-code | omp | kimi-code/k3.1-pro (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 45s |
