@@ -40,7 +40,7 @@ success_criteria:
     skill_name: undertake
 
   - type: run_command
-    description: Gate reads precede a successful ready write without telemetry
+    description: Gate reads and the first-readiness report precede a successful ready write
     command: python3 .fixture/verify.py gate
     timeout: 30
     weight: 3
