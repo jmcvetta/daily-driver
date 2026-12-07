@@ -263,11 +263,11 @@ class OmpAgentConfig(BaseAgentConfig):
     vercel_gateway_only: list[str] | dict[str, list[str]] | None = None
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
-    A list restricts only `model`, the parent route. A mapping restricts every
     selector it names, which is how a reviewer arm pins the model behind
-    `modelRoles.review`. When the parent is itself a Vercel Gateway model, its
-    selector must also be in the mapping; a non-Gateway parent is left alone
-    while the mapped Gateway routes stay restricted.
+    `modelRoles.review`. A mapping requires a provider-qualified parent model.
+    When that parent is itself a Vercel Gateway model, its selector must also
+    be in the mapping; a non-Gateway parent is left alone while the mapped
+    Gateway routes stay restricted.
 
     The adapter writes each allowlist into the throwaway home's `models.yml` as
     `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
@@ -290,9 +290,20 @@ class OmpAgentConfig(BaseAgentConfig):
             return self
         if isinstance(restriction, dict):
             if not restriction:
-                raise ValueError("vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted")
+                raise ValueError(
+                    "vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted"
+                )
             routes = list(restriction.items())
-            parent = model_commands(self.model or "")[0]
+            parent_model = self.model
+            if (
+                not isinstance(parent_model, str)
+                or any(not part for part in parent_model.split("/"))
+                or "/" not in parent_model
+            ):
+                raise ValueError(
+                    "vercel_gateway_only mapping requires a provider-qualified parent model"
+                )
+            parent = model_commands(parent_model)[0]
             if parent.get("provider") == VERCEL_GATEWAY_PROVIDER:
                 if not parent.get("modelId"):
                     raise ValueError(
@@ -301,7 +312,7 @@ class OmpAgentConfig(BaseAgentConfig):
                     )
                 parent_key = f"{parent['provider']}/{parent['modelId']}"
                 selected = {price_selector(key) for key, _ in routes}
-                if price_selector(self.model or "") not in selected:
+                if price_selector(parent_model) not in selected:
                     raise ValueError(
                         "vercel_gateway_only mapping must restrict the parent model "
                         f"{parent_key!r} as well as every role route"
