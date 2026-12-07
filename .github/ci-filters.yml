@@ -147,3 +147,9 @@ check-omp-routing-live:
   - 'extensions/undertaking-routing.mjs'
   - 'evals/coder-eval-omp/src/coder_eval_omp/launch.py'
   - 'evals/coder-eval-omp/src/coder_eval_omp/tools.py'
+check-ci-select:
+  - 'scripts/ci-select.mjs'
+  - 'scripts/test-ci-select.mjs'
+  - '.github/ci-filters.yml'
+  - 'package.json'
+  - 'package-lock.json'
