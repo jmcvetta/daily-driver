@@ -46,13 +46,15 @@ Notes:
   report and never spends.
 - The judge calibration is a paid inference step. A prior calibration for
   another route, model, prompt version or label set does not transfer.
-- Vercel judge calls use an isolated Omp config with `retry.enabled`,
-  `modelFallback`, `usageAwareFallback`, and `waitForUsageReset` disabled.
-  The judge's `vercel_gateway_only` setting also limits the upstream.
+  All Omp judge calls use an isolated config with
+  `retry.enabled`, `modelFallback`, `usageAwareFallback`, and
+  `waitForUsageReset` disabled. Vercel judge calls also restrict the selected
+  model to the configured upstream.
 - The ordered `--set` pairs run serially. A completed set that misses its
-  acceptance rule does not prevent the remaining sets from running; a
-  transport or timeout error checkpoints that example and stops all later
-  dispatch. Use distinct output paths.
+  acceptance rule does not prevent remaining sets from running. A transport
+  or timeout error with `--stop-on-transport-error`, or any observed
+  model/provider mismatch, checkpoints the example and stops later dispatch.
+  Use distinct output paths.
 - `--allow-invalid` on the collector exists only to regenerate historical
   evidence. Never use it for a campaign.
 - Keep `evals/runs/latest` out of a campaign. Name every run directory.

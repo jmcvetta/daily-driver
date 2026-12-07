@@ -1,0 +1,10 @@
+# GPT 6.2 Sol judge over Omp's Codex subscription route.
+judge_id: omp-gpt-6.2-sol
+route: omp
+model: openai-codex/gpt-6.2-sol
+status: validated
+calibration: ../provenance/reviewer-quality/codex-judge-calibration-v3.json
+settings:
+  thinking: "off"
+  timeout_seconds: 300
+description: Validated no-tools GPT 6.2 Sol judge through openai-codex on Omp.
