@@ -95,6 +95,8 @@ def _preserved_record(attempt_dir: Path, experiment_id: str, variant_id: str) ->
     return (
         evidence["experiment_id"] == experiment_id
         and evidence["run_id"] == run["run_id"] == attempt_dir.name
+        and evidence["started_at"] == run["start_time"]
+        and evidence["completed_at"] == run["end_time"]
         and case["variant_id"] == variant_id
         and case["task_id"] == result["task_id"]
         and case.get("replicate_index", 0) == 0

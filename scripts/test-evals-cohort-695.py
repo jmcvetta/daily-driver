@@ -142,7 +142,8 @@ class CohortRunnerTest(unittest.TestCase):
                     attempt.mkdir()
                     result = {"task_id": case, "variant_id": variant, "status": "FAILURE"}
                     (attempt / "run.json").write_text(json.dumps({
-                        "run_id": attempt.name, "start_time": "2026-12-07", "task_results": [result],
+                        "run_id": attempt.name, "start_time": "2026-12-07",
+                        "end_time": "2026-12-08", "task_results": [result],
                     }))
                     return subprocess.CompletedProcess(argv, 1)
                 attempt = cwd / next(a.removeprefix("RUN=") for a in argv if a.startswith("RUN="))
@@ -152,6 +153,7 @@ class CohortRunnerTest(unittest.TestCase):
                 record = provenance / f"example-2026-12-07-{attempt.name}.json"
                 record.write_text(json.dumps({
                     "experiment_id": "example", "run_id": attempt.name,
+                    "started_at": run["start_time"], "completed_at": run["end_time"],
                     "cases": [{**run["task_results"][0], "outcome": "failed"}],
                 }))
                 return subprocess.CompletedProcess(argv, 0, stdout=str(record), stderr="")
@@ -170,10 +172,16 @@ class CohortRunnerTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "terminal run and provenance"):
                     runner.run(args)
                 first = provenance / "example-2026-12-07-bare__example__01.json"
-                first.write_text(json.dumps({
+                evidence = {
                     "experiment_id": "example", "run_id": "bare__example__01",
+                    "started_at": "2026-12-07T01:00", "completed_at": "2026-12-08",
                     "cases": [{"task_id": "example__01", "variant_id": "bare", "outcome": "failed"}],
-                }))
+                }
+                first.write_text(json.dumps(evidence))
+                with self.assertRaisesRegex(ValueError, "terminal run and provenance"):
+                    runner.run(args)
+                evidence["started_at"] = "2026-12-07"
+                first.write_text(json.dumps(evidence))
                 self.assertEqual(runner.run(args), 0)
             self.assertEqual(dispatched, [f"{variant}__{case.replace('/', '__')}" for variant in
                                           ["bare", "with-plugin"] for case in cases])
