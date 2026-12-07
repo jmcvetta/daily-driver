@@ -178,8 +178,7 @@ const aggregateConsumers = {
 export function changedFilterChecks(beforeText, afterText) {
   const before = parseFilterMap(beforeText)
   const after = parseFilterMap(afterText)
-  return Object.keys(after).filter(name =>
-    Object.hasOwn(before, name) && JSON.stringify(before[name]) !== JSON.stringify(after[name]))
+  return Object.keys(after).filter(name => JSON.stringify(before[name]) !== JSON.stringify(after[name]))
 }
 
 /** Select checks from changed inputs and their before/after planner configuration. */

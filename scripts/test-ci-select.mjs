@@ -73,6 +73,10 @@ assert.deepEqual(changedFilterChecks(yaml.dump(filtersBefore), yaml.dump(filters
 assert.deepEqual(changedFilterChecks(
   yaml.dump({'check-z': ['old/**'], 'check-a': ['old/**']}),
   yaml.dump({'check-z': ['new/**'], 'check-a': ['new/**']})), ['check-z', 'check-a'])
+assert.deepEqual(changedFilterChecks(yaml.dump({'check-a': ['x/**']}),
+  yaml.dump({'check-a': ['x/**'], 'check-b': ['y/**']})), ['check-b'])
+const filtersWithoutSkills = {...filters}
+delete filtersWithoutSkills['check-skills']
 const removedFilter = {...filtersAfter}
 delete removedFilter['check-skills']
 assert.deepEqual(changedFilterChecks(yaml.dump(filtersAfter), yaml.dump(removedFilter)), [])
@@ -91,8 +95,8 @@ assert.deepEqual(plan({paths: ['scripts/ci-select.mjs']}), ['check-ci-select'])
 assert.deepEqual(plan({paths: ['scripts/test-ci-select.mjs']}), ['check-ci-select'])
 assert.deepEqual(plan({
   paths: ['.github/ci-filters.yml'],
-  beforeFilterMap: yaml.dump(filtersBefore),
-  afterFilterMap: yaml.dump(filtersAfter),
+  beforeFilterMap: yaml.dump(filtersWithoutSkills),
+  afterFilterMap: filterText,
 }), ['check-skills', 'check-ci-select'])
 assert.deepEqual(plan({
   paths: ['.github/ci-filters.yml'],
