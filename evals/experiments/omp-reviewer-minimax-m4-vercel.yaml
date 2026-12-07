@@ -1,11 +1,11 @@
 # The MiniMax M4 reviewer arm.
 #
-# Same shape as the established Vercel reviewer arms: fixed parent, helpers and
-# judge, one reviewer route, first-party upstreams only.
+# Fixed native Codex parent and helpers, one reviewer route, first-party
+# reviewer upstream only.
 experiment_id: omp-reviewer-minimax-m4-vercel
 description: >-
   Reviewer finding quality on eight frozen local diffs. MiniMax M4 at high
-  effort; parent and helpers fixed to GPT-6.1 Sol.
+  effort; parent and helpers fixed to GPT-6.2 Sol through Codex.
 defaults:
   repeats: 5
   run_limits:
@@ -14,9 +14,8 @@ defaults:
     task_timeout: 900
   agent:
     type: omp
-    model: vercel-ai-gateway/openai/gpt-6.1-sol:low
+    model: openai-codex/gpt-6.2-sol:low
     vercel_gateway_only:
-      vercel-ai-gateway/openai/gpt-6.1-sol: [openai]
       vercel-ai-gateway/minimax/minimax-m4: [minimax]
     record_reviewer_telemetry: true
     permission_mode: acceptEdits
