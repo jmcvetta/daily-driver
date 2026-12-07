@@ -75,6 +75,35 @@ def _has_record_artifact(output: str) -> bool:
             return True
     return False
 
+
+def _preserved_record(attempt_dir: Path, experiment_id: str, variant_id: str) -> bool:
+    """Require matching terminal run and provenance artifacts before skipping a tuple."""
+    run = json.loads((attempt_dir / "run.json").read_text(encoding="utf-8"))
+    (result,) = run["task_results"]
+    if (
+        result["variant_id"] != variant_id
+        or result.get("replicate_index", 0) != 0
+        or pushback_reason(result)
+    ):
+        return False
+    date = run["start_time"][:10]
+    record = ROOT / "evals/provenance" / f"{experiment_id}-{date}-{attempt_dir.name}.json"
+    if not record.is_file():
+        return False
+    evidence = json.loads(record.read_text(encoding="utf-8"))
+    (case,) = evidence["cases"]
+    return (
+        evidence["experiment_id"] == experiment_id
+        and evidence["run_id"] == run["run_id"] == attempt_dir.name
+        and evidence["started_at"] == run["start_time"]
+        and evidence["completed_at"] == run["end_time"]
+        and case["variant_id"] == variant_id
+        and case["task_id"] == result["task_id"]
+        and case.get("replicate_index", 0) == 0
+        and case["outcome"] in {"succeeded", "failed", "error"}
+    )
+
+
 def run(args: argparse.Namespace) -> int:
     manifest = load_yaml(MANIFEST)
     experiment_path = (ROOT / args.experiment).resolve()
@@ -105,14 +134,17 @@ def run(args: argparse.Namespace) -> int:
         return 0
 
     run_root = (ROOT / args.run_root).resolve()
-    if run_root.exists():
-        raise ValueError(f"run root already exists: {run_root.relative_to(ROOT)}")
+    resume = getattr(args, "resume", False)
+    if run_root.exists() != resume:
+        raise ValueError("resume requires an existing run root; a fresh run requires an unused root")
+    if resume and (run_root / "provider-pushback.json").exists():
+        raise ValueError("provider pushback is recorded; do not resume dispatch")
     command = shutil.which("coder-eval")
     if not command:
         raise RuntimeError("coder-eval is not available in the isolated runner environment")
-    run_root.mkdir(parents=True)
+    run_root.mkdir(parents=True, exist_ok=resume)
     experiment_root = run_root / "experiments"
-    experiment_root.mkdir()
+    experiment_root.mkdir(exist_ok=resume)
     env = os.environ.copy()
     env["CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK"] = "1"
     env["TELEMETRY_ENABLED"] = "false"
@@ -124,16 +156,23 @@ def run(args: argparse.Namespace) -> int:
         variant_experiment = copy.deepcopy(experiment)
         variant_experiment["variants"] = [variant]
         experiment_file = experiment_root / f"{variant_id}.yaml"
-        experiment_file.write_text(
-            yaml.safe_dump(variant_experiment, sort_keys=False, allow_unicode=True, width=10**6),
-            encoding="utf-8",
-        )
+        experiment_text = yaml.safe_dump(variant_experiment, sort_keys=False, allow_unicode=True, width=10**6)
+        if experiment_file.exists():
+            if experiment_file.read_text(encoding="utf-8") != experiment_text:
+                raise ValueError(f"existing experiment differs from the frozen variant: {experiment_file.name}")
+        else:
+            experiment_file.write_text(experiment_text, encoding="utf-8")
         experiment_arg = experiment_file.relative_to(EVALS).as_posix()
 
         for task_path in selected_tasks:
             task_id = Path(task_path).relative_to("tasks-judged").with_suffix("").as_posix()
             run_id = f"{variant_id}__{task_id.replace('/', '__')}"
             attempt_dir = run_root / "attempts" / run_id
+            if attempt_dir.exists():
+                if not resume or not _preserved_record(attempt_dir, experiment["experiment_id"], variant_id):
+                    raise ValueError(f"cannot resume {run_id}: terminal run and provenance do not reconcile")
+                print(f"cohort runner: preserving recorded {run_id}", flush=True)
+                continue
             attempt_dir.parent.mkdir(parents=True, exist_ok=True)
             attempt_arg = attempt_dir.relative_to(EVALS).as_posix()
             task = subprocess.run(
@@ -206,7 +245,7 @@ def run(args: argparse.Namespace) -> int:
             if not recorded_ok:
                 print(f"cohort runner: could not verify a record for {run_id}; stopping", file=sys.stderr)
                 return recording.returncode or 1
-            if task.returncode:
+            if task.returncode and not (task.returncode == 1 and task_results[0].get("status") == "FAILURE"):
                 print(f"cohort runner: runner exited {task.returncode}; stopping", file=sys.stderr)
                 return task.returncode
     print(f"cohort runner: completed {len(variants) * len(selected_tasks)} isolated attempt(s)")
@@ -218,6 +257,7 @@ def main() -> int:
     parser.add_argument("--experiment", required=True, help="approved experiment path relative to repository root")
     parser.add_argument("--run-root", default="", help="unique run root relative to the repository")
     parser.add_argument("--judge", required=True)
+    parser.add_argument("--resume", action="store_true", help="skip verified terminal tuples in an existing run")
     parser.add_argument("--dry-run", action="store_true", help="validate and list attempts without inference")
     parser.add_argument("tasks", nargs="*")
     args = parser.parse_args()

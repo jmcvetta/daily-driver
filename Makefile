@@ -834,11 +834,11 @@ evals-run-cohort-695:
 	@test -n "$(EXPERIMENT)" || { echo "Set EXPERIMENT to one manifest route" >&2; exit 1; }
 	@case " $(COHORT_695_EXPERIMENTS_ALL) " in *" $(EXPERIMENT) "*) ;; *) echo "EXPERIMENT is not listed in cohort-695.yaml" >&2; exit 1;; esac
 	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
-	@test ! -e "$(RUN)" || { echo "RUN already exists; preserve the existing attempt" >&2; exit 1; }
+	@case "$(RESUME)" in 1) test -d "$(RUN)" ;; "") test ! -e "$(RUN)" ;; *) false ;; esac || { echo "Use a fresh RUN, or RESUME=1 with an existing run directory" >&2; exit 1; }
 	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
 	uv run --frozen python3 scripts/evals-variants.py "$(EXPERIMENT)"
 	uv run --frozen python3 scripts/evals-snapshot.py
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
 	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
-	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(COHORT_695_SELECTED_TASKS)
+	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
 
