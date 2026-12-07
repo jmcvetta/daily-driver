@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+* Restore the first readiness report `undertake` publishes on a draft pull request before marking it ready, with its marker, once-per-undertaking deduplication, head binding and claim-to-gate timing ([#1219](https://github.com/jmcvetta/daily-driver/issues/1219)).
+
 * Allow new structured watch registrations to omit holds, workers, services and observations; store explicit empty collections while keeping checkpoint snapshots complete and existing watch facts intact ([#1159](https://github.com/jmcvetta/daily-driver/issues/1159)).
 
 * Inspect interpreter execution positions instead of ordinary arguments in the Omp worktree guard, while preserving nested-shell, input-redirection and primary-checkout protection ([#1084](https://github.com/jmcvetta/daily-driver/issues/1084)).

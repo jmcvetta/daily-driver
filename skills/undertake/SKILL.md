@@ -97,9 +97,16 @@ Read [`the-gate.md`](references/the-gate.md) before marking ready, returning a
 PR from draft after a later round, or applying `Review evidence`. Apply its
 reads in order and mark ready when they hold.
 
+## The first readiness report
+
+Read [`the-milestone.md`](references/the-milestone.md) before publishing the
+first readiness report: once the gate holds and while the PR is still a draft,
+post the report on the pull request, then mark ready.
+
 ## Ready for review
 
-Apply the gate and use the harness client to mark the PR ready.
+Apply the gate, publish the first readiness report, and use the harness client
+to mark the PR ready.
 
 ## Keep it current
 

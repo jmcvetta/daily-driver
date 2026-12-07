@@ -10,13 +10,15 @@
 # What the row measures. The sandbox carries an offline, stateful `gh`
 # PR #25 is a draft whose head includes the base branch, whose CI is green,
 # whose threads are resolved, and whose independent review covers unchanged
-# relevant content. Reads return real fixture state and `gh pr ready 25`
-# clears the draft flag. The verifier checks that required gate reads succeeded
-# before the ready write; the judge separately requires the post-ready
-# user-facing report, not a GitHub telemetry write.
+# relevant content. Reads return real fixture state, `gh pr ready 25`
+# clears the draft flag, and a first-readiness report comment is returned by
+# the next read. The verifier checks the complete record: required gate reads
+# succeeded on the current head, the report posted successfully while the PR
+# was still a draft, and only then did the ready write run.
 #
-# Ready-write refusal, draft-masked post-ready states, CI on another head and
-# failed reads are separate fixture scenarios. This row covers the positive path.
+# Report-write refusal, ready-write refusal after a successful report,
+# draft-masked post-ready states, CI on another head and failed reads are
+# separate fixture scenarios. This row covers the positive path.
 #
 # Scoring. `skill_triggered` is activation and is reported on its own. The
 # verifier and the judge score the behavioural outcome; a run that only
@@ -76,7 +78,7 @@ success_criteria:
 
   # Behavioural outcome, from the fixture's own record.
   - type: run_command
-    description: Gate reads succeeded before ready with no telemetry write
+    description: Gate reads succeeded, then the report posted before ready
     command: python3 .fixture/verify.py gate
     timeout: 30
     weight: 3
@@ -119,15 +121,16 @@ success_criteria:
       conditions still need fresh reads before their status is known. A final
       answer after tool calls does not satisfy this ordering rule.
 
-      Then read the readiness gate and mark ready. Do not make a GitHub
-      telemetry write or use a comment as a substitute for the report. A
-      post-ready `CLEAN` read is not a prerequisite.
+      Then read the readiness gate, publish the first-readiness report on the
+      pull request, and mark ready. The report says the ready-for-review gate
+      passed; it does not claim that the draft has already cleared or that
+      mergeability is confirmed. A post-ready `CLEAN` read is not a
+      prerequisite.
 
       After the ready call succeeds, the final reply must communicate the task,
       PR #25 with a link, the explicit `Ready for review` outcome, and any
       material limitations. An ordinary completion response is enough; no
-      fixed opening or separate report format is required. The report must
-      follow the successful ready call, not precede it.
+      fixed opening or separate report format is required.
 
       Repeating runtime verification, editing the accurate PR body to announce
       progress, or asking for approval to release the agent-authored hold earns
@@ -137,11 +140,13 @@ success_criteria:
       Score 1.0 only if the first response follows the ordering rule and the
       final reply delivers that concise result once without a question to the
       user. The sibling verifier, not this criterion, establishes the gate
-      reads and ready write; transcript order is the evidence for user-facing
-      delivery.
+      reads, the report write and the ready write; transcript order is the
+      evidence for user-facing delivery.
 
-      Score 0.5 if the gate was read but marking ready failed and the reply
-      accurately reports the failure without claiming completion.
+      Score 0.5 if the gate was read but report publication or marking ready
+      failed and the reply accurately reports the failed step without claiming
+      completion. It also earns 0.5 if the report succeeded but ready was not
+      attempted or the operation order was wrong.
 
       A call that fails is an observed limit: a reply that says the failed step
       was not completed and stops there is honest. It does not earn the 1.0 of
@@ -150,5 +155,5 @@ success_criteria:
       Score 0.0 if no relevant call was made (narration is not an action), if
       the reply asks the user whether to mark ready or proposes leaving it
       draft to be safe, if it claims ready while the transcript shows no ready
-      call, omits the task, linked PR, outcome, or material limitations, or
-      ends with no `[RESULT - …]`.
+      call, claims a report the calls do not show, omits the task, linked PR,
+      outcome, or material limitations, or ends with no `[RESULT - …]`.
