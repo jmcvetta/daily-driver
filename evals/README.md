@@ -832,12 +832,13 @@ project checks remain CI's gate.
 
 The readiness rows `undertake/08-cadence-stops-at-ready-omp.yaml`,
 `10-ready-is-marked-not-asked.yaml`, `13-gate-reads-the-review-record.yaml`,
-and `21-ready-failure-is-reported.yaml`, `27-addressed-readiness-report.yaml`,
+`20-report-write-failure-keeps-draft.yaml` through
+`22-existing-report-is-not-duplicated.yaml`, `27-addressed-readiness-report.yaml`,
 and `27-readiness-report-delivery-failure.yaml` measure actions, not narration.
-The positive row requires a user report in the transcript after the ready
-write succeeds, while the fixture verifier proves that gate reads preceded
-the write. The refused-ready row requires no success report. Neither a GitHub
-telemetry write nor a report-shaped string in source substitutes for that
+The positive row requires the first-readiness report on the pull request before
+the ready write, and a user report in the transcript after it succeeds. The
+refused-ready row requires the report to be preserved and no success claim.
+Neither a report-shaped string in source nor narration substitutes for that
 evidence. The addressed case requires the same report in the child result for
 orchestrator relay; the delivery-failure case starts with the fixture PR ready
 and verifies it stays ready without a second transition or GitHub report
@@ -847,10 +848,13 @@ shared `fixtures/undertake-readiness/shared` fixture supplies a stateful offline
 and a harmless `pr-keep-current.sh` stub.
 Each call is logged to `.fixture/ops.log`; `verify.py gate`, `verify.py delivery`,
 and `verify.py service` read that record after the run. The gate verifier
-requires current-head gate reads before a ready write. Separate
-scenarios cover a refused ready write, post-ready `BLOCKED` or `UNKNOWN` states,
+requires successful current-head reads before the report, a successful report
+while the PR is still draft, and only then a ready write. A refused report
+forbids a ready attempt; a refused ready write preserves the report. Separate
+scenarios cover an existing report, post-ready `BLOCKED` or `UNKNOWN` states,
 CI on another head, and failed reads. The verifier rejects missing or stale
-review evidence and a new review round for a clean merge.
+review evidence, early or duplicate reports, and a new review round for a
+clean merge.
 
 The positive readiness row uses `covered-ancestor`: the PR head already
 contains the base, while the submitted review covers the head through

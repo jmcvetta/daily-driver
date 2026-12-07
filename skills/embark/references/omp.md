@@ -168,6 +168,13 @@ permitted work, `checkpoint` the latest snapshot and 600-second delay; an
 unrelated question or event alone is not reconciliation. The module maintains
 fallback coverage and coalesces due work with native worker/service turns.
 Never create a second backstop or migrate delayed implementor reports into it.
+When no wave action or report is owed, call `daily_driver_watch` with
+`action: "observe"` and reconcile its exact snapshot. Checkpoint using the
+returned `receipt` and `wait: {kind: "wave", deadlines: []}` only when the
+complete active wave is still waiting. Include any known action deadlines as
+UTC milliseconds. A stale receipt or unavailable observation requires normal
+reconciliation; a checkpoint without a receipt clears the quiet baseline.
+Quiet checks retain the 600-second cadence and never decide a landing.
 For a live legacy backstop, cancel its exact known `triggerId` with
 `daily_driver_cancel_schedule` before registering. If cancellation fails,
 retain the legacy owner and report the failure; an unknown ID is not migrated.

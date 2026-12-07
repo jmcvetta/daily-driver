@@ -284,6 +284,7 @@ check-scripts:
 check-pr-keep-current:
 	python3 scripts/test-pr-keep-current.py
 	python3 scripts/test-pr-supervisor.py
+	python3 scripts/test-watch-embark-observer.py
 	python3 scripts/test-pr-inbox.py
 	python3 scripts/test-pr-active-supervisor.py
 	node scripts/test-pr-supervisor-tools.mjs
@@ -306,7 +307,7 @@ check-worktrunk-install:
 	scripts/check-worktrunk-install.sh
 
 
-# check-model-telemetry: claim, historical readiness and
+# check-model-telemetry: claim, readiness and
 # review-verification comment parsers, checked against fixture text -- no
 # credentials, no network. `model-telemetry.py` itself imports nothing beyond
 # the standard library, so unlike its `uv run --frozen` neighbours above it
@@ -341,7 +342,7 @@ check-checkov:
 # trusted, so a laptop or CI install of another version fails loudly. With
 # GH_TOKEN set, zizmor also runs its online audits; without it they would
 # fail on an unauthenticated request, so the scan runs offline.
-ZIZMOR_VERSION := 1.31.1
+ZIZMOR_VERSION := 1.33.1
 check-zizmor:
 	@test "$$(zizmor --version)" = "zizmor $(ZIZMOR_VERSION)" || { echo "zizmor $(ZIZMOR_VERSION) is required; found: $$(zizmor --version 2>&1)" >&2; exit 1; }
 	@[ -n "$$GH_TOKEN" ] || echo 'GH_TOKEN is unset: running the offline audits only; CI also runs the online ones.'
@@ -750,7 +751,7 @@ evals-run-classes: evals-judge-preflight evals-plan evals-preflight
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/classes-$(MODEL).yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
-# model-telemetry: mine `undertake` claims, historical readiness reports and
+# model-telemetry: mine `undertake` claims, readiness reports and
 # `review-cycle`'s `Review verification` comments for one repository's
 # production rework, and re-render evals/provenance/production/README.md
 # over every repository's records on disk. Needs GITHUB_TOKEN or GH_TOKEN,

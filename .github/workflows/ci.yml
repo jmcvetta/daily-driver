@@ -22,7 +22,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Install selector dependencies
@@ -49,8 +49,8 @@ jobs:
           installer="$RUNNER_TEMP/worktrunk-installer.sh"
           curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors \
             --output "$installer" \
-            https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-installer.sh
-          echo '53b606fa48b84169180f8881a61f5c31c770645e1d51328032aa5aeb4f2e155a  '"$installer" | sha256sum --check -
+            https://github.com/max-sixty/worktrunk/releases/download/v0.83.0/worktrunk-installer.sh
+          echo '956e145581065767ee1f4fc8396b8c5cea128bd3b9b1a87d8adba78c6051eac7  '"$installer" | sha256sum --check -
           WORKTRUNK_UNMANAGED_INSTALL="$RUNNER_TEMP/worktrunk/bin" sh "$installer"
           echo "$RUNNER_TEMP/worktrunk/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/worktrunk/bin/wt" --version
@@ -71,7 +71,7 @@ jobs:
       - name: Install uv
         id: install-uv
         if: ${{ !cancelled() && steps.plan.outcome == 'success' && (contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') || contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin')) }}
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Validate release path classification
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-release-paths')
         run: make check-release-paths
@@ -162,7 +162,7 @@ jobs:
       - name: Install Checkov
         id: install-checkov
         if: ${{ !cancelled() && steps.install-uv.outcome == 'success' && contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') }}
-        run: uv tool install checkov==3.2.472
+        run: uv tool install checkov==3.4.14
       - name: Validate infrastructure policy
         if: ${{ !cancelled() && steps.install-checkov.outcome == 'success' }}
         run: make check-checkov
@@ -171,7 +171,7 @@ jobs:
       - name: Install zizmor
         id: install-zizmor
         if: ${{ !cancelled() && steps.install-uv.outcome == 'success' && contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor') }}
-        run: uv tool install zizmor==1.31.1
+        run: uv tool install zizmor==1.33.1
       - name: Audit workflows
         if: ${{ !cancelled() && steps.install-zizmor.outcome == 'success' }}
         env:

@@ -139,6 +139,10 @@ Store exact compared observations including head, CI window and deadline, the
 service names and next unmet action. Use `get` to recover state and checkpoint
 only after current reads or permitted work. Retain 120 seconds while current-head
 CI is pending or unregistered; otherwise apply the PR route's backoff.
+For an unchanged reconciled wait, use the `observe` receipt and typed
+`ci`, `review`, or `human` condition through the PR route before checkpointing.
+Include all CI-window deadlines. An unavailable observation or an ordinary
+checkpoint retains the existing reconciliation path rather than quiet polling.
 If replacing a legacy owner, first cancel its exact known trigger ID; on
 failure retain it and report the failure without registering a second owner.
 Unknown IDs are not silently migrated; unrelated reminders are untouched.

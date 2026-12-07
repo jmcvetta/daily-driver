@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
+import { observeWatch } from "../extensions/watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
 const CONTEXT = "daily-driver.watch-context";
@@ -85,7 +86,8 @@ function fixture(options = {}) {
 		ui: { notify: (...args) => diagnostics.push(args), setStatus() {} },
 		...managed,
 	};
-	const service = installWatchContinuations(pi, { now: () => now });
+	const service = installWatchContinuations(pi, { now: () => now, ...(options.observe ? { observe: options.observe } : {}),
+		...(options.supervisor ? { supervisor: options.supervisor } : {}) });
 	async function fire(name, payload = {}) {
 		let result;
 		for (const handler of handlers.get(name) ?? []) result = await handler({ type: name, ...payload }, ctx) ?? result;
@@ -207,6 +209,213 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const create = async options => { const session = fixture(options); sessions.push(session); await session.start(); return session; };
 			try { await run(create); }
 			finally { for (const session of sessions.reverse()) await session.close(); }
+		});
+	}
+	watchCheck("verified CI expiry checkpoints without a wake and changed evidence wakes", async create => {
+		const evidence = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }, services: [] };
+		const s = await create({ observe: async () => structuredClone(evidence) });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const observation = ok(await s.call({ action: "observe", key: PR }));
+		ok(await s.call({ action: "checkpoint", key: PR, receipt: observation.details.receipt,
+			wait: { kind: "ci", deadlines: [1_000_000] } }));
+		const before = await s.record(PR);
+		await s.advance(120_000);
+		const after = await s.record(PR);
+		assert.equal(after.revision, before.revision + 1);
+		assert.equal(after.deadline, 240_000);
+		assert.equal(s.sent.length, 0);
+		evidence.pr.head = "two";
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	watchCheck("stale receipt and ordinary checkpoint cannot establish quiet evidence", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR }));
+		rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }), /stale/u);
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("quiet and actionable registrations coalesce only actionable wake", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		ok(await s.register(OTHER_PR, prState({ number: 74, workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [OTHER_PR]);
+	});
+
+	watchCheck("expired CI window requires reconciliation", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [120_000] } }));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	for (const kind of ["review", "human"]) {
+		watchCheck(`unchanged adjudicated ${kind} wait backs off quietly`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "success", failures: [] }, services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind, deadlines: [] } }));
+			await s.advance(120_000);
+			assert.equal(s.sent.length, 0);
+			assert.equal((await s.record(PR)).deadline, 360_000);
+		});
+	}
+
+	watchCheck("ended owned wave worker makes observation unavailable", async create => {
+		const s = await create();
+		s.ctx.getAsyncJobSnapshot = () => ({ running: [] });
+		await assert.rejects(observeWatch({ state: state({ services: [] }) }, s.ctx), /worker is not running/u);
+	});
+	for (const change of ["failure", "unregistered", "review"]) {
+		watchCheck(`changed ${change} evidence wakes`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight",
+				failures: [], feedback: ["initial"] }, services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+			if (change === "failure") observation.pr.failures.push("failed-check");
+			if (change === "unregistered") observation.pr.ci = "unregistered";
+			if (change === "review") observation.pr.feedback.push("changed-thread");
+			await s.advance(120_000);
+			assert.equal(s.sent.length, 1);
+		});
+	}
+
+	watchCheck("managed supervisor prevents a local poll or wake", async create => {
+		let reads = 0, owned = false;
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => { reads++; return observation; },
+			supervisor: async () => owned ? "managed" : "legacy" });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+		owned = true;
+		await s.advance(120_000);
+		assert.equal(reads, 1);
+		assert.equal(s.sent.length, 0);
+	});
+
+	watchCheck("unknown supervisor ownership wakes the existing owner", async create => {
+		const s = await create({ supervisor: async () => { throw new Error("ownership unavailable"); } });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	watchCheck("ended recorded service cannot establish a quiet wait", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] },
+			services: [{ key: "ci-service", status: "exited" }] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: ["ci-service"] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }), /ineligible/u);
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("quiet append failure retains deadline and backs off", async create => {
+		let fail = false;
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation, appendEntry: () => { if (fail) throw new Error("fixture append failed"); } });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+		const before = await s.record(PR);
+		fail = true;
+		await s.advance(120_000);
+		assert.deepEqual(await s.record(PR), before);
+		assert.equal(s.sent.length, 0);
+		assert.ok(s.diagnostics.some(([message]) => message.includes("fixture append failed")));
+	});
+
+	watchCheck("wave counts unchanged PR check-ins and wakes on the second", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: { number: 73 } },
+		] }, prs: [{ issue: 1066, snapshot: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], metadata: { draft: true } } }], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 0);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("answer-only research does not acquire an absent PR counter", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "research", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 0);
+	});
+
+	watchCheck("verified absent PR wakes at the second check-in", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	for (const change of ["checkpoint", "hold", "stop", "transfer", "branch", "session", "user", "native"]) {
+		watchCheck(`late observation cannot consume ${change}`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+			let release, entered;
+			const waiting = new Promise(resolve => { entered = resolve; });
+			let delayed = false;
+			const s = await create({ observe: async () => {
+				if (delayed) { entered(); await new Promise(resolve => { release = resolve; }); }
+				return structuredClone(observation);
+			} });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+			delayed = true;
+			const advancing = s.advance(120_000);
+			await waiting;
+			if (change === "checkpoint") ok(await s.call({ action: "checkpoint", key: PR }));
+			if (change === "hold") ok(await s.call({ action: "checkpoint", key: PR, state: prState({ workers: [], services: [], holds: ["hold"] }) }));
+			if (change === "stop") ok(await s.call({ action: "stop", key: PR }));
+			if (change === "transfer") s.service.stopPr(s.ctx, "github.com/example/project/73");
+			if (change === "branch") { s.setBranch([]); await s.fire("session_branch"); }
+			if (change === "session") { s.setSessionId("another-session"); await s.fire("session_switch"); }
+			if (change === "user") s.setBusy(true);
+			if (change === "native") s.setPending(true);
+			release();
+			await advancing;
+			assert.equal(s.sent.length, 0);
+			if (change === "checkpoint") assert.equal((await s.record(PR)).quietBaseline, undefined);
+			if (change === "hold") assert.deepEqual((await s.record(PR)).state.holds, ["hold"]);
+			if (change === "transfer") assert.equal((await s.record(PR)).lifecycle, "stopped");
+			if (change === "stop") assert.equal((await s.record(PR)).lifecycle, "stopped");
+			if (change === "user" || change === "native") assert.equal((await s.record(PR)).pending, true);
 		});
 	}
 

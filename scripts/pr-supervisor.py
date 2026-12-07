@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import contextmanager
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -22,6 +23,10 @@ from urllib.parse import quote, urlparse
 INTERVAL = 120
 LEASE_SECONDS = 110
 SUCCESS = {"success", "neutral", "skipped"}
+WATCH_TIMEOUT = 30
+RUN_STATUS = {"completed", "queued", "in_progress", "waiting", "requested", "pending"}
+RUN_CONCLUSION = SUCCESS | {"action_required", "cancelled", "failure", "stale", "startup_failure", "timed_out"}
+REVIEW_STATE = {"APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"}
 
 
 class ObservationError(Exception):
@@ -288,6 +293,44 @@ def plan(previous, current):
     return {"reasons": sorted(reasons), "head": current["head"], "next_action": action}
 
 
+def _positive_id(value):
+    return type(value) is int and value > 0
+
+
+def _text_identifier(value):
+    return isinstance(value, str) and bool(value.strip()) and value.isprintable()
+
+
+def _timestamp(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
+        raise ObservationError("invalid GitHub timestamp")
+    datetime.fromisoformat(value[:-1])
+    return value
+
+
+def _sha(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", value):
+        raise ObservationError("invalid GitHub commit SHA")
+    return value.lower()
+
+
+def _watch_names(items, field):
+    if not isinstance(items, list):
+        raise ObservationError("missing PR metadata inventory")
+    names = [item[field] for item in items]
+    if not all(map(_text_identifier, names)) or len(set(names)) != len(names):
+        raise ObservationError("invalid PR metadata identities")
+    return sorted(names)
+
+
+def _watch_run(run, head):
+    if (not _positive_id(run["id"]) or _sha(run["head_sha"]) != head
+            or run["status"] not in RUN_STATUS
+            or (run["conclusion"] not in RUN_CONCLUSION if run["status"] == "completed"
+                else run["conclusion"] is not None)):
+        raise ObservationError("invalid current-head run evidence")
+
+
 class GitHub:
     """Read authoritative GitHub evidence through an explicit read-only gh route."""
 
@@ -295,6 +338,16 @@ class GitHub:
         identity(host, repository, number)
         self.host, self.repository, self.number, self.owner = host, repository, number, owner
         self.owner_session = owner_session
+        self._watch_deadline = None
+
+    def _read_json(self, command):
+        timeout = 20
+        if self._watch_deadline is not None:
+            timeout = min(timeout, self._watch_deadline - time.monotonic())
+            if timeout <= 0:
+                raise ObservationError("GitHub watch observation timed out")
+        result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=timeout)
+        return json.loads(result.stdout)
 
     def api(self, endpoint, paginated=False):
         """Read every endpoint page, failing closed on command or JSON errors."""
@@ -303,14 +356,19 @@ class GitHub:
             command += ["--paginate", "--slurp"]
         command.append(f"/repos/{self.repository}/{endpoint}")
         try:
-            result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=20)
-            return json.loads(result.stdout)
+            return self._read_json(command)
         except (subprocess.SubprocessError, OSError, ValueError) as error:
             # Do not persist returned server text or credential-command output.
-            raise ObservationError(f"GitHub {endpoint.split('?')[0]} read unavailable ({type(error).__name__})") from error
+            route = endpoint.split("?")[0]
+            if self._watch_deadline is not None:
+                route = route.split("/")[0]
+            raise ObservationError(f"GitHub {route} read unavailable ({type(error).__name__})") from error
 
     def pages(self, endpoint, field=None):
         """Flatten slurped API pages and reject malformed or truncated inventories."""
+        return self._pages(endpoint, field)
+
+    def _pages(self, endpoint, field=None, *, strict=False):
         pages = self.api(endpoint, True)
         if not isinstance(pages, list) or not pages:
             raise ObservationError("missing paginated inventory")
@@ -319,44 +377,77 @@ class GitHub:
             values = page.get(field) if field and isinstance(page, dict) else page if not field else None
             if not isinstance(values, list) or any(not isinstance(value, dict) for value in values):
                 raise ObservationError("malformed paginated inventory")
+            if strict and not values and len(pages) > 1:
+                raise ObservationError("empty page in GitHub inventory")
             records.extend(values)
         if field:
             counts = [page.get("total_count") for page in pages]
             if any(not isinstance(count, int) or isinstance(count, bool) or count < 0 for count in counts) or len(records) < max(counts):
                 raise ObservationError("incomplete paginated inventory")
+            if strict and any(count != len(records) for count in counts):
+                raise ObservationError("GitHub inventory changed or is incomplete")
+        if strict:
+            identifiers = [item["id"] for item in records]
+            if not all(map(_positive_id, identifiers)) or len(set(identifiers)) != len(records):
+                raise ObservationError("invalid or duplicate GitHub inventory ID")
         return records
 
     def threads(self):
         """Read every review-thread state without fetching or persisting bodies."""
+        return self._threads()
+
+    def _threads(self, pr_node=None):
         query = """query($owner:String!,$name:String!,$number:Int!,$endCursor:String) {
           repository(owner:$owner,name:$name) { pullRequest(number:$number) {
-            reviewThreads(first:100,after:$endCursor) {
-              nodes { id isResolved isOutdated } pageInfo { hasNextPage endCursor }
+            %s reviewThreads(first:100,after:$endCursor) {
+              %s nodes { id isResolved isOutdated } pageInfo { hasNextPage endCursor }
             }
           } }
-        }"""
+        }""" % (("id", "totalCount") if pr_node is not None else ("", ""))
         owner, name = self.repository.split("/")
         command = ["gh", "api", "--hostname", self.host, "graphql", "--paginate", "--slurp",
                    "-f", "query=" + query, "-F", "owner=" + owner, "-F", "name=" + name,
                    "-F", "number=" + str(self.number)]
         try:
-            result = subprocess.run(command, capture_output=True, text=True, check=True, timeout=20)
-            pages = json.loads(result.stdout)
+            pages = self._read_json(command)
             if not isinstance(pages, list) or not pages:
                 raise ObservationError("missing review-thread inventory")
             threads = []
+            counts, cursors, identifiers = set(), set(), set()
             for index, page in enumerate(pages):
                 if page.get("errors"):
                     raise ObservationError("review-thread read returned errors")
-                collection = page["data"]["repository"]["pullRequest"]["reviewThreads"]
-                if bool(collection["pageInfo"]["hasNextPage"]) != (index < len(pages) - 1):
+                pr = page["data"]["repository"]["pullRequest"]
+                collection = pr["reviewThreads"]
+                has_next = collection["pageInfo"]["hasNextPage"]
+                if bool(has_next) != (index < len(pages) - 1):
                     raise ObservationError("incomplete review-thread pagination")
-                for thread in collection["nodes"]:
+                nodes = collection["nodes"]
+                if pr_node is not None:
+                    count = collection["totalCount"]
+                    cursor = collection["pageInfo"]["endCursor"]
+                    if (pr["id"] != pr_node or type(count) is not int or count < 0
+                            or type(has_next) is not bool or not isinstance(nodes, list)
+                            or (cursor is not None and not _text_identifier(cursor))
+                            or (has_next and (not nodes or cursor is None or cursor in cursors))):
+                        raise ObservationError("invalid review-thread identity or pagination")
+                    counts.add(count)
+                    if has_next:
+                        cursors.add(cursor)
+                for thread in nodes:
                     if not isinstance(thread["isResolved"], bool) or not isinstance(thread["isOutdated"], bool):
                         raise ObservationError("invalid review-thread state")
                     threads.append(["threads", thread["id"], thread["isResolved"], thread["isOutdated"]])
+                    if pr_node is not None:
+                        identifier = thread["id"]
+                        if (not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9_=-]+", identifier)
+                                or identifier in identifiers):
+                            raise ObservationError("invalid or duplicate review-thread ID")
+                        identifiers.add(identifier)
+            if pr_node is not None and counts != {len(threads)}:
+                raise ObservationError("incomplete review-thread inventory")
             return threads
-        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise ObservationError("review-thread inventory unavailable") from error
 
     def observe_currency(self):
@@ -388,17 +479,8 @@ class GitHub:
                     base_sha = self.api(branch_endpoint)["commit"]["sha"]
                     if not isinstance(base_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", base_sha):
                         raise ObservationError("invalid live base tip")
-                    comparison = self.api(f"compare/{base_sha}...{head}")
-                    merge_base = comparison["merge_base_commit"]["sha"]
-                    behind = comparison["behind_by"]
-                    if (not isinstance(merge_base, str)
-                            or not re.fullmatch(r"[0-9a-fA-F]{40}", merge_base)
-                            or not isinstance(behind, int) or isinstance(behind, bool) or behind < 0
-                            or (merge_base.lower() == base_sha.lower()) != (behind == 0)
-                            or (head.lower() == base_sha.lower() and behind != 0)):
-                        raise ObservationError("inconsistent ancestry comparison")
-                    ancestry = {"merge_base_sha": merge_base, "behind_by": behind}
-                    currency = "current" if behind == 0 else "update_candidate"
+                    ancestry = self._compare(base_sha, head)
+                    currency = "current" if ancestry["behind_by"] == 0 else "update_candidate"
             final = self.api(f"pulls/{self.number}")
             if fields(final) != (state, head, base):
                 raise ObservationError("PR changed during ancestry comparison")
@@ -417,8 +499,178 @@ class GitHub:
         except (KeyError, TypeError, AttributeError, ValueError) as error:
             raise ObservationError("malformed currency evidence") from error
 
-    def observe(self):
-        """Collect a stable-head snapshot; a concurrent head/base move is unknown."""
+    def _compare(self, base_sha, head, *, strict=False):
+        comparison = self.api(f"compare/{base_sha}...{head}")
+        merge_base = comparison["merge_base_commit"]["sha"]
+        behind = comparison["behind_by"]
+        if (not isinstance(merge_base, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", merge_base)
+                or type(behind) is not int or behind < 0
+                or (merge_base.lower() == base_sha.lower()) != (behind == 0)
+                or (head.lower() == base_sha.lower() and behind != 0)
+                or (strict and _sha(comparison["base_commit"]["sha"]) != base_sha)):
+            raise ObservationError("inconsistent ancestry comparison")
+        return {"merge_base_sha": merge_base.lower() if strict else merge_base, "behind_by": behind}
+
+    def _watch_pr(self, pr):
+        state, merged = pr["state"], pr["merged"]
+        if (not _positive_id(pr["number"]) or pr["number"] != self.number
+                or not _positive_id(pr["id"]) or not isinstance(pr["node_id"], str)
+                or not re.fullmatch(r"[A-Za-z0-9_=-]+", pr["node_id"])
+                or pr["base"]["repo"]["full_name"].lower() != self.repository.lower()
+                or state not in ("open", "closed") or type(merged) is not bool
+                or (merged and state != "closed") or type(pr["draft"]) is not bool
+                or not all(_text_identifier(ref["ref"]) for ref in (pr["base"], pr["head"]))):
+            raise ObservationError("invalid watched PR identity or state")
+        conflict = False
+        if state == "open":
+            mergeable, merge_state = pr["mergeable"], pr["mergeable_state"]
+            if type(mergeable) is not bool or (merge_state is not None and not _text_identifier(merge_state)):
+                raise ObservationError("PR conflict state is unavailable")
+            conflict = not mergeable or merge_state == "dirty"
+        counts = (pr["comments"], pr["review_comments"])
+        if any(type(count) is not int or count < 0 for count in counts):
+            raise ObservationError("invalid PR comment inventory count")
+        return {"id": pr["id"], "node": pr["node_id"], "head": _sha(pr["head"]["sha"]),
+                "head_ref": pr["head"]["ref"], "base": pr["base"]["ref"], "pinned": _sha(pr["base"]["sha"]),
+                "updated": _timestamp(pr["updated_at"]), "state": "MERGED" if merged else state.upper(),
+                "conflict": conflict, "counts": counts,
+                "metadata": {"draft": pr["draft"], "labels": _watch_names(pr["labels"], "name"),
+                             "reviewers": _watch_names(pr["requested_reviewers"], "login"),
+                             "teams": _watch_names(pr["requested_teams"], "slug")}}
+
+    def _watch_review_requests(self, endpoint, metadata):
+        requested = self.api(endpoint + "/requested_reviewers")
+        # The dedicated endpoint documents a complete user and team inventory.
+        if (_watch_names(requested["users"], "login") != metadata["reviewers"]
+                or _watch_names(requested["teams"], "slug") != metadata["teams"]):
+            raise ObservationError("PR review requests changed or are incomplete")
+
+    def _watch_ci(self, head, pr_id):
+        ref = f"commits/{head}"
+        # GitHub can silently omit all runs from suites outside its 1000-suite limit.
+        suites = self._pages(f"{ref}/check-suites?per_page=100", "check_suites", strict=True)
+        if len(suites) >= 1000 or any(_sha(suite["head_sha"]) != head for suite in suites):
+            raise ObservationError("complete check-suite inventory is unavailable")
+        checks = self._pages(f"{ref}/check-runs?filter=all&per_page=100", "check_runs", strict=True)
+        latest = self._pages(f"{ref}/check-runs?per_page=100", "check_runs", strict=True)
+        for check in checks + latest:
+            _watch_run(check, head)
+        by_id = {run["id"]: (run["status"], run["conclusion"]) for run in checks}
+        if bool(latest) != bool(checks) or any(
+                by_id.get(run["id"]) != (run["status"], run["conclusion"]) for run in latest):
+            raise ObservationError("check inventories changed during observation")
+        statuses = self._pages(f"{ref}/statuses?per_page=100", strict=True)
+        if any(not _text_identifier(s["context"]) or s["state"] not in ("pending", "success", "failure", "error")
+               for s in statuses):
+            raise ObservationError("invalid commit status evidence")
+        runs = self._pages(f"actions/runs?head_sha={head}&per_page=100", "workflow_runs", strict=True)
+        if len(runs) >= 1000:
+            raise ObservationError("workflow inventory may be truncated by GitHub")
+        workflows = []
+        for run in runs:
+            _watch_run(run, head)
+            links, attempt = run["pull_requests"], run["run_attempt"]
+            if (not _positive_id(attempt) or not isinstance(links, list)
+                    or any(not _positive_id(link["id"]) or not _positive_id(link["number"])
+                           or (link["id"] == pr_id and link["number"] != self.number) for link in links)):
+                raise ObservationError("invalid workflow PR identity or attempt")
+            if links and not any(link["id"] == pr_id for link in links):
+                continue
+            workflows.append(run)
+            for past_attempt in range(1, attempt):
+                past = self.api(f"actions/runs/{run['id']}/attempts/{past_attempt}")
+                _watch_run(past, head)
+                if (past["id"] != run["id"] or not _positive_id(past["run_attempt"])
+                        or past["run_attempt"] != past_attempt or past["status"] != "completed"):
+                    raise ObservationError("inconsistent workflow attempt evidence")
+                workflows.append(past)
+        return checks, latest, statuses, workflows
+
+    def _feedback(self, pr=None):
+        feedback = []
+        for endpoint in (f"issues/{self.number}/comments",
+                         f"pulls/{self.number}/reviews",
+                         f"pulls/{self.number}/comments"):
+            items = self._pages(endpoint + "?per_page=100", strict=pr is not None)
+            is_review = endpoint.endswith("/reviews")
+            if pr is not None and not is_review and len(items) != pr["counts"][endpoint.startswith("pulls/")]:
+                raise ObservationError("incomplete PR comment inventory")
+            for item in items:
+                if pr is None:
+                    # Ignore only the legacy ledger owner's own conversation replies.
+                    own_reply = (endpoint.startswith("issues/") and self.owner_session
+                        and item["user"]["login"].lower() == self.owner.lower()
+                        and f"\nSession: {self.owner_session}" in item.get("body", "")
+                        and "\nHarness: Omp " in item.get("body", ""))
+                    if own_reply:
+                        continue
+                    body, state = item.get("body", ""), item.get("state")
+                    updated = item.get("updated_at", item.get("submitted_at"))
+                else:
+                    body, state = item["body"], item["state"] if is_review else None
+                    if not isinstance(body, str) or (is_review and state not in REVIEW_STATE):
+                        raise ObservationError("invalid PR feedback evidence")
+                    updated = (None if state == "PENDING" and item.get("submitted_at") is None
+                               else _timestamp(item["submitted_at"] if is_review else item["updated_at"]))
+                feedback.append([endpoint, item["id"], updated, state,
+                                 hashlib.sha256(body.encode()).hexdigest()])
+        feedback.extend(self._threads(pr["node"]) if pr is not None else self.threads())
+        return sorted(feedback, key=lambda value: (value[0], value[1]))
+
+    def _observe_watch(self):
+        if (len(self.host) > 253 or not all(
+                re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                for label in self.host.split(".")) or any(part in (".", "..") for part in self.repository.split("/"))):
+            raise ObservationError("invalid watched PR host or repository")
+        endpoint = f"pulls/{self.number}"
+        pr = self._watch_pr(self.api(endpoint))
+        branch = f"branches/{quote(pr['base'], safe='')}"
+        def live_tip():
+            value = self.api(branch)
+            if value["name"] != pr["base"]:
+                raise ObservationError("live branch does not match PR base")
+            return _sha(value["commit"]["sha"])
+        base_sha = live_tip()
+        ancestry, currency = None, None
+        if pr["state"] == "OPEN":
+            if pr["conflict"]:
+                currency = "conflict"
+            else:
+                ancestry = self._compare(base_sha, pr["head"], strict=True)
+                currency = "current" if ancestry["behind_by"] == 0 else "update_candidate"
+        self._watch_review_requests(endpoint, pr["metadata"])
+        checks, latest, statuses, workflows = self._watch_ci(pr["head"], pr["id"])
+        feedback = self._feedback(pr)
+        if live_tip() != base_sha or self._watch_pr(self.api(endpoint)) != pr:
+            raise ObservationError("PR or live base changed during watch observation")
+        return {"identity": identity(self.host, self.repository, self.number),
+                "head": pr["head"], "base": pr["base"], "base_sha": base_sha, "state": pr["state"],
+                "currency": currency, "ancestry": ancestry,
+                "ci": ci_state(latest, statuses, workflows),
+                "inventory": self._inventory(checks, statuses, workflows),
+                "failures": _ci_failures(latest, statuses, workflows),
+                "metadata": pr["metadata"], "feedback": feedback}
+
+    @staticmethod
+    def _inventory(checks, statuses, workflows):
+        return {
+            "checks": sorted([[run["id"], run["status"], run["conclusion"]] for run in checks]),
+            "statuses": sorted([[status["id"], status["context"], status["state"]] for status in statuses]),
+            "workflows": sorted([[run["id"], run["run_attempt"], run["status"], run["conclusion"]]
+                                 for run in workflows]),
+        }
+
+    def observe(self, *, watch=False):
+        """Collect shared PR evidence, requiring complete stable evidence for a quiet watch."""
+        if watch:
+            self._watch_deadline = time.monotonic() + WATCH_TIMEOUT
+            try:
+                return self._observe_watch()
+            except (KeyError, TypeError, AttributeError, ValueError) as error:
+                raise ObservationError("malformed authoritative GitHub watch evidence") from error
+            finally:
+                self._watch_deadline = None
+
         try:
             currency_snapshot = self.observe_currency()
             pr = self.api(f"pulls/{self.number}")
@@ -434,32 +686,12 @@ class GitHub:
                 inventory = self.pages(f"actions/runs?head_sha={head}&per_page=100", "workflow_runs")
                 workflows = [run for run in inventory if run["head_sha"] == head and
                     (not run["pull_requests"] or any(p["number"] == self.number for p in run["pull_requests"]))]
-                for endpoint in (f"issues/{self.number}/comments?per_page=100",
-                                 f"pulls/{self.number}/reviews?per_page=100",
-                                 f"pulls/{self.number}/comments?per_page=100"):
-                    for item in self.pages(endpoint):
-                        # Only the registered session's own conversation prose
-                        # is irrelevant. A human using the same login or another
-                        # agent's review still changes the feedback inventory.
-                        own_reply = (endpoint.startswith("issues/") and self.owner_session
-                            and item["user"]["login"].lower() == self.owner.lower()
-                            and f"\nSession: {self.owner_session}" in item.get("body", "")
-                            and "\nHarness: Omp " in item.get("body", ""))
-                        if not own_reply:
-                            feedback.append([endpoint.split("?")[0], item["id"],
-                                item.get("updated_at", item.get("submitted_at")), item.get("state"),
-                                hashlib.sha256(item.get("body", "").encode()).hexdigest()])
-                feedback.extend(self.threads())
+                feedback = self._feedback()
             final = self.api(f"pulls/{self.number}")
             if (final["head"]["sha"] != head or final["base"]["ref"] != base["ref"]
                     or final["state"] != pr["state"] or final["merged"] != pr["merged"]):
                 raise ObservationError("PR changed during observation; discard inventory")
-            inventory = {
-                "checks": sorted([[run["id"], run["status"], run["conclusion"]] for run in checks]),
-                "statuses": sorted([[status["id"], status["context"], status["state"]] for status in statuses]),
-                "workflows": sorted([[run["id"], run["run_attempt"], run["status"], run["conclusion"]]
-                                     for run in workflows]),
-            }
+            inventory = self._inventory(checks, statuses, workflows)
             return {"head": head, "base": base["ref"], "base_sha": currency_snapshot["base_sha"], "state": state,
                     "currency": currency_snapshot["currency"], "ancestry": currency_snapshot["ancestry"],
                     "ci": ci_state(checks, statuses, workflows),
@@ -468,7 +700,7 @@ class GitHub:
                     "metadata": {"draft": final.get("draft", False),
                                  "labels": sorted(item["name"] for item in final.get("labels", [])),
                                  "reviewers": sorted(item["login"] for item in final.get("requested_reviewers", []))},
-                    "feedback": sorted(feedback, key=lambda value: (value[0], value[1]))}
+                    "feedback": feedback}
         except (KeyError, TypeError, AttributeError) as error:
             raise ObservationError("malformed authoritative GitHub evidence") from error
 
@@ -499,6 +731,10 @@ def main():
     register.add_argument("--context", required=True, type=Path, help="nonsecret task context JSON")
     currency = commands.add_parser("currency", help="read live-base PR ancestry without a ledger")
     currency.add_argument("--url", required=True)
+    watch = commands.add_parser("watch-observe", help="read a complete PR watch snapshot without a ledger")
+    watch.add_argument("--host", required=True)
+    watch.add_argument("--repository", required=True)
+    watch.add_argument("--number", required=True, type=int)
     commands.add_parser("reconcile", help="observe each due shadow record once")
     commands.add_parser("list")
     for command in ("stop", "hold", "release"):
@@ -516,6 +752,13 @@ def main():
             print(json.dumps(source.observe_currency(), sort_keys=True))
         except (ObservationError, ValueError) as error:
             parser.exit(1, f"currency observation failed: {error}\n")
+        return
+    if args.command == "watch-observe":
+        try:
+            source = GitHub(args.host, args.repository, args.number, "")
+            print(canonical(source.observe(watch=True)))
+        except (ObservationError, ValueError) as error:
+            parser.exit(1, f"watch observation unavailable: {error}\n")
         return
     if args.database is None:
         parser.error("--database is required for ledger commands")
