@@ -191,7 +191,7 @@ event fields, over-broad token permissions, dangerous triggers such as
 
 | Implementation | Repository | Status |
 | --- | --- | --- |
-| zizmor 1.31.1, `.github/zizmor.yml` (`hash-pin`; two inline ignores carry reasons) | DD | `gate` |
+| zizmor 1.33.1, `.github/zizmor.yml` (`hash-pin`; two inline ignores carry reasons) | DD | `gate` |
 | zizmor, run as `make zizmor` in CI | PG | `gate` |
 
 - Status: `gate` in DD and PG; `none → gate` in CA, PRA and CMWB. CA, PRA and
@@ -434,7 +434,7 @@ a reason.
 | Ecosystem | Tool | Repositories | Status |
 | --- | --- | --- | --- |
 | OpenTofu | Checkov, `.checkov.yaml` (skips carry a comment; an Opengrep rule enforces that) | PG | `gate` |
-| OpenTofu | Checkov 3.2.472, `.checkov.yaml` (five skips carry reasons) | DD | `gate` |
+| OpenTofu | Checkov 3.4.14, `.checkov.yaml` (five skips carry reasons) | DD | `gate` |
 | OpenTofu, Dockerfile, secrets | Checkov, pinned, frameworks `terraform dockerfile secrets` (`apps/omp-web`) | PG | `gate` |
 | OpenTofu | Checkov, `.checkov.yaml`, selected only when Tofu changes | CA | `gate` |
 | OpenTofu | Checkov 3.2.472, `.checkov.yaml`, selected by the infra filter | PRA | `gate` |
