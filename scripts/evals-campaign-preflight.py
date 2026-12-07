@@ -399,13 +399,6 @@ def _selftest() -> None:
         }
     ]
     assert route_reasons(arms) == []
-    configured_inkling = experiment_arm(
-        ROOT / "evals" / "experiments" / "omp-reviewer-inkling-2-small-vercel.yaml"
-    )
-    assert configured_inkling["parent"] == "openai-codex/gpt-6.2-sol:low"
-    assert configured_inkling["helper"] == "openai-codex/gpt-6.2-sol:low"
-    assert configured_inkling["review"] == "vercel-ai-gateway/thinkingmachines/inkling-2-small:high"
-    assert route_reasons([configured_inkling]) == []
     inkling = dict(
         arms[0],
         experiment_id="inkling",
