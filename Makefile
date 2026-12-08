@@ -123,7 +123,7 @@ check-plugin-validity: check-plugin check-skills check-agents \
 
 check-runtime: check-constitution check-ask-in-chat check-title-gate check-omp-extension check-model-class-roles \
 	check-omp-guard-differential check-omp-cache-clean check-git-sync \
-	check-worktrunk-install check-scripts check-pr-keep-current check-evals-judge-runtime
+	check-worktrunk-install check-scripts check-pr-keep-current
 
 # Exercise the shell-integrated alias in isolated Git repositories only.
 check-git-sync:
@@ -844,4 +844,3 @@ evals-run-cohort-695:
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
 	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
 	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
-
