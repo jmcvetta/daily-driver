@@ -1,11 +1,11 @@
 # The GPT-6 Luna reviewer arm.
 #
-# Same shape as omp-reviewer-deepseek-v4-pro-vercel: fixed parent, helpers and
-# judge, one reviewer route, first-party upstreams only.
+# Parent, helpers, the independent judge, and the Luna reviewer all use the
+# Codex subscription. No Vercel route or provider fallback is permitted.
 experiment_id: omp-reviewer-luna-vercel
 description: >-
   Reviewer finding quality on eight frozen local diffs. GPT-6 Luna at high
-  effort; parent and helpers fixed to GPT-6.1 Sol.
+  effort; parent and helpers fixed to GPT-6.2 Sol through the Codex subscription.
 defaults:
   repeats: 5
   run_limits:
@@ -14,10 +14,7 @@ defaults:
     task_timeout: 900
   agent:
     type: omp
-    model: vercel-ai-gateway/openai/gpt-6.1-sol:low
-    vercel_gateway_only:
-      vercel-ai-gateway/openai/gpt-6.1-sol: [openai]
-      vercel-ai-gateway/openai/gpt-6-luna: [openai]
+    model: openai-codex/gpt-6.2-sol:low
     record_reviewer_telemetry: true
     permission_mode: acceptEdits
     allowed_tools: [Read, Bash, Task, Write, wait]
@@ -30,7 +27,7 @@ defaults:
     - command: 'cat omp-reviewer-telemetry.json'
 variants:
   - variant_id: reviewer
-    description: Fixed plugin, parent and helpers; GPT-6 Luna reviewer on the Vercel gateway.
+    description: Fixed plugin, parent and helpers; GPT-6 Luna reviewer through the Codex subscription.
     agent:
       plugins:
         - type: local

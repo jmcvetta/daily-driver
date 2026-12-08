@@ -192,6 +192,58 @@ class JudgeRuntimeTests(unittest.TestCase):
                 self.assertEqual(entry["observed"], {"model": model, "provider": provider})
                 self.assertNotIn("score", entry)
 
+    def test_resume_rejects_incompatible_grades_before_any_dispatch(self):
+        task = {
+            "task_id": "review",
+            "success_criteria": [{"type": "agent_judge", "prompt": "rubric"}],
+        }
+        frozen = JUDGE_MODULE.freeze_sha(self.judge, {"review": JUDGE_MODULE.rubric_identity(task)})
+        row = {"task_id": "review", "variant_id": "arm", "replicate_index": 1}
+        observed = {"model": "gpt-6.2-sol", "provider": "openai-codex"}
+        grade = {"status": "judged", "score": 1.0, "observed": observed}
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary)
+            task_file = run / "review.yaml"
+            task_file.write_text(yaml.safe_dump(task))
+            sidecar_path = JUDGE_MODULE.sidecar_path(run, self.judge, "arm", "review", 1)
+            sidecar_path.parent.mkdir(parents=True)
+            record = {**row, "freeze_sha": frozen, "criteria": [grade, {"status": "error"}]}
+            sidecar_path.write_text(json.dumps(record))
+            original = sidecar_path.read_bytes()
+            run_file = run / "run.json"
+            run_file.write_text(json.dumps({"run_id": "resume", "task_results": [row]}))
+
+            def forbid_dispatch(*args):
+                self.fail("resuming saved grades dispatched a new grade")
+
+            manifest = JUDGE_MODULE.judge_run(run, self.judge, [task_file], forbid_dispatch, resume=True)
+            self.assertEqual((manifest["replicates_judged"], manifest["criterion_errors"]), (1, 1))
+            self.assertEqual(sidecar_path.read_bytes(), original)
+
+            # Check saved evidence before dispatching even an earlier missing replicate.
+            pending = {**row, "replicate_index": 0}
+            run_file.write_text(json.dumps({"run_id": "resume", "task_results": [pending, row]}))
+            manifest_path = run / "judge" / self.judge.judge_id / "manifest.json"
+            original_manifest = manifest_path.read_bytes()
+            for incompatible in (
+                {**observed, "model": "gpt-6.1-sol"},
+                {**observed, "provider": "openai"},
+                {"model": "unavailable", "provider": "unavailable"},
+                None,
+            ):
+                with self.subTest(observed=incompatible):
+                    if incompatible is None:
+                        grade.pop("observed")
+                    else:
+                        grade["observed"] = incompatible
+                    sidecar_path.write_text(json.dumps(record))
+                    saved = sidecar_path.read_bytes()
+                    with self.assertRaisesRegex(JUDGE_MODULE.JudgeError, "cannot resume sidecar") as caught:
+                        JUDGE_MODULE.judge_run(run, self.judge, [task_file], forbid_dispatch, resume=True)
+                    self.assertEqual(caught.exception.kind, "route_mismatch")
+                    self.assertEqual(sidecar_path.read_bytes(), saved)
+                    self.assertEqual(manifest_path.read_bytes(), original_manifest)
+
 
 if __name__ == "__main__":
     unittest.main()
