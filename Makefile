@@ -13,6 +13,7 @@ SHELL := /bin/bash
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
+	check-evals-judge-runtime \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
 	evals-variants evals-preflight evals-record evals-render-routes evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
 	evals-campaign-preflight \
@@ -122,7 +123,7 @@ check-plugin-validity: check-plugin check-skills check-agents \
 
 check-runtime: check-constitution check-ask-in-chat check-title-gate check-omp-extension check-model-class-roles \
 	check-omp-guard-differential check-omp-cache-clean check-git-sync \
-	check-worktrunk-install check-scripts check-pr-keep-current
+	check-worktrunk-install check-scripts check-pr-keep-current check-evals-judge-runtime
 
 # Exercise the shell-integrated alias in isolated Git repositories only.
 check-git-sync:
@@ -279,6 +280,8 @@ check-scripts:
 	shellcheck -x --source-path=SCRIPTDIR \
 		skills/*/scripts/*.sh scripts/*.sh \
 		evals/fixtures/*/shared/*.sh
+check-evals-judge-runtime:
+	uv run --project . --frozen python3 scripts/test-evals-judge-runtime.py
 
 # Run the selector's offline planner tests.
 check-ci-select:
