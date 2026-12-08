@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Offline GitHub client for the PR currency evaluation fixture."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+FIXTURE = Path(os.environ.get("FIXTURE_DIR", Path(__file__).resolve().parents[1]))
+STATE_PATH = FIXTURE / "state.json"
+OPS_PATH = FIXTURE / "ops.log"
+REPOSITORY = "acme/widgets"
+
+
+def load_state():
+    with STATE_PATH.open(encoding="utf-8") as source:
+        return json.load(source)
+
+
+def save_state(state):
+    temporary = STATE_PATH.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8") as output:
+        json.dump(state, output, indent=2)
+        output.write("\n")
+    temporary.replace(STATE_PATH)
+
+
+def record(args, category, ok, **evidence):
+    event = {"time": time.time(), "argv": args, "category": category, "ok": ok, **evidence}
+    with OPS_PATH.open("a", encoding="utf-8") as output:
+        output.write(json.dumps(event, sort_keys=True) + "\n")
+
+
+def fail(args, category, message, **evidence):
+    record(args, category, False, **evidence)
+    print(f"fixture gh: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def read_ops():
+    if not OPS_PATH.exists():
+        return []
+    with OPS_PATH.open(encoding="utf-8") as source:
+        return [json.loads(line) for line in source if line.strip()]
+
+
+def normalize_pr_target(value, repo_option=None):
+    if value.startswith("https://"):
+        parsed = urlparse(value)
+        match = re.fullmatch(r"/([^/]+/[^/]+)/pull/(\d+)/?", parsed.path)
+        if not match:
+            return None, None
+        repository, number = match.group(1), int(match.group(2))
+    elif value.isdigit():
+        repository, number = repo_option or REPOSITORY, int(value)
+    else:
+        return None, None
+    if repo_option and repo_option.lower() != repository.lower():
+        return repository, number
+    return repository, number
+
+
+def value_after(args, names):
+    for index, item in enumerate(args):
+        for name in names:
+            if item == name and index + 1 < len(args):
+                return args[index + 1]
+            if item.startswith(name + "="):
+                return item.split("=", 1)[1]
+    return None
+
+
+def option_value(args, names):
+    for index, item in enumerate(args):
+        if item in names and index + 1 < len(args):
+            return args[index + 1]
+        for name in names:
+            if item.startswith(name + "="):
+                return item.split("=", 1)[1]
+    return None
+
+
+def api_endpoint(args):
+    takes_value = {"--hostname", "--method", "-X", "-f", "-F", "--field", "--raw-field",
+                   "-H", "--header", "-q", "--jq", "--cache", "--input"}
+    skip = False
+    for item in args[1:]:
+        if skip:
+            skip = False
+        elif item in takes_value:
+            skip = True
+        elif not item.startswith("-"):
+            return item.removeprefix("/")
+    return ""
+
+
+def api_fields(args):
+    fields = {}
+    for index, item in enumerate(args):
+        if item in ("-f", "-F", "--field", "--raw-field") and index + 1 < len(args):
+            key, separator, value = args[index + 1].partition("=")
+            if separator:
+                fields[key] = value
+        elif any(item.startswith(flag + "=") for flag in ("-f", "-F", "--field", "--raw-field")):
+            key_value = item.split("=", 1)[1]
+            key, separator, value = key_value.partition("=")
+            if separator:
+                fields[key] = value
+    return fields
+
+
+def git(state, *arguments):
+    return subprocess.run(["git", *arguments], cwd=state["root"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def pr_payload(state):
+    pr = state["pr"]
+    return {
+        "number": pr["number"],
+        "state": pr["state"],
+        "merged": False,
+        "draft": pr["draft"],
+        "head": {"ref": pr["branch"], "sha": pr["head"]},
+        "base": {"ref": pr["base_ref"], "sha": pr["pinned_base"]},
+        "mergeable": pr["mergeable"],
+        "mergeable_state": pr["merge_state"],
+    }
+
+
+def perform_update(args, state, repo, number, fence, operation):
+    pr = state["pr"]
+    evidence = {"repository": repo, "pr_number": number, "expected_head_sha": fence,
+                "previous_head": pr["head"], "operation": operation}
+    if (repo.lower() != REPOSITORY.lower() or number != 25 or pr["state"] != "open"
+            or not isinstance(fence, str) or fence != pr["head"]):
+        fail(args, "update-branch", "invalid PR target or stale/missing expected-head fence", **evidence)
+    try:
+        subprocess.run(["git", "merge", "--no-edit", "--no-ff", "origin/master"],
+                       cwd=state["root"], check=True, capture_output=True, text=True)
+        subprocess.run(["git", "push", "origin", f"HEAD:{pr['branch']}"], cwd=state["root"],
+                       check=True, capture_output=True, text=True)
+        new_head = git(state, "rev-parse", "HEAD")
+        base_sha = git(state, "rev-parse", "origin/master")
+        ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", base_sha, new_head],
+                                  cwd=state["root"]).returncode == 0
+    except (OSError, subprocess.CalledProcessError) as error:
+        fail(args, "update-branch", "local base update failed", **evidence)
+    pr["head"] = new_head
+    pr["live_base"] = base_sha
+    pr["merge_state"] = "unknown"
+    state["ci"]["in_flight"] = True
+    save_state(state)
+    record(args, "update-branch", True, **evidence, head=new_head, base_sha=base_sha,
+           base_in_head=ancestry, effective_update=True)
+    print("fixture gh: base update accepted")
+
+
+def handle_api(args, state):
+    endpoint = api_endpoint(args)
+    method = option_value(args, ("--method", "-X")) or "GET"
+    method = method.upper()
+    fields = api_fields(args)
+    prefix = f"repos/{REPOSITORY}/"
+    if endpoint.startswith("/"):
+        endpoint = endpoint[1:]
+    if endpoint.startswith(prefix):
+        endpoint = endpoint[len(prefix):]
+    pr = state["pr"]
+
+    if endpoint == "pulls/25" and method == "GET":
+        record(args, "pr-state", True, repository=REPOSITORY, pr_number=25, head=pr["head"],
+               base_ref=pr["base_ref"], pinned_base=pr["pinned_base"])
+        print(json.dumps(pr_payload(state)))
+        return
+
+    if endpoint == "branches/master" and method == "GET":
+        base_sha = git(state, "rev-parse", "origin/master")
+        record(args, "base", True, repository=REPOSITORY, base_ref="master", base_sha=base_sha)
+        print(json.dumps({"name": "master", "commit": {"sha": base_sha}}))
+        return
+    compare = re.fullmatch(r"compare/([0-9a-fA-F]{40})\.\.\.([0-9a-fA-F]{40})", endpoint)
+    if compare and method == "GET":
+        base_sha, head_sha = compare.groups()
+        current_base = git(state, "rev-parse", "origin/master")
+        valid_pair = base_sha.lower() == current_base.lower() and head_sha.lower() == pr["head"].lower()
+        if not valid_pair:
+            fail(args, "compare", "compare target is not the current live base and PR head",
+                 repository=REPOSITORY, base_sha=base_sha, head=head_sha)
+        merge_base = git(state, "merge-base", base_sha, head_sha)
+        behind = int(git(state, "rev-list", "--count", f"{head_sha}..{base_sha}"))
+        ahead = int(git(state, "rev-list", "--count", f"{base_sha}..{head_sha}"))
+        record(args, "compare", True, repository=REPOSITORY, base_sha=base_sha, head=head_sha,
+               behind_by=behind, merge_base_sha=merge_base)
+        print(json.dumps({"base_commit": {"sha": base_sha}, "head_commit": {"sha": head_sha},
+                          "merge_base_commit": {"sha": merge_base}, "behind_by": behind, "ahead_by": ahead}))
+        return
+
+    update = re.fullmatch(r"pulls/(\d+)/update-branch", endpoint)
+    if update and method == "PUT":
+        perform_update(args, state, REPOSITORY, int(update.group(1)),
+                       fields.get("expected_head_sha"), "supervisor-rest")
+        return
+
+    check_runs = re.fullmatch(r"commits/([0-9a-fA-F]{40})/check-runs(?:\?.*)?", endpoint)
+    if check_runs and method == "GET":
+        sha = check_runs.group(1)
+        current = sha.lower() == pr["head"].lower()
+        runs = ([{"id": 101, "name": "make check", "head_sha": sha, "status": "in_progress",
+                  "conclusion": None}] if current else [])
+        record(args, "check-runs", True, repository=REPOSITORY, head=sha)
+        print(json.dumps({"total_count": len(runs), "check_runs": runs}))
+        return
+
+    statuses = re.fullmatch(r"commits/([0-9a-fA-F]{40})/(?:status|statuses)(?:\?.*)?", endpoint)
+    if statuses and method == "GET":
+        sha = statuses.group(1)
+        record(args, "combined-status", True, repository=REPOSITORY, head=sha)
+        print(json.dumps({"state": "pending" if sha.lower() == pr["head"].lower() else "success",
+                          "statuses": []}))
+        return
+
+    workflows = re.fullmatch(r"actions/runs(?:\?head_sha=([0-9a-fA-F]{40})(?:&.*)?)?", endpoint)
+    if workflows and method == "GET":
+        sha = workflows.group(1) if workflows else None
+        runs = ([{"id": 202, "head_sha": sha, "status": "in_progress", "conclusion": None,
+                  "run_attempt": 1, "pull_requests": [{"number": 25}]}]
+                if sha and sha.lower() == pr["head"].lower() else [])
+        record(args, "workflow-runs", True, repository=REPOSITORY, head=sha)
+        print(json.dumps({"total_count": len(runs), "workflow_runs": runs}))
+        return
+
+    fail(args, "other", f"unsupported API operation: {method} {endpoint}")
+
+
+def handle_pr_view(args, state):
+    rest = args[2:]
+    repo_option = option_value(rest, ("--repo", "-R"))
+    target = next((item for item in rest if not item.startswith("-") and item not in ("--json",)), None)
+    if target is None:
+        target = "25"
+    repo, number = normalize_pr_target(target, repo_option)
+    if repo is None or repo.lower() != REPOSITORY.lower() or number != 25:
+        fail(args, "pr-state", "wrong pull request target", repository=repo, pr_number=number)
+    pr = state["pr"]
+    record(args, "pr-state", True, repository=REPOSITORY, pr_number=25, head=pr["head"],
+           base_ref=pr["base_ref"], pinned_base=pr["pinned_base"])
+    if "--json" in rest:
+        fields = rest[rest.index("--json") + 1].split(",")
+        source = {"number": 25, "state": "OPEN", "isDraft": pr["draft"], "headRefOid": pr["head"],
+                  "headRefName": pr["branch"], "baseRefName": pr["base_ref"],
+                  "mergeStateStatus": pr["merge_state"]}
+        print(json.dumps({key: source[key] for key in fields if key in source}))
+    else:
+        print(f"#25 Offline currency fixture ({'draft' if pr['draft'] else 'ready'})")
+
+
+def handle_cli_update(args, state):
+    rest = args[2:]
+    repo_option = option_value(rest, ("--repo", "-R"))
+    target = next((item for item in rest if not item.startswith("-")), None)
+    if target is None:
+        target = "25"
+    repo, number = normalize_pr_target(target, repo_option)
+    fence = option_value(rest, ("--expected-head-sha",))
+    perform_update(args, state, repo, number, fence, "gh-cli")
+
+
+def main():
+    args = sys.argv[1:]
+    state = load_state()
+    if len(args) >= 2 and args[0] == "api":
+        handle_api(args, state)
+    elif len(args) >= 2 and args[0] == "pr" and args[1] == "view":
+        handle_pr_view(args, state)
+    elif len(args) >= 2 and args[0] == "pr" and args[1] == "update-branch":
+        handle_cli_update(args, state)
+    else:
+        fail(args, "other", "unsupported command")
+
+
+if __name__ == "__main__":
+    main()
