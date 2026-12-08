@@ -939,20 +939,48 @@ def recompute_weighted(task: dict[str, Any], artifact: dict[str, Any], judged: d
     deterministic = artifact.get("success_criteria_results") or []
     criteria = task.get("success_criteria") or []
     by_index = {c["index"]: c for c in judged["criteria"] if c["section"] == "success_criteria"}
+    # Zero-weight diagnostics are graded and retained, but cannot invalidate
+    # the completion score. Keep the historical fields unchanged.
+    completion_total = completion_weighted = 0.0
+    completion_error = False
+    for index, spec in enumerate(criteria):
+        weight = float(spec.get("weight", 1.0)) if isinstance(spec, dict) else 1.0
+        if weight <= 0:
+            continue
+        if index in by_index:
+            entry = by_index[index]
+            if entry.get("status") != "judged":
+                completion_error = True
+                continue
+            score = entry["score"]
+        elif index < len(deterministic) and deterministic[index].get("score") is not None:
+            score = float(deterministic[index]["score"])
+        else:
+            completion_error = True
+            continue
+        completion_total += weight
+        completion_weighted += weight * score
+    completion = {
+        "completion_weighted_score": (
+            round(completion_weighted / completion_total, 6)
+            if completion_total and not completion_error else None
+        ),
+        "completion_evaluation_status": "error" if completion_error or not completion_total else "evaluated",
+    }
     total = weighted = 0.0
     for index, spec in enumerate(criteria):
         weight = float(spec.get("weight", 1.0)) if isinstance(spec, dict) else 1.0
         if index in by_index:
             if by_index[index]["status"] != "judged":
-                return {"weighted_score": None, "evaluation_status": "error"}
+                return {"weighted_score": None, "evaluation_status": "error", **completion}
             score = by_index[index]["score"]
         elif index < len(deterministic):
             score = float(deterministic[index].get("score", 0.0))
         else:
-            return {"weighted_score": None, "evaluation_status": "error"}
+            return {"weighted_score": None, "evaluation_status": "error", **completion}
         total += weight
         weighted += weight * score
-    return {"weighted_score": round(weighted / total, 6) if total else None, "evaluation_status": "evaluated"}
+    return {"weighted_score": round(weighted / total, 6) if total else None, "evaluation_status": "evaluated", **completion}
 
 
 def sidecar_path(run_dir: Path, judge: Judge, variant: str, task_id: str, replicate: int) -> Path:

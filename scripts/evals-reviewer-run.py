@@ -8,23 +8,61 @@ make evals-record publishes the bounded provenance after grading.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
-import re
 import signal
 import subprocess
 import sys
 
 from evals_reviewer_config import ReviewerConfig, load_reviewer_config
+from evals_reviewer_resume import PUSHBACK, plan_resume, stage_resume
 
 ROOT = Path(__file__).resolve().parent.parent
-PUSHBACK = re.compile(
-    r"rate[ -]?limit(?:ed| exceeded| reached)?|quota (?:exceeded|exhausted|reached)|"
-    r"usage limit (?:exceeded|reached)|too many requests|(?:HTTP|status)[ :=]+429|"
-    r"insufficient[_ ]funds|positive credit balance|(?:HTTP|status)[ :=]+402",
-    re.IGNORECASE,
+
+CASE_FILES = (
+    "01-boundary", "02-contract", "03-authorization", "04-integrity",
+    "05-clean-boundary", "06-clean-contract", "07-delta-fixed", "08-delta-incomplete",
 )
+
+
+def dispatch(command: list[str], execution_root: Path, run_dir: Path, arm: str, phase: str) -> int:
+    """Run one arm while holding the campaign lock, and persist any pushback."""
+    env = {**os.environ, "TELEMETRY_ENABLED": "false", "CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK": "1"}
+    process = subprocess.Popen(
+        command, cwd=execution_root / "evals", env=env, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True, start_new_session=True, bufsize=1,
+    )
+    stopped = False
+    assert process.stdout is not None
+    try:
+        for line in process.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            if not stopped and PUSHBACK.search(line):
+                stopped = True
+                marker = {
+                    "reason": "provider quota or rate-limit pushback observed",
+                    "arm": arm, "phase": phase, "run_dir": run_dir.name,
+                    "action": "stop campaign dispatch; no retry",
+                }
+                run_dir.mkdir(parents=True, exist_ok=True)
+                for directory in (run_dir.parent, run_dir):
+                    (directory / "provider-stop.json").write_text(json.dumps(marker, indent=2) + "\n")
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGTERM)
+        status = process.wait(timeout=30)
+    except BaseException:
+        if process.poll() is None:
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+        raise
+    return 3 if stopped else status
 
 
 def _selftest_pushback() -> None:
@@ -191,20 +229,51 @@ def main() -> int:
             "vercel-luna",
             "vercel-kimi",
             "vercel-glm",
+            "vercel-glm-flash",
             "vercel-qwen",
             "vercel-mimo",
             "vercel-mistral",
+            "vercel-inkling",
+            "vercel-hy4-flash",
+            "vercel-minimax-m4",
         ),
         required=True,
     )
     parser.add_argument("--phase", choices=("smoke", "cohort", "delta"), required=True)
+    parser.add_argument(
+        "--smoke-case", choices=("01-boundary", "05-clean-boundary"),
+        help="run only the named case of a bounded replacement smoke",
+    )
     parser.add_argument("--run-dir", type=Path, required=True)
+    parser.add_argument("--resume", action="store_true", help="preserve started slots from the named cohort run")
+    parser.add_argument("--plan-only", action="store_true", help="validate and list the resume slots without dispatch")
+    parser.add_argument("--execution-root", type=Path, default=ROOT, help="checkout that supplies the original resume inputs")
+    parser.add_argument("--execution-commit", help="full Git commit of a separate frozen execution checkout")
     parser.add_argument(
         "--smoke-record",
         type=Path,
         help="collected smoke artifact that must pass before --phase cohort dispatches",
     )
     args = parser.parse_args()
+    if args.smoke_case and args.phase != "smoke":
+        parser.error("--smoke-case requires --phase smoke")
+    if args.resume and args.phase != "cohort":
+        parser.error("--resume applies to cohorts only")
+    if args.plan_only and not args.resume:
+        parser.error("--plan-only requires --resume")
+    if not (args.resume or args.smoke_case) and (args.execution_root != ROOT or args.execution_commit):
+        parser.error("frozen checkout options require a resume or single-case smoke")
+    execution_root = args.execution_root.resolve()
+    if execution_root != ROOT and not args.execution_commit:
+        parser.error("an external execution checkout requires --execution-commit")
+    if args.execution_commit:
+        try:
+            head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=execution_root, text=True).strip()
+            clean = subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=execution_root).returncode == 0
+        except (OSError, subprocess.CalledProcessError) as exc:
+            parser.error(str(exc))
+        if head != args.execution_commit or not clean:
+            parser.error("execution checkout does not match the pinned clean commit")
     experiment = {
         "glm": "omp-reviewer-glm-5.3-go.yaml",
         "deepseek": "omp-reviewer-deepseek-v4-pro-go.yaml",
@@ -212,10 +281,23 @@ def main() -> int:
         "vercel-luna": "omp-reviewer-luna-vercel.yaml",
         "vercel-kimi": "omp-reviewer-kimi-vercel.yaml",
         "vercel-glm": "omp-reviewer-glm-5.3-vercel.yaml",
+        "vercel-glm-flash": "omp-reviewer-glm-5.3-flash-vercel.yaml",
         "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
         "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
+        "vercel-hy4-flash": "omp-reviewer-hy4-flash-vercel.yaml",
+        "vercel-minimax-m4": "omp-reviewer-minimax-m4-vercel.yaml",
+        "vercel-inkling": "omp-reviewer-inkling-2-small-vercel.yaml",
     }[args.arm]
+    if args.phase == "cohort" or execution_root != ROOT:
+        try:
+            active = load_reviewer_config(execution_root / "evals" / "experiments" / experiment)
+            if execution_root != ROOT:
+                current = load_reviewer_config(ROOT / "evals" / "experiments" / experiment)
+                if (active.experiment_sha256, active.overlay_sha256) != (current.experiment_sha256, current.overlay_sha256):
+                    parser.error("frozen reviewer route or experiment differs from the current arm")
+        except (OSError, ValueError) as exc:
+            parser.error(f"cannot load reviewer arm {args.arm}: {exc}")
     if args.phase == "cohort":
         if args.smoke_record is None:
             parser.error(
@@ -227,10 +309,6 @@ def main() -> int:
             parser.error(f"cannot read --smoke-record {args.smoke_record}: {exc}")
         if not isinstance(smoke, dict):
             parser.error(f"--smoke-record {args.smoke_record} must contain a JSON object")
-        try:
-            active = load_reviewer_config(ROOT / "evals" / "experiments" / experiment)
-        except (OSError, ValueError) as exc:
-            parser.error(f"cannot load reviewer arm {args.arm}: {exc}")
         reasons = validate_smoke_record(smoke, args.arm, active)
         if reasons:
             print(
@@ -246,57 +324,64 @@ def main() -> int:
             )
             return 2
     run_dir = args.run_dir.resolve()
-    if run_dir.exists():
-        parser.error("run directory already exists; attempts are never silently retried")
-    cases = sorted((ROOT / "evals/tasks-judged/reviewer-quality").glob("*.yaml"))
-    if len(cases) != 8:
+    cases = {
+        f"reviewer-quality-{case}": execution_root / "evals" / "tasks-judged" / "reviewer-quality" / f"{case}.yaml"
+        for case in CASE_FILES
+    }
+    if not all(path.is_file() for path in cases.values()):
         parser.error("materialize all eight tasks with evals-judge preflight first")
+    if args.resume:
+        try:
+            plan = plan_resume(run_dir, active.experiment["experiment_id"], cases)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(f"{len(plan.terminal)} terminal, {len(plan.interrupted)} interrupted, {len(plan.remaining)} untouched")
+        if args.plan_only:
+            for label, slots in (("terminal", plan.terminal), ("interrupted", plan.interrupted), ("untouched", plan.remaining)):
+                for slot in slots:
+                    print(f"{label:11} {slot.as_posix()}")
+            return 0
+        run_dir = plan.target
+    else:
+        plan = None
     if args.phase == "smoke":
-        cases = [path for path in cases if path.name.startswith(("01-", "05-"))]
+        cases = {case: path for case, path in cases.items() if case.endswith(("01-boundary", "05-clean-boundary"))}
+        if args.smoke_case:
+            case = f"reviewer-quality-{args.smoke_case}"
+            cases = {case: cases[case]}
     elif args.phase == "delta":
-        cases = [path for path in cases if path.name.startswith(("07-", "08-"))]
+        cases = {case: path for case, path in cases.items() if case.endswith(("07-delta-fixed", "08-delta-incomplete"))}
     command = [
         "uv", "tool", "run", "--isolated", "--python", "3.13",
         "--from", "coder-eval==0.11.6",
         "--with", "typer==0.24.1",
-        "--with-editable", str(ROOT / "evals/coder-eval-omp"),
-        "--with-editable", str(ROOT / "evals/coder-eval-codex"),
-        "coder-eval", "run", "--include-skipped", "--max-parallel", "1", "--stream", "full",
+        "--with-editable", str(execution_root / "evals/coder-eval-omp"),
+        "--with-editable", str(execution_root / "evals/coder-eval-codex"),
+    ]
+    command.extend(("python", str(ROOT / "scripts/evals_reviewer_resume.py"), str(run_dir)))
+    command.extend((
+        "run", "--include-skipped", "--max-parallel", "1", "--stream", "full",
         "--repeats", "1" if args.phase == "smoke" else "5",
         "--run-dir", str(run_dir), "-e", f"experiments/{experiment}",
-        *[str(path.relative_to(ROOT / "evals")) for path in cases],
-    ]
-    env = {**os.environ, "TELEMETRY_ENABLED": "false"}
-    process = subprocess.Popen(
-        command, cwd=ROOT / "evals", env=env, stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT, text=True, start_new_session=True, bufsize=1,
-    )
-    stopped = False
-    assert process.stdout is not None
-    try:
-        for line in process.stdout:
-            sys.stdout.write(line)
-            sys.stdout.flush()
-            if not stopped and PUSHBACK.search(line):
-                stopped = True
-                run_dir.mkdir(parents=True, exist_ok=True)
-                (run_dir / "provider-stop.json").write_text(json.dumps({
-                    "reason": "provider quota or rate-limit pushback observed",
-                    "arm": args.arm, "phase": args.phase,
-                    "action": "stop process group; no further dispatch or retry",
-                }, indent=2) + "\n")
-                os.killpg(process.pid, signal.SIGTERM)
-        status = process.wait(timeout=30)
-    except BaseException:
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGTERM)
+        *(("--resume",) if plan is not None else ()),
+        *(str(path.relative_to(execution_root / "evals")) for path in cases.values()),
+    ))
+    run_dir.parent.mkdir(parents=True, exist_ok=True)
+    with (run_dir.parent / ".reviewer-campaign.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            parser.error("another reviewer arm is running in this campaign")
+        if (run_dir.parent / "provider-stop.json").exists():
+            parser.error("campaign provider-stop record exists; do not dispatch")
+        if run_dir.exists() or run_dir.is_symlink():
+            parser.error("run directory already exists; attempts are never silently retried")
+        if plan is not None:
             try:
-                process.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
-        raise
-    return 3 if stopped else status
+                stage_resume(plan_resume(plan.source, active.experiment["experiment_id"], cases), cases)
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
+        return dispatch(command, execution_root, run_dir, args.arm, args.phase)
 
 
 if __name__ == "__main__":

@@ -309,7 +309,7 @@ def _timestamp(value):
 
 
 def _sha(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", value):
         raise ObservationError("invalid GitHub commit SHA")
     return value.lower()
 
@@ -460,8 +460,7 @@ class GitHub:
                 state = "MERGED" if value["merged"] else value["state"].upper()
                 head, base = value["head"]["sha"], value["base"]
                 if (state not in ("OPEN", "CLOSED", "MERGED")
-                        or not re.fullmatch(r"[0-9a-fA-F]{40}", head)
-                        or not re.fullmatch(r"[0-9a-fA-F]{40}", base["sha"])
+                        or len(_sha(head)) != len(_sha(base["sha"]))
                         or not isinstance(base["ref"], str) or not base["ref"]):
                     raise ObservationError("invalid PR identity/state")
                 return state, head, base["ref"]
@@ -477,7 +476,7 @@ class GitHub:
                 else:
                     branch_endpoint = f"branches/{quote(base, safe='')}"
                     base_sha = self.api(branch_endpoint)["commit"]["sha"]
-                    if not isinstance(base_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", base_sha):
+                    if not isinstance(base_sha, str) or len(_sha(base_sha)) != len(_sha(head)):
                         raise ObservationError("invalid live base tip")
                     ancestry = self._compare(base_sha, head)
                     currency = "current" if ancestry["behind_by"] == 0 else "update_candidate"
@@ -486,7 +485,7 @@ class GitHub:
                 raise ObservationError("PR changed during ancestry comparison")
             if ancestry is not None:
                 final_tip = self.api(branch_endpoint)["commit"]["sha"]
-                if not isinstance(final_tip, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", final_tip):
+                if not isinstance(final_tip, str) or len(_sha(final_tip)) != len(_sha(head)):
                     raise ObservationError("invalid live base tip")
                 if final_tip.lower() != base_sha.lower():
                     raise ObservationError("base tip changed during ancestry comparison")
@@ -503,11 +502,12 @@ class GitHub:
         comparison = self.api(f"compare/{base_sha}...{head}")
         merge_base = comparison["merge_base_commit"]["sha"]
         behind = comparison["behind_by"]
-        if (not isinstance(merge_base, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", merge_base)
+        if (len(_sha(base_sha)) != len(_sha(head))
+                or len(_sha(merge_base)) != len(_sha(head))
                 or type(behind) is not int or behind < 0
-                or (merge_base.lower() == base_sha.lower()) != (behind == 0)
-                or (head.lower() == base_sha.lower() and behind != 0)
-                or (strict and _sha(comparison["base_commit"]["sha"]) != base_sha)):
+                or (_sha(merge_base) == _sha(base_sha)) != (behind == 0)
+                or (_sha(head) == _sha(base_sha) and behind != 0)
+                or (strict and _sha(comparison["base_commit"]["sha"]) != _sha(base_sha))):
             raise ObservationError("inconsistent ancestry comparison")
         return {"merge_base_sha": merge_base.lower() if strict else merge_base, "behind_by": behind}
 

@@ -267,5 +267,32 @@
     "read_on": "2026-12-07",
     "recorded": "2026-12-07",
     "upstream": "zai"
+  },
+  "vercel-ai-gateway/thinkingmachines/inkling-2-small": {
+    "input_usd_per_million": 0.3,
+    "output_usd_per_million": 1.0,
+    "cache_read_usd_per_million": 0.03,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/thinkingmachines/inkling-2-small/endpoints",
+    "read_on": "2026-12-08",
+    "recorded": "2026-12-08"
+  },
+  "vercel-ai-gateway/tencent/hy4-flash": {
+    "input_usd_per_million": 0.07,
+    "output_usd_per_million": 0.281,
+    "cache_read_usd_per_million": 0.003,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/tencent/hy4-flash/endpoints",
+    "read_on": "2026-12-08",
+    "recorded": "2026-12-08"
+  },
+  "vercel-ai-gateway/minimax/minimax-m4": {
+    "input_usd_per_million": 0.8,
+    "output_usd_per_million": 3.1,
+    "cache_read_usd_per_million": 0.05,
+    "cache_write_usd_per_million": null,
+    "source": "https://ai-gateway.vercel.sh/v1/models/minimax/minimax-m4/endpoints",
+    "read_on": "2026-12-08",
+    "recorded": "2026-12-08"
   }
 }

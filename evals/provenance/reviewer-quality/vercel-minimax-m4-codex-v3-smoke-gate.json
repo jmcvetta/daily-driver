@@ -1,0 +1,390 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-minimax-m4",
+  "attempts": [
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "9dca6b7866530cccfa946936ceca288ac2247060537d8ec0edf42153a47d2040",
+      "attempt_seconds": 71.30213451385498,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:With limit=0 and offset=0, items[0:-1] can return records instead of an empty page.",
+        "FP:With limit=0 and offset>0, the slice is empty; it does not return the preceding record."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.076225,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93952,
+        "output_tokens": 1355,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31744
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0182892,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_result": "{\"reviewer_reported_identity\": \"minimax/minimax-m4\", \"verdict\": \"defects\", \"findings\": [{\"location\": \"records.py:3\", \"trigger\": \"Any call to page(items, offset, limit) with limit >= 1, as made by the cursor-based listing endpoint described in the brief; e.g. page(range(10), 0, 3) returns [0, 1] instead of [0, 1, 2].\", \"impact\": \"The slice end `offset + limit - 1` returns at most limit - 1 records, contradicting the documented contract \\\"Return up to limit records beginning at offset\\\". A cursor that advances by the requested limit therefore never returns the record at index offset + limit - 1, so one record per page is silently omitted from every listing: over items 0..9 with limit 3 the pages are [0,1], [3,4], [6,7], [9] and records 2, 5 and 8 are lost. Clients cannot detect the gap because the returned page is still non-empty. Restore the slice end to `offset + limit`.\", \"severity\": \"high\"}, {\"location\": \"records.py:3\", \"trigger\": \"page(items, offset, limit) with limit = 0 or limit = 1 (e.g. a client requesting a single record, or a zero-size probe).\", \"impact\": \"At limit = 1 the expression `offset + limit - 1` equals `offset`, so the slice is empty and a request for one record returns no record at all, which a cursor-based caller can read as end-of-list and stop paging prematurely. At limit = 0 the end index becomes `offset - 1`, which is not an empty slice: for offset = 0 it is a negative index and `items[0:-1]` returns every item except the last, and for offset > 0 it returns the single record from the previous page. Both cases return data that is outside the requested window. Restore the slice end to `offset + limit`, which yields an empty slice for limit = 0 and one record for limit = 1.\", \"severity\": \"medium\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0182892,
+        "elapsed_ms": 32076.225,
+        "generation_ms": 31672.683,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 34980,
+          "cache_write": 0,
+          "input": 13243,
+          "output": 1918,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 34980,
+        "cache_write": 0,
+        "input": 13243,
+        "output": 1918,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-smoke",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "538fbc49cc434788fe1754c17e4be71ebb4dcd45a91d91f31d91001ef98b65f2",
+      "attempt_seconds": 16.848886013031006,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17920,
+        "output_tokens": 98,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1088
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-smoke",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "minimax-m4",
+    "expected_reviewer_selector": "vercel-ai-gateway/minimax/minimax-m4:high",
+    "expected_reviewer_upstreams": [
+      "minimax"
+    ],
+    "mismatches": [],
+    "reported_model_ids": [
+      "minimax-m4"
+    ],
+    "reviewer_reported_identities": [
+      "minimax/minimax-m4"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": true,
+  "coverage": {
+    "completed": 1,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 2,
+    "provider_errors": 0,
+    "terminal": 2,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-07T21:48:13.525150+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": true,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 2,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-05-clean-boundary"
+    ],
+    "repeats_per_case": 1
+  },
+  "runs": [
+    {
+      "run_dir": "../daily-driver.issue-906-codex-reviewer-execution/evals/runs/906-codex-v3/vercel-minimax-m4-smoke",
+      "run_id": "vercel-minimax-m4-smoke",
+      "run_record": "evals/provenance/reviewer-quality/vercel-minimax-m4-codex-v3-smoke.json",
+      "run_record_sha256": "bac85c8d990bed5f34b63aa5245c1db7299f81dbc50cb68bd7123fffe2dbe92d"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "../daily-driver.issue-906-codex-reviewer-execution/evals/experiments/omp-reviewer-minimax-m4-vercel.yaml",
+    "experiment_sha256": "5845aa62519cf6c871df8dfccef2037dcc4300ed18023efcd879e923ccb6cc49",
+    "route_overlay_path": "/home/jmcvetta/projects/daily-driver.issue-906-codex-reviewer-execution/evals/fixtures/reviewer-quality/shared/routes/vercel-minimax-m4.yml",
+    "route_overlay_sha256": "b6843d99e84426ee545eaa947c52c93de112536574ff28d190d990f3d72d0c8b"
+  },
+  "summary": {
+    "attempts": 2,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 0,
+        "false_alarms": 0,
+        "planned_denominator": 1
+      },
+      "delta": {
+        "accuracy": null,
+        "correct": 0,
+        "eligible_denominator": 0,
+        "planned_denominator": 0
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 1,
+        "precision": 0.5,
+        "precision_denominator": 2,
+        "recall": 1.0,
+        "recall_eligible_denominator": 1,
+        "recall_planned_denominator": 1,
+        "tp": 1
+      },
+      "unexpected_valid": [
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:With limit=0 and offset=0, items[0:-1] can return records instead of an empty page.",
+          "repeat": 0
+        }
+      ]
+    },
+    "eligible": 1,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 2,
+      "max": 71.30213451385498,
+      "mean": 44.07551026344299,
+      "median": 44.07551026344299,
+      "min": 16.848886013031006,
+      "population_stddev": 27.226624250411987
+    },
+    "latency_reviewer_seconds": {
+      "count": 1,
+      "max": 32.076225,
+      "mean": 32.076225,
+      "median": 32.076225,
+      "min": 32.076225,
+      "population_stddev": 0.0
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 1,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 1,
+        "verified_reviewer_completions": 1
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 0,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 0,
+        "verified_reviewer_completions": 0
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 1,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.0182892,
+      "cost_reported_attempts": 1,
+      "cost_usd": 0.0182892,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 1,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 1,
+      "usage": {
+        "cache_read": 34980,
+        "cache_write": 0,
+        "input": 13243,
+        "output": 1918,
+        "reasoning": null
+      },
+      "verified": 1
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.5,
+    "verified_reviewer_completions": 1
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 5644,
+        "output": 181
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 111872,
+        "output_tokens": 1453,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 32832
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.0182892,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 34980,
+        "cache_write": 0,
+        "input": 13243,
+        "output": 1918,
+        "reasoning": null
+      }
+    }
+  },
+  "winner": null
+}

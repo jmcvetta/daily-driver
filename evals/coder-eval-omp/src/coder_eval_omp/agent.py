@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -263,11 +264,12 @@ class OmpAgentConfig(BaseAgentConfig):
     vercel_gateway_only: list[str] | dict[str, list[str]] | None = None
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
-    selector it names, which is how a reviewer arm pins the model behind
-    `modelRoles.review`. A mapping requires a provider-qualified parent model.
-    When that parent is itself a Vercel Gateway model, its selector must also
-    be in the mapping; a non-Gateway parent is left alone while the mapped
-    Gateway routes stay restricted.
+    A list applies the same allowed upstreams to every named selector. A
+    mapping names each selector it covers, which is how a reviewer arm pins
+    the model behind `modelRoles.review`. A mapping requires a
+    provider-qualified parent model. When that parent is itself a Vercel
+    Gateway model, its selector must also be in the mapping; a non-Gateway
+    parent is left alone while the mapped Gateway routes stay restricted.
 
     The adapter writes each allowlist into the throwaway home's `models.yml` as
     `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
@@ -407,6 +409,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._attempt_overflow = 0
         self._attempt: dict[str, Any] | None = None
         self._attempt_started_at = 0.0
+        self._v2_subject_started_at: float | None = None
+        self._v2_turn_starts = 0
         self._usage_keys_seen: set[str] = set()
         self._tools = ToolSelection(tools=(), read_for_skill=False, webfetch_via_read=False)
         self._state = AgentState.WORKING
@@ -741,6 +745,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
         collector = EventCollector()
         reducer = TurnReducer()
         started_at = time.monotonic()
+        v2_limits = os.environ.get("CODER_EVAL_BENCHMARK_V2") == "1"
+        if v2_limits and self._v2_subject_started_at is None:
+            self._v2_subject_started_at = started_at
         attempt = self._open_attempt(started_at)
         open_tools: dict[str, CommandTelemetry] = {}
         sequence = 0
@@ -821,7 +828,11 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
         )
 
-        deadline = None if timeout is None else time.monotonic() + timeout
+        if v2_limits and timeout is not None:
+            assert self._v2_subject_started_at is not None
+            deadline = self._v2_subject_started_at + timeout
+        else:
+            deadline = None if timeout is None else time.monotonic() + timeout
         try:
             request_id = self._next_request_id()
             await self._send({"id": request_id, "type": "prompt", "message": user_input})
@@ -845,6 +856,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         )
                     )
                 elif isinstance(action, TurnStarted):
+                    if v2_limits:
+                        self._v2_turn_starts += 1
                     current_turn_id = action.turn_id
                     emit(
                         TurnStartEvent(
@@ -944,7 +957,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
 
                 if settled:
                     break
-                if max_turns is not None and reducer.turn_count > max_turns:
+                limit_reached = (self._v2_turn_starts >= max_turns if v2_limits and max_turns is not None
+                                 else max_turns is not None and reducer.turn_count > max_turns)
+                if limit_reached:
                     max_turns_exhausted = True
                     await self._abort_and_settle(reducer, dispatch)
                     break
@@ -978,7 +993,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 # key, say). Omp still sends a terminal `agent_end`, so
                 # without this the attempt grades as a subject failure.
                 self._crash(finalize, collector, f"omp provider error: {reducer.error_message}", kind="provider_error")
-            if self.config.require_token_telemetry and not reducer.usage:
+            if self.config.require_token_telemetry and not reducer.usage and not (v2_limits and max_turns_exhausted):
                 self._crash(
                     finalize,
                     collector,
@@ -1245,6 +1260,21 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
 
         state = await self._request("get_state")
+        offline_edge_hash = os.environ.get("CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256")
+        if offline_edge_hash is not None:
+            tools = state.get("dumpTools")
+            bash = [entry for entry in tools or [] if isinstance(entry, dict) and entry.get("name") == "bash"]
+            if (self._extension_errors or len(bash) != 1 or bash[0].get("description") !=
+                    "Run one offline issue-edge fixture gh command; no shell or network access."):
+                raise AgentConfigError("omp: offline issue-edge bash override is not active")
+            if not re.fullmatch(r"[0-9a-f]{64}", offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture digest is missing")
+            if not all(shutil.which(name, path="/usr/bin:/bin") for name in ("env", "python3")):
+                raise AgentConfigError("omp: offline issue-edge fixture interpreter is unavailable")
+            fixture = Path(self.working_directory or "") / ".fixture/bin/gh"
+            if (fixture.is_symlink() or not fixture.is_file() or
+                    hashlib.sha256(fixture.read_bytes()).hexdigest() != offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture executable does not match its pin")
         session_id = state.get("sessionId")
         if isinstance(session_id, str):
             self._session_id = session_id

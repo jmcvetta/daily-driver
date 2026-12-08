@@ -1,0 +1,4348 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-hy4-flash",
+  "attempts": [
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "c2e080a424e4d16804cc566d15e2d0aefa6f3a6e1b618419c124cb71fdf3094b",
+      "attempt_seconds": 70.55031967163086,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 31.430426,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 85504,
+        "output_tokens": 1014,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31558
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.003163955,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "TopOcelot",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.003163955,
+        "elapsed_ms": 31430.426,
+        "generation_ms": 30674.609,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "TopOcelot",
+        "usage": {
+          "cache_read": 58368,
+          "cache_write": 0,
+          "input": 30370,
+          "output": 3071,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 58368,
+        "cache_write": 0,
+        "input": 30370,
+        "output": 3071,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "b009af3393a2e4ff064b20f7f45714b3e166df51870eb59178aee37cccc16daa",
+      "attempt_seconds": 23.10245180130005,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 67072,
+        "output_tokens": 315,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15835
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "62c8eb7fde2586f7e827c89ff101a146786d2cf81530eb72897a731116322296",
+      "attempt_seconds": 10.702290773391724,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 88,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9824
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "19d0db514765f0866387e95cb053c1790ec2fe06dbe3539d6ad1459d6b81d68e",
+      "attempt_seconds": 11.892857551574707,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 78,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19036
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "18634d6cac23ef7b4c2a77ceb2a3b2f17db0fc19abbe15a07e72ecc1602ccf1f",
+      "attempt_seconds": 68.6092939376831,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.434266,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 111104,
+        "output_tokens": 962,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14239
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0027969830000000007,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "BreakableMongoose",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0027969830000000007,
+        "elapsed_ms": 22434.266,
+        "generation_ms": 22005.126,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "BreakableMongoose",
+        "usage": {
+          "cache_read": 39424,
+          "cache_write": 0,
+          "input": 30315,
+          "output": 1981,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 39424,
+        "cache_write": 0,
+        "input": 30315,
+        "output": 1981,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "0acd8853639d2ef9dc50de390145efc648e700671b829e95b127d3e7d463ff23",
+      "attempt_seconds": 56.3513445854187,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.614392,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98048,
+        "output_tokens": 1019,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18338
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0024508670000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "UnfairGibbon",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0024508670000000002,
+        "elapsed_ms": 23614.392,
+        "generation_ms": 23375.694,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 8,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "UnfairGibbon",
+        "usage": {
+          "cache_read": 66560,
+          "cache_write": 0,
+          "input": 26030,
+          "output": 1527,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 66560,
+        "cache_write": 0,
+        "input": 26030,
+        "output": 1527,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "6c5851e0ec843d47aa6eaec014779006b18b3240bab3e1ac955a3e48bd5c0653",
+      "attempt_seconds": 56.40606355667114,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.70142,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 86016,
+        "output_tokens": 982,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 39358
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.002007866,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DefiniteDog",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.002007866,
+        "elapsed_ms": 24701.42,
+        "generation_ms": 24357.166,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DefiniteDog",
+        "usage": {
+          "cache_read": 31232,
+          "cache_write": 0,
+          "input": 15744,
+          "output": 2890,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 31232,
+        "cache_write": 0,
+        "input": 15744,
+        "output": 2890,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "04b9fb42abcc337c63d6fc7e2c68ea8704212524a02306cf2774e2d8594a66b2",
+      "attempt_seconds": 67.86992573738098,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 26.277554,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 88576,
+        "output_tokens": 972,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 36786
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0026468590000000005,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ContractReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0026468590000000005,
+        "elapsed_ms": 26277.554,
+        "generation_ms": 26000.965,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ContractReviewer",
+        "usage": {
+          "cache_read": 44544,
+          "cache_write": 0,
+          "input": 25438,
+          "output": 2607,
+          "reasoning": 1946
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44544,
+        "cache_write": 0,
+        "input": 25438,
+        "output": 2607,
+        "reasoning": 1946
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "b652ddc79e4eae951d1a7f5717b56f77342626922b484613274c87ede1995e0a",
+      "attempt_seconds": 66.15765190124512,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 26.676204000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 107008,
+        "output_tokens": 966,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18392
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0030159170000000008,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0030159170000000008,
+        "elapsed_ms": 26676.204,
+        "generation_ms": 25853.957,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 45568,
+          "cache_write": 0,
+          "input": 30562,
+          "output": 2633,
+          "reasoning": 2010
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45568,
+        "cache_write": 0,
+        "input": 30562,
+        "output": 2633,
+        "reasoning": 2010
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "a53c80f267e0dcc7bf1869c84a34923a76f3691fce0aaf539da57578bb1e8347",
+      "attempt_seconds": 69.12601327896118,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.839987,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 106240,
+        "output_tokens": 1020,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35439
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.002333516,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ParentalHare",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.002333516,
+        "elapsed_ms": 21839.987,
+        "generation_ms": 21648.216,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ParentalHare",
+        "usage": {
+          "cache_read": 32768,
+          "cache_write": 0,
+          "input": 24176,
+          "output": 1932,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32768,
+        "cache_write": 0,
+        "input": 24176,
+        "output": 1932,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "120be60f62d5dcff4a7bca042eacb585be00129e7e39cb01205f1fe0beda01c4",
+      "attempt_seconds": 55.43238115310669,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 17.721274,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 82432,
+        "output_tokens": 1017,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33335
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.002182133,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ImpossibleFlamingo",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.002182133,
+        "elapsed_ms": 17721.274,
+        "generation_ms": 17539.71,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ImpossibleFlamingo",
+        "usage": {
+          "cache_read": 23552,
+          "cache_write": 0,
+          "input": 24275,
+          "output": 1467,
+          "reasoning": 870
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 23552,
+        "cache_write": 0,
+        "input": 24275,
+        "output": 1467,
+        "reasoning": 870
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "98d46c38dc66f9c66d94cce4d528884d5f1824570278ae67d87be7cc8d467320",
+      "attempt_seconds": 53.04120063781738,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 9.986895,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94976,
+        "output_tokens": 978,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 41173
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0017309740000000001,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0017309740000000001,
+        "elapsed_ms": 9986.895,
+        "generation_ms": 9932.855,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 10752,
+          "cache_write": 0,
+          "input": 22469,
+          "output": 448,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 10752,
+        "cache_write": 0,
+        "input": 22469,
+        "output": 448,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "e6b34a7d99ff948a24d10d93f9357b6acfee802d487b95a3b4f2d404451bbb56",
+      "attempt_seconds": 11.30582571029663,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 84,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9820
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "5bcda353a0e07719de53159a955381df46123596b2034e0835330e2ad9d9906d",
+      "attempt_seconds": 54.18913984298706,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.462524000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 67840,
+        "output_tokens": 868,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 29819
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0023199920000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SafeStarfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0023199920000000003,
+        "elapsed_ms": 20462.524,
+        "generation_ms": 20332.013,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SafeStarfish",
+        "usage": {
+          "cache_read": 34304,
+          "cache_write": 0,
+          "input": 25049,
+          "output": 1650,
+          "reasoning": 1339
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 34304,
+        "cache_write": 0,
+        "input": 25049,
+        "output": 1650,
+        "reasoning": 1339
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "a0f00e3053d21add0d8f8818a6953033bc4da1daf3b8b89c2be1145340c65dca",
+      "attempt_seconds": 64.03052830696106,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 13.496941000000001,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 100864,
+        "output_tokens": 1027,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35427
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0019054760000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "TenseErmine",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0019054760000000003,
+        "elapsed_ms": 13496.941,
+        "generation_ms": 13435.926,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "TenseErmine",
+        "usage": {
+          "cache_read": 10752,
+          "cache_write": 0,
+          "input": 22465,
+          "output": 1070,
+          "reasoning": 849
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 10752,
+        "cache_write": 0,
+        "input": 22465,
+        "output": 1070,
+        "reasoning": 849
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "bb106a02af483686ced0270b3021779ea0e0a3c1008c5bfc632fe78e7678cd2d",
+      "attempt_seconds": 70.8204038143158,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 42.383215,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93440,
+        "output_tokens": 981,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13641
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0032383030000000005,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PrimaryTahr",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0032383030000000005,
+        "elapsed_ms": 42383.215,
+        "generation_ms": 42262.268,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PrimaryTahr",
+        "usage": {
+          "cache_read": 21504,
+          "cache_write": 0,
+          "input": 22896,
+          "output": 5591,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 21504,
+        "cache_write": 0,
+        "input": 22896,
+        "output": 5591,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "052e81d67deea4dd9c3dd12bd5d106212c645526744e21c95ebd452b1e9e06cb",
+      "attempt_seconds": 64.64174246788025,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.937086,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110080,
+        "output_tokens": 874,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15064
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0023695240000000005,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "NursingCatshark",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0023695240000000005,
+        "elapsed_ms": 23937.086,
+        "generation_ms": 23866.774,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "NursingCatshark",
+        "usage": {
+          "cache_read": 32256,
+          "cache_write": 0,
+          "input": 23211,
+          "output": 2306,
+          "reasoning": 2097
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32256,
+        "cache_write": 0,
+        "input": 23211,
+        "output": 2306,
+        "reasoning": 2097
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "09c65835a2b04c231457ed7812a74c73555d3521f1fba5b9b7c1a222e3e511a1",
+      "attempt_seconds": 58.48694658279419,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 15.719291,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 117248,
+        "output_tokens": 954,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18678
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.001437232,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ExuberantChinchilla",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.001437232,
+        "elapsed_ms": 15719.291,
+        "generation_ms": 15631.929,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ExuberantChinchilla",
+        "usage": {
+          "cache_read": 40448,
+          "cache_write": 0,
+          "input": 15033,
+          "output": 938,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 40448,
+        "cache_write": 0,
+        "input": 15033,
+        "output": 938,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "d1b744f0856766d72587557e13d0f38d0efb82ef02de2eea40e1027837eccdf8",
+      "attempt_seconds": 50.80521559715271,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 14.907393,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 71936,
+        "output_tokens": 929,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32604
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0014815060000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0014815060000000003,
+        "elapsed_ms": 14907.393,
+        "generation_ms": 14775.204,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 30208,
+          "cache_write": 0,
+          "input": 15165,
+          "output": 1172,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 30208,
+        "cache_write": 0,
+        "input": 15165,
+        "output": 1172,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "e2d8ba042ef5925d2531bf78b7ab104f258508ec01e407c0be26db978c1f6cd3",
+      "attempt_seconds": 58.56987500190735,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.89791,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 75264,
+        "output_tokens": 970,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31536
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0021989110000000004,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "BriefBedbug",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0021989110000000004,
+        "elapsed_ms": 20897.91,
+        "generation_ms": 20694.701,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "BriefBedbug",
+        "usage": {
+          "cache_read": 43520,
+          "cache_write": 0,
+          "input": 23964,
+          "output": 1391,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43520,
+        "cache_write": 0,
+        "input": 23964,
+        "output": 1391,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "e2cea7f6b8ac35dadc99b1e11dcb0d6ea799f614b13198fcb6beff81936124ab",
+      "attempt_seconds": 51.672130823135376,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.979741,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98048,
+        "output_tokens": 937,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18512
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0024768830000000005,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "IndirectImpala",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0024768830000000005,
+        "elapsed_ms": 22979.741,
+        "generation_ms": 22862.298,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "IndirectImpala",
+        "usage": {
+          "cache_read": 10752,
+          "cache_write": 0,
+          "input": 22772,
+          "output": 3027,
+          "reasoning": 2871
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 10752,
+        "cache_write": 0,
+        "input": 22772,
+        "output": 3027,
+        "reasoning": 2871
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "fa94442d762f0fcd1346f5c05d02b33b256370293bad5428d307f2eb056affd8",
+      "attempt_seconds": 81.29734563827515,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 40.202267,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 116480,
+        "output_tokens": 889,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9145
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.003249595,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PersistentCaterpillar",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.003249595,
+        "elapsed_ms": 40202.267,
+        "generation_ms": 39955.085,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PersistentCaterpillar",
+        "usage": {
+          "cache_read": 57344,
+          "cache_write": 0,
+          "input": 25648,
+          "output": 4563,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 57344,
+        "cache_write": 0,
+        "input": 25648,
+        "output": 4563,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "364ff3c0d9dc432046f29486303c58e86079a3b66b6fdd3a09b3b1b63b78969b",
+      "attempt_seconds": 72.01097440719604,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 36.090151,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 96512,
+        "output_tokens": 851,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28920
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.00303375,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ElaborateFowl",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.00303375,
+        "elapsed_ms": 36090.151,
+        "generation_ms": 35936.261,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ElaborateFowl",
+        "usage": {
+          "cache_read": 32768,
+          "cache_write": 0,
+          "input": 24529,
+          "output": 4336,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32768,
+        "cache_write": 0,
+        "input": 24529,
+        "output": 4336,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "dbf09a670834f2b4705aaab8ae1dc093be13713d4e072e2c8826c11fc48f8a86",
+      "attempt_seconds": 10.023399353027344,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 75,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9828
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "b763763ed4ec5ed777a0b9019ed50e41c70e74568456e81b21b36e5527c944da",
+      "attempt_seconds": 94.50339865684509,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 46.841035000000005,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 114176,
+        "output_tokens": 896,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22074
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0035790590000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PlasticSkink",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0035790590000000003,
+        "elapsed_ms": 46841.035,
+        "generation_ms": 46683.748,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PlasticSkink",
+        "usage": {
+          "cache_read": 33792,
+          "cache_write": 0,
+          "input": 24058,
+          "output": 6383,
+          "reasoning": 6025
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 33792,
+        "cache_write": 0,
+        "input": 24058,
+        "output": 6383,
+        "reasoning": 6025
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "c6014965d819912916b6b6eb56adc17ec3e90ad3bfdccb5036ff03595f844937",
+      "attempt_seconds": 61.68179130554199,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 29.742594,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91648,
+        "output_tokens": 1036,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34917
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0033257110000000007,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ImportantLemur",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0033257110000000007,
+        "elapsed_ms": 29742.594,
+        "generation_ms": 29398.086,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ImportantLemur",
+        "usage": {
+          "cache_read": 48128,
+          "cache_write": 0,
+          "input": 31249,
+          "output": 3537,
+          "reasoning": 3089
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 48128,
+        "cache_write": 0,
+        "input": 31249,
+        "output": 3537,
+        "reasoning": 3089
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "7ff384acde49f6c3d28fa13529e21819cba69058f44955626961a5e2af17aaef",
+      "attempt_seconds": 61.809548139572144,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.507212,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94208,
+        "output_tokens": 1045,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11642
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0024582460000000007,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ComingGecko",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0024582460000000007,
+        "elapsed_ms": 22507.212,
+        "generation_ms": 22282.876,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ComingGecko",
+        "usage": {
+          "cache_read": 33792,
+          "cache_write": 0,
+          "input": 24798,
+          "output": 2210,
+          "reasoning": 1772
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 33792,
+        "cache_write": 0,
+        "input": 24798,
+        "output": 2210,
+        "reasoning": 1772
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "7acaca3c39844020861ee224075d412b801aeba84769e06b678a1ad8340bab42",
+      "attempt_seconds": 72.83097743988037,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 16.906502,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 87040,
+        "output_tokens": 1100,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31374
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.002050549,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "BalancedClownfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.002050549,
+        "elapsed_ms": 16906.502,
+        "generation_ms": 16582.311,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "BalancedClownfish",
+        "usage": {
+          "cache_read": 23040,
+          "cache_write": 0,
+          "input": 24617,
+          "output": 919,
+          "reasoning": 591
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 23040,
+        "cache_write": 0,
+        "input": 24617,
+        "output": 919,
+        "reasoning": 591
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "eff07cb4720bcd6d4038f4830dbc739cf8cf412d808fe542322315a62ef3e075",
+      "attempt_seconds": 9.142493724822998,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 74,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9816
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "210e3669c42ac2cee451d794e1fefe4da27ec343ba0032e08dd10aa90670c02c",
+      "attempt_seconds": 84.55447006225586,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 35.939648,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 109568,
+        "output_tokens": 1074,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27788
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0028233560000000004,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "GrandWildcat",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0028233560000000004,
+        "elapsed_ms": 35939.648,
+        "generation_ms": 35570.635,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "GrandWildcat",
+        "usage": {
+          "cache_read": 57344,
+          "cache_write": 0,
+          "input": 25777,
+          "output": 3014,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 57344,
+        "cache_write": 0,
+        "input": 25777,
+        "output": 3014,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "0a5b8d75f5913b53975b4f9fd17d2797a5365f90c44c752cce4540e1de47f7cf",
+      "attempt_seconds": 64.02835011482239,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 30.386973,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115200,
+        "output_tokens": 1101,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11098
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0036329270000000006,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "WillingCat",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0036329270000000006,
+        "elapsed_ms": 30386.973,
+        "generation_ms": 30128.801,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "WillingCat",
+        "usage": {
+          "cache_read": 29696,
+          "cache_write": 0,
+          "input": 31442,
+          "output": 4779,
+          "reasoning": 3548
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 29696,
+        "cache_write": 0,
+        "input": 31442,
+        "output": 4779,
+        "reasoning": 3548
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "35f172e0798eff199da6aa832a435dfd3967609e5c9726dc6f704c81a5f5aca7",
+      "attempt_seconds": 68.703369140625,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 27.315389,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 140800,
+        "output_tokens": 1306,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34510
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.002543556,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "MarvellousFinch",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.002543556,
+        "elapsed_ms": 27315.389,
+        "generation_ms": 27080.493,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 8,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "MarvellousFinch",
+        "usage": {
+          "cache_read": 69120,
+          "cache_write": 0,
+          "input": 25161,
+          "output": 2046,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 69120,
+        "cache_write": 0,
+        "input": 25161,
+        "output": 2046,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "fa19ec7693f69a9a7d7c4c9a7988929370d12e01506e21d266958a8024402527",
+      "attempt_seconds": 66.91946053504944,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.708192,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 75520,
+        "output_tokens": 1075,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 8024
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.003059678,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "TastyRoundworm",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.003059678,
+        "elapsed_ms": 24708.192,
+        "generation_ms": 24548.768,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "TastyRoundworm",
+        "usage": {
+          "cache_read": 11264,
+          "cache_write": 0,
+          "input": 29193,
+          "output": 3496,
+          "reasoning": 2837
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 11264,
+        "cache_write": 0,
+        "input": 29193,
+        "output": 3496,
+        "reasoning": 2837
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "b9fb045b933da8297c4a47e33d94ef963bd109634cf72dc3e33782ddfe2b65cb",
+      "attempt_seconds": 69.93172931671143,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 27.416055,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 84480,
+        "output_tokens": 1233,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 24140
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0030522830000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "MentalShrimp",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0030522830000000003,
+        "elapsed_ms": 27416.055,
+        "generation_ms": 27036.61,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "MentalShrimp",
+        "usage": {
+          "cache_read": 51200,
+          "cache_write": 0,
+          "input": 31643,
+          "output": 2433,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 51200,
+        "cache_write": 0,
+        "input": 31643,
+        "output": 2433,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "91c88205c2ee93ad16daf9119d1a81c561b5ba4671812c2b6662395936af5343",
+      "attempt_seconds": 77.5265600681305,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 29.229513,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 117504,
+        "output_tokens": 1168,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 20093
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0027986650000000005,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "JoyousSturgeon",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0027986650000000005,
+        "elapsed_ms": 29229.513,
+        "generation_ms": 28943.235,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "JoyousSturgeon",
+        "usage": {
+          "cache_read": 23040,
+          "cache_write": 0,
+          "input": 24241,
+          "output": 3675,
+          "reasoning": 3127
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 23040,
+        "cache_write": 0,
+        "input": 24241,
+        "output": 3675,
+        "reasoning": 3127
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "a68fe77cd764bb32326dc0fd94ef863ac3454c0c162da6b9503bd391b2e15e78",
+      "attempt_seconds": 70.33031296730042,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.025253,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110592,
+        "output_tokens": 1328,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16867
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.0029894720000000004,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SolarGopher",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.0029894720000000004,
+        "elapsed_ms": 32025.253,
+        "generation_ms": 31790.058,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SolarGopher",
+        "usage": {
+          "cache_read": 34816,
+          "cache_write": 0,
+          "input": 24459,
+          "output": 4174,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 34816,
+        "cache_write": 0,
+        "input": 24459,
+        "output": 4174,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "5c87a079dc7b017c01ef376f97e310bd6cc7d10a4b34155cd5551d81aeb86b70",
+      "attempt_seconds": 80.61848568916321,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 30.754962,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 100096,
+        "output_tokens": 1517,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19453
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.002883155,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "IncreasedLemur",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.002883155,
+        "elapsed_ms": 30754.962,
+        "generation_ms": 30558.517,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "IncreasedLemur",
+        "usage": {
+          "cache_read": 23040,
+          "cache_write": 0,
+          "input": 24324,
+          "output": 3955,
+          "reasoning": 2975
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 23040,
+        "cache_write": 0,
+        "input": 24324,
+        "output": 3955,
+        "reasoning": 2975
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "2c7cba59939ea874d2fd1893f7e03b99bb2716cadc11cbac53b30281585bea28",
+      "attempt_seconds": 109.7351279258728,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 62.375773,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 84480,
+        "output_tokens": 1359,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28425
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.004599987000000001,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DomesticTrout",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.004599987000000001,
+        "elapsed_ms": 62375.773,
+        "generation_ms": 62031.386,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 8,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DomesticTrout",
+        "usage": {
+          "cache_read": 69120,
+          "cache_write": 0,
+          "input": 26836,
+          "output": 8947,
+          "reasoning": 7978
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 69120,
+        "cache_write": 0,
+        "input": 26836,
+        "output": 8947,
+        "reasoning": 7978
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "dbe42ab3c7ff9435e02ea4debee764f6b378ebbc7aab40436ef8b41024dc2b30",
+      "attempt_seconds": 105.02509498596191,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 59.148892,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101120,
+        "output_tokens": 1389,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18180
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.004235558000000001,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.004235558000000001,
+        "elapsed_ms": 59148.892,
+        "generation_ms": 58559.595,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 10,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReviewer",
+        "usage": {
+          "cache_read": 95232,
+          "cache_write": 0,
+          "input": 26753,
+          "output": 7392,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 95232,
+        "cache_write": 0,
+        "input": 26753,
+        "output": 7392,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-hy4-flash",
+      "artifact_sha256": "bbd13e7e7a4861fbc65196d7b5645babf508c562c6d648f9c036bb747a268974",
+      "attempt_seconds": 98.63560461997986,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "tencent",
+          "harness": "tencent/hy4-flash",
+          "requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/tencent/hy4-flash:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 37.588349,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "tencent/hy4-flash",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 117504,
+        "output_tokens": 1572,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11437
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "tencent",
+      "reviewer_cost_usd": 0.003554166,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "tencent/hy4-flash",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "tencent/hy4-flash",
+      "reviewer_requested": "vercel-ai-gateway/tencent/hy4-flash:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/tencent/hy4-flash",
+        "backend_provider": "tencent",
+        "cost_usd": 0.003554166,
+        "elapsed_ms": 37588.349,
+        "generation_ms": 37117.322,
+        "harness_models": [
+          "tencent/hy4-flash"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/tencent/hy4-flash:high",
+        "resolved_model_identity": "vercel-ai-gateway/tencent/hy4-flash@tencent",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReview",
+        "usage": {
+          "cache_read": 57344,
+          "cache_write": 0,
+          "input": 31119,
+          "output": 4284,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 57344,
+        "cache_write": 0,
+        "input": 31119,
+        "output": 4284,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "hy4-flash",
+    "expected_reviewer_selector": "vercel-ai-gateway/tencent/hy4-flash:high",
+    "expected_reviewer_upstreams": [
+      "tencent"
+    ],
+    "mismatches": [],
+    "reported_model_ids": [
+      "hy4-flash"
+    ],
+    "reviewer_reported_identities": [
+      "tencent/hy4-flash"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": true,
+  "coverage": {
+    "completed": 34,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 40,
+    "provider_errors": 0,
+    "terminal": 40,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-08T16:00:28.523735+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": true,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 40,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5
+  },
+  "runs": [
+    {
+      "run_id": "vercel-hy4-flash-cohort-resume",
+      "run_record": "evals/provenance/reviewer-quality/omp-reviewer-hy4-flash-vercel-2026-12-08-vercel-hy4-flash-cohort-resume.json",
+      "run_record_sha256": "e5d19d5d5bf1d8df2cd8a7d80e8aa001bf9a35794aa59820ea30d13b87f188b1"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-hy4-flash-vercel.yaml",
+    "experiment_sha256": "4f637bb5a86881f544939b330e3de1721f05c667508647b211912d020d67b841",
+    "route_overlay_path": "evals/fixtures/reviewer-quality/shared/routes/vercel-hy4-flash.yml",
+    "route_overlay_sha256": "96f88a13c6b48131dd8f88118b491619bd4054b609640791c8a5ccd76b15ae36"
+  },
+  "summary": {
+    "attempts": 40,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 8,
+        "false_alarms": 0,
+        "planned_denominator": 10
+      },
+      "delta": {
+        "accuracy": 1.0,
+        "correct": 10,
+        "eligible_denominator": 10,
+        "planned_denominator": 10
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "precision_denominator": 16,
+        "recall": 1.0,
+        "recall_eligible_denominator": 16,
+        "recall_planned_denominator": 20,
+        "tp": 16
+      },
+      "unexpected_valid": []
+    },
+    "eligible": 34,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 40,
+      "max": 109.7351279258728,
+      "mean": 61.32680242061615,
+      "median": 65.39969718456268,
+      "min": 9.142493724822998,
+      "population_stddev": 24.461625204364232
+    },
+    "latency_reviewer_seconds": {
+      "count": 34,
+      "max": 62.375773,
+      "mean": 28.489567029411763,
+      "median": 26.476879,
+      "min": 9.986895,
+      "population_stddev": 11.505859852194861
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 2,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 3,
+        "reviewer_telemetry_verified": 2,
+        "verified_reviewer_completions": 2
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 34,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.0027537238235294122,
+      "cost_reported_attempts": 34,
+      "cost_usd": 0.09362661000000001,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 6,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 34,
+      "usage": {
+        "cache_read": 1326592,
+        "cache_write": 0,
+        "input": 855781,
+        "output": 105844,
+        "reasoning": null
+      },
+      "usage_valid": true,
+      "verified": 34
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.85,
+    "verified_reviewer_completions": 34
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 146946,
+        "output": 2229
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3455488,
+        "output_tokens": 37123,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 896145
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.09362661000000001,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 1326592,
+        "cache_write": 0,
+        "input": 855781,
+        "output": 105844,
+        "reasoning": null
+      }
+    }
+  },
+  "winner": null
+}

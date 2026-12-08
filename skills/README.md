@@ -31,6 +31,7 @@ limits; a shared skill does not imply identical capabilities on every harness.
 | Skill | When to use it |
 | ----- | -------------- |
 | [issue](issue/SKILL.md) | Open or update GitHub issues; pause before third-party creation without a named, approved destination. |
+| [dignify](dignify/SKILL.md) | Use `/dignify 1273` to accept a bug report and turn it into a task ready for handoff. |
 | [issue-body](issue-body/SKILL.md) | Write an issue body with the scope, evidence and completion conditions required by its kind. |
 | [issue-labels](issue-labels/SKILL.md) | Classify issues and determine which kinds are eligible for agent work. |
 | [issue-deps](issue-deps/SKILL.md) | Record or inspect blocked-by, parent/sub-issue and PR-closes relationships. |
