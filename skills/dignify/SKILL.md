@@ -7,8 +7,10 @@ description: >-
 
 # Dignify a bug
 
-Make a bug report into assignable task. Ensure it is fully specified and ready
-for handoff to a cheaper worker.
+Prepare the named GitHub bug report for handoff using the
+[`task` body contract](../issue-body/SKILL.md). Only after the task readiness
+test passes, publish the revised body on the same issue and replace its
+`bug` label with `task`.
 
 If a gap prevents readiness, report it and leave the issue unchanged. Do not
 assign, dispatch, or implement the task.
