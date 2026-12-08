@@ -74,8 +74,7 @@ class RunnerPlanTest(unittest.TestCase):
             smoke.parent.mkdir(parents=True)
             source["task_id"] = "task-worktree-01-isolate-new-task-omp"
             smoke.write_text(yaml.safe_dump(source, sort_keys=False))
-            with (patch.object(runner, "V2", v2), patch.object(runner, "verify_snapshot", return_value={}),
-                  patch.object(runner, "dispatch") as dispatch):
+            with patch.object(runner, "V2", v2), patch.object(runner, "dispatch") as dispatch:
                 for batch, cases in runner.snapshot.BATCHES.items():
                     for phase, route, count in (("cohort", "gpt-6-luna", len(cases) * 2),
                                                 ("pilot", "gpt-6.1-sol", 2),
@@ -121,6 +120,30 @@ class RunnerPlanTest(unittest.TestCase):
                     runner.main()
                 self.assertEqual(error.exception.code, 2)
             dispatch.assert_not_called()
+
+    def test_only_dispatch_requires_a_committed_freeze(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            argv = ["runner", "--batch", "core", "--route", "gpt-6-luna", "--phase", "cohort",
+                    "--run", str(path / "unused"), "--judge", runner.JUDGE]
+            errors = io.StringIO()
+            with (patch.object(runner, "V2", path), patch.object(sys, "argv", argv),
+                  patch.object(runner, "dispatch") as dispatch, contextlib.redirect_stderr(errors)):
+                self.assertEqual(runner.main(), 1)
+                self.assertIn("frozen/core.json", errors.getvalue())
+                dispatch.assert_not_called()
+
+    def test_generic_timeout_requires_evidence_to_name_a_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            result = {"variant_id": "bare", "task_id": "case", "status": "TIMEOUT"}
+            self.assertIsNone(runner.limit_cause(run, result, watchdog=False))
+            self.assertEqual(runner.limit_cause(run, result, watchdog=True), "whole_task_watchdog")
+            runner.write_json(run / "omp-protocol-observations.json", {
+                "omp_settlement_evidence": {"attempts": [{"exit_reason": "timeout"}]},
+            })
+            self.assertEqual(runner.limit_cause(run, result, watchdog=False), "subject_elapsed_limit")
+            self.assertEqual(runner.limit_cause(run, result, watchdog=True), "whole_task_watchdog")
 
     def test_nonfresh_and_latest_run_paths_are_refused(self):
         with self.assertRaises(ValueError):
@@ -210,7 +233,7 @@ class RunnerPlanTest(unittest.TestCase):
                 calls.append(identity)
                 attempt_dir.mkdir(parents=True)
                 runner.write_json(attempt_dir / "dispatch.json", identity)
-                return 1, True
+                return -15, True
 
             with (patch.object(runner, "EVALS", evals), patch.object(runner, "check_toolchain"),
                   patch.object(runner, "check_execution_prerequisites"),

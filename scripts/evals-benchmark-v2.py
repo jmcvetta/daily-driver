@@ -264,8 +264,6 @@ def limit_cause(run: Path, result: dict, watchdog: bool) -> str | None:
             return "turn_limit"
         if "timeout" in reasons:
             return "subject_elapsed_limit"
-    if result.get("status") == "TIMEOUT":
-        return "whole_task_watchdog"
     return None
 
 
@@ -322,14 +320,14 @@ def main() -> int:
     parser.add_argument("--run", required=True)
     parser.add_argument("--judge", required=True)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--dry-run", action="store_true", help="plan without requiring a committed batch freeze")
     args = parser.parse_args()
     try:
         if args.judge != JUDGE:
             raise ValueError("judge differs from the frozen protocol")
         cases, variants = selected_cases(args.batch, args.route, args.phase)
         run = run_path(args.run, args.resume)
-        frozen = verify_snapshot(args.batch, args.phase)
+        frozen = {} if args.dry_run else verify_snapshot(args.batch, args.phase)
         route, experiment = resolve_route(args.route)
         source_root = V2 / ("smoke/tasks" if args.phase == "smoke" else "tasks")
         upstream = experiment["defaults"]["agent"].get("vercel_gateway_only")
@@ -414,7 +412,7 @@ def dispatch(args, run: Path, frozen: dict, route: dict, experiment: dict, cases
             raw = raw_run / "run.json"
             if not raw.is_file():
                 print(f"benchmark-v2: no terminal run for {task_id}; dispatch stopped", file=sys.stderr)
-                return code or 1
+                return max(code, 1)
             document = json.loads(raw.read_text())
             (result,) = document["task_results"]
             if (result.get("task_id"), result.get("variant_id"), result.get("replicate_index", 0)) != (task_id, variant, 0):
@@ -460,7 +458,7 @@ def dispatch(args, run: Path, frozen: dict, route: dict, experiment: dict, cases
             if not preserved_attempt(attempt, raw_run, identity):
                 raise ValueError("recorded attempt does not reconcile with its dispatch identity")
             if expired or (code and cause is None and not (code == 1 and result.get("status") == "FAILURE")):
-                return code or 1
+                return max(code, 1)
     return 0
 
 
