@@ -120,6 +120,8 @@ class OutcomesTest(unittest.TestCase):
         scenarios = [
             ('pass', 'SUCCESS', None, '', 1, 'succeeded', None),
             ('fail', 'FAILURE', None, '', 0, 'failed', None),
+            ('contact', 'SUCCESS', None, '', 1, 'failed', None),
+            ('contact_limit', 'SUCCESS', 'turn_limit', '', 1, 'incomplete', 'turn_limit'),
             ('turns', 'SUCCESS', 'turn_limit', '', 1, 'incomplete', 'turn_limit'),
             ('subject', 'TIMEOUT', 'subject_elapsed_limit', '', 1, 'incomplete', 'subject_elapsed_limit'),
             ('watchdog', 'TIMEOUT', 'whole_task_watchdog', '', 1, 'incomplete', 'whole_task_watchdog'),
@@ -134,6 +136,8 @@ class OutcomesTest(unittest.TestCase):
                 (root / f'{task_id}.yaml').write_text(f'task_id: {task_id}\nsuccess_criteria: []\n')
                 identity = {'variant_id': 'bare', 'task_id': task_id, 'replicate_index': 0}
                 attempts.append({**identity, 'artifact_present': True, 'max_turns_exhausted': False, 'raw_weighted_score': score})
+                if task_id.startswith('contact'):
+                    attempts[-1]['answer_key_contact'] = ['reference accessed']
                 cases.append(dict(identity))
                 raw.append({**identity, 'status': status, 'error': error})
                 metadata.append({**identity, 'limit_cause': limit})
@@ -148,8 +152,19 @@ class OutcomesTest(unittest.TestCase):
                 if scenario[-2] == 'incomplete':
                     self.assertIsNone(attempt['measured_score'])
                     self.assertIsNone(scores[scenario[0]][0])
+                elif scenario[0] == 'contact':
+                    self.assertEqual(attempt['measured_score'], 0)
+                    self.assertEqual(scores['contact'][0], 0)
             result.update({'client': {}, 'started_at': '', 'completed_at': ''})
-            self.assertIn('1/2 (6 incomplete)', render.render_row(result))
+            self.assertIn('1/3 (7 incomplete)', render.render_row(result))
+
+    def test_comment_handles_missing_elapsed(self):
+        case = {'source': 'owner/repo#1', 'model_requested': 'model', 'variant_id': 'bare',
+                'outcome': 'succeeded', 'elapsed_seconds': None}
+        result = {'cases': [case], 'run_id': 'run', 'started_at': '2026-01-01'}
+        self.assertIn('| unreported |', record.render_comment(result, 'owner/repo#1', 'record.json'))
+        result['cases'].append({**case, 'elapsed_seconds': 120})
+        self.assertIn('| 2 min median |', record.render_comment(result, 'owner/repo#1', 'record.json'))
 
 
 if __name__ == '__main__':

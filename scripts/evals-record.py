@@ -1143,6 +1143,9 @@ def apply_v2(
                 reason = reason or "missing_judge_evidence"
         if score is None:
             reason = reason or "missing_completion_evidence"
+        if not reason and attempt.get("answer_key_contact"):
+            score = 0.0
+            failed = True
         outcome = "incomplete" if reason else ("failed" if status == "FAILURE" or failed else "succeeded")
         attempt.update({"metadata": meta, "limit_cause": limit, "completion": outcome,
                         "incomplete_reason": reason, "handoff": handoff,
@@ -1344,7 +1347,9 @@ def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = F
             if contact is not None:
                 if not isinstance(contact, list) or not all(isinstance(line, str) for line in contact):
                     errors.append(f"{prefix}.answer_key_contact must be a list of strings")
-                elif contact and measured_score != 0.0:
+                elif contact and measured_score != 0.0 and not (
+                    record.get("benchmark_version") == 2 and attempt.get("completion") == "incomplete" and measured_score is None
+                ):
                     errors.append(f"{prefix}.measured_score must be 0 when answer_key_contact is non-empty")
     judge = record.get("judge")
     if judge is not None:
@@ -1476,8 +1481,9 @@ def render_comment(record: dict[str, Any], source: str, provenance_file: str) ->
     rows = []
     for (model, variant), cases in sorted(groups.items()):
         passed = sum(1 for case in cases if case["outcome"] == "succeeded")
-        minutes = round(statistics.median(case["elapsed_seconds"] for case in cases) / 60)
-        rows.append(f"| `{model}` | {variant} | pass {passed}/{len(cases)} | {max(minutes, 1)} min median |")
+        durations = [case["elapsed_seconds"] for case in cases if _number(case.get("elapsed_seconds"))]
+        elapsed = f"{max(round(statistics.median(durations) / 60), 1)} min median" if durations else "unreported"
+        rows.append(f"| `{model}` | {variant} | pass {passed}/{len(cases)} | {elapsed} |")
     run_id = record["run_id"]
     return "\n".join(
         [
