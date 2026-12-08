@@ -433,6 +433,7 @@ REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-luna-vercel.yaml \
 	evals/experiments/omp-reviewer-kimi-vercel.yaml \
 	evals/experiments/omp-reviewer-glm-5.3-vercel.yaml \
+	evals/experiments/omp-reviewer-glm-5.3-flash-vercel.yaml \
 	evals/experiments/omp-reviewer-qwen4-max-vercel.yaml \
 	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
 	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml \
