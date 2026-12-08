@@ -5,6 +5,7 @@ OMP_CODEX_SUBSCRIPTION_MODELS = frozenset(
     {
         "openai-codex/gpt-6-luna",
         "openai-codex/gpt-6-sol",
+        "openai-codex/gpt-6.2-sol",
         "openai-codex/gpt-6.1-sol",
         "openai-codex/gpt-6.1-terra",
         "openai-codex/gpt-5.6-terra",
@@ -32,5 +33,5 @@ def uses_omp_codex_subscription(client_name: str, route: str, model: str) -> boo
     return (
         client_name == "omp"
         and route == "omp"
-        and model in OMP_CODEX_SUBSCRIPTION_MODELS
+        and _without_thinking(model) in OMP_CODEX_SUBSCRIPTION_MODELS
     )
