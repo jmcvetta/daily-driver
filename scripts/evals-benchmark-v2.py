@@ -24,7 +24,7 @@ EVALS = ROOT / "evals"
 V2 = EVALS / "benchmark-v2"
 JUDGE = "omp-gpt-6.1-sol"
 PLUGIN_REVISION = "417094eb4d49486410695ed5e8d7f0ac0fcf96f6"
-ADAPTER_SHA256 = "b5e39d760fbe67707c39033a526d971c282b9d5dd8f02d48b67dcbfe7a4068b1"
+ADAPTER_SHA256 = "36ba4dc13ebea584df99d8e4d37249a724d41154a0d788258d5bec03fee429bd"
 LIMITS = {"max_turns": 100, "subject_seconds": 900, "task_seconds": 1200}
 PILOT_ROUTES = {"gpt-6.1-sol", "k3.1-pro"}
 PILOTS = {"core": "epic/02-too-big-for-one-pr", "pr-currency": "pr/08-omp-draft-currency",
@@ -76,9 +76,8 @@ def run_path(value: str, resume: bool) -> Path:
     if not value:
         raise ValueError("an explicit run directory is required")
     path = (ROOT / value).resolve()
-    if (not path.is_relative_to((EVALS / "runs").resolve()) or path == (EVALS / "runs").resolve()
-            or "latest" in path.parts or "latest" in Path(value).parts):
-        raise ValueError("run directory must be an explicit non-latest path under evals/runs")
+    if path == ROOT or "latest" in path.parts or "latest" in Path(value).parts:
+        raise ValueError("run directory must be an explicit non-latest path")
     if path.exists() != resume:
         raise ValueError("resume requires an existing run root; a fresh run requires an unused root")
     return path

@@ -95,6 +95,20 @@ class RunnerPlanTest(unittest.TestCase):
                 flags = runner.command_overrides("openai-codex/gpt-6.1-sol", plugins, None)
                 runner.validate_resolved(task_path, experiment, variant, flags)
 
+    def test_unlisted_judge_variant_model_and_repeat_are_refused(self):
+        base = ["runner", "--batch", "core", "--route", "gpt-6-luna", "--phase", "cohort",
+                "--run", "evals/runs/v2-invalid-test", "--judge", runner.JUDGE, "--dry-run"]
+        with patch.object(runner, "dispatch") as dispatch, contextlib.redirect_stderr(io.StringIO()):
+            wrong_judge = base.copy()
+            wrong_judge[wrong_judge.index(runner.JUDGE)] = "other-judge"
+            with patch.object(sys, "argv", wrong_judge):
+                self.assertEqual(runner.main(), 1)
+            for extra in (["--variant", "other"], ["--model", "other"], ["--repeats", "2"]):
+                with patch.object(sys, "argv", base + extra), self.assertRaises(SystemExit) as error:
+                    runner.main()
+                self.assertEqual(error.exception.code, 2)
+            dispatch.assert_not_called()
+
     def test_nonfresh_and_latest_run_paths_are_refused(self):
         with self.assertRaises(ValueError):
             runner.run_path("evals/runs/latest", False)
