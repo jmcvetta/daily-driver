@@ -195,6 +195,7 @@ def main() -> int:
             "vercel-qwen",
             "vercel-mimo",
             "vercel-mistral",
+            "vercel-inkling",
             "vercel-hy4-flash",
             "vercel-minimax-m4",
         ),
@@ -221,6 +222,7 @@ def main() -> int:
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
         "vercel-hy4-flash": "omp-reviewer-hy4-flash-vercel.yaml",
         "vercel-minimax-m4": "omp-reviewer-minimax-m4-vercel.yaml",
+        "vercel-inkling": "omp-reviewer-inkling-2-small-vercel.yaml",
     }[args.arm]
     if args.phase == "cohort":
         if args.smoke_record is None:
