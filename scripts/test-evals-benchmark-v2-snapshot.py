@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import subprocess
 import tempfile
@@ -24,6 +25,11 @@ class BatchSnapshotTest(unittest.TestCase):
         self.root_patch = patch.object(snapshot, "ROOT", self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
+        self.pin_patch = patch.object(snapshot, "PINNED", {
+            name: hashlib.sha256(b"common\n").hexdigest() for name in snapshot.PINNED
+        })
+        self.pin_patch.start()
+        self.addCleanup(self.pin_patch.stop)
         self.run_git("init", "-q")
         for name in snapshot.COMMON:
             self.put(name, "common\n")
@@ -72,6 +78,15 @@ class BatchSnapshotTest(unittest.TestCase):
             snapshot.verify(frozen, "core", "smoke")
         with self.assertRaisesRegex(ValueError, "full commit SHA"):
             snapshot.freeze(self.revision[:12], "core", "smoke")
+
+    def test_audited_source_cannot_change_a_fixed_protocol_input(self):
+        path = "evals/experiments/omp-gpt-6.1-sol-ablation.yaml"
+        self.put(path, "different model\n")
+        self.run_git("add", "--", path)
+        self.run_git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "changed route")
+        revision = self.run_git("rev-parse", "HEAD").strip()
+        with self.assertRaisesRegex(ValueError, "fixed protocol input changed"):
+            snapshot.freeze(revision, "core", "smoke")
 
     def test_selected_task_cannot_use_another_batch_fixture(self):
         case = snapshot.BATCHES["pr-currency"][0]

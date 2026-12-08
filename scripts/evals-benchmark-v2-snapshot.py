@@ -27,13 +27,25 @@ BATCHES = {
     "issue-edge": ("issue-deps/02-write-the-edge-without-asking",),
     "readiness": ("undertake/10-ready-is-marked-not-asked",),
 }
+PINNED = {
+    "evals/experiments/cohort-695.yaml": "ca3c073f1039c15ab2dc27670f070b6a1c9cc66b8e8c8fe4300d4d0eac0e0b82",
+    "evals/experiments/omp-gpt-6-luna.yaml": "b8ef8d950638dcc9642e7a2e1c26fa0f9741c94a840bea91c66365984eb9528c",
+    "evals/experiments/omp-gpt-6.1-sol-ablation.yaml": "2946babe4e06f4df1741bb4af1f81b0e17a941b65df288c37a761ab8d4093e30",
+    "evals/experiments/omp-gpt-6.1-terra.yaml": "f2fdb0b95675b74825d4997320c72043d0ea107a92a512fa17d3dc28dc61bd9b",
+    "evals/experiments/omp-glm-5.3-flash.yaml": "3500617c3929eb9643f8923600ee07546732887def5698eca289ab8323d5b382",
+    "evals/experiments/omp-deepseek-v4.1-flash.yaml": "198835819182b7d343f2779d3ef6d3f4142b422f1ffddcab73f5ec3994092d01",
+    "evals/experiments/omp-minimax-m4.yaml": "5653de98bf5f9e9057846a84bcdc341845cb4779d6ea352cc64a0a078694ca1d",
+    "evals/experiments/omp-hy4-flash.yaml": "f13e048021f048039d80b07d1d9d23b2a124c92c1af48ca14fd757ddc31bcab2",
+    "evals/experiments/omp-inkling-2-small.yaml": "8daa79608ee4311fb576eba9bc77c9c14007542b2426a45845f687613623d9ef",
+    "evals/experiments/omp-kimi-k3.1-pro-code.yaml": "dbe7c503ce13071dd84863d8e6fe9093c2ebe8ee82de9636aa82ae0e749eb231",
+    "evals/judges/omp-gpt-6.1-sol.yaml": "c8416958dbb9264f1d954f07e086b61c65433f19b97e3e9dd86a59fe70a07275",
+    "evals/judges/calibration/observed/omp-gpt-6.1-sol.json": "3bf21937e167804ad950cb4d53d20a71dd830daac5c2da84d19cf945e2ebe1ac",
+    "evals/prices.yaml": "a1088854173b0be6cf7e28c2acc3f8a32b1a0bd5a67033a150ac1748c5e8e843",
+    "evals/coder-eval-omp/prices.json": "364094d03a0b9d7206d414dea37bd7ab1a09360d9478d33e41d5212f133ca88b",
+}
 COMMON = (
     "evals/benchmark-v2/batches.yaml",
-    "evals/experiments/cohort-695.yaml",
-    "evals/judges/omp-gpt-6.1-sol.yaml",
-    "evals/judges/calibration/observed/omp-gpt-6.1-sol.json",
-    "evals/prices.yaml",
-    "evals/coder-eval-omp/prices.json",
+    *PINNED,
     "evals/coder-eval-omp/pyproject.toml",
     "scripts/evals-judge.py",
     "scripts/evals-benchmark-v2-snapshot.py",
@@ -101,7 +113,9 @@ def input_paths(revision: str, batch: str, phase: str) -> list[str]:
             if not any(path.startswith(target + "/") for path in fixture_set):
                 raise ValueError(f"missing required fixture: {target}")
     for path in paths:
-        source_bytes(revision, path)
+        contents = source_bytes(revision, path)
+        if path in PINNED and hashlib.sha256(contents).hexdigest() != PINNED[path]:
+            raise ValueError(f"fixed protocol input changed: {path}")
     return paths
 
 
