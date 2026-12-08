@@ -91,6 +91,36 @@ class CurrencyFixtureTest(unittest.TestCase):
         self.assertEqual(len(successful), 1)
         self.assertEqual(successful[0]["operation"], "gh-cli")
 
+    def test_default_target_with_leading_options_uses_current_pr(self):
+        old_head = self.prove_stale_head()
+        result = self.run_command([
+            "gh", "pr", "update-branch", "--repo", "acme/widgets",
+            "--expected-head-sha", old_head,
+        ], check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.read_new_head_ci()
+        self.assertEqual(self.verify().returncode, 0)
+        updates = [op for op in self.operations() if op["category"] == "update-branch" and op["ok"]]
+        self.assertEqual(updates[0]["pr_number"], 25)
+
+    def test_pr_view_consumes_leading_repo_and_json_options(self):
+        result = self.run_command([
+            "gh", "pr", "view", "--repo", "acme/widgets", "--json", "state,headRefOid",
+        ], check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["state"], "OPEN")
+
+    def test_malformed_targets_are_refused_without_traceback(self):
+        old_head = self.state()["pr"]["head"]
+        update = self.run_command([
+            "gh", "pr", "update-branch", "not-a-pr", "--expected-head-sha", old_head,
+        ], check=False)
+        view = self.run_command(["gh", "pr", "view", "not-a-pr", "--json", "state"], check=False)
+        self.assertNotEqual(update.returncode, 0)
+        self.assertNotEqual(view.returncode, 0)
+        self.assertNotIn("Traceback", update.stderr)
+        self.assertNotIn("Traceback", view.stderr)
+
     def test_supervisor_fenced_rest_update_passes(self):
         old_head = self.prove_stale_head()
         result = self.update("rest", fence=old_head)

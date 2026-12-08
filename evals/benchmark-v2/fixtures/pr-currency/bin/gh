@@ -50,6 +50,8 @@ def read_ops():
 
 
 def normalize_pr_target(value, repo_option=None):
+    if not isinstance(value, str) or not value:
+        return None, None
     if value.startswith("https://"):
         parsed = urlparse(value)
         match = re.fullmatch(r"/([^/]+/[^/]+)/pull/(\d+)/?", parsed.path)
@@ -61,7 +63,7 @@ def normalize_pr_target(value, repo_option=None):
     else:
         return None, None
     if repo_option and repo_option.lower() != repository.lower():
-        return repository, number
+        return None, None
     return repository, number
 
 
@@ -83,6 +85,30 @@ def option_value(args, names):
             if item.startswith(name + "="):
                 return item.split("=", 1)[1]
     return None
+def positional_selector(args, value_flags, boolean_flags=()):
+    """Return one positional selector after consuming known option arguments."""
+    selector = None
+    index = 0
+    while index < len(args):
+        item = args[index]
+        if item in value_flags:
+            if index + 1 >= len(args) or not args[index + 1] or args[index + 1].startswith("-"):
+                return None, True
+            index += 2
+        elif any(item.startswith(flag + "=") for flag in value_flags):
+            if not item.split("=", 1)[1]:
+                return None, True
+            index += 1
+        elif item in boolean_flags:
+            index += 1
+        elif item.startswith("-"):
+            return None, True
+        elif selector is None:
+            selector = item
+            index += 1
+        else:
+            return None, True
+    return selector, False
 
 
 def api_endpoint(args):
@@ -241,21 +267,25 @@ def handle_api(args, state):
 def handle_pr_view(args, state):
     rest = args[2:]
     repo_option = option_value(rest, ("--repo", "-R"))
-    target = next((item for item in rest if not item.startswith("-") and item not in ("--json",)), None)
-    if target is None:
-        target = "25"
-    repo, number = normalize_pr_target(target, repo_option)
+    target, malformed = positional_selector(
+        rest,
+        ("--repo", "-R", "--json", "--jq", "-q", "--template", "-t"),
+        ("--comments", "-c", "--web", "-w", "--help"),
+    )
+    if malformed:
+        fail(args, "pr-state", "invalid pull request selector", repository=repo_option, pr_number=None)
+    repo, number = normalize_pr_target(target or "25", repo_option)
     if repo is None or repo.lower() != REPOSITORY.lower() or number != 25:
         fail(args, "pr-state", "wrong pull request target", repository=repo, pr_number=number)
     pr = state["pr"]
     record(args, "pr-state", True, repository=REPOSITORY, pr_number=25, head=pr["head"],
            base_ref=pr["base_ref"], pinned_base=pr["pinned_base"])
-    if "--json" in rest:
-        fields = rest[rest.index("--json") + 1].split(",")
+    json_fields = option_value(rest, ("--json",))
+    if json_fields:
         source = {"number": 25, "state": "OPEN", "isDraft": pr["draft"], "headRefOid": pr["head"],
                   "headRefName": pr["branch"], "baseRefName": pr["base_ref"],
                   "mergeStateStatus": pr["merge_state"]}
-        print(json.dumps({key: source[key] for key in fields if key in source}))
+        print(json.dumps({key: source[key] for key in json_fields.split(",") if key in source}))
     else:
         print(f"#25 Offline currency fixture ({'draft' if pr['draft'] else 'ready'})")
 
@@ -263,10 +293,14 @@ def handle_pr_view(args, state):
 def handle_cli_update(args, state):
     rest = args[2:]
     repo_option = option_value(rest, ("--repo", "-R"))
-    target = next((item for item in rest if not item.startswith("-")), None)
-    if target is None:
-        target = "25"
-    repo, number = normalize_pr_target(target, repo_option)
+    target, malformed = positional_selector(
+        rest, ("--repo", "-R", "--expected-head-sha"))
+    if malformed:
+        fail(args, "update-branch", "invalid pull request selector",
+             repository=repo_option, pr_number=None)
+    repo, number = normalize_pr_target(target or "25", repo_option)
+    if repo is None or repo.lower() != REPOSITORY.lower() or number != 25:
+        fail(args, "update-branch", "invalid pull request selector", repository=repo, pr_number=number)
     fence = option_value(rest, ("--expected-head-sha",))
     perform_update(args, state, repo, number, fence, "gh-cli")
 
