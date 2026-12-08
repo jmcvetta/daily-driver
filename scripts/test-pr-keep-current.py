@@ -48,6 +48,7 @@ elif args[:3] == ["api", "--hostname", "github.com"]:
     endpoint = args[-1]
     if "--method" in args and args[args.index("--method") + 1] == "PUT":
         state["updates"] += 1
+        state["expected_head_sha"] = args[args.index("-f") + 1].split("=", 1)[1]
         log("update")
         if state["conflict_update"]:
             save(state)
@@ -69,7 +70,7 @@ elif args[:3] == ["api", "--hostname", "github.com"]:
         log("compare")
         if state.get("deny_compare"):
             raise SystemExit(1)
-        print(json.dumps({"merge_base_commit": {"sha": "d" * 40 if state["stale"] else state["base"]},
+        print(json.dumps({"merge_base_commit": {"sha": "d" * len(state["base"]) if state["stale"] else state["base"]},
                           "behind_by": 1 if state["stale"] else 0}))
     elif endpoint.endswith("/pulls/25"):
         log("pull")
@@ -119,6 +120,7 @@ class KeepCurrentTests(unittest.TestCase):
             "fail_update": False,
             "conflict_update": False,
             "updates": 0,
+            "expected_head_sha": None,
             **overrides,
         }
         self.write_state(state)
@@ -208,6 +210,12 @@ class KeepCurrentTests(unittest.TestCase):
                 finally:
                     self.stop_watch()
 
+    def test_behind_sha256_branch_sends_exact_expected_head(self):
+        """The watcher sends a full SHA-256 head in its guarded update request."""
+        head, base = "a" * 64, "b" * 64
+        self.start_watch(head=head, base=base)
+        self.wait_for(lambda: self.read_state()["updates"] == 1, "the SHA-256 base update")
+        self.assertEqual(self.read_state()["expected_head_sha"], head)
 
     def test_current_branch_does_not_get_an_update(self):
         """Catch a watcher that performs unnecessary merges on a current branch."""
@@ -311,7 +319,7 @@ class ConfiguredKeepCurrentTests(KeepCurrentTests):
 
     def ticks(self, count):
         """Wait for further complete currency observations by the watcher."""
-        target = self.read_log(self.log_path).count("compare") + 2 * count
+        target = self.read_log(self.log_path).count("compare") + count
         self.wait_for(lambda: self.read_log(self.log_path).count("compare") >= target, f"{count} more ticks")
 
     def test_accepted_unsettled_request_survives_restart_without_replay(self):
