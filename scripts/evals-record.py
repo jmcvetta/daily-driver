@@ -462,6 +462,7 @@ def run_cases(
     client_name: str,
     prices: dict[str, dict[str, Any]],
     sources: dict[str, str] | None = None,
+    v2: bool = False,
 ) -> list[dict[str, Any]]:
     """One row per task result in `run`: model, settings, class, outcome,
     elapsed seconds, tokens, price and the price's source, plus the pull
@@ -476,7 +477,9 @@ def run_cases(
         model_requested = requested.get(variant_id, "unknown")
         cost, cost_source = case_price(row, model_requested, prices, client_name)
         elapsed = row.get("duration")
-        if not _number(elapsed) or elapsed <= 0:
+        if v2 and (not _number(elapsed) or elapsed <= 0):
+            elapsed = None
+        if (not _number(elapsed) or elapsed <= 0) and not v2:
             raise ValueError(
                 f"{row_label(row)}: no positive wall time (duration {elapsed!r}); "
                 "schema version 3 records only replicates that ran"
@@ -815,7 +818,7 @@ def answer_key_contact(artifact: dict[str, Any], root: Path) -> list[str]:
     return evidence
 
 
-def run_attempts(run_dir: Path, run: dict[str, Any], root: Path) -> list[dict[str, Any]]:
+def run_attempts(run_dir: Path, run: dict[str, Any], root: Path, *, v2: bool = False) -> list[dict[str, Any]]:
     """Read criterion and early-stop evidence from every preserved task artifact.
 
     A tool-limit partial is an error with no completion score, even when the
@@ -832,20 +835,30 @@ def run_attempts(run_dir: Path, run: dict[str, Any], root: Path) -> list[dict[st
         task_id = result["task_id"]
         replicate = result.get("replicate_index", 0)
         artifact_path = run_dir / variant_id / task_id / f"{replicate:02d}" / "task.json"
-        if not artifact_path.is_file():
+        if not artifact_path.is_file() and not v2:
             raise ValueError(f"missing task artifact: {artifact_path}")
-        artifact = json.loads(artifact_path.read_text())
+        artifact = json.loads(artifact_path.read_text()) if artifact_path.is_file() else {}
         attempt = {
             "variant_id": variant_id,
             "task_id": task_id,
             "replicate_index": replicate,
             "final_status": result.get("status", "unknown"),
-            "measured_score": result.get("weighted_score", 0.0),
-            "raw_weighted_score": artifact.get("weighted_score", result.get("weighted_score", 0.0)),
-            "criteria": artifact["success_criteria_results"],
+            "measured_score": result.get("weighted_score") if v2 else result.get("weighted_score", 0.0),
+            "raw_weighted_score": artifact.get("weighted_score", result.get("weighted_score")) if v2 else artifact.get("weighted_score", result.get("weighted_score", 0.0)),
+            "criteria": artifact.get("success_criteria_results", []),
             "early_stop": artifact.get("early_stop"),
             "max_turns_exhausted": artifact.get("max_turns_exhausted", False),
         }
+        if v2:
+            attempt["raw_status"] = result.get("status", "unknown")
+            attempt["artifact_present"] = artifact_path.is_file()
+            attempt["subject_evidence"] = {
+                key: artifact[key] for key in (
+                    "num_turns", "assistant_turn_count", "duration_seconds",
+                    "crashed", "crash_reason", "result_summary", "environment_info",
+                ) if key in artifact
+            }
+            attempt["raw_error"] = result.get("error")
         environment = artifact.get("environment_info")
         if isinstance(environment, dict) and "omp_model" in environment:
             attempt["omp_route"] = {
@@ -1052,7 +1065,101 @@ def judge_block(
     }
 
 
-def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def apply_v2(
+    record: dict[str, Any], run: dict[str, Any],
+    sidecars: dict[tuple[str, str, int], dict[str, Any]],
+    metadata_path: Path, tasks_dir: Path,
+) -> None:
+    """Apply v2 completion semantics without changing historical records."""
+    metadata = json.loads(metadata_path.read_text())
+    rows = metadata.get("attempts")
+    if not isinstance(rows, list):
+        raise ValueError("attempt metadata must contain an attempts list")
+    def key(row: dict[str, Any]) -> tuple[str, str, int]:
+        return (row["variant_id"], row["task_id"], row["replicate_index"])
+    by_key = {key(row): row for row in rows}
+    if len(by_key) != len(rows):
+        raise ValueError("duplicate attempt metadata")
+    tasks = {}
+    for path in tasks_dir.rglob("*.yaml"):
+        task = yaml.safe_load(path.read_text())
+        if isinstance(task, dict) and task.get("task_id"):
+            if task["task_id"] in tasks:
+                raise ValueError(f"duplicate task id: {task['task_id']}")
+            tasks[task["task_id"]] = task
+    run_rows = {key({**row, "replicate_index": row.get("replicate_index", 0)}): row for row in run.get("task_results", [])}
+    if set(by_key) != set(run_rows):
+        raise ValueError("attempt metadata must match the run's task results exactly")
+    cases = {key(case): case for case in record["cases"]}
+    variants = {variant["variant_id"]: variant for variant in record["variants"]}
+    record["benchmark_version"] = 2
+    for attempt in record["attempts"]:
+        identity = key(attempt)
+        meta = by_key[identity]
+        task = tasks.get(attempt["task_id"])
+        if task is None:
+            raise ValueError(f"missing original task definition: {attempt['task_id']}")
+        limit = meta.get("limit_cause")
+        if limit not in (None, "turn_limit", "subject_elapsed_limit", "whole_task_watchdog"):
+            raise ValueError(f"unknown limit_cause: {limit!r}")
+        if attempt["max_turns_exhausted"]:
+            limit = limit or "turn_limit"
+        sidecar = sidecars.get(identity)
+        raw = run_rows[identity]
+        status = raw.get("status", "unknown")
+        error = str(raw.get("error") or "").lower()
+        reason = limit
+        if reason is None and status in ("MAX_TURNS_EXHAUSTED", "TIMEOUT"):
+            reason = "turn_limit" if status == "MAX_TURNS_EXHAUSTED" else "timeout_unattributed"
+        if reason is None and status not in ("SUCCESS", "FAILURE"):
+            if "refus" in error:
+                reason = "provider_refusal"
+            elif "quota" in error or "rate limit" in error:
+                reason = "quota_interruption"
+            else:
+                reason = "harness_interruption"
+        if reason is None and not attempt["artifact_present"]:
+            reason = "missing_outcome"
+        handoff = None
+        if sidecar:
+            diagnostic = [c for c in sidecar["criteria"] if c.get("section") == "success_criteria"
+                          and c.get("weight", 1) == 0 and c.get("description", "").startswith("Handoff:")]
+            if diagnostic:
+                c = diagnostic[0]
+                handoff = {"status": "unavailable" if c.get("status") != "judged" else
+                           ("pass" if c["score"] >= c.get("pass_threshold", 0.7) else "fail"),
+                           "score": c.get("score"), "criterion": c.get("description", "")}
+            if sidecar.get("completion_evaluation_status") != "evaluated":
+                reason = reason or "judge_error"
+            score = sidecar.get("completion_weighted_score")
+            failed = any(c.get("section") == "success_criteria" and c.get("weight", 1) > 0
+                         and c.get("status") == "judged" and c["score"] < c.get("pass_threshold", 0.7)
+                         for c in sidecar["criteria"])
+        else:
+            score = attempt["raw_weighted_score"]
+            failed = False
+            if any(c.get("type") == "agent_judge" and c.get("weight", 1) > 0
+                   for c in task.get("success_criteria", [])):
+                reason = reason or "missing_judge_evidence"
+        if score is None:
+            reason = reason or "missing_completion_evidence"
+        if not reason and attempt.get("answer_key_contact"):
+            score = 0.0
+            failed = True
+        outcome = "incomplete" if reason else ("failed" if status == "FAILURE" or failed else "succeeded")
+        attempt.update({"metadata": meta, "limit_cause": limit, "completion": outcome,
+                        "incomplete_reason": reason, "handoff": handoff,
+                        "measured_score": None if reason else score,
+                        "final_status": "ERROR" if reason else ("FAILURE" if outcome == "failed" else "SUCCESS")})
+        case = cases[identity]
+        case.update({"outcome": outcome, "incomplete_reason": reason, "handoff": handoff,
+                     "limit_cause": limit, "metadata": meta})
+        values = variants[identity[0]]["per_replicate_scores"].get(identity[1], [])
+        if identity[2] < len(values):
+            values[identity[2]] = attempt["measured_score"]
+
+
+def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[str, dict[str, Any]], *, attempt_metadata: Path | None = None, tasks_dir: Path | None = None) -> dict[str, Any]:
     """Build a committed provenance record from a coder_eval run directory,
     pricing token-only rows from `prices`."""
     run = json.loads((run_dir / "run.json").read_text())
@@ -1079,7 +1186,9 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
         else default_agent_config.get("type", "unknown")
     )
     client_name = client_name or "unknown"
-    attempts = run_attempts(run_dir, run, root)
+    if (attempt_metadata is None) != (tasks_dir is None):
+        raise ValueError("--attempt-metadata and --tasks-dir must be supplied together")
+    attempts = run_attempts(run_dir, run, root, v2=attempt_metadata is not None)
     judge_manifest, judge_sidecar_rows = judge_sidecars(run_dir)
     variants = []
     for variant_id in experiment["variant_ids"]:
@@ -1114,6 +1223,7 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
         client_name,
         prices,
         task_sources(run_dir, run),
+        v2=attempt_metadata is not None,
     )
     apply_judge(attempts, variants, cases, judge_sidecar_rows)
     judge = judge_block(judge_manifest, judge_sidecar_rows, attempts, root)
@@ -1146,6 +1256,8 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
     }
     if judge is not None:
         record["judge"] = judge
+    if attempt_metadata is not None:
+        apply_v2(record, run, judge_sidecar_rows, attempt_metadata, tasks_dir)
     return record
 
 def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = False) -> list[str]:
@@ -1217,13 +1329,27 @@ def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = F
             raw_weighted_score = attempt.get("raw_weighted_score", attempt.get("weighted_score"))
             if measured_score is not None and not isinstance(measured_score, (int, float)):
                 errors.append(f"{prefix}.measured_score must be numeric or null")
-            if not isinstance(raw_weighted_score, (int, float)):
+            if not isinstance(raw_weighted_score, (int, float)) and not (record.get("benchmark_version") == 2 and raw_weighted_score is None):
                 errors.append(f"{prefix}.raw_weighted_score must be numeric")
+            if record.get("benchmark_version") == 2:
+                completion = attempt.get("completion")
+                reason = attempt.get("incomplete_reason")
+                if completion not in ("succeeded", "failed", "incomplete"):
+                    errors.append(f"{prefix}.completion must be succeeded, failed or incomplete")
+                elif completion == "incomplete":
+                    if not isinstance(reason, str) or not reason or measured_score is not None:
+                        errors.append(f"{prefix} incomplete outcomes require a reason and null score")
+                elif reason is not None or not _number(measured_score):
+                    errors.append(f"{prefix} completed outcomes require a score and no incomplete reason")
+                if not isinstance(attempt.get("metadata"), dict):
+                    errors.append(f"{prefix}.metadata must be an object")
             contact = attempt.get("answer_key_contact")
             if contact is not None:
                 if not isinstance(contact, list) or not all(isinstance(line, str) for line in contact):
                     errors.append(f"{prefix}.answer_key_contact must be a list of strings")
-                elif contact and measured_score != 0.0:
+                elif contact and measured_score != 0.0 and not (
+                    record.get("benchmark_version") == 2 and attempt.get("completion") == "incomplete" and measured_score is None
+                ):
                     errors.append(f"{prefix}.measured_score must be 0 when answer_key_contact is non-empty")
     judge = record.get("judge")
     if judge is not None:
@@ -1274,7 +1400,7 @@ def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = F
                     errors.append(f"{prefix}.class must be a string or null")
                 if not isinstance(case.get("replicate_index"), int):
                     errors.append(f"{prefix}.replicate_index must be an integer")
-                if not _number(case.get("elapsed_seconds")):
+                if not _number(case.get("elapsed_seconds")) and not (record.get("benchmark_version") == 2 and case.get("elapsed_seconds") is None):
                     errors.append(f"{prefix}.elapsed_seconds must be numeric")
                 tokens = case.get("tokens")
                 if tokens != "unreported" and not isinstance(tokens, int):
@@ -1355,8 +1481,9 @@ def render_comment(record: dict[str, Any], source: str, provenance_file: str) ->
     rows = []
     for (model, variant), cases in sorted(groups.items()):
         passed = sum(1 for case in cases if case["outcome"] == "succeeded")
-        minutes = round(statistics.median(case["elapsed_seconds"] for case in cases) / 60)
-        rows.append(f"| `{model}` | {variant} | pass {passed}/{len(cases)} | {max(minutes, 1)} min median |")
+        durations = [case["elapsed_seconds"] for case in cases if _number(case.get("elapsed_seconds"))]
+        elapsed = f"{max(round(statistics.median(durations) / 60), 1)} min median" if durations else "unreported"
+        rows.append(f"| `{model}` | {variant} | pass {passed}/{len(cases)} | {elapsed} |")
     run_id = record["run_id"]
     return "\n".join(
         [
@@ -1436,6 +1563,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--experiment", type=Path, required=True, help="experiment YAML")
     parser.add_argument("--output", type=Path, default=Path("evals/provenance"))
     parser.add_argument("--prices", type=Path, default=Path(__file__).resolve().parent.parent / "evals" / "prices.yaml", help="price table for token-only harnesses")
+    parser.add_argument("--attempt-metadata", type=Path, help="v2 attempt metadata JSON")
+    parser.add_argument("--tasks-dir", type=Path, help="original v2 task YAML directory")
     parser.add_argument("--validate", action="store_true")
     parser.add_argument("--post-comments", action="store_true", help="post the run's result on each source pull request")
     return parser.parse_args()
@@ -1454,7 +1583,7 @@ def main() -> int:
         return 0
     root = Path(__file__).resolve().parent.parent
     try:
-        record = build_record(args.run, args.experiment, root, load_prices(args.prices))
+        record = build_record(args.run, args.experiment, root, load_prices(args.prices), attempt_metadata=args.attempt_metadata, tasks_dir=args.tasks_dir)
     except ValueError as error:
         raise SystemExit(f"cannot record {args.run} (price table {args.prices}): {error}")
     errors = validate_record(record, enforce_current_billing=True)
