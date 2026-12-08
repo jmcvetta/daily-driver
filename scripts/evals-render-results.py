@@ -151,6 +151,11 @@ def render_row(record: dict[str, Any]) -> str:
     """One markdown table row for `record`."""
     attempts = record.get("attempts") or []
     passes = sum(1 for attempt in attempts if passed(attempt))
+    incomplete = sum(1 for attempt in attempts if attempt.get("completion") == "incomplete")
+    pass_rate = (
+        f"{passes}/{len(attempts) - incomplete} ({incomplete} incomplete)"
+        if record.get("benchmark_version") == 2 else f"{passes}/{len(attempts)}"
+    )
     price = total_price(record)
     if price == "subscription":
         price_text = per_task_text = "subscription"
@@ -166,7 +171,7 @@ def render_row(record: dict[str, Any]) -> str:
         models_served(record),
         judge_text(record),
         str(len(attempts)),
-        f"{passes}/{len(attempts)}",
+        pass_rate,
         price_text,
         per_task_text,
         wall_time(record),
