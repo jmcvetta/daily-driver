@@ -69,6 +69,30 @@ Notes:
   reviewers need complete token usage, not a dollar price. The collector does
   not measure subscription allowance; use the provider's separate usage report.
 
+### Replace a failed smoke case
+
+Use this procedure only for a scoped replacement of a case that stopped before
+reviewer dispatch. Preserve the original run and do not repeat its passing case.
+Before dispatch, verify the title command in the pinned Omp setup without
+inference: inspect `daily_driver_set_session_title --help` and confirm the
+command can set a title in that session. Do not change the frozen case, adapter,
+plugin, or reviewer configuration to obtain a pass.
+
+From the runner checkout, add `--smoke-case 01-boundary` or
+`--smoke-case 05-clean-boundary` to the smoke command and give it a fresh
+directory under the same campaign parent. For a prior smoke from a different
+execution checkout, pass `--execution-root` and `--execution-commit` to use the
+same clean revision. Record and grade only the replacement run, from the pinned
+execution checkout with the same independent judge and frozen rubric.
+
+Collect with both smoke `--case` arguments, `--repeats 1`,
+`--run-dir <original> --record <original-record>`,
+`--run-dir <replacement> --record <replacement-record>`, and
+`--replace-smoke-case reviewer-quality-<case>`. The collector selects one
+attempt from each run, rejects a different execution revision or judge freeze,
+and leaves both source records intact. Use the cohort runner's normal smoke
+gate; a failing replacement does not open the cohort or authorize another run.
+
 ## Terminal states and the only permitted action
 
 The collector writes the status and the cause; the runbook says what may

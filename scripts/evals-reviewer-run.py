@@ -240,6 +240,10 @@ def main() -> int:
         required=True,
     )
     parser.add_argument("--phase", choices=("smoke", "cohort", "delta"), required=True)
+    parser.add_argument(
+        "--smoke-case", choices=("01-boundary", "05-clean-boundary"),
+        help="run only the named case of a bounded replacement smoke",
+    )
     parser.add_argument("--run-dir", type=Path, required=True)
     parser.add_argument("--resume", action="store_true", help="preserve started slots from the named cohort run")
     parser.add_argument("--plan-only", action="store_true", help="validate and list the resume slots without dispatch")
@@ -251,10 +255,14 @@ def main() -> int:
         help="collected smoke artifact that must pass before --phase cohort dispatches",
     )
     args = parser.parse_args()
+    if args.smoke_case and args.phase != "smoke":
+        parser.error("--smoke-case requires --phase smoke")
     if args.resume and args.phase != "cohort":
         parser.error("--resume applies to cohorts only")
-    if not args.resume and (args.plan_only or args.execution_root != ROOT or args.execution_commit):
-        parser.error("--plan-only and frozen checkout options require --resume")
+    if args.plan_only and not args.resume:
+        parser.error("--plan-only requires --resume")
+    if not (args.resume or args.smoke_case) and (args.execution_root != ROOT or args.execution_commit):
+        parser.error("frozen checkout options require a resume or single-case smoke")
     execution_root = args.execution_root.resolve()
     if execution_root != ROOT and not args.execution_commit:
         parser.error("an external execution checkout requires --execution-commit")
@@ -281,6 +289,15 @@ def main() -> int:
         "vercel-minimax-m4": "omp-reviewer-minimax-m4-vercel.yaml",
         "vercel-inkling": "omp-reviewer-inkling-2-small-vercel.yaml",
     }[args.arm]
+    if args.phase == "cohort" or execution_root != ROOT:
+        try:
+            active = load_reviewer_config(execution_root / "evals" / "experiments" / experiment)
+            if execution_root != ROOT:
+                current = load_reviewer_config(ROOT / "evals" / "experiments" / experiment)
+                if (active.experiment_sha256, active.overlay_sha256) != (current.experiment_sha256, current.overlay_sha256):
+                    parser.error("frozen reviewer route or experiment differs from the current arm")
+        except (OSError, ValueError) as exc:
+            parser.error(f"cannot load reviewer arm {args.arm}: {exc}")
     if args.phase == "cohort":
         if args.smoke_record is None:
             parser.error(
@@ -292,14 +309,6 @@ def main() -> int:
             parser.error(f"cannot read --smoke-record {args.smoke_record}: {exc}")
         if not isinstance(smoke, dict):
             parser.error(f"--smoke-record {args.smoke_record} must contain a JSON object")
-        try:
-            active = load_reviewer_config(execution_root / "evals" / "experiments" / experiment)
-            if execution_root != ROOT:
-                current = load_reviewer_config(ROOT / "evals" / "experiments" / experiment)
-                if (active.experiment_sha256, active.overlay_sha256) != (current.experiment_sha256, current.overlay_sha256):
-                    parser.error("frozen reviewer route or experiment differs from the current arm")
-        except (OSError, ValueError) as exc:
-            parser.error(f"cannot load reviewer arm {args.arm}: {exc}")
         reasons = validate_smoke_record(smoke, args.arm, active)
         if reasons:
             print(
@@ -337,6 +346,9 @@ def main() -> int:
         plan = None
     if args.phase == "smoke":
         cases = {case: path for case, path in cases.items() if case.endswith(("01-boundary", "05-clean-boundary"))}
+        if args.smoke_case:
+            case = f"reviewer-quality-{args.smoke_case}"
+            cases = {case: cases[case]}
     elif args.phase == "delta":
         cases = {case: path for case, path in cases.items() if case.endswith(("07-delta-fixed", "08-delta-incomplete"))}
     command = [
