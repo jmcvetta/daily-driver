@@ -9,6 +9,7 @@ import importlib.util
 import tempfile
 import json
 import hashlib
+import os
 import subprocess
 from argparse import Namespace
 from unittest.mock import patch
@@ -25,6 +26,18 @@ SPEC.loader.exec_module(runner)
 
 
 class RunnerPlanTest(unittest.TestCase):
+    def test_v2_prices_do_not_use_reviewer_fallback_rates(self):
+        from coder_eval_omp.pricing import UNREPORTED, cost_usd
+
+        model = "vercel-ai-gateway/thinkingmachines/inkling-2-small"
+        message = {"tokens": {"uncached_input_tokens": 1000}}
+        with patch.dict(os.environ, {
+            "CODER_EVAL_BENCHMARK_V2": "1",
+            "CODER_EVAL_BENCHMARK_V2_OMP_PRICES": str(runner.V2 / "pricing/omp.json"),
+        }):
+            self.assertEqual(cost_usd(model, [message]), UNREPORTED)
+            self.assertIsInstance(cost_usd(model, [{**message, "upstream": "fireworks"}]), float)
+
     def test_batch_phases_are_disjoint_and_smoke_is_independent(self):
         all_cases = [case for cases in runner.snapshot.BATCHES.values() for case in cases]
         self.assertEqual(len(all_cases), 12)

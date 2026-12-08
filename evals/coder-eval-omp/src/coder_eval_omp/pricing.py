@@ -28,6 +28,7 @@ separate, explicit step.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -95,8 +96,10 @@ def price_key(model: str) -> str:
     return model.rsplit(":", 1)[0] if ":" in model.rsplit("/", 1)[-1] else model
 
 
-def load_prices(path: Path = PRICES_PATH) -> dict[str, Price]:
+def load_prices(path: Path | None = None) -> dict[str, Price]:
     """The price table at `path`, keyed by model identifier.
+
+    The v2 runner supplies its frozen table; other callers keep the default.
 
     A row's base `input_usd_per_million` and `output_usd_per_million` are
     required. `cache_read_usd_per_million` and `cache_write_usd_per_million`
@@ -107,6 +110,9 @@ def load_prices(path: Path = PRICES_PATH) -> dict[str, Price]:
     positive `multiplier` and at least one closed `[start, end)` UTC minute
     window, with optional ISO weekdays (1 = Monday).
     """
+    if path is None:
+        path = (Path(os.environ["CODER_EVAL_BENCHMARK_V2_OMP_PRICES"])
+                if os.environ.get("CODER_EVAL_BENCHMARK_V2") == "1" else PRICES_PATH)
     raw = json.loads(path.read_text(encoding="utf-8"))
     table: dict[str, Price] = {}
     for model, row in raw.items():

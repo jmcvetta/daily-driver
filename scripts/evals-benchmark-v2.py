@@ -24,7 +24,7 @@ EVALS = ROOT / "evals"
 V2 = EVALS / "benchmark-v2"
 JUDGE = "omp-gpt-6.1-sol"
 PLUGIN_REVISION = "417094eb4d49486410695ed5e8d7f0ac0fcf96f6"
-ADAPTER_SHA256 = "36ba4dc13ebea584df99d8e4d37249a724d41154a0d788258d5bec03fee429bd"
+ADAPTER_SHA256 = "e8594b69f1ec21999e9703b224677f4dfe2ada323bd79eef3eb005c680f25300"
 LIMITS = {"max_turns": 100, "subject_seconds": 900, "task_seconds": 1200}
 PILOT_ROUTES = {"gpt-6.1-sol", "k3.1-pro"}
 PILOTS = {"core": "epic/02-too-big-for-one-pr", "pr-currency": "pr/08-omp-draft-currency",
@@ -373,6 +373,7 @@ def dispatch(args, run: Path, frozen: dict, route: dict, experiment: dict, cases
     env = os.environ.copy()
     env.pop("CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256", None)
     env.update({"CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK": "1", "CODER_EVAL_BENCHMARK_V2": "1", "TELEMETRY_ENABLED": "false"})
+    env["CODER_EVAL_BENCHMARK_V2_OMP_PRICES"] = str(V2 / "pricing/omp.json")
     if args.batch == "issue-edge":
         stub = V2 / "fixtures/issue-edge/bin/gh"
         env["CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256"] = hashlib.sha256(stub.read_bytes()).hexdigest()
@@ -432,6 +433,7 @@ def dispatch(args, run: Path, frozen: dict, route: dict, experiment: dict, cases
                     return judge.returncode
             record = subprocess.run(["uv", "run", "--frozen", "python3", str(ROOT / "scripts/evals-record.py"), str(raw_run),
                                      "--experiment", str(experiment_file), "--output", str(EVALS / "provenance"),
+                                     "--prices", str(V2 / "pricing/recorder.yaml"),
                                      "--attempt-metadata", str(metadata), "--tasks-dir", str(original)],
                                     cwd=ROOT, env=env, capture_output=True, text=True, check=False)
             if record.stdout:

@@ -88,6 +88,15 @@ class BatchSnapshotTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fixed protocol input changed"):
             snapshot.freeze(revision, "core", "smoke")
 
+    def test_shared_price_updates_do_not_change_frozen_rates(self):
+        frozen = snapshot.freeze(self.revision, "core", "smoke")
+        self.put("evals/coder-eval-omp/prices.json", "new reviewer price")
+        self.put("evals/prices.yaml", "new reviewer price")
+        snapshot.verify(frozen, "core", "smoke")
+        self.put("evals/benchmark-v2/pricing/omp.json", "changed campaign price")
+        with self.assertRaisesRegex(ValueError, "selected input digest changed"):
+            snapshot.verify(frozen, "core", "smoke")
+
     def test_selected_task_cannot_use_another_batch_fixture(self):
         case = snapshot.BATCHES["pr-currency"][0]
         self.put(f"evals/benchmark-v2/tasks/{case}.yaml",

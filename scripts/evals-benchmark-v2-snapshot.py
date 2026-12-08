@@ -40,8 +40,8 @@ PINNED = {
     "evals/experiments/omp-kimi-k3.1-pro-code.yaml": "dbe7c503ce13071dd84863d8e6fe9093c2ebe8ee82de9636aa82ae0e749eb231",
     "evals/judges/omp-gpt-6.1-sol.yaml": "c8416958dbb9264f1d954f07e086b61c65433f19b97e3e9dd86a59fe70a07275",
     "evals/judges/calibration/observed/omp-gpt-6.1-sol.json": "3bf21937e167804ad950cb4d53d20a71dd830daac5c2da84d19cf945e2ebe1ac",
-    "evals/prices.yaml": "a1088854173b0be6cf7e28c2acc3f8a32b1a0bd5a67033a150ac1748c5e8e843",
-    "evals/coder-eval-omp/prices.json": "364094d03a0b9d7206d414dea37bd7ab1a09360d9478d33e41d5212f133ca88b",
+    "evals/benchmark-v2/pricing/recorder.yaml": "a1088854173b0be6cf7e28c2acc3f8a32b1a0bd5a67033a150ac1748c5e8e843",
+    "evals/benchmark-v2/pricing/omp.json": "364094d03a0b9d7206d414dea37bd7ab1a09360d9478d33e41d5212f133ca88b",
 }
 COMMON = (
     "evals/benchmark-v2/batches.yaml",
