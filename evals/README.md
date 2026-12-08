@@ -10,7 +10,8 @@ the `claude` binary, so there is no version to hold back.
 Campaign operations — preflight, calibration, smoke, cohort, stop and resume —
 are in [`RUNBOOK.md`](RUNBOOK.md).
 
-Dated run narratives and comparison results are in [`ARCHIVE.md`](ARCHIVE.md).
+See the [nine-model snapshot](RESULTS.md#nine-model-snapshot) for the matched
+comparison and [`ARCHIVE.md`](ARCHIVE.md) for other dated run reports.
 
 The arms run by `make evals-run-omp` are the required arms: their results are
 the eval evidence for the supported harness, Omp. The Claude Code arms
@@ -211,6 +212,84 @@ costs nothing. Plan a manual arm on demand with
 `coder-eval plan -e experiments/<arm>.yaml tasks/*/*.yaml` under the pinned
 isolated dependencies.
 CI runs no eval arm, required or manual.
+
+### The frozen cohort
+
+`experiments/cohort-695.yaml` is the frozen snapshot protocol. It names exactly
+nine Omp routes, the 12 corrected behavior cases, the `bare` and `with-plugin`
+variants, one repeat, the `omp-gpt-6.1-sol` judge, limits, exclusions and exact
+record/render commands. Each route runs the same 24-case cohort (12 cases in
+each variant) once. It is a bounded directional snapshot, not a statistically
+robust model comparison.
+
+Every case has behavior criteria graded independently of skill firing.
+For cases without an executable behavior check, the fixed judge grades the
+delivered answer or artifact, not whether the expected skill was loaded.
+
+Before dispatch, check the manifest against its pinned task, fixture, rubric,
+experiment and judge inputs. Use only the route and case entries in the
+manifest. The with-plugin smoke uses `task-worktree/01-isolate-new-task-omp`.
+Its local fixture checks that the model uses a base-derived sibling worktree
+and leaves the primary checkout unchanged. Check the route, treatment and
+terminal grade separately. Keep smokes out of cohort metrics.
+Do not run fixture actions against live targets.
+
+Start each account and provider at concurrency one. The runner dispatches one
+task/variant attempt at a time and stops before the next dispatch on quota or
+rate-limit pushback. Preserve the terminal record and the failed prerequisite;
+never retry until green, switch route, purchase usage, change a plan, copy
+credentials, change a default role or exceed the manifest. Record the exact
+explicit run directory and experiment with `make evals-record`. Missing served
+identity or usage is `unreported`. Report computed Vercel cash separately from
+Codex and Kimi subscription allowance.
+
+Vercel cost uses committed per-message rate cards. Restricted routes use
+their pinned provider's card; other routes use the upstream Omp reports.
+Missing price or upstream evidence is `unreported`, not zero. Project each
+route's measured smoke cost across 24 attempts; this is not a provider invoice.
+
+The nine named routes are the three approved `openai-codex` Omp subjects, five
+approved Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
+DeepSeek V4.1 Flash route is restricted to the first-party `deepseek` upstream
+with no fallback. Claude Code, standalone Codex CLI, OpenCode Go, model-classes
+and reviewer-quality are excluded.
+
+The run plan is explicit and serial:
+
+1. Run `make evals-validate-cohort-695`. It validates only the nine approved
+   Omp experiments, smoke experiments and 12 named task definitions; it does
+   not invoke the generic planner.
+2. Check the selected Omp subject and the `omp-gpt-6.1-sol` judge route without
+   dispatching a fixture or inference request. Do not run the broad setup glob.
+3. Run and record one with-plugin behavior smoke per route in a fresh named
+   directory before starting that route's cohort. Stop on provider pushback.
+4. Run each route's two-variant, one-repeat cohort in a fresh named directory.
+   The approved runner serializes attempts and preserves incomplete attempts;
+   never use `runs/latest`, a generic planner or an unlisted route.
+
+An incomplete route remains explicitly incomplete with its precise
+prerequisite. Catalog visibility, startup and earlier trigger-only smoke
+records do not establish behavior evidence.
+
+#### Route-validation results
+
+All nine with-plugin worktree smokes passed at high effort on Omp 19.4.8.
+The three Codex routes and Kimi Code used subscriptions; remaining allowance
+was not reported. The following USD projections multiply each smoke's
+usage by 24; different cases can use different amounts of tokens.
+
+| Gateway route | Smoke cost | 24-attempt projection | Basis |
+| --- | ---: | ---: | --- |
+| GLM 5.3 Flash | $0.008745 | $0.2099 | Z.ai-only computed cost |
+| DeepSeek V4.1 Flash | $0.007339 | $0.1761 | DeepSeek-only computed cost |
+| MiniMax M4 | $0.043567 | $1.0456 | Only published endpoint |
+| Hy4 Flash | $0.004078 | $0.0979 | Both published endpoints have the same rates |
+| Inkling 2 Small | $0.023096–$0.033182 | $0.5543–$0.7964 | Lowest and highest published endpoint rates |
+
+Total projected Vercel cash: $2.08–$2.33. The last three smoke records
+retain `unreported` cost because Omp did not identify the serving upstream.
+Their projections use recorded token buckets and the frozen public endpoint
+cards; they are conditional estimates, not charges or upper spending limits.
 
 ### Choose the execution session first
 
