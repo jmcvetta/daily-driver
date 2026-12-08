@@ -16,6 +16,8 @@ import signal
 import subprocess
 import sys
 
+from evals_reviewer_config import ReviewerConfig, load_reviewer_config
+
 ROOT = Path(__file__).resolve().parent.parent
 PUSHBACK = re.compile(
     r"rate[ -]?limit(?:ed| exceeded| reached)?|quota (?:exceeded|exhausted|reached)|"
@@ -44,13 +46,17 @@ SMOKE_GATE_CHECKS = (
     ("analysis_valid", "true", lambda value: value is True),
     ("attribution.valid", "true", lambda value: value is True),
     ("attribution.telemetry_valid", "true", lambda value: value is True),
-    ("cost_comparison_valid", "true", lambda value: value is True),
     ("coverage.planned", "2", lambda value: value == 2),
     ("coverage.completed", "2", lambda value: value == 2),
     ("coverage.measurable_cohort", "true", lambda value: value is True),
     ("summary.reviewer_telemetry.verified", "2", lambda value: value == 2),
     ("summary.classification.full_review.tp", "1", lambda value: value == 1),
     ("summary.classification.clean.false_alarms", "0", lambda value: value == 0),
+)
+
+SMOKE_OUTCOMES = (
+    ("reviewer-quality-01-boundary", "defects"),
+    ("reviewer-quality-05-clean-boundary", "clear"),
 )
 
 
@@ -64,46 +70,111 @@ def nested_value(record: dict, path: str) -> object:
     return value
 
 
-def validate_smoke_record(record: dict, arm: str) -> list[str]:
-    """Return every reason a smoke record cannot open the cohort.
-
-    The smoke is the campaign's only pre-dispatch check on attribution,
-    telemetry and pricing, so an absent field is as blocking as a false one.
-    """
+def validate_smoke_record(record: dict, arm: str, active: ReviewerConfig) -> list[str]:
+    """Check that the smoke proves the active arm's route, usage and outcomes."""
     reasons = []
-    if record.get("arm") != arm:
-        reasons.append(f"arm is {record.get('arm')!r}; expected {arm!r}")
+    for path, expected in (
+        ("arm", arm),
+        ("attribution.expected_reviewer_selector", active.selector),
+        ("settings.experiment_sha256", active.experiment_sha256),
+        ("settings.route_overlay_sha256", active.overlay_sha256),
+    ):
+        value = nested_value(record, path)
+        if value != expected:
+            reasons.append(f"{path} is {value!r}; expected {expected!r}")
+    requires_usd = active.requires_usd
+    evidence_field = (
+        "cost_comparison_valid" if requires_usd else "summary.reviewer_telemetry.usage_valid"
+    )
+    if nested_value(record, evidence_field) is not True:
+        reasons.append(f"{evidence_field} is not true")
     for path, expected, accept in SMOKE_GATE_CHECKS:
         value = nested_value(record, path)
         if not accept(value):
             reasons.append(f"{path} is {value!r}; expected {expected}")
+    if not requires_usd:
+        attempts = record.get("attempts")
+        if not isinstance(attempts, list):
+            attempts = ()
+        for case, verdict in SMOKE_OUTCOMES:
+            if not any(
+                isinstance(attempt, dict)
+                and attempt.get("case_id") == case
+                and attempt.get("status") == "completed"
+                and attempt.get("reviewer_verdict") == verdict
+                and attempt.get("score") == 1
+                and attempt["score"] is not True
+                for attempt in attempts
+            ):
+                reasons.append(f"{case} does not record a correct {verdict!r} review")
     return reasons
 
 
 def _selftest_smoke_gate() -> None:
-    """The cohort gate refuses every missing smoke condition, not only a bad arm."""
+    """Reject failed evidence, even when it names the expected arm."""
+    metered = ReviewerConfig(
+        "vercel-ai-gateway/openai/gpt-6-luna:high",
+        {}, "vercel-experiment-sha", {}, Path("vercel-overlay.yaml"), "vercel-overlay-sha",
+    )
+    subscription = ReviewerConfig(
+        "openai-codex/gpt-6-luna:high",
+        {}, "codex-experiment-sha", {}, Path("codex-overlay.yaml"), "codex-overlay-sha",
+    )
     valid = {
         "arm": "vercel-luna",
         "analysis_valid": True,
-        "attribution": {"valid": True, "telemetry_valid": True},
+        "attribution": {
+            "valid": True, "telemetry_valid": True, "expected_reviewer_selector": metered.selector,
+        },
         "cost_comparison_valid": True,
         "coverage": {"planned": 2, "completed": 2, "measurable_cohort": True},
+        "settings": {
+            "experiment_sha256": metered.experiment_sha256,
+            "route_overlay_sha256": metered.overlay_sha256,
+        },
         "summary": {
             "reviewer_telemetry": {"verified": 2},
             "classification": {"full_review": {"tp": 1}, "clean": {"false_alarms": 0}},
         },
     }
-    assert validate_smoke_record(valid, "vercel-luna") == []
-    for path, _, _ in SMOKE_GATE_CHECKS:
+    assert validate_smoke_record(valid, "vercel-luna", metered) == []
+    assert validate_smoke_record(dict(valid, cost_comparison_valid=False), "vercel-luna", metered) == [
+        "cost_comparison_valid is not true",
+    ]
+    for path in (
+        *(path for path, _, _ in SMOKE_GATE_CHECKS),
+        "attribution.expected_reviewer_selector",
+        "settings.experiment_sha256",
+        "settings.route_overlay_sha256",
+    ):
         broken = json.loads(json.dumps(valid))
         target = broken
         parts = path.split(".")
         for part in parts[:-1]:
             target = target[part]
         target[parts[-1]] = "wrong"
-        reasons = validate_smoke_record(broken, "vercel-luna")
+        reasons = validate_smoke_record(broken, "vercel-luna", metered)
         assert any(path in reason for reason in reasons), (path, reasons)
-    assert any("arm" in reason for reason in validate_smoke_record(valid, "vercel-glm"))
+    assert any("arm" in reason for reason in validate_smoke_record(valid, "vercel-glm", metered))
+    reasons = validate_smoke_record(valid, "vercel-luna", subscription)
+    assert all(any(path in reason for reason in reasons) for path in (
+        "attribution.expected_reviewer_selector", "settings.experiment_sha256", "settings.route_overlay_sha256",
+    )), reasons
+    valid["attribution"]["expected_reviewer_selector"] = subscription.selector
+    valid["settings"]["experiment_sha256"] = subscription.experiment_sha256
+    valid["settings"]["route_overlay_sha256"] = subscription.overlay_sha256
+    valid["cost_comparison_valid"] = False
+    valid["attempts"] = [
+        {"case_id": "reviewer-quality-01-boundary", "status": "completed", "reviewer_verdict": "defects", "score": 1},
+        {"case_id": "reviewer-quality-05-clean-boundary", "status": "completed", "reviewer_verdict": "clear", "score": 1},
+    ]
+    assert validate_smoke_record(valid, "vercel-luna", subscription) == [
+        "summary.reviewer_telemetry.usage_valid is not true",
+    ]
+    valid["summary"]["reviewer_telemetry"]["usage_valid"] = True
+    assert validate_smoke_record(valid, "vercel-luna", subscription) == []
+    valid["attempts"][1]["score"] = 0
+    assert any("05-clean-boundary" in reason for reason in validate_smoke_record(valid, "vercel-luna", subscription))
 
 
 def main() -> int:
@@ -134,6 +205,17 @@ def main() -> int:
         help="collected smoke artifact that must pass before --phase cohort dispatches",
     )
     args = parser.parse_args()
+    experiment = {
+        "glm": "omp-reviewer-glm-5.3-go.yaml",
+        "deepseek": "omp-reviewer-deepseek-v4-pro-go.yaml",
+        "vercel-deepseek-pro": "omp-reviewer-deepseek-v4-pro-vercel.yaml",
+        "vercel-luna": "omp-reviewer-luna-vercel.yaml",
+        "vercel-kimi": "omp-reviewer-kimi-vercel.yaml",
+        "vercel-glm": "omp-reviewer-glm-5.3-vercel.yaml",
+        "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
+        "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
+        "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
+    }[args.arm]
     if args.phase == "cohort":
         if args.smoke_record is None:
             parser.error(
@@ -145,7 +227,11 @@ def main() -> int:
             parser.error(f"cannot read --smoke-record {args.smoke_record}: {exc}")
         if not isinstance(smoke, dict):
             parser.error(f"--smoke-record {args.smoke_record} must contain a JSON object")
-        reasons = validate_smoke_record(smoke, args.arm)
+        try:
+            active = load_reviewer_config(ROOT / "evals" / "experiments" / experiment)
+        except (OSError, ValueError) as exc:
+            parser.error(f"cannot load reviewer arm {args.arm}: {exc}")
+        reasons = validate_smoke_record(smoke, args.arm, active)
         if reasons:
             print(
                 f"error: smoke record {args.smoke_record} cannot open the cohort:",
@@ -162,17 +248,6 @@ def main() -> int:
     run_dir = args.run_dir.resolve()
     if run_dir.exists():
         parser.error("run directory already exists; attempts are never silently retried")
-    experiment = {
-        "glm": "omp-reviewer-glm-5.3-go.yaml",
-        "deepseek": "omp-reviewer-deepseek-v4-pro-go.yaml",
-        "vercel-deepseek-pro": "omp-reviewer-deepseek-v4-pro-vercel.yaml",
-        "vercel-luna": "omp-reviewer-luna-vercel.yaml",
-        "vercel-kimi": "omp-reviewer-kimi-vercel.yaml",
-        "vercel-glm": "omp-reviewer-glm-5.3-vercel.yaml",
-        "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
-        "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
-        "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
-    }[args.arm]
     cases = sorted((ROOT / "evals/tasks-judged/reviewer-quality").glob("*.yaml"))
     if len(cases) != 8:
         parser.error("materialize all eight tasks with evals-judge preflight first")
