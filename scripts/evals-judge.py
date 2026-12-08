@@ -752,6 +752,7 @@ def run_calibration(
 # --- availability ------------------------------------------------------------
 
 
+
 def in_claude_session(env: dict[str, str] | None = None) -> bool:
     env = env if env is not None else dict(os.environ)
     return any(env.get(name) for name in CLAUDE_SESSION_ENV)
