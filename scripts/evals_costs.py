@@ -33,5 +33,5 @@ def uses_omp_codex_subscription(client_name: str, route: str, model: str) -> boo
     return (
         client_name == "omp"
         and route == "omp"
-        and model in OMP_CODEX_SUBSCRIPTION_MODELS
+        and _without_thinking(model) in OMP_CODEX_SUBSCRIPTION_MODELS
     )

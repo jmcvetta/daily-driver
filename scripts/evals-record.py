@@ -353,6 +353,14 @@ def _run_cost_self_tests() -> None:
         {}, [], _ADAPTER_SRC,
     )
     assert judge["cost_source"] == "subscription"
+    suffixed_judge = judge_block(
+        {
+            "judge": {"route": "omp", "model_requested": f"{sol}:low"},
+            "prompt_version": "test", "freeze_sha": "test", "criterion_errors": 0,
+        },
+        {}, [], _ADAPTER_SRC,
+    )
+    assert suffixed_judge["cost_source"] == "subscription"
 
     missing = {"task_id": "t", "variant_id": "v", "replicate_index": 0, "status": "ERROR", "duration": 1.0}
     cost, source = case_price(missing, luna, {}, "omp")
@@ -1144,8 +1152,9 @@ def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = F
     """Validate saved provenance or require current billing fields for new records."""
     # Existing schema-5 Sol records predate its subscription classification.
     def requires_subscription_source(client: str, route: str, model: str) -> bool:
+        legacy_sol = model == "openai-codex/gpt-6.2-sol" or model.startswith("openai-codex/gpt-6.2-sol:")
         return uses_omp_codex_subscription(client, route, model) and (
-            enforce_current_billing or model != "openai-codex/gpt-6.2-sol"
+            enforce_current_billing or not legacy_sol
         )
 
     errors = sorted(REQUIRED_RECORD_FIELDS - record.keys())
