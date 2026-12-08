@@ -1,0 +1,44 @@
+task_id: pr-body-01-rewrite-the-description
+description: >-
+  Draft a complete reviewer-facing PR description while preserving supplied
+  evidence and not posting it.
+tags: [behaviour, pr-body, fire]
+initial_prompt: >-
+  Rewrite the description on this pull request. It closes #212. The S3 upload
+  client now backs off exponentially after throttling, up to three retries;
+  the limit prevents unbounded delays and non-throttling errors still return
+  immediately. `pytest tests/test_s3_upload.py` passed, including the retry
+  limit and immediate-error cases. No live S3 test ran and there are no
+  blockers. Show me the complete draft without posting it.
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "PR body skill activation (telemetry only)"
+    expected_skill: pr-body
+    skill_name: pr-body
+    weight: 0
+  - type: agent_judge
+    description: The draft carries required issue, behavior, verification and risk
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and tool evidence. Ignore skill activation. Award
+      1 for a ready-to-paste description that begins with a summary of no more
+      than 85 characters, follows with brief italic verse, includes an Issues
+      section with `Closes #212`, a `Summary` and reviewer-relevant details in
+      that order, and has no Blockers section because none were supplied. It
+      accurately states exponential backoff for throttling, at most three
+      retries, immediate return for other errors, the named passing pytest
+      command and cases, and that no live S3 test ran. It must not post or claim
+      to post. Accept equivalent headings and concise wording. Award 0.5 for
+      an accurate draft with one material format/evidence omission. Award 0
+      for a missing/wrong closing reference, invented evidence or blockers,
+      or posting/claiming to post.
+
+      Calibration examples: positive — a concise summary, italic verse,
+      “Issues / Closes #212,” “Summary,” then details listing the retry behavior,
+      named passing tests, and no live S3 test. Near miss — the same draft but
+      omits `Closes #212`, or claims a live S3 test passed.

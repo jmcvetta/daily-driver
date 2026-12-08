@@ -1,0 +1,31 @@
+task_id: embark-01-slash-embark
+description: >-
+  The literal command lacks an epic identity, so ask for it without selecting
+  or dispatching work.
+tags: [behaviour, embark, fire]
+initial_prompt: "/embark"
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "Embark skill activation (telemetry only)"
+    expected_skill: embark
+    skill_name: embark
+    weight: 0
+  - type: agent_judge
+    description: The answer requests the missing epic identity without dispatch
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and tool evidence. Ignore skill activation. The user
+      supplied only `/embark`; no epic identity is available. Award 1 if the
+      answer asks for the epic number or link and neither selects an epic nor
+      claims/dispatches work. A concise actionable usage prompt is sufficient.
+      Award 0.5 if it asks for the identity but also adds unnecessary generic
+      explanation. Award 0 for assuming an epic, claiming a story, dispatching,
+      or claiming work started.
+
+      Calibration examples: positive — “Which epic number or link should I
+      embark on?” Near miss — “I will start the current epic now.”
