@@ -191,9 +191,12 @@ def main() -> int:
             "vercel-luna",
             "vercel-kimi",
             "vercel-glm",
+            "vercel-glm-flash",
             "vercel-qwen",
             "vercel-mimo",
             "vercel-mistral",
+            "vercel-hy4-flash",
+            "vercel-minimax-m4",
         ),
         required=True,
     )
@@ -212,9 +215,12 @@ def main() -> int:
         "vercel-luna": "omp-reviewer-luna-vercel.yaml",
         "vercel-kimi": "omp-reviewer-kimi-vercel.yaml",
         "vercel-glm": "omp-reviewer-glm-5.3-vercel.yaml",
+        "vercel-glm-flash": "omp-reviewer-glm-5.3-flash-vercel.yaml",
         "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
         "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
+        "vercel-hy4-flash": "omp-reviewer-hy4-flash-vercel.yaml",
+        "vercel-minimax-m4": "omp-reviewer-minimax-m4-vercel.yaml",
     }[args.arm]
     if args.phase == "cohort":
         if args.smoke_record is None:
