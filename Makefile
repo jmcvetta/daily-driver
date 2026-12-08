@@ -423,7 +423,7 @@ evals-plan: evals-setup-claude evals-variants
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol.yaml tasks/*/*.yaml
 
 # The reviewer-quality cohort is opt-in and does not run workflow ablations.
-# The two OpenCode Go arms and eight Vercel arms are validated and planned
+# The OpenCode Go, Vercel, and Kimi Code arms are validated and planned
 # together. Every Gateway selector is restricted; a non-Gateway parent can
 # use a Gateway reviewer route without a Gateway restriction on the parent.
 REVIEWER_EXPERIMENTS := \
