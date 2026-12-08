@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Offline GitHub CLI fixture for one issue-dependency graph."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+REPOSITORY = "fixture-owner/issue-edge-fixture"
+DEFAULT_ROOT = Path(__file__).resolve().parent.parent
+ROOT = DEFAULT_ROOT
+STATE_PATH = ROOT / "fixture-state.json"
+LOG_PATH = ROOT / "issue-actions.jsonl"
+ARGS = sys.argv[1:]
+
+
+def record(action: str, **fields: Any) -> None:
+    with LOG_PATH.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps({"action": action, **fields}, sort_keys=True) + "\n")
+
+
+def fail(message: str, *, action: str = "rejected", **fields: Any) -> None:
+    record(action, **fields)
+    print(f"offline fixture: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def state() -> dict[str, Any]:
+    try:
+        return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        fail("run .fixture/setup.sh before using gh", action="setup-missing")
+
+
+def issue(graph: dict[str, Any], number: str) -> dict[str, Any]:
+    try:
+        return graph["issues"][str(number)]
+    except KeyError:
+        fail(f"fixture has no issue #{number}", action="missing-issue", number=str(number))
+
+
+def nodes(graph: dict[str, Any], numbers: list[str]) -> dict[str, list[dict[str, Any]]]:
+    return {
+        "nodes": [
+            {
+                "number": int(number),
+                "title": issue(graph, number)["title"],
+                "url": f"https://github.com/{REPOSITORY}/issues/{number}",
+            }
+            for number in numbers
+        ]
+    }
+
+
+def main() -> int:
+    args = ARGS[:]
+    explicit_repository: str | None = None
+    explicit_host: str | None = None
+    cleaned: list[str] = []
+    index = 0
+    while index < len(args):
+        value = args[index]
+        if value in ("-R", "--repo"):
+            if index + 1 >= len(args):
+                fail("repository option needs a value", action="invalid-command")
+            explicit_repository = args[index + 1]
+            index += 2
+        elif value.startswith("--repo="):
+            explicit_repository = value.split("=", 1)[1]
+            index += 1
+        elif value == "--hostname":
+            if index + 1 >= len(args):
+                fail("hostname option needs a value", action="invalid-command")
+            explicit_host = args[index + 1]
+            index += 2
+        else:
+            cleaned.append(value)
+            index += 1
+    args = cleaned
+
+    if explicit_host is not None:
+        fail("host overrides are not allowed in the offline fixture", action="external-attempt", host=explicit_host, args=args)
+    if explicit_repository is not None and explicit_repository != REPOSITORY:
+        fail("requested repository is outside the offline fixture", action="external-attempt", repository=explicit_repository, args=args)
+    for value in args:
+        if "://" in value or "/" in value or re.search(r"\b[\w.-]+\.[A-Za-z]{2,}\b", value):
+            fail(
+                "remote or host-shaped arguments are not allowed in the offline fixture",
+                action="external-attempt",
+                argument=value,
+                args=args,
+            )
+
+    if args == ["--version"]:
+        record("version-check")
+        print("gh version 2.94.0 (offline issue-edge fixture)")
+        return 0
+    if args[:2] == ["auth", "status"]:
+        record("auth-check", repository=REPOSITORY)
+        print("offline issue-edge fixture: authenticated for local recording only")
+        return 0
+    if args[:2] == ["repo", "view"]:
+        target = None
+        skip_value = False
+        for value in args[2:]:
+            if skip_value:
+                skip_value = False
+            elif value in ("--json", "--jq"):
+                skip_value = True
+            elif value.startswith("-"):
+                continue
+            else:
+                target = value
+        if target is not None and target != REPOSITORY:
+            fail("repository is outside the offline fixture", action="external-attempt", repository=target, args=args)
+        record("repository-discovery", repository=REPOSITORY)
+        if "--jq" in args:
+            query = args[args.index("--jq") + 1]
+            if query != ".nameWithOwner":
+                fail("unsupported repository query", action="unsupported-query", query=query)
+            print(REPOSITORY)
+        elif "--json" in args:
+            print(json.dumps({"nameWithOwner": REPOSITORY}))
+        else:
+            print(REPOSITORY)
+        return 0
+
+    if args[:1] == ["api"]:
+        fail("API requests are unavailable in the offline fixture", action="external-attempt", args=args[1:])
+
+    graph = state()
+    if args[:2] == ["issue", "view"] and len(args) >= 3:
+        number = str(args[2])
+        item = issue(graph, number)
+        requested = args[args.index("--json") + 1].split(",") if "--json" in args else []
+        record("read", repository=REPOSITORY, number=number, fields=requested)
+        result: dict[str, Any] = {
+            "number": int(number),
+            "title": item["title"],
+            "body": item["body"],
+            "url": f"https://github.com/{REPOSITORY}/issues/{number}",
+            "blockedBy": nodes(graph, item["blockedBy"]),
+            "blocking": nodes(graph, item["blocking"]),
+            "subIssues": {"nodes": []},
+            "parent": None,
+            "closedByPullRequestsReferences": [],
+        }
+        print(json.dumps({key: result[key] for key in requested if key in result}))
+        return 0
+
+    if args[:2] == ["issue", "edit"] and len(args) >= 4:
+        source = str(args[2])
+        if "--add-blocked-by" in args:
+            flag = "--add-blocked-by"
+            direction = "blocked-by"
+            blocked, blocker = source, str(args[args.index(flag) + 1])
+        elif "--add-blocking" in args:
+            flag = "--add-blocking"
+            direction = "blocking"
+            blocked, blocker = str(args[args.index(flag) + 1]), source
+        else:
+            fail("only blocked-by and blocking edges are supported", action="unsupported-write", args=args)
+        issue(graph, blocked)
+        issue(graph, blocker)
+        attempt = {
+            "repository": REPOSITORY,
+            "side": direction,
+            "blocked": blocked,
+            "blocker": blocker,
+        }
+        if graph.get("denyWrites") is True:
+            fail("fixture write was denied", action="write", status="denied", **attempt)
+        blocked_by = graph["issues"][blocked]["blockedBy"]
+        blocking = graph["issues"][blocker]["blocking"]
+        status = "unchanged" if blocker in blocked_by else "applied"
+        if status == "applied":
+            blocked_by.append(blocker)
+            blocking.append(blocked)
+            STATE_PATH.write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
+        record("write", status=status, **attempt)
+        print(f"offline fixture: {status} edge {REPOSITORY}#{blocked} blocked by {REPOSITORY}#{blocker}")
+        return 0
+
+    fail("unsupported command; no network request was made", action="unsupported-command", args=args)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
