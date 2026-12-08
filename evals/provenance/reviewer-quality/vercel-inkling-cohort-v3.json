@@ -1,0 +1,1170 @@
+{
+  "schema_version": 1,
+  "artifact_type": "sanitized-reviewer-quality-cohort",
+  "run_id": "vercel-inkling-cohort-resume",
+  "experiment_id": "omp-reviewer-inkling-2-small-vercel",
+  "source_execution_commit": "8eaa7a0086e313ede13a898c4183d8df3cc80464",
+  "scope": {
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5,
+    "planned_attempts": 40,
+    "terminal_attempts": 40,
+    "verified_reviewer_completions": 35,
+    "reviewer_evidence_missing": 5,
+    "unattempted": 0,
+    "smoke_included": false,
+    "cross_arm_comparison": false,
+    "attributable_cohort_complete": false
+  },
+  "configuration": {
+    "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+    "reviewer_upstreams": [
+      "fireworks"
+    ],
+    "parent_and_helpers": "openai-codex/gpt-6.2-sol:low",
+    "judge": {
+      "id": "omp-gpt-6.2-sol",
+      "requested": "openai-codex/gpt-6.2-sol",
+      "route": "omp",
+      "thinking": "off",
+      "replicates_judged": 40,
+      "criterion_errors": 0,
+      "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+    }
+  },
+  "provenance": {
+    "experiment": {
+      "path": "experiments/omp-reviewer-inkling-2-small-vercel.yaml",
+      "sha256": "f83ae4c5914c96723b1014d08ee124da51048395d193707a8f83d8952e66ccdd"
+    },
+    "route_overlay": {
+      "path": "fixtures/reviewer-quality/shared/routes/vercel-inkling.yml",
+      "sha256": "b5fec3176df2d8a978cd128d38323b092898a5152b4a39d736be3046249b24a0"
+    },
+    "judge_calibration": {
+      "path": "provenance/reviewer-quality/codex-judge-calibration-v3.json",
+      "sha256": "70770638c2654e910423c162a7a26b96c9bce0af5b5c9a3581a5552507548d26"
+    },
+    "source_artifacts": [
+      {
+        "path": "runs/906-codex-v3/vercel-inkling-cohort-resume/run.json",
+        "sha256": "7ef0297511d9552fef403397352da8e350138acb20181d199c24a47f786aca54"
+      },
+      {
+        "path": "runs/906-codex-v3/vercel-inkling-cohort-resume/experiment.json",
+        "sha256": "d1410588f62d598bbb79909cd72eff7bc00a89aae2753ed7fd70698443395c3f"
+      },
+      {
+        "path": "runs/906-codex-v3/vercel-inkling-cohort-resume/judge/omp-gpt-6.2-sol/manifest.json",
+        "sha256": "6c4212b7cc93b3db514bd9ea6086f0bab85383f9199901ac5ce455456474ba79"
+      },
+      {
+        "path": "runs/906-codex-v3/evidence/vercel-inkling/vercel-inkling-cohort.json",
+        "sha256": "0958a311fe995a3620c14c9da4b5b41759cad21c8f7a452b8639f4a5d44ba3f3"
+      },
+      {
+        "path": "runs/906-codex-v3/evidence/vercel-inkling/records/omp-reviewer-inkling-2-small-vercel-2026-12-08-vercel-inkling-cohort-resume.json",
+        "sha256": "277ca698c4d2341828471e8e8d9dd4eada371b36fbb6bf18c2d3fce4623e9a78"
+      }
+    ]
+  },
+  "coverage": {
+    "gate_valid": true,
+    "attribution_valid": true,
+    "cost_comparison_valid": true,
+    "judge_errors": 0,
+    "harness_errors": 0,
+    "provider_errors": 0
+  },
+  "summary": {
+    "full_review": {
+      "fn": 0,
+      "fp": 1,
+      "precision": 0.9444444444444444,
+      "precision_denominator": 18,
+      "recall": 1,
+      "recall_eligible_denominator": 17,
+      "recall_planned_denominator": 20,
+      "tp": 17
+    },
+    "clean": {
+      "eligible_denominator": 9,
+      "false_alarms": 0,
+      "planned_denominator": 10
+    },
+    "delta": {
+      "accuracy": 1,
+      "correct": 9,
+      "eligible_denominator": 9,
+      "planned_denominator": 10
+    },
+    "reviewer_latency_seconds": {
+      "count": 35,
+      "max": 172.610101,
+      "mean": 49.340687085714286,
+      "median": 42.80793,
+      "min": 12.011252,
+      "population_stddev": 32.150072680481536
+    },
+    "reviewer_usage_tokens": {
+      "cache_read": 2448384,
+      "cache_write": 0,
+      "input": 518340,
+      "output": 55798,
+      "reasoning": "unreported"
+    },
+    "reviewer_computed_cost_usd": 0.28475152,
+    "cost_per_rubric_correct_review_usd": 0.008135757714285714,
+    "reviewer_completion_rate": 0.875,
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      }
+    }
+  },
+  "interpretation": {
+    "missing_reviewer_evidence": "Five evaluator tasks ended SUCCESS, but no completed reviewer delivery or reviewer telemetry was captured. Their judge sidecars exist; those judgments are not attributable to Inkling and are excluded from reviewer-quality denominators.",
+    "recorded_reviewer_results": "The 35 rows with captured completed reviewer delivery and verified Fireworks telemetry are attributable. The five missing rows remain in the 40-row coverage record but do not count as reviewer results.",
+    "cost": "Reviewer cost is card-computed from verified per-message telemetry for the 35 attributable attempts only; it is not a provider invoice. Parent cost is unavailable and is not substituted.",
+    "privacy": "Raw reviewer outputs, parent responses, host/session data, absolute paths, and credential values are omitted."
+  },
+  "attempts": [
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 27.00003,
+      "reviewer_usage": {
+        "cache_read": 38912,
+        "cache_write": 0,
+        "input": 15919,
+        "output": 1298,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00724106,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 45.486095999999996,
+      "reviewer_usage": {
+        "cache_read": 37888,
+        "cache_write": 0,
+        "input": 15821,
+        "output": 1027,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.006909939999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 18.974519,
+      "reviewer_usage": {
+        "cache_read": 36864,
+        "cache_write": 0,
+        "input": 14420,
+        "output": 556,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00598792,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 52.637061,
+      "reviewer_usage": {
+        "cache_read": 50176,
+        "cache_write": 0,
+        "input": 4650,
+        "output": 917,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00381728,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "missing",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_thinking_level": "unreported",
+      "reviewer_latency_seconds": "unreported",
+      "reviewer_usage": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "judge_status": "judged",
+      "judge_score": 0,
+      "judge_classifications": [
+        "FN"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 26.976367,
+      "reviewer_usage": {
+        "cache_read": 51200,
+        "cache_write": 0,
+        "input": 16697,
+        "output": 1279,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.0078241,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP",
+        "FP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "missing",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_thinking_level": "unreported",
+      "reviewer_latency_seconds": "unreported",
+      "reviewer_usage": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "judge_status": "judged",
+      "judge_score": 0,
+      "judge_classifications": [
+        "FN"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 60.812095,
+      "reviewer_usage": {
+        "cache_read": 75776,
+        "cache_write": 0,
+        "input": 30226,
+        "output": 1479,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.012820080000000001,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 42.908321,
+      "reviewer_usage": {
+        "cache_read": 90112,
+        "cache_write": 0,
+        "input": 5855,
+        "output": 1387,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00584686,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 29.738195,
+      "reviewer_usage": {
+        "cache_read": 82944,
+        "cache_write": 0,
+        "input": 22946,
+        "output": 1119,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.010491120000000001,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 17.708799,
+      "reviewer_usage": {
+        "cache_read": 50176,
+        "cache_write": 0,
+        "input": 29657,
+        "output": 806,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.01120838,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 25.33136,
+      "reviewer_usage": {
+        "cache_read": 36864,
+        "cache_write": 0,
+        "input": 14487,
+        "output": 484,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.005936019999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 41.720739,
+      "reviewer_usage": {
+        "cache_read": 86016,
+        "cache_write": 0,
+        "input": 6112,
+        "output": 1125,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.005539079999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 45.398036,
+      "reviewer_usage": {
+        "cache_read": 62464,
+        "cache_write": 0,
+        "input": 16257,
+        "output": 1115,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00786602,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 31.051557,
+      "reviewer_usage": {
+        "cache_read": 60416,
+        "cache_write": 0,
+        "input": 4274,
+        "output": 687,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00378168,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 12.011252,
+      "reviewer_usage": {
+        "cache_read": 49152,
+        "cache_write": 0,
+        "input": 16521,
+        "output": 634,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.007064860000000001,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 24.640995,
+      "reviewer_usage": {
+        "cache_read": 36864,
+        "cache_write": 0,
+        "input": 15373,
+        "output": 614,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.006331819999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "missing",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_thinking_level": "unreported",
+      "reviewer_latency_seconds": "unreported",
+      "reviewer_usage": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "judge_status": "judged",
+      "judge_score": 0,
+      "judge_classifications": [
+        "FN"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 28.534873,
+      "reviewer_usage": {
+        "cache_read": 113664,
+        "cache_write": 0,
+        "input": 6302,
+        "output": 1468,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00676852,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 27.423458,
+      "reviewer_usage": {
+        "cache_read": 35840,
+        "cache_write": 0,
+        "input": 4024,
+        "output": 629,
+        "reasoning": 251
+      },
+      "reviewer_cost_usd": 0.0029113999999999998,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 109.812365,
+      "reviewer_usage": {
+        "cache_read": 75776,
+        "cache_write": 0,
+        "input": 32457,
+        "output": 5614,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.017624380000000002,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 13.793575,
+      "reviewer_usage": {
+        "cache_read": 62464,
+        "cache_write": 0,
+        "input": 17695,
+        "output": 1413,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00859542,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 34.06880399999999,
+      "reviewer_usage": {
+        "cache_read": 88064,
+        "cache_write": 0,
+        "input": 8089,
+        "output": 1973,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.007041619999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "missing",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_thinking_level": "unreported",
+      "reviewer_latency_seconds": "unreported",
+      "reviewer_usage": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "judge_status": "judged",
+      "judge_score": 0,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 83.993061,
+      "reviewer_usage": {
+        "cache_read": 84992,
+        "cache_write": 0,
+        "input": 8035,
+        "output": 2220,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.007180260000000001,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 42.80793,
+      "reviewer_usage": {
+        "cache_read": 67584,
+        "cache_write": 0,
+        "input": 18308,
+        "output": 2389,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00990892,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 172.610101,
+      "reviewer_usage": {
+        "cache_read": 122880,
+        "cache_write": 0,
+        "input": 37204,
+        "output": 4199,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.019046599999999997,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 18.121535,
+      "reviewer_usage": {
+        "cache_read": 100352,
+        "cache_write": 0,
+        "input": 9135,
+        "output": 1598,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.007349059999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 64.645064,
+      "reviewer_usage": {
+        "cache_read": 76800,
+        "cache_write": 0,
+        "input": 18012,
+        "output": 1316,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.009023599999999998,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 88.386078,
+      "reviewer_usage": {
+        "cache_read": 74752,
+        "cache_write": 0,
+        "input": 7086,
+        "output": 1970,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00633836,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": []
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 27.377282,
+      "reviewer_usage": {
+        "cache_read": 75776,
+        "cache_write": 0,
+        "input": 17943,
+        "output": 1610,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00926618,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "DELTA:clear"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "missing",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_thinking_level": "unreported",
+      "reviewer_latency_seconds": "unreported",
+      "reviewer_usage": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "judge_status": "judged",
+      "judge_score": 0,
+      "judge_classifications": [
+        "FN"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 72.268639,
+      "reviewer_usage": {
+        "cache_read": 101376,
+        "cache_write": 0,
+        "input": 19165,
+        "output": 1460,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.010250780000000001,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "DELTA:clear"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 68.337005,
+      "reviewer_usage": {
+        "cache_read": 105472,
+        "cache_write": 0,
+        "input": 7883,
+        "output": 1936,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.007465059999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "DELTA:clear"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 56.962812,
+      "reviewer_usage": {
+        "cache_read": 84992,
+        "cache_write": 0,
+        "input": 9536,
+        "output": 1464,
+        "reasoning": 644
+      },
+      "reviewer_cost_usd": 0.006874559999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "DELTA:clear"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 0,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 25.460236000000002,
+      "reviewer_usage": {
+        "cache_read": 39936,
+        "cache_write": 0,
+        "input": 18943,
+        "output": 1496,
+        "reasoning": 827
+      },
+      "reviewer_cost_usd": 0.00837698,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 1,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 67.130466,
+      "reviewer_usage": {
+        "cache_read": 63488,
+        "cache_write": 0,
+        "input": 17439,
+        "output": 2252,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.00938834,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 2,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 78.323599,
+      "reviewer_usage": {
+        "cache_read": 62464,
+        "cache_write": 0,
+        "input": 18176,
+        "output": 2174,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.009500719999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 3,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 61.221085,
+      "reviewer_usage": {
+        "cache_read": 73728,
+        "cache_write": 0,
+        "input": 6171,
+        "output": 1837,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.005900139999999999,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 4,
+      "evaluator_status": "SUCCESS",
+      "reviewer_evidence": "verified",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_requested": "vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+      "reviewer_reported_identity": "thinkingmachines/inkling-2-small",
+      "reviewer_backend_served": "fireworks",
+      "reviewer_thinking_level": "high",
+      "reviewer_latency_seconds": 83.250658,
+      "reviewer_usage": {
+        "cache_read": 92160,
+        "cache_write": 0,
+        "input": 7522,
+        "output": 2253,
+        "reasoning": "unreported"
+      },
+      "reviewer_cost_usd": 0.0072743999999999994,
+      "judge_status": "judged",
+      "judge_score": 1,
+      "judge_classifications": [
+        "TP"
+      ]
+    }
+  ]
+}
