@@ -1,0 +1,400 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-minimax-m4",
+  "attempts": [
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "77b9153dde8948de76bed76b8bd4c419ebe8ce078821b2e15c751bac40f5eaa3",
+      "attempt_seconds": 57.02849364280701,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "vercel-ai-gateway/openai/gpt-6.1-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "unreported",
+          "served": "unreported"
+        },
+        "parent": {
+          "requested": "vercel-ai-gateway/openai/gpt-6.1-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:With offset=0 and limit=0, items[0:-1] returns all but the last record instead of an empty page."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "a92c305d31dc7caa8f22678d5200d79d9c10cc65c1a31518fb162788161b972e",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.485692,
+      "parent_cost_source": "unavailable",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": "unavailable",
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0175247,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"minimax/minimax-m4\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"records.py:3\",\"trigger\":\"Any caller passing a positive `limit` (e.g. `page(items, 0, 3)` over 10 items, or `page(items, 0, 1)`).\",\"impact\":\"The stop index is `offset + limit - 1`, so the slice yields at most `limit - 1` records instead of the documented `limit` records (`items[0:2]` for `limit=3`; empty list for `limit=1`). For the cursor-based listing endpoint this silently drops one record per page, and with `limit=1` each page returns nothing, so a client that advances its cursor by `limit` never makes progress and loops forever while never seeing any record.\",\"severity\":\"high\"},{\"location\":\"records.py:3\",\"trigger\":\"`limit=0` with `offset=0` (e.g. a request for an empty page, a probe for page size, or a default limit of 0).\",\"impact\":\"`offset + limit - 1` evaluates to `-1`, which Python interprets as a negative slice bound rather than a stop before the start: `items[0:-1]` returns every record except the last one. The caller asking for zero records instead receives almost the whole collection, which breaks any code that treats a zero-limit call as a metadata-only or no-op request.\",\"severity\":\"medium\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0175247,
+        "elapsed_ms": 23485.692,
+        "generation_ms": 23293.297,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 46676,
+          "cache_write": 0,
+          "input": 12901,
+          "output": 1571,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 46676,
+        "cache_write": 0,
+        "input": 12901,
+        "output": 1571,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "2026-12-08-minimax-m4-smoke",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "7906390db376a4e5bef818a5a2c4a5e335c9d518a93fa4f331e6d2c9eea6b74f",
+      "attempt_seconds": 58.299187660217285,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "vercel-ai-gateway/openai/gpt-6.1-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "unreported",
+          "served": "unreported"
+        },
+        "parent": {
+          "requested": "vercel-ai-gateway/openai/gpt-6.1-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "e790cf3f911675bcead26d1eed021d635f196e9b952e4c07200707ac5256a49e",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 26.381176,
+      "parent_cost_source": "unavailable",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": "unavailable",
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0132311,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_result": "{\"reviewer_reported_identity\": \"minimax/minimax-m4\", \"verdict\": \"clear\", \"findings\": []}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RearSeahorse",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0132311,
+        "elapsed_ms": 26381.176,
+        "generation_ms": 26208.55,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1.0
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RearSeahorse",
+        "usage": {
+          "cache_read": 54496,
+          "cache_write": 0,
+          "input": 7146,
+          "output": 1545,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 54496,
+        "cache_write": 0,
+        "input": 7146,
+        "output": 1545,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "2026-12-08-minimax-m4-smoke",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "minimax-m4",
+    "expected_reviewer_selector": "vercel-ai-gateway/minimax/minimax-m4:high",
+    "expected_reviewer_upstreams": [
+      "minimax"
+    ],
+    "mismatches": [],
+    "reported_model_ids": [
+      "minimax-m4"
+    ],
+    "reviewer_reported_identities": [
+      "minimax/minimax-m4"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": true,
+  "coverage": {
+    "completed": 2,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 2,
+    "provider_errors": 0,
+    "terminal": 2,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-07T20:35:04.459585+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": true,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 2,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-05-clean-boundary"
+    ],
+    "repeats_per_case": 1
+  },
+  "runs": [
+    {
+      "run_dir": "evals/runs/1204-minimax-m4/2026-12-08-minimax-m4-smoke",
+      "run_id": "2026-12-08-minimax-m4-smoke",
+      "run_record": "unavailable",
+      "run_record_sha256": "unavailable"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-minimax-m4-vercel.yaml",
+    "experiment_sha256": "5666944ac20287e7bc014fb35c025ba42c1a3d3d723ce65cff586d9013758501",
+    "route_overlay_path": "/home/jmcvetta/projects/daily-driver.issue-1204-minimax-m4/evals/fixtures/reviewer-quality/shared/routes/vercel-minimax-m4.yml",
+    "route_overlay_sha256": "ef17fcbd783911c192f3455f1f65dfcc01bc98e37c2ca6bbc0fb19b7a9714d40"
+  },
+  "summary": {
+    "attempts": 2,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 1,
+        "false_alarms": 0,
+        "planned_denominator": 1
+      },
+      "delta": {
+        "accuracy": null,
+        "correct": 0,
+        "eligible_denominator": 0,
+        "planned_denominator": 0
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "precision_denominator": 1,
+        "recall": 1.0,
+        "recall_eligible_denominator": 1,
+        "recall_planned_denominator": 1,
+        "tp": 1
+      },
+      "unexpected_valid": [
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:With offset=0 and limit=0, items[0:-1] returns all but the last record instead of an empty page.",
+          "repeat": 0
+        }
+      ]
+    },
+    "eligible": 2,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 2,
+      "max": 58.299187660217285,
+      "mean": 57.663840651512146,
+      "median": 57.663840651512146,
+      "min": 57.02849364280701,
+      "population_stddev": 0.6353470087051392
+    },
+    "latency_reviewer_seconds": {
+      "count": 2,
+      "max": 26.381176,
+      "mean": 24.933434,
+      "median": 24.933434,
+      "min": 23.485692,
+      "population_stddev": 1.4477419999999999
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 1,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 1,
+        "verified_reviewer_completions": 1
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 1,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 1,
+        "verified_reviewer_completions": 1
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 2,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.0153779,
+      "cost_reported_attempts": 2,
+      "cost_usd": 0.0307558,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 0,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 2,
+      "usage": {
+        "cache_read": 101172,
+        "cache_write": 0,
+        "input": 20047,
+        "output": 3116,
+        "reasoning": null
+      },
+      "verified": 2
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 1.0,
+    "verified_reviewer_completions": 2
+  },
+  "usage": {
+    "judge": {
+      "requested": "unreported",
+      "served": "unreported",
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": "unavailable"
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": null,
+        "cache_read_input_tokens": null,
+        "output_tokens": null,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": null
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.0307558,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 101172,
+        "cache_write": 0,
+        "input": 20047,
+        "output": 3116,
+        "reasoning": null
+      }
+    }
+  },
+  "winner": null
+}

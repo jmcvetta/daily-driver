@@ -423,7 +423,7 @@ evals-plan: evals-setup-claude evals-variants
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol.yaml tasks/*/*.yaml
 
 # The reviewer-quality cohort is opt-in and does not run workflow ablations.
-# The two OpenCode Go arms and eight Vercel arms are validated and planned
+# The OpenCode Go, Vercel, and Kimi Code arms are validated and planned
 # together. Every Gateway selector is restricted; a non-Gateway parent can
 # use a Gateway reviewer route without a Gateway restriction on the parent.
 REVIEWER_EXPERIMENTS := \
@@ -433,9 +433,12 @@ REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-luna-vercel.yaml \
 	evals/experiments/omp-reviewer-kimi-vercel.yaml \
 	evals/experiments/omp-reviewer-glm-5.3-vercel.yaml \
+	evals/experiments/omp-reviewer-glm-5.3-flash-vercel.yaml \
 	evals/experiments/omp-reviewer-qwen4-max-vercel.yaml \
 	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
-	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml
+	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml \
+	evals/experiments/omp-reviewer-hy4-flash-vercel.yaml \
+	evals/experiments/omp-reviewer-minimax-m4-vercel.yaml
 # evals-campaign-preflight: refuse a paid reviewer campaign whose inputs are
 # incomplete. Read-only: it checks omp, provider balance, judge calibration
 # freshness, price cards, materialized tasks and route/arm agreement. The
