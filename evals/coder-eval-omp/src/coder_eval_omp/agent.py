@@ -53,6 +53,7 @@ from pydantic import model_validator
 
 from coder_eval.agent import Agent
 from coder_eval.errors import AgentConfigError, AgentCrashError, TurnTimeoutError
+from coder_eval.errors.categories import ErrorCategory, RETRY_CONFIG, RetryConfig
 from coder_eval.models import (
     AgentState,
     ApiRoute,
@@ -99,6 +100,11 @@ from .rpc import (
 from .launch import OMP_CONFIG, child_env, reject_tool_flags, rpc_argv
 from .tools import ToolSelection, UnenforceableToolList, select_tools
 
+
+if os.environ.get("CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK") == "1":
+    # The cohort runner checks each isolated attempt before dispatching another.
+    for category in (ErrorCategory.AGENT_RATE_LIMIT, ErrorCategory.AGENT_API_ERROR):
+        RETRY_CONFIG[category] = RetryConfig()
 
 logger = logging.getLogger(__name__)
 
@@ -383,6 +389,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._home: tempfile.TemporaryDirectory[str] | None = None
         self._request_id = 0
         self._session_id: str | None = None
+        self._effective_model: str | None = None
+        self._effective_thinking: str | None = None
         self._loaded_commands: list[str] = []
         self._loaded_skills: list[str] = []
         self._linked_plugins: list[str] = []
@@ -460,8 +468,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         try:
             await self._link_plugins(binary, home)
             await self._spawn(binary, home)
-            await self._record_what_loaded()
             await self._apply_model()
+            await self._record_what_loaded()
             await self._subscribe_reviewer_events()
         except Exception:
             # A half-built session must not survive the failure. `coder_eval`
@@ -521,6 +529,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         info: dict[str, Any] = {
             **super().get_environment_info(),
             "omp_model": self.config.model,
+            "omp_effective_model": self._effective_model or "unreported",
+            "omp_effective_thinking": self._effective_thinking or "unreported",
             "omp_linked_plugins": list(self._linked_plugins),
             "omp_skills_loaded": list(self._loaded_skills),
             "omp_extension_errors": list(self._extension_errors),
@@ -1238,6 +1248,14 @@ class OmpAgent(Agent[OmpAgentConfig]):
         session_id = state.get("sessionId")
         if isinstance(session_id, str):
             self._session_id = session_id
+        model = state.get("model")
+        if isinstance(model, dict):
+            provider, model_id = model.get("provider"), model.get("id")
+            if isinstance(provider, str) and isinstance(model_id, str):
+                self._effective_model = f"{provider}/{model_id}"
+        thinking = state.get("thinkingLevel")
+        if isinstance(thinking, str):
+            self._effective_thinking = thinking
 
     async def _subscribe_reviewer_events(self) -> None:
         """Turn on child frames and record the parent's applied route.

@@ -11,7 +11,8 @@ SHELL := /bin/bash
 	check-manifests check-release-paths check-constitution check-ask-in-chat check-title-gate \
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
-	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor \
+	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
+	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
 	check-evals-judge-runtime \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
 	evals-variants evals-preflight evals-record evals-render-routes evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
@@ -115,7 +116,7 @@ ocr-set-openai-codex:
 
 # `check` remains the local all-groups convenience target. CI selects leaf
 # checks from changed inputs and runs each selected check as a named step.
-check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry
+check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry check-ci-select
 
 check-plugin-validity: check-plugin check-skills check-agents \
 	check-manifests check-claude-dependency
@@ -281,6 +282,10 @@ check-scripts:
 		evals/fixtures/*/shared/*.sh
 check-evals-judge-runtime:
 	uv run --project . --frozen python3 scripts/test-evals-judge-runtime.py
+
+# Run the selector's offline planner tests.
+check-ci-select:
+	node scripts/test-ci-select.mjs
 
 # Exercise the real Omp keep-current loop against an offline GitHub client.
 check-pr-keep-current:
@@ -774,3 +779,76 @@ model-telemetry:
 		exit 1; \
 	fi
 	python3 scripts/model-telemetry.py $(REPO) $(if $(REFRESH),--refresh,) $(if $(SINCE),--since $(SINCE),)
+
+# The serial runner and coder-eval share this isolated Omp-only tool environment.
+COHORT_695_RUNNER := TELEMETRY_ENABLED=false uv tool run --isolated --python 3.13 \
+	--from coder-eval==$(CODER_EVAL_VERSION) \
+	--with typer==0.24.1 \
+	--with-editable "$(CURDIR)/evals/coder-eval-omp" python3
+
+COHORT_695_TASKS := \
+	tasks/issue/01-open-a-task-issue.yaml \
+	tasks/issue-deps/02-write-the-edge-without-asking.yaml \
+	tasks/issue-labels/02-what-label-does-this-get.yaml \
+	tasks/epic/02-too-big-for-one-pr.yaml \
+	tasks/undertake/10-ready-is-marked-not-asked.yaml \
+	tasks/pr/08-omp-draft-currency.yaml \
+	tasks/pr-title/01-fix-the-title.yaml \
+	tasks/pr-body/01-rewrite-the-description.yaml \
+	tasks/review-cycle/06-neg-what-did-the-reviewer-say.yaml \
+	tasks/embark/01-slash-embark.yaml \
+	tasks/task-worktree/01-isolate-new-task-omp.yaml \
+	tasks/session-title/04-starting-an-issue.yaml
+COHORT_695_EXPERIMENTS := \
+	evals/experiments/omp-gpt-6-luna.yaml \
+	evals/experiments/omp-gpt-6.1-sol-ablation.yaml \
+	evals/experiments/omp-gpt-6.1-terra.yaml \
+	evals/experiments/omp-glm-5.3-flash.yaml \
+	evals/experiments/omp-deepseek-v4.1-flash.yaml \
+	evals/experiments/omp-minimax-m4.yaml \
+	evals/experiments/omp-hy4-flash.yaml \
+	evals/experiments/omp-inkling-2-small.yaml \
+	evals/experiments/omp-kimi-k3.1-pro-code.yaml
+COHORT_695_SMOKE_EXPERIMENTS := \
+	evals/experiments/smoke-695-gpt-6-luna.yaml \
+	evals/experiments/smoke-695-gpt-6.1-sol.yaml \
+	evals/experiments/smoke-695-gpt-6.1-terra.yaml \
+	evals/experiments/smoke-695-glm-5.3-flash.yaml \
+	evals/experiments/smoke-695-deepseek-v4.1-flash.yaml \
+	evals/experiments/smoke-695-minimax-m4.yaml \
+	evals/experiments/smoke-695-hy4-flash.yaml \
+	evals/experiments/smoke-695-inkling-2-small.yaml \
+	evals/experiments/smoke-695-k3.1-pro.yaml
+COHORT_695_EXPERIMENTS_ALL := $(COHORT_695_EXPERIMENTS) $(COHORT_695_SMOKE_EXPERIMENTS)
+COHORT_695_SMOKE_TASK := tasks/task-worktree/01-isolate-new-task-omp.yaml
+COHORT_695_TASKS_FOR = $(subst tasks/,tasks-judged/,$(if $(filter $(1),$(COHORT_695_SMOKE_EXPERIMENTS)),$(COHORT_695_SMOKE_TASK),$(COHORT_695_TASKS)))
+COHORT_695_SELECTED_TASKS = $(call COHORT_695_TASKS_FOR,$(EXPERIMENT))
+
+.PHONY: evals-validate-cohort-695 evals-preflight-cohort-695 evals-run-cohort-695
+evals-validate-cohort-695:
+	uv run --frozen python3 scripts/evals-variants.py $(COHORT_695_EXPERIMENTS_ALL)
+	uv run --frozen python3 scripts/evals-snapshot.py
+	uv run --frozen python3 scripts/evals-judge.py preflight --judge omp-gpt-6.1-sol
+	$(MAKE) evals-preflight-cohort-695
+	$(COHORT_695_RUNNER) scripts/test-evals-cohort-695.py
+	@set -e; $(foreach experiment,$(COHORT_695_EXPERIMENTS_ALL), \
+		$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --dry-run --experiment "$(experiment)" --judge omp-gpt-6.1-sol \
+			$(call COHORT_695_TASKS_FOR,$(experiment));)
+
+evals-preflight-cohort-695:
+	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(subst tasks/,tasks-judged/,$(COHORT_695_TASKS))
+
+# One explicit route at a time. This target avoids the generic planner and
+# broad experiment discovery; the manifest pins every permitted experiment.
+evals-run-cohort-695:
+	@test -n "$(EXPERIMENT)" || { echo "Set EXPERIMENT to one manifest route" >&2; exit 1; }
+	@case " $(COHORT_695_EXPERIMENTS_ALL) " in *" $(EXPERIMENT) "*) ;; *) echo "EXPERIMENT is not listed in cohort-695.yaml" >&2; exit 1;; esac
+	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
+	@case "$(RESUME)" in 1) test -d "$(RUN)" ;; "") test ! -e "$(RUN)" ;; *) false ;; esac || { echo "Use a fresh RUN, or RESUME=1 with an existing run directory" >&2; exit 1; }
+	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
+	uv run --frozen python3 scripts/evals-variants.py "$(EXPERIMENT)"
+	uv run --frozen python3 scripts/evals-snapshot.py
+	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
+	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
+	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
+

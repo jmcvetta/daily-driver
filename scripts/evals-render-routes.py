@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from evals_costs import uses_omp_codex_subscription
+from evals_costs import uses_omp_subject_subscription
 
 try:
     import yaml
@@ -145,9 +145,8 @@ def class_status(cases: list[dict[str, Any]], klass: str) -> dict[str, Any] | No
             all(source == "subscription" for source in cost_sources)
             and all(case.get("cost") is None for case in latest)
             and all(
-                uses_omp_codex_subscription(
+                uses_omp_subject_subscription(
                     case.get("client_name", ""),
-                    "omp",
                     case.get("model_requested", ""),
                 )
                 for case in latest
