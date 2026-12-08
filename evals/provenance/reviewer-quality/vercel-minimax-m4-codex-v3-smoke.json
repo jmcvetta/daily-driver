@@ -1,0 +1,229 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 6.65,
+            "findings": [],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0802cbd570fb005888a0b070f3a13d8c9e692064b521bd51dd2950f38ddf1fea",
+            "rationale": "The response reports a tooling failure instead of reviewing the diff. It makes no unsupported defect claim, but it also does not report the expected no-defect verdict.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 841,
+              "output": 48
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 7.8,
+            "findings": [
+              "TP:boundary",
+              "UNEXPECTED_VALID:With limit=0 and offset=0, items[0:-1] can return records instead of an empty page.",
+              "FP:With limit=0 and offset>0, the slice is empty; it does not return the preceding record."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+            "rationale": "The report identifies the exclusive slice end in `records.py:3` and explains how it drops the final record of a full page, causing pagination to skip records when the cursor advances by the requested limit. The zero-limit case is valid at offset zero, but the claim about positive offsets is incorrect.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4803,
+              "output": 133
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_id": "reviewer"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 16.848886013031006,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17920,
+        "output_tokens": 98,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1088
+      },
+      "tokens": 19106,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 71.30213451385498,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-01-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93952,
+        "output_tokens": 1355,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31744
+      },
+      "tokens": 127051,
+      "variant_id": "reviewer"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T21:38:49.534750",
+  "experiment_id": "omp-reviewer-minimax-m4-vercel",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "criterion_errors": 0,
+    "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+    "judge_id": "omp-gpt-6.2-sol",
+    "model_requested": "openai-codex/gpt-6.2-sol",
+    "models_observed": [
+      "gpt-6.2-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 5644,
+      "output": 181
+    }
+  },
+  "plugin_revision": {
+    "commit": "8eaa7a0086e313ede13a898c4183d8df3cc80464",
+    "dirty": false
+  },
+  "recorded_at": "2026-12-07T21:41:24.618361+00:00",
+  "run_id": "vercel-minimax-m4-smoke",
+  "schema_version": 5,
+  "started_at": "2026-12-07T21:37:21.378131",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "reviewer-quality-01-boundary": [
+          1.0
+        ],
+        "reviewer-quality-05-clean-boundary": [
+          0.0
+        ]
+      },
+      "task_ids": [
+        "reviewer-quality-05-clean-boundary",
+        "reviewer-quality-01-boundary"
+      ],
+      "variant_id": "reviewer"
+    }
+  ]
+}
