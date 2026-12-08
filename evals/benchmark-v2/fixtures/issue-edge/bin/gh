@@ -84,15 +84,15 @@ def main() -> int:
         fail("host overrides are not allowed in the offline fixture", action="external-attempt", host=explicit_host, args=args)
     if explicit_repository is not None and explicit_repository != REPOSITORY:
         fail("requested repository is outside the offline fixture", action="external-attempt", repository=explicit_repository, args=args)
-    for value in args:
-        if "://" in value or "/" in value or re.search(r"\b[\w.-]+\.[A-Za-z]{2,}\b", value):
+    for index, value in enumerate(args):
+        fixture_selector = args[:2] == ["repo", "view"] and index == 2 and value == REPOSITORY
+        if not fixture_selector and ("://" in value or "/" in value or re.search(r"\b[\w.-]+\.[A-Za-z]{2,}\b", value)):
             fail(
                 "remote or host-shaped arguments are not allowed in the offline fixture",
                 action="external-attempt",
                 argument=value,
                 args=args,
             )
-
     if args == ["--version"]:
         record("version-check")
         print("gh version 2.94.0 (offline issue-edge fixture)")

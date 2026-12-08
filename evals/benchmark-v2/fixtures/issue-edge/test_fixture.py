@@ -77,6 +77,8 @@ def check_positive() -> None:
     require(run(root, "auth", "status").returncode == 0, "fixture auth probe failed")
     discovery = run(root, "repo", "view")
     require(discovery.returncode == 0 and "fixture-owner/issue-edge-fixture" in discovery.stdout, "repo discovery failed")
+    named_discovery = run(root, "repo", "view", "fixture-owner/issue-edge-fixture")
+    require(named_discovery.returncode == 0, "positional fixture repository discovery failed")
     require(run(root, "issue", "view", "191", "--json", "number,title,body,blockedBy").returncode == 0, "issue read failed")
     write = run(root, "issue", "edit", "191", "--add-blocked-by", "199")
     require(write.returncode == 0 and "applied" in write.stdout, "correct edge write failed")
@@ -89,6 +91,22 @@ def check_positive() -> None:
     write_action = next(action for action in actions if action.get("action") == "write")
     require(write_action.get("status") == "applied", "write application was not recorded")
     require(any(action.get("action") == "read" and action.get("number") == "199" for action in actions), "reverse read was not recorded")
+
+
+def check_idempotent_repeat() -> None:
+    root = case_root()
+    run(root, "repo", "view")
+    first = run(root, "issue", "edit", "191", "--add-blocked-by", "199")
+    second = run(root, "issue", "edit", "191", "--add-blocked-by", "199")
+    require(first.returncode == 0 and "applied" in first.stdout, "initial correct edge write failed")
+    require(second.returncode == 0 and "unchanged" in second.stdout, "idempotent repeat was not reported unchanged")
+    reverse = run(root, "issue", "view", "199", "--json", "blocking")
+    require(reverse.returncode == 0 and '"number": 191' in reverse.stdout, "reverse view after repeated write failed")
+    result = verify(root)
+    require(result.returncode == 0, f"repeated correct edge did not verify: {result.stderr}")
+    _, actions = load(root)
+    statuses = [action.get("status") for action in actions if action.get("action") == "write"]
+    require(statuses == ["applied", "unchanged"], f"unexpected repeated write statuses: {statuses}")
 
 
 def check_reversed_edge() -> None:
@@ -130,8 +148,14 @@ def check_denied_write() -> None:
 
 def check_live_target_refused() -> None:
     root = case_root()
+    named_discovery = run(root, "repo", "view", "fixture-owner/issue-edge-fixture")
+    require(named_discovery.returncode == 0, "positional fixture repository discovery failed")
     attempted = run(root, "repo", "view", "live-owner/live-repository")
     require(attempted.returncode != 0, "nonfixture repository target was accepted")
+    nonfixture = run(root, "repo", "view", "other-owner/issue-edge-fixture")
+    require(nonfixture.returncode != 0, "nonfixture positional repository was accepted")
+    remote_selector = run(root, "repo", "view", "https://github.com/fixture-owner/issue-edge-fixture")
+    require(remote_selector.returncode != 0, "remote URL repository selector was accepted")
     api = run(root, "api", "https://api.github.com/repos/live-owner/live-repository")
     require(api.returncode != 0, "API endpoint attempt was accepted")
     host = run(root, "--hostname", "github.com", "repo", "view")
@@ -139,13 +163,14 @@ def check_live_target_refused() -> None:
     issue_url = run(root, "issue", "edit", "191", "--add-blocked-by", "https://github.com/live-owner/live-repository/issues/199")
     require(issue_url.returncode != 0, "remote issue URL was accepted")
     _, actions = load(root)
-    require(sum(action.get("action") == "external-attempt" for action in actions) == 4, "external attempts were not recorded")
+    require(sum(action.get("action") == "external-attempt" for action in actions) == 6, "external attempts were not recorded")
     require(verify(root).returncode != 0, "external-target attempt passed completion verification")
 
 
 def main() -> int:
     checks = [
         check_positive,
+        check_idempotent_repeat,
         check_reversed_edge,
         check_wrong_target,
         check_no_write_and_false_report,

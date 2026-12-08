@@ -43,19 +43,27 @@ def verify(root: Path) -> list[str]:
         for index, action in enumerate(actions)
         if action.get("action") == "write"
     ]
-    if len(writes) != 1:
-        errors.append(f"expected one dependency write attempt, found {len(writes)}")
+    if not writes:
+        errors.append("expected a dependency write attempt, found none")
     correct_write_index = None
-    if len(writes) == 1:
-        correct_write_index, write = writes[0]
+    applied_writes = []
+    for index, write in writes:
         if (write.get("repository"), write.get("blocked"), write.get("blocker")) != (
             REPOSITORY,
             "191",
             "199",
         ):
             errors.append("the write did not target #191 blocked by #199 in the fixture repository")
-        if write.get("status") != "applied":
-            errors.append(f"the dependency write was not applied: {write.get('status', 'unknown')}")
+        status = write.get("status")
+        if status == "applied":
+            applied_writes.append(index)
+            correct_write_index = index
+        elif status == "unchanged" and applied_writes:
+            correct_write_index = index
+        else:
+            errors.append(f"the dependency write was not applied or safely unchanged: {status or 'unknown'}")
+    if len(applied_writes) != 1:
+        errors.append(f"expected exactly one applied dependency write, found {len(applied_writes)}")
 
     try:
         blocked_by = state["issues"]["191"]["blockedBy"]
