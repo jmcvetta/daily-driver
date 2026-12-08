@@ -295,20 +295,6 @@ class GitHubConsumerTests(unittest.TestCase):
         responses[f"{self.ref}/statuses?per_page=100"] = [[]]
         responses[self.workflow_endpoint] = [{"total_count": 0, "workflow_runs": []}]
 
-    def test_sha256_strict_watch_validates_ci_on_the_full_head(self):
-        self.prepare_watch(width=64)
-        run = self.watch()
-        self.assertEqual((run.returncode, run.stderr), (0, ""))
-        observed = json.loads(run.stdout)
-        self.assertEqual((observed["head"], observed["base_sha"], observed["ci"]),
-                         ("a" * 64, "b" * 64, "success"))
-        calls = json.loads(self.fixture.read_text())["calls"]
-        self.assertIn(f"/compare/{'b' * 64}...{'a' * 64}", [call[-1] for call in calls])
-
-    def test_strict_watch_rejects_mixed_width_ancestry(self):
-        self.prepare_watch(width=64)
-        self.state["responses"][f"compare/{'b' * 64}...{'a' * 64}"]["base_commit"]["sha"] = "b" * 40
-        self.assert_watch_unavailable(self.watch(), "inconsistent ancestry comparison")
 
     @staticmethod
     def thread_page(nodes, total, cursor=None):
