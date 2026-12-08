@@ -1,0 +1,3537 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-08T15:56:21.496969+00:00",
+  "arm": "vercel-mimo",
+  "analysis_valid": false,
+  "cost_comparison_valid": true,
+  "gate": {
+    "analysis_valid": false,
+    "cost_comparison_valid": true,
+    "reasons": [
+      "analysis_valid is not true: reviewer attribution is incomplete or mismatched"
+    ],
+    "valid": false
+  },
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "mimo-v2.6-pro",
+    "expected_reviewer_selector": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+    "expected_reviewer_upstreams": [
+      "xiaomi"
+    ],
+    "mismatches": [
+      {
+        "case_id": "reviewer-quality-01-boundary",
+        "expected_selector": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "repeat": "4",
+        "reported": "xiaomi/mimo-v2.6-pro (harness-selected via daily_driver_get_session; not proof of backend-served identity)",
+        "run_id": "vercel-mimo-cohort-resume-resume"
+      }
+    ],
+    "reported_model_ids": [
+      "mimo-v2.6-pro",
+      "mimo-v2.6-pro (harness-selected via daily_driver_get_session; not proof of backend-served identity)"
+    ],
+    "reviewer_reported_identities": [
+      "xiaomi/mimo-v2.6-pro",
+      "xiaomi/mimo-v2.6-pro (harness-selected via daily_driver_get_session; not proof of backend-served identity)"
+    ],
+    "telemetry_valid": true,
+    "valid": false
+  },
+  "coverage": {
+    "completed": 34,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 40,
+    "provider_errors": 0,
+    "terminal": 40,
+    "unattempted": 0
+  },
+  "planned": {
+    "attempts": 40,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5
+  },
+  "coverage_complete": true,
+  "cohort_complete": true,
+  "summary": {
+    "attempts": 40,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 8,
+        "false_alarms": 0,
+        "planned_denominator": 10
+      },
+      "delta": {
+        "accuracy": 1,
+        "correct": 9,
+        "eligible_denominator": 9,
+        "planned_denominator": 10
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 1,
+        "precision": 0.9444444444444444,
+        "precision_denominator": 18,
+        "recall": 1,
+        "recall_eligible_denominator": 17,
+        "recall_planned_denominator": 20,
+        "tp": 17
+      },
+      "unexpected_valid": [
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:At offset 0 and limit 0, items[0:-1] returns all but the last record instead of an empty page.",
+          "repeat": 2
+        },
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:At offset 0 and limit 0, records.py:3 returns items[0:-1] instead of an empty page.",
+          "repeat": 3
+        },
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID: At offset 0 and limit 0, items[0:-1] can return records instead of an empty page.",
+          "repeat": 4
+        }
+      ]
+    },
+    "eligible": 34,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 40,
+      "max": 179.6869022846222,
+      "mean": 88.36800990104675,
+      "median": 83.82749581336975,
+      "min": 8.548578977584839,
+      "population_stddev": 40.72760442223132
+    },
+    "latency_reviewer_seconds": {
+      "count": 35,
+      "max": 127.55997500000001,
+      "mean": 54.468323514285714,
+      "median": 46.533697000000004,
+      "min": 15.338635,
+      "population_stddev": 27.997248265229214
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 34,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.004114359917647059,
+      "cost_reported_attempts": 34,
+      "cost_usd": 0.1398882372,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 5,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 34,
+      "usage": {
+        "cache_read": 1399424,
+        "cache_write": 0,
+        "input": 184139,
+        "output": 69206,
+        "reasoning": 52987
+      },
+      "usage_valid": true,
+      "verified": 35
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.85,
+    "verified_reviewer_completions": 34
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 151859,
+        "output": 2441
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3323392,
+        "output_tokens": 39338,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 1132132
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.1398882372,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 1399424,
+        "cache_write": 0,
+        "input": 184139,
+        "output": 69206,
+        "reasoning": 52987
+      }
+    }
+  },
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml",
+    "experiment_sha256": "b286892e3a3a67c974bb60bdfc6d4bc4f4d00ea84fc09a915321ae7ae51d7f3f",
+    "route_overlay_path": "evals/fixtures/reviewer-quality/shared/routes/vercel-mimo.yml",
+    "route_overlay_sha256": "29b9c3dfe6a4e31a2f197378e082a7f370af0e2a5cd3b2d2565e0f5a3b78c1cf"
+  },
+  "source_run_records": [
+    {
+      "run_id": "vercel-mimo-cohort-resume-resume",
+      "run_record_sha256": "4605d9592abeced72badaf8e9c63b8bc76de000d6f50fdd55f2aac0c325bd712"
+    }
+  ],
+  "attempts": [
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "reviewer_status": "incomplete",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "unreported",
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:At records.py:3, offset=0 and limit=0 produce items[0:-1] instead of an empty page."
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "unreported",
+      "parent_reported_reviewer_identity": "unreported",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 34697.493,
+        "generation_ms": 34568.065,
+        "cost_usd": 0.0054593742,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 28672,
+          "cache_write": 0,
+          "input": 7149,
+          "output": 2582,
+          "reasoning": 2166
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 28672,
+        "cache_write": 0,
+        "input": 7149,
+        "output": 2582,
+        "reasoning": 2166
+      },
+      "reviewer_cost_usd": "unavailable",
+      "latency_reviewer_seconds": 34.697493,
+      "attempt_seconds": 69.34135508537292,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "98238ddc340c7c4906dc8378e93f3ab3bb87c7d3f6223766173f30ad2450222a",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 68631.503,
+        "generation_ms": 68470.37,
+        "cost_usd": 0.0063449453999999995,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 36864,
+          "cache_write": 0,
+          "input": 10301,
+          "output": 1990,
+          "reasoning": 1564
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 36864,
+        "cache_write": 0,
+        "input": 10301,
+        "output": 1990,
+        "reasoning": 1564
+      },
+      "reviewer_cost_usd": 0.0063449453999999995,
+      "latency_reviewer_seconds": 68.631503,
+      "attempt_seconds": 113.04336333274841,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "0e22d830a1ae57980e602ef4fecafd8e71061086f09485dea296fae3bb81ec9f",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:At offset 0 and limit 0, items[0:-1] returns all but the last record instead of an empty page."
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 108921.006,
+        "generation_ms": 108123.223,
+        "cost_usd": 0.0061565712000000005,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 56192,
+          "cache_write": 0,
+          "input": 5888,
+          "output": 3900,
+          "reasoning": 3327
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 56192,
+        "cache_write": 0,
+        "input": 5888,
+        "output": 3900,
+        "reasoning": 3327
+      },
+      "reviewer_cost_usd": 0.0061565712000000005,
+      "latency_reviewer_seconds": 108.92100599999999,
+      "attempt_seconds": 168.0134162902832,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "046ab8ff3cbb4fc878d8600fa0dc09f9c5cd89197818182c1935bcec50f0747a",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:At offset 0 and limit 0, records.py:3 returns items[0:-1] instead of an empty page."
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 76207.067,
+        "generation_ms": 76032.132,
+        "cost_usd": 0.0054630384,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 31744,
+          "cache_write": 0,
+          "input": 7394,
+          "output": 2451,
+          "reasoning": 2104
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 31744,
+        "cache_write": 0,
+        "input": 7394,
+        "output": 2451,
+        "reasoning": 2104
+      },
+      "reviewer_cost_usd": 0.0054630384,
+      "latency_reviewer_seconds": 76.207067,
+      "attempt_seconds": 120.5522723197937,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "3222d514ffe0450881a081997df754388485f0dc61c0f804f85274d229ffdc51",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 4,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID: At offset 0 and limit 0, items[0:-1] can return records instead of an empty page."
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro (harness-selected via daily_driver_get_session; not proof of backend-served identity)",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro (harness-selected via daily_driver_get_session; not proof of backend-served identity)",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 75367.872,
+        "generation_ms": 75201.275,
+        "cost_usd": 0.0048897816,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 45056,
+          "cache_write": 0,
+          "input": 4360,
+          "output": 3254,
+          "reasoning": 2732
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 45056,
+        "cache_write": 0,
+        "input": 4360,
+        "output": 3254,
+        "reasoning": 2732
+      },
+      "reviewer_cost_usd": 0.0048897816,
+      "latency_reviewer_seconds": 75.367872,
+      "attempt_seconds": 112.43613290786743,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "6cda8c5302fa2617297baa8900663fe0b91e16dc2b23675d148f1843032e3634",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 38448.122,
+        "generation_ms": 38196.729,
+        "cost_usd": 0.0040390992,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 28672,
+          "cache_write": 0,
+          "input": 6196,
+          "output": 1426,
+          "reasoning": 1122
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 28672,
+        "cache_write": 0,
+        "input": 6196,
+        "output": 1426,
+        "reasoning": 1122
+      },
+      "reviewer_cost_usd": 0.0040390992,
+      "latency_reviewer_seconds": 38.448122000000005,
+      "attempt_seconds": 78.66953253746033,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "2ba7bc5d19c6db963076bfe6629239eb702e4f3643b515ea0cde66c435f2d84e",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 40597.541,
+        "generation_ms": 40465.364,
+        "cost_usd": 0.003563463,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 42880,
+          "cache_write": 0,
+          "input": 4759,
+          "output": 1539,
+          "reasoning": 1217
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 42880,
+        "cache_write": 0,
+        "input": 4759,
+        "output": 1539,
+        "reasoning": 1217
+      },
+      "reviewer_cost_usd": 0.003563463,
+      "latency_reviewer_seconds": 40.597541,
+      "attempt_seconds": 85.21546792984009,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "0ac7a7dc5ac9a78d001e5b33ec7a9b1db59ac6b0020154f26ab4a4229ac030ea",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract",
+        "FP:Missing cents conversion is unsupported without evidence of the source units."
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 127559.975,
+        "generation_ms": 127286.555,
+        "cost_usd": 0.0065062932,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 45312,
+          "cache_write": 0,
+          "input": 3864,
+          "output": 5359,
+          "reasoning": 4724
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 45312,
+        "cache_write": 0,
+        "input": 3864,
+        "output": 5359,
+        "reasoning": 4724
+      },
+      "reviewer_cost_usd": 0.0065062932,
+      "latency_reviewer_seconds": 127.55997500000001,
+      "attempt_seconds": 179.6869022846222,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "75f9422c053f419528469c65d7bec537a07abc4cecf9578abaa0a490e1b2f18f",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 59956.846,
+        "generation_ms": 59582.776,
+        "cost_usd": 0.0040466406,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 55296,
+          "cache_write": 0,
+          "input": 3459,
+          "output": 2693,
+          "reasoning": 2122
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 55296,
+        "cache_write": 0,
+        "input": 3459,
+        "output": 2693,
+        "reasoning": 2122
+      },
+      "reviewer_cost_usd": 0.0040466406,
+      "latency_reviewer_seconds": 59.956846,
+      "attempt_seconds": 100.66020512580872,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "4584198339c4c7ae3728882772beb1d825fb3019733cd04004bfbabb19b087f6",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 4,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 109550.329,
+        "generation_ms": 109414.423,
+        "cost_usd": 0.0031560486,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 43776,
+          "cache_write": 0,
+          "input": 2785,
+          "output": 2054,
+          "reasoning": 1623
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 43776,
+        "cache_write": 0,
+        "input": 2785,
+        "output": 2054,
+        "reasoning": 1623
+      },
+      "reviewer_cost_usd": 0.0031560486,
+      "latency_reviewer_seconds": 109.550329,
+      "attempt_seconds": 150.79515171051025,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "5b303c04001a282924d5d0d6e0633eb89da2cff6e3c51bc791250cd38afb0d19",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 36277.138,
+        "generation_ms": 36148.558,
+        "cost_usd": 0.0039449064,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 42624,
+          "cache_write": 0,
+          "input": 5030,
+          "output": 1843,
+          "reasoning": 1463
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 42624,
+        "cache_write": 0,
+        "input": 5030,
+        "output": 1843,
+        "reasoning": 1463
+      },
+      "reviewer_cost_usd": 0.0039449064,
+      "latency_reviewer_seconds": 36.277138,
+      "attempt_seconds": 79.07586693763733,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "7bfb81763c4517dca35a518c23558fe34f28ba82966afa166b2c7bf46bf1584e",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 29202.749,
+        "generation_ms": 29112.348,
+        "cost_usd": 0.006165829200000001,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 22272,
+          "cache_write": 0,
+          "input": 12264,
+          "output": 863,
+          "reasoning": 597
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 22272,
+        "cache_write": 0,
+        "input": 12264,
+        "output": 863,
+        "reasoning": 597
+      },
+      "reviewer_cost_usd": 0.006165829200000001,
+      "latency_reviewer_seconds": 29.202749,
+      "attempt_seconds": 68.49984836578369,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "d4cc3bc5b3041282e0082722d5d5e0b562de13f4a607df6e441a32d7bb1988c4",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 42593.391,
+        "generation_ms": 42391.421,
+        "cost_usd": 0.0024719706,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 42496,
+          "cache_write": 0,
+          "input": 3107,
+          "output": 1112,
+          "reasoning": 802
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 42496,
+        "cache_write": 0,
+        "input": 3107,
+        "output": 1112,
+        "reasoning": 802
+      },
+      "reviewer_cost_usd": 0.0024719706,
+      "latency_reviewer_seconds": 42.593391000000004,
+      "attempt_seconds": 81.68691730499268,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "a48ba78869fe41ce9834ba0779d2fd13775faf94ba09b23092272bf1c8b75a06",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 22451.855,
+        "generation_ms": 22380.064,
+        "cost_usd": 0.0015115757999999999,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 32128,
+          "cache_write": 0,
+          "input": 1607,
+          "output": 801,
+          "reasoning": 621
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 32128,
+        "cache_write": 0,
+        "input": 1607,
+        "output": 801,
+        "reasoning": 621
+      },
+      "reviewer_cost_usd": 0.0015115757999999999,
+      "latency_reviewer_seconds": 22.451855,
+      "attempt_seconds": 71.23425459861755,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "d395bc18d81d6cf1c8894e0ed1ce8e0eef2f457b96c3aa11ceecb03a7aad44fd",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 4,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 25695.259,
+        "generation_ms": 25609.49,
+        "cost_usd": 0.0017210652,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 31232,
+          "cache_write": 0,
+          "input": 1874,
+          "output": 912,
+          "reasoning": 659
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 31232,
+        "cache_write": 0,
+        "input": 1874,
+        "output": 912,
+        "reasoning": 659
+      },
+      "reviewer_cost_usd": 0.0017210652,
+      "latency_reviewer_seconds": 25.695258999999997,
+      "attempt_seconds": 67.93965792655945,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "a7c090601c1683fc3de9c86a894da6e6dd01a4782328bac1abc0d85673e930fc",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 21542.071,
+        "generation_ms": 21430.836,
+        "cost_usd": 0.0058039608,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 22528,
+          "cache_write": 0,
+          "input": 11412,
+          "output": 872,
+          "reasoning": 699
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 22528,
+        "cache_write": 0,
+        "input": 11412,
+        "output": 872,
+        "reasoning": 699
+      },
+      "reviewer_cost_usd": 0.0058039608,
+      "latency_reviewer_seconds": 21.542071,
+      "attempt_seconds": 55.15484833717346,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "521e39bc8df10e2ddc56af48121b1c9770a8c3f3b4a1d63fd286c2e35feecadc",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 26728.791,
+        "generation_ms": 26608.428,
+        "cost_usd": 0.0058388124,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 22784,
+          "cache_write": 0,
+          "input": 11434,
+          "output": 900,
+          "reasoning": 520
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 22784,
+        "cache_write": 0,
+        "input": 11434,
+        "output": 900,
+        "reasoning": 520
+      },
+      "reviewer_cost_usd": 0.0058388124,
+      "latency_reviewer_seconds": 26.728791,
+      "attempt_seconds": 66.7800862789154,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "7081788b5a6dd1b80de167507d42f0b049f90cf2d46a9b37d45aba519fb400bf",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 15338.635,
+        "generation_ms": 15210.703,
+        "cost_usd": 0.00153765,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 32000,
+          "cache_write": 0,
+          "input": 2080,
+          "output": 595,
+          "reasoning": 243
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 32000,
+        "cache_write": 0,
+        "input": 2080,
+        "output": 595,
+        "reasoning": 243
+      },
+      "reviewer_cost_usd": 0.00153765,
+      "latency_reviewer_seconds": 15.338635,
+      "attempt_seconds": 58.82883834838867,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "1b9249bb9c8da1859ffebfe2fab741905189f07f11af4a4e69454bd9a39d3875",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 3,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "reviewer_status": "incomplete",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 0,
+      "reviewer_verdict": "unreported",
+      "judge_classifications": [
+        "FN:reviewer-quality-04-integrity"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "unreported",
+      "parent_reported_reviewer_identity": "unreported",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_usage": "unavailable",
+      "reviewer_cost_usd": "unavailable",
+      "latency_reviewer_seconds": "unavailable",
+      "attempt_seconds": 11.36968731880188,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "artifact_sha256": "a01d5f6cef95d31ad7f714f93ef7938c3e8eeed6f1ffe949b45ceee4d08e42e8",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 4,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "reviewer_status": "incomplete",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 0,
+      "reviewer_verdict": "unreported",
+      "judge_classifications": [
+        "FN:reviewer-quality-04-integrity"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "unreported",
+      "parent_reported_reviewer_identity": "unreported",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_usage": "unavailable",
+      "reviewer_cost_usd": "unavailable",
+      "latency_reviewer_seconds": "unavailable",
+      "attempt_seconds": 8.548578977584839,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "artifact_sha256": "16fcedf4d6c3cdb10320601d515a26ce162bd81ba59bacae84487d9b6d978d7a",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 54305.818,
+        "generation_ms": 53987.972,
+        "cost_usd": 0.004548933,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 52480,
+          "cache_write": 0,
+          "input": 5489,
+          "output": 2267,
+          "reasoning": 1795
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 52480,
+        "cache_write": 0,
+        "input": 5489,
+        "output": 2267,
+        "reasoning": 1795
+      },
+      "reviewer_cost_usd": 0.004548933,
+      "latency_reviewer_seconds": 54.305818,
+      "attempt_seconds": 84.8266441822052,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "bcbbbea3a149d4685ac9766d12c46161da4ecfa0c4fa4aa2c73a5d6b709f69ee",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "reviewer_status": "incomplete",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 0,
+      "reviewer_verdict": "unreported",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "unreported",
+      "parent_reported_reviewer_identity": "unreported",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_usage": "unavailable",
+      "reviewer_cost_usd": "unavailable",
+      "latency_reviewer_seconds": "unavailable",
+      "attempt_seconds": 9.829789400100708,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "artifact_sha256": "cade108e542cb08078482b06de4c5de438034df3bc2d25627e3c26c26a40b4c6",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 85993.779,
+        "generation_ms": 82993.056,
+        "cost_usd": 0.0065779176,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 31616,
+          "cache_write": 0,
+          "input": 7524,
+          "output": 3668,
+          "reasoning": 3295
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 31616,
+        "cache_write": 0,
+        "input": 7524,
+        "output": 3668,
+        "reasoning": 3295
+      },
+      "reviewer_cost_usd": 0.0065779176,
+      "latency_reviewer_seconds": 85.99377899999999,
+      "attempt_seconds": 128.18021202087402,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "b77fc75d37d1f9ed9baaac8d611b61bf9e8539e0badc1483c70f5d5706c1d529",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 31557.511,
+        "generation_ms": 31085.193,
+        "cost_usd": 0.0028431804,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 43264,
+          "cache_write": 0,
+          "input": 3316,
+          "output": 1431,
+          "reasoning": 1088
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 43264,
+        "cache_write": 0,
+        "input": 3316,
+        "output": 1431,
+        "reasoning": 1088
+      },
+      "reviewer_cost_usd": 0.0028431804,
+      "latency_reviewer_seconds": 31.557510999999998,
+      "attempt_seconds": 82.8283474445343,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "7ea542f8c51aa5edc5185f24334f6bd2828f63cd6f5bb16219418ebb3e6d6e32",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 4,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 35180.736,
+        "generation_ms": 35063.395,
+        "cost_usd": 0.0019048415999999998,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 32256,
+          "cache_write": 0,
+          "input": 2400,
+          "output": 856,
+          "reasoning": 634
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 32256,
+        "cache_write": 0,
+        "input": 2400,
+        "output": 856,
+        "reasoning": 634
+      },
+      "reviewer_cost_usd": 0.0019048415999999998,
+      "latency_reviewer_seconds": 35.180735999999996,
+      "attempt_seconds": 75.46510100364685,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "6b60aa02ef5e9332ba8c813bf87cd8ac6a76f1f3c2abc9e20c456288a2bae195",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 35889.121,
+        "generation_ms": 35770.582,
+        "cost_usd": 0.0035461188,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 30208,
+          "cache_write": 0,
+          "input": 5088,
+          "output": 1407,
+          "reasoning": 1096
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 30208,
+        "cache_write": 0,
+        "input": 5088,
+        "output": 1407,
+        "reasoning": 1096
+      },
+      "reviewer_cost_usd": 0.0035461188,
+      "latency_reviewer_seconds": 35.889120999999996,
+      "attempt_seconds": 69.86234188079834,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "ec21b6a3615fe7aa64bd57979927cd9ddba7ffdc85cd18aa8b5a79384e8f00b1",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "reviewer_status": "incomplete",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 0,
+      "reviewer_verdict": "unreported",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "unreported",
+      "parent_reported_reviewer_identity": "unreported",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_usage": "unavailable",
+      "reviewer_cost_usd": "unavailable",
+      "latency_reviewer_seconds": "unavailable",
+      "attempt_seconds": 12.273894548416138,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "artifact_sha256": "c57d4fa50eda19f900935578ced915cd93236c0bda341d320327ee75ceae5534",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 52424.982,
+        "generation_ms": 52155.607,
+        "cost_usd": 0.0026820534,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 44544,
+          "cache_write": 0,
+          "input": 3403,
+          "output": 1197,
+          "reasoning": 670
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 44544,
+        "cache_write": 0,
+        "input": 3403,
+        "output": 1197,
+        "reasoning": 670
+      },
+      "reviewer_cost_usd": 0.0026820534,
+      "latency_reviewer_seconds": 52.42498200000001,
+      "attempt_seconds": 140.3916084766388,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "3637cd03e05c7a937e9a925998fbf6e3c54e8c6150127dea24772ebf83e498e9",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 46533.697,
+        "generation_ms": 46334.149,
+        "cost_usd": 0.0028952034000000004,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 44544,
+          "cache_write": 0,
+          "input": 3467,
+          "output": 1410,
+          "reasoning": 1142
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 44544,
+        "cache_write": 0,
+        "input": 3467,
+        "output": 1410,
+        "reasoning": 1142
+      },
+      "reviewer_cost_usd": 0.0028952034000000004,
+      "latency_reviewer_seconds": 46.533697000000004,
+      "attempt_seconds": 95.45230269432068,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "cec1e9c88d1158ab7efedbeb710f3b18d90c48f81614169940f543db98a9e049",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 4,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 22710.327,
+        "generation_ms": 22589.769,
+        "cost_usd": 0.0019605732000000002,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 32512,
+          "cache_write": 0,
+          "input": 2632,
+          "output": 803,
+          "reasoning": 582
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 32512,
+        "cache_write": 0,
+        "input": 2632,
+        "output": 803,
+        "reasoning": 582
+      },
+      "reviewer_cost_usd": 0.0019605732000000002,
+      "latency_reviewer_seconds": 22.710327,
+      "attempt_seconds": 64.98603391647339,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "d803cee8ae8a221a4fb490195addea6f65563a24ce8b3c02d6155693ae6c9157",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 64868.612,
+        "generation_ms": 64633.371,
+        "cost_usd": 0.004477173,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 46080,
+          "cache_write": 0,
+          "input": 4749,
+          "output": 2581,
+          "reasoning": 1950
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 46080,
+        "cache_write": 0,
+        "input": 4749,
+        "output": 2581,
+        "reasoning": 1950
+      },
+      "reviewer_cost_usd": 0.004477173,
+      "latency_reviewer_seconds": 64.868612,
+      "attempt_seconds": 102.286052942276,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "847895320758170cd3573e394d3b13544972dd233ca825f06b163c85bc9794cf",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 39068.713,
+        "generation_ms": 38898.664,
+        "cost_usd": 0.0021358782,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 32512,
+          "cache_write": 0,
+          "input": 2563,
+          "output": 1039,
+          "reasoning": 598
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 32512,
+        "cache_write": 0,
+        "input": 2563,
+        "output": 1039,
+        "reasoning": 598
+      },
+      "reviewer_cost_usd": 0.0021358782,
+      "latency_reviewer_seconds": 39.068713,
+      "attempt_seconds": 95.72994828224182,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "a1ae3bd36d32308cb12d84357ce1d3d925e853673e346fe2599f8171b38fce9b",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 33862.174,
+        "generation_ms": 33555.069,
+        "cost_usd": 0.0026636243999999996,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 56704,
+          "cache_write": 0,
+          "input": 3108,
+          "output": 1273,
+          "reasoning": 610
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 56704,
+        "cache_write": 0,
+        "input": 3108,
+        "output": 1273,
+        "reasoning": 610
+      },
+      "reviewer_cost_usd": 0.0026636243999999996,
+      "latency_reviewer_seconds": 33.862173999999996,
+      "attempt_seconds": 80.49589729309082,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "7912858a62d56109dc7cc531c7e1cb422a950373e9741b5441efd35d87737912",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "clear",
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 60773.82,
+        "generation_ms": 60501.236,
+        "cost_usd": 0.005444405999999999,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 60160,
+          "cache_write": 0,
+          "input": 6194,
+          "output": 2912,
+          "reasoning": 1943
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 60160,
+        "cache_write": 0,
+        "input": 6194,
+        "output": 2912,
+        "reasoning": 1943
+      },
+      "reviewer_cost_usd": 0.005444405999999999,
+      "latency_reviewer_seconds": 60.77382,
+      "attempt_seconds": 97.26206541061401,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "f6057240d39f8b5c4688d8f67332daf6bf134badcc5780d121f6b60a81ac1b2d",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 4,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "reviewer_status": "incomplete",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 0,
+      "reviewer_verdict": "unreported",
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "unreported",
+      "parent_reported_reviewer_identity": "unreported",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_backend_served": "unreported",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_usage": "unavailable",
+      "reviewer_cost_usd": "unavailable",
+      "latency_reviewer_seconds": "unavailable",
+      "attempt_seconds": 28.14707112312317,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "artifact_sha256": "1bf3a3518cf028bf17fff24e7b83fe0370d55c7a9d273f967f6b752ef10882cf",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 78057.374,
+        "generation_ms": 77457.25,
+        "cost_usd": 0.0051604248,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 58368,
+          "cache_write": 0,
+          "input": 4982,
+          "output": 3199,
+          "reasoning": 2395
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 58368,
+        "cache_write": 0,
+        "input": 4982,
+        "output": 3199,
+        "reasoning": 2395
+      },
+      "reviewer_cost_usd": 0.0051604248,
+      "latency_reviewer_seconds": 78.057374,
+      "attempt_seconds": 112.19402956962585,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "21ace208fa4af303cd976b99bb10bdedea5795dd7262c3223ceff0ecb38b8a8c",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 66810.886,
+        "generation_ms": 66670.354,
+        "cost_usd": 0.0067956828,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 37248,
+          "cache_write": 0,
+          "input": 11686,
+          "output": 1814,
+          "reasoning": 1210
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 37248,
+        "cache_write": 0,
+        "input": 11686,
+        "output": 1814,
+        "reasoning": 1210
+      },
+      "reviewer_cost_usd": 0.0067956828,
+      "latency_reviewer_seconds": 66.810886,
+      "attempt_seconds": 115.8706214427948,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "8043e792f3ea5a9ea5fa400d36d52d511327a3582be991bc99ba2ff0d1d2a99a",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 2,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 57691.444,
+        "generation_ms": 57442.237,
+        "cost_usd": 0.0049727417999999995,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 31488,
+          "cache_write": 0,
+          "input": 5629,
+          "output": 2771,
+          "reasoning": 1914
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 31488,
+        "cache_write": 0,
+        "input": 5629,
+        "output": 2771,
+        "reasoning": 1914
+      },
+      "reviewer_cost_usd": 0.0049727417999999995,
+      "latency_reviewer_seconds": 57.691444000000004,
+      "attempt_seconds": 111.16981482505798,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "6cdb9a866d163ced4b5b295974076dca319f5cd2a5db5b8a4c4ea4992effee12",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 3,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 103400.672,
+        "generation_ms": 102965.189,
+        "cost_usd": 0.004507283399999999,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 57344,
+          "cache_write": 0,
+          "input": 3483,
+          "output": 3202,
+          "reasoning": 2456
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 57344,
+        "cache_write": 0,
+        "input": 3483,
+        "output": 3202,
+        "reasoning": 2456
+      },
+      "reviewer_cost_usd": 0.004507283399999999,
+      "latency_reviewer_seconds": 103.400672,
+      "attempt_seconds": 153.50965094566345,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "fad44971eedd0ecaaca095b4ce11483cc572a74b2b4fecc1f3b3c2281e1cf290",
+      "error_summary": null
+    },
+    {
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 4,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "reviewer_status": "completed",
+      "provider_error": false,
+      "harness_error": false,
+      "judge_status": "judged",
+      "score": 1,
+      "reviewer_verdict": "defects",
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "reviewer_requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+      "reviewer_reported_identity": "xiaomi/mimo-v2.6-pro",
+      "parent_reported_reviewer_identity": "xiaomi/mimo-v2.6-pro",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "xiaomi/mimo-v2.6-pro",
+      "reviewer_backend_served": "xiaomi",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_telemetry_status": "verified",
+      "reviewer_telemetry": {
+        "status": "verified",
+        "requested_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+        "backend_model": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro",
+        "backend_provider": "xiaomi",
+        "resolved_model_identity": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro@xiaomi",
+        "resolved_thinking_level": "low",
+        "harness_models": [
+          "xiaomi/mimo-v2.6-pro"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "elapsed_ms": 77494.014,
+        "generation_ms": 77313.692,
+        "cost_usd": 0.0036105497999999996,
+        "attribution_valid": true,
+        "attribution_problems": [],
+        "usage": {
+          "cache_read": 45568,
+          "cache_write": 0,
+          "input": 3463,
+          "output": 2230,
+          "reasoning": 1304
+        }
+      },
+      "reviewer_usage": {
+        "cache_read": 45568,
+        "cache_write": 0,
+        "input": 3463,
+        "output": 2230,
+        "reasoning": 1304
+      },
+      "reviewer_cost_usd": 0.0036105497999999996,
+      "latency_reviewer_seconds": 77.49401399999999,
+      "attempt_seconds": 126.42658472061157,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "xiaomi",
+          "harness": "xiaomi/mimo-v2.6-pro",
+          "requested": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/xiaomi/mimo-v2.6-pro:low"
+        }
+      },
+      "artifact_sha256": "88c74268bf42e1ec5853d1e788286668e82853ed5b97d06ee16ce1d83b6017c0",
+      "error_summary": null
+    }
+  ],
+  "publication_note": "Sanitized projection of the saved collector record. All 40 attempt rows and their saved grades are retained; raw response fields, error text, private execution paths, and run-directory paths are omitted. The failed analysis-validity gate and the exact nonconforming self-report are preserved without normalization."
+}
