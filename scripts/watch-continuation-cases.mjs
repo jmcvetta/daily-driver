@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
@@ -211,6 +211,51 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+	watchCheck("detached service inventory produces a single-use receipt", async create => {
+		const root = mkdtempSync(join(tmpdir(), "watch-inventory-"));
+		const priorPath = process.env.PATH;
+		const priorInventory = process.env.WATCH_TEST_INVENTORY;
+		try {
+			const bin = join(root, "bin");
+			mkdirSync(bin);
+			const inventory = join(root, "inventory.json");
+			const pr = join(root, "pr.json");
+			writeFileSync(pr, JSON.stringify({ state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }));
+			writeFileSync(join(bin, "omp"), `#!/bin/sh\nexec /bin/cat "$WATCH_TEST_INVENTORY"\n`);
+			writeFileSync(join(bin, "python3"), `#!/bin/sh\nexec /bin/cat ${JSON.stringify(pr)}\n`);
+			chmodSync(join(bin, "omp"), 0o755);
+			chmodSync(join(bin, "python3"), 0o755);
+			process.env.PATH = bin + delimiter + priorPath;
+			process.env.WATCH_TEST_INVENTORY = inventory;
+			const s = await create();
+			const worktree = "/offline/issue-1065";
+			const actor = { key: "currency-service", cwd: worktree, owner: "watch-session", state: "ready", policy: { hold: "detached" } };
+			const envelope = units => ({ daemon: {}, reports: [{ scope: { kind: "project", dir: worktree }, units }] });
+			const listing = value => writeFileSync(inventory, JSON.stringify(value));
+			ok(await s.register(PR, prState({ workers: [] }), 120));
+			listing(envelope([actor]));
+			const observed = ok(await s.call({ action: "observe", key: PR }));
+			assert.deepEqual(observed.details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
+			const checkpoint = { action: "checkpoint", key: PR, receipt: observed.details.receipt, wait: { kind: "ci", deadlines: [1_000_000] } };
+			ok(await s.call(checkpoint));
+			rejected(await s.call(checkpoint), /receipt/u);
+			for (const invalid of [
+				{ reports: [{ units: null }] }, envelope([]), envelope([actor, actor]),
+				envelope([{ ...actor, owner: "foreign" }]), envelope([{ ...actor, cwd: "/foreign" }]),
+				envelope([{ ...actor, state: undefined }]), envelope([{ ...actor, state: "" }]),
+			]) {
+				listing(invalid);
+				const result = await s.call({ action: "observe", key: PR });
+				assert.equal(result.isError, true);
+				assert.equal(result.details?.receipt, undefined);
+			}
+		} finally {
+			process.env.PATH = priorPath;
+			if (priorInventory === undefined) delete process.env.WATCH_TEST_INVENTORY;
+			else process.env.WATCH_TEST_INVENTORY = priorInventory;
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 	watchCheck("verified CI expiry checkpoints without a wake and changed evidence wakes", async create => {
 		const evidence = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }, services: [] };
 		const s = await create({ observe: async () => structuredClone(evidence) });

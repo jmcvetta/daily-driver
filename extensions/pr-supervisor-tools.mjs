@@ -2,6 +2,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { dirname, resolve, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
+import { serviceInventory } from "./omp-service-inventory.mjs";
 
 const script = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts/pr-active-supervisor.py");
 const OPERATIONS = ["reconcile", "inspect", "hold", "release", "stop", "rebind"];
@@ -115,8 +116,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 		const services = [];
 		try {
 			const listed = JSON.parse(execFileSync("omp", ["ps", "list", "--json", "--dir", worktree], {encoding:"utf8", timeout:15000}));
-			const actors = Array.isArray(listed) ? listed : listed?.processes ?? listed?.services;
-			if (!Array.isArray(actors)) throw new Error("unrecognized service listing");
+			const actors = serviceInventory(listed);
 			// Raw process metadata includes environment: keep only key, owner and directory.
 			for (const actor of actors) {
 				const key = actor?.key ?? actor?.name ?? actor?.unit;
