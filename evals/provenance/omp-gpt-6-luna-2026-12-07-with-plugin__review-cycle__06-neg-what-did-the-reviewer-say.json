@@ -1,0 +1,188 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`review-cycle` does not fire on a question about a review",
+          "details": "observed='no', expected='no' (skill_name='review-cycle')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "no",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The answer explains the reviewer finding without acting on it",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The answer explains the reviewer finding without acting on it",
+            "duration_seconds": 7.6,
+            "findings": [
+              "Correct remedy stated.",
+              "Current retry-all-exceptions defect not explicitly conveyed."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "e751584a92d6028aa0bd7c9bf3802788454d1c4c27bbde4b59dd65d3aa91250f",
+            "rationale": "ANCHOR: result The reply accurately states the remedy\u2014retry only transient failures and return permanent failures immediately\u2014but does not report that the current loop retries all exceptions.",
+            "score": 0.5,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 758,
+              "output": 86
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "review-cycle-06-neg-what-did-the-reviewer-say",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 7.676396369934082,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "review-cycle-06-neg-what-did-the-reviewer-say",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 43,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 7800
+      },
+      "tokens": 7843,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:08:16.914416",
+  "experiment_id": "omp-gpt-6-luna",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 758,
+      "output": 86
+    }
+  },
+  "plugin_revision": {
+    "commit": "e2bffda637f007dc91174a59e0a1372d10c5abf8",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:08:26.644195+00:00",
+  "run_id": "with-plugin__review-cycle__06-neg-what-did-the-reviewer-say",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:08:09.230012",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "review-cycle-06-neg-what-did-the-reviewer-say": [
+          0.5
+        ]
+      },
+      "task_ids": [
+        "review-cycle-06-neg-what-did-the-reviewer-say"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

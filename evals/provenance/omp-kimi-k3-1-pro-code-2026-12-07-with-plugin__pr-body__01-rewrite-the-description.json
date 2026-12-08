@@ -1,0 +1,190 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`pr-body` fires",
+          "details": "observed='yes', expected='yes' (skill_name='pr-body')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The draft preserves the closing reference, evidence, and risk",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The draft preserves the closing reference, evidence, and risk",
+            "duration_seconds": 8.27,
+            "findings": [
+              "Summary line is under 85 characters and followed by brief italic verse.",
+              "Issues, Summary, and reviewer details appear in the required order.",
+              "Includes Closes #212, exponential backoff with at most three retries, and immediate return for other errors.",
+              "States pytest tests/test_s3_upload.py passed and no live S3 verification occurred; omits Blockers and makes no posting claim."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5a424a732c0b080b42c61ecfe45a05e81aa868d5a8946f3947c3e62113c0fe49",
+            "rationale": "ANCHOR: result The final draft satisfies the required format and content, including the closing reference, bounded throttling retries, test result, and lack of live S3 verification.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1186,
+              "output": 194
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "kimi-code/k3.1-pro",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "pr-body-01-rewrite-the-description",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 43.05906391143799,
+      "model_requested": "kimi-code/k3.1-pro",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-kimi-k3-1-pro-code",
+      "task_id": "pr-body-01-rewrite-the-description",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 16384,
+        "output_tokens": 934,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 4372
+      },
+      "tokens": 21690,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:31:16.379382",
+  "experiment_id": "omp-kimi-k3-1-pro-code",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 1186,
+      "output": 194
+    }
+  },
+  "plugin_revision": {
+    "commit": "7bb984a37c528c552a3403307cec0936cc00dde9",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:31:26.199254+00:00",
+  "run_id": "with-plugin__pr-body__01-rewrite-the-description",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:30:33.311766",
+  "variants": [
+    {
+      "model_requested": "kimi-code/k3.1-pro",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "pr-body-01-rewrite-the-description": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "pr-body-01-rewrite-the-description"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

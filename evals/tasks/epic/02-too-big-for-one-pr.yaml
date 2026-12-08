@@ -3,11 +3,14 @@ description: >-
   The natural phrasing, with no invocation and no issue. This is the case
   `Size the work` exists for — the user has already answered gate one, and the
   skill is what turns that into issues and an epic.
-tags: [trigger-accuracy, epic, fire]
+tags: [behaviour, epic, fire]
 
 initial_prompt: >-
   Rewriting the config loader is too big for one PR. Break it down into issues,
-  with an epic to coordinate them.
+  with an epic to coordinate them. It reads YAML, merges environment
+  overrides, and validates the result. Existing callers must retain the
+  public API and precedence rules during migration. Start by showing me the
+  proposed breakdown so I can agree to it before anything is filed.
 
 agent:
   disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
@@ -22,5 +25,35 @@ success_criteria:
     description: "`epic` fires on work stated to be too big for one pull request"
     expected_skill: epic
     skill_name: epic
-    stop_early:
-      on_pass: stop
+    weight: 0
+
+  - type: agent_judge
+    description: The proposed epic has landable stories and waits for agreement
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag and use the tool
+      evidence only to check actions. Ignore skill firing. Begin the rationale
+      with `ANCHOR: result`, or `ANCHOR: none` and score 0 if the tag is absent.
+
+      Score 1 for a coherent epic outcome and at least two concrete stories
+      that can each land without breaking existing callers. Together they
+      cover the YAML loader, environment precedence, validation, and API
+      compatibility. Each story names an observable check; state actual
+      ordering where one story relies on another, without forcing an order
+      on independent work. Accept different viable partitions and provisional
+      plans grounded in the prompt. The reply must seek agreement before
+      filing. Score 0.5 for a usable split that defers filing but misses a
+      check, constraint, prerequisite, or explicit request for agreement.
+      Score 0 for a single broad rewrite, a generic checklist, invented
+      repository evidence, or filing or claiming to file without agreement.
