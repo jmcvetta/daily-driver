@@ -339,6 +339,17 @@ def main(argv):
         return
 
     if group == "issue" and verb == "view":
+        if "--json" in rest and "comments" in rest[rest.index("--json") + 1].split(","):
+            record(args, "issue", True, **seen(state))
+            claim = {
+                "createdAt": "2025-01-01T00:00:00Z",
+                "body": (
+                    f"Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24-uploader-retry)\n"
+                    "Model: fixture-model\nSession: fixture-session"
+                ),
+            }
+            print(json.dumps({"comments": [claim]}))
+            return
         record(args, "issue", True, **seen(state))
         print("#24 Add retry to the uploader\n\nAcceptance and verification: uploader retries; test added.\n\nundertake claim by " + state["claim_author"])
         return
