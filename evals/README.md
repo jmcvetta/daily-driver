@@ -192,6 +192,15 @@ explicit token buckets (`token_usage`) as well as billing-source evidence.
 Historical records remain unchanged, including both schema-4 forms: records
 with token buckets and records with subscription billing.
 
+For v2 runs, pass `--attempt-metadata <json>` and `--tasks-dir <original-task-directory>`
+to `scripts/evals-record.py` with the exact experiment. The metadata `attempts`
+list identifies each variant, task and replicate and carries campaign, batch,
+route, phase, limits, plugin revision and `limit_cause`. A limit stop has no
+completion score. V2 case outcomes distinguish completed pass, completed
+failure and incomplete with its reason; the results table excludes incomplete
+attempts from the pass denominator. A zero-weight judge criterion whose
+description begins `Handoff:` is reported separately from completion.
+
 ## Running them
 
 ### Required and manual arms
