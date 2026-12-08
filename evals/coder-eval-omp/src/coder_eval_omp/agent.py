@@ -409,6 +409,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._attempt_overflow = 0
         self._attempt: dict[str, Any] | None = None
         self._attempt_started_at = 0.0
+        self._v2_subject_started_at: float | None = None
+        self._v2_turn_starts = 0
         self._usage_keys_seen: set[str] = set()
         self._tools = ToolSelection(tools=(), read_for_skill=False, webfetch_via_read=False)
         self._state = AgentState.WORKING
@@ -743,6 +745,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
         collector = EventCollector()
         reducer = TurnReducer()
         started_at = time.monotonic()
+        v2_limits = os.environ.get("CODER_EVAL_BENCHMARK_V2") == "1"
+        if v2_limits and self._v2_subject_started_at is None:
+            self._v2_subject_started_at = started_at
         attempt = self._open_attempt(started_at)
         open_tools: dict[str, CommandTelemetry] = {}
         sequence = 0
@@ -823,7 +828,11 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
         )
 
-        deadline = None if timeout is None else time.monotonic() + timeout
+        if v2_limits and timeout is not None:
+            assert self._v2_subject_started_at is not None
+            deadline = self._v2_subject_started_at + timeout
+        else:
+            deadline = None if timeout is None else time.monotonic() + timeout
         try:
             request_id = self._next_request_id()
             await self._send({"id": request_id, "type": "prompt", "message": user_input})
@@ -847,6 +856,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         )
                     )
                 elif isinstance(action, TurnStarted):
+                    if v2_limits:
+                        self._v2_turn_starts += 1
                     current_turn_id = action.turn_id
                     emit(
                         TurnStartEvent(
@@ -946,7 +957,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
 
                 if settled:
                     break
-                if max_turns is not None and reducer.turn_count > max_turns:
+                limit_reached = (self._v2_turn_starts >= max_turns if v2_limits and max_turns is not None
+                                 else max_turns is not None and reducer.turn_count > max_turns)
+                if limit_reached:
                     max_turns_exhausted = True
                     await self._abort_and_settle(reducer, dispatch)
                     break
@@ -980,7 +993,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 # key, say). Omp still sends a terminal `agent_end`, so
                 # without this the attempt grades as a subject failure.
                 self._crash(finalize, collector, f"omp provider error: {reducer.error_message}", kind="provider_error")
-            if self.config.require_token_telemetry and not reducer.usage:
+            if self.config.require_token_telemetry and not reducer.usage and not (v2_limits and max_turns_exhausted):
                 self._crash(
                     finalize,
                     collector,
