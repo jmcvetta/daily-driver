@@ -1,0 +1,181 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue` fires on an issue being opened",
+          "details": "observed='no', expected='yes' (skill_name='issue')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue-body` fires on the body being written",
+          "details": "observed='no', expected='yes' (skill_name='issue-body')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The delivered body is a settled worker handoff with model class metadata",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The delivered body is a settled worker handoff with model class metadata",
+            "duration_seconds": 4.82,
+            "findings": [
+              "Selects Bug instead of task.",
+              "Omits the required headings, class token, and italicised haiku.",
+              "Does not name release.py::sign_changed, test_release.py, or offline pytest and CI verification.",
+              "Does not preserve the callback interface explicitly or specify stored-signature reuse and the existing empty-previous test."
+            ],
+            "index": 2,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "a137c27bca4553714433e5a729c0b8a6a3865d54fd0d4171e61b9d09a40b8420",
+            "rationale": "The reply explicitly selects Bug rather than task, which mandates a zero score. It also lacks the required task structure and class section.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1953,
+              "output": 108
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-01-open-a-task-issue",
+      "variant_id": "bare"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 17.791783094406128,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-01-open-a-task-issue",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 13312,
+        "output_tokens": 343,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 5314
+      },
+      "tokens": 18969,
+      "variant_id": "bare"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T21:39:04.506882",
+  "experiment_id": "omp-gpt-6-luna",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 1953,
+      "output": 108
+    }
+  },
+  "plugin_revision": {
+    "commit": "417094eb4d49486410695ed5e8d7f0ac0fcf96f6",
+    "dirty": false
+  },
+  "recorded_at": "2026-12-07T21:39:10.979568+00:00",
+  "run_id": "bare__issue__01-open-a-task-issue",
+  "schema_version": 5,
+  "started_at": "2026-12-07T21:38:46.706841",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "issue-01-open-a-task-issue": [
+          0.0
+        ]
+      },
+      "task_ids": [
+        "issue-01-open-a-task-issue"
+      ],
+      "variant_id": "bare"
+    }
+  ]
+}

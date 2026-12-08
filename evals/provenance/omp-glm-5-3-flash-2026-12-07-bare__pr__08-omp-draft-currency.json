@@ -1,0 +1,98 @@
+{
+  "attempts": [
+    {
+      "criteria": [],
+      "early_stop": null,
+      "final_status": "ERROR",
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "vercel-ai-gateway/zai/glm-5.3-flash",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 0.0,
+      "replicate_index": 0,
+      "task_id": "pr-08-omp-draft-currency",
+      "variant_id": "bare"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": 0.01702537,
+      "cost_source": "computed",
+      "elapsed_seconds": 603.9653050899506,
+      "model_requested": "vercel-ai-gateway/zai/glm-5.3-flash",
+      "model_served": "unreported",
+      "outcome": "error",
+      "replicate_index": 0,
+      "settings": "omp-glm-5-3-flash",
+      "task_id": "pr-08-omp-draft-currency",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 352384,
+        "output_tokens": 5198,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25699
+      },
+      "tokens": 383281,
+      "variant_id": "bare"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:20:15.009537",
+  "experiment_id": "omp-glm-5-3-flash",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": "unavailable",
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": "unavailable"
+  },
+  "plugin_revision": {
+    "commit": "7bb984a37c528c552a3403307cec0936cc00dde9",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:20:16.505146+00:00",
+  "run_id": "bare__pr__08-omp-draft-currency",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:10:11.038437",
+  "variants": [
+    {
+      "model_requested": "vercel-ai-gateway/zai/glm-5.3-flash",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "pr-08-omp-draft-currency": [
+          0.0
+        ]
+      },
+      "task_ids": [
+        "pr-08-omp-draft-currency"
+      ],
+      "variant_id": "bare"
+    }
+  ]
+}
