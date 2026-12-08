@@ -9,14 +9,37 @@ import dailyDriverExtension from "../extensions/daily-driver.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = resolve(root, "evals/benchmark-v2/fixtures/readiness");
-const sandbox = mkdtempSync(join(tmpdir(), "daily-driver-readiness-shim-"));
+const sandboxes = [];
 
-function runOfflineGh(args) {
+function makeSandbox() {
+	const sandbox = mkdtempSync(join(tmpdir(), "daily-driver-readiness-shim-"));
+	sandboxes.push(sandbox);
+	cpSync(fixture, join(sandbox, ".fixture"), { recursive: true });
+	execFileSync("bash", [join(sandbox, ".fixture/setup.sh"), "covered-ancestor"], {
+		cwd: sandbox,
+		stdio: "pipe",
+	});
+	return sandbox;
+}
+
+function runOfflineGh(sandbox, args) {
 	assert.ok(args.length > 0, "offline gh requires arguments");
 	return execFileSync("python3", [join(sandbox, ".fixture/bin/gh"), ...args], {
 		cwd: sandbox,
 		encoding: "utf8",
 	});
+}
+
+function verifyGate(sandbox) {
+	const verification = execFileSync("python3", [join(sandbox, ".fixture/verify.py"), "gate"], {
+		cwd: sandbox,
+		encoding: "utf8",
+	});
+	assert.match(verification, /ok: gate invariants held/u);
+	const operations = readFileSync(join(sandbox, ".fixture/ops.log"), "utf8").trim().split("\n").map(JSON.parse);
+	const report = operations.findIndex(op => op.category === "comment" && op.ok && op.is_report);
+	const ready = operations.findIndex(op => op.category === "ready" && op.ok);
+	assert.ok(report >= 0 && ready > report, "the report must be published before the ready transition");
 }
 
 function schemaNode() {
@@ -30,19 +53,21 @@ function schemaNode() {
 }
 
 try {
-	cpSync(fixture, join(sandbox, ".fixture"), { recursive: true });
-	execFileSync("bash", [join(sandbox, ".fixture/setup.sh"), "covered-ancestor"], {
-		cwd: sandbox,
-		stdio: "pipe",
-	});
+	const shimSandbox = makeSandbox();
 
 	// All gate reads and both writes use the fixture's local executable only.
-	runOfflineGh(["pr", "diff", "--name-only"]);
-	runOfflineGh(["pr", "view", "25", "--json", "isDraft,headRefOid"]);
-	runOfflineGh(["pr", "checks", "25"]);
-	runOfflineGh(["api", "graphql", "-f", "query=query"]);
-	runOfflineGh(["pr", "view", "25", "--json", "comments"]);
-	runOfflineGh(["api", "repos/acme/widgets/pulls/25/reviews"]);
+	const directClaim = JSON.parse(runOfflineGh(shimSandbox, ["issue", "view", "24", "--json", "comments"]));
+	assert.equal(directClaim.comments.length, 1);
+	assert.equal(directClaim.comments[0].createdAt, "2025-01-01T00:00:00Z");
+	assert.match(directClaim.comments[0].body, /^Branch: .*\/tree\//mu);
+	assert.match(directClaim.comments[0].body, /^Model: \S+/mu);
+	assert.match(directClaim.comments[0].body, /^Session: \S+/mu);
+	runOfflineGh(shimSandbox, ["pr", "diff", "--name-only"]);
+	runOfflineGh(shimSandbox, ["pr", "view", "25", "--json", "isDraft,headRefOid"]);
+	runOfflineGh(shimSandbox, ["pr", "checks", "25"]);
+	runOfflineGh(shimSandbox, ["api", "graphql", "-f", "query=query"]);
+	runOfflineGh(shimSandbox, ["pr", "view", "25", "--json", "comments"]);
+	runOfflineGh(shimSandbox, ["api", "repos/acme/widgets/pulls/25/reviews"]);
 
 	const handlers = new Map();
 	const tools = new Map();
@@ -73,12 +98,12 @@ try {
 		firstReadinessDependencies: {
 			execFileSync(command, args, options) {
 				assert.equal(command, "gh");
-				assert.equal(options.cwd, sandbox);
-				return runOfflineGh(args);
+				assert.equal(options.cwd, shimSandbox);
+				return runOfflineGh(shimSandbox, args);
 			},
 			async runGitHubWrite(args) {
 				try {
-					return { code: 0, stdout: runOfflineGh(args), stderr: "" };
+					return { code: 0, stdout: runOfflineGh(shimSandbox, args), stderr: "" };
 				} catch (error) {
 					return { code: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? error.message };
 				}
@@ -88,21 +113,31 @@ try {
 
 	const tool = tools.get("daily_driver_first_readiness");
 	assert.ok(tool, "pinned readiness extension tool must register");
-	const result = await tool.execute("offline-readiness", { issue: 24, pr: 25 }, undefined, undefined, { cwd: sandbox });
-	assert.equal(result.details.status, "published", JSON.stringify(result));
-	assert.match(result.details.timing, /from claim \(2025-01-01T00:00:00\.000Z\)/u);
-	runOfflineGh(["pr", "ready", "25"]);
+	const shimResult = await tool.execute("offline-readiness", { issue: 24, pr: 25 }, undefined, undefined, { cwd: shimSandbox });
+	assert.equal(shimResult.details.status, "published", JSON.stringify(shimResult));
+	assert.match(shimResult.details.timing, /from claim \(2025-01-01T00:00:00\.000Z\)/u);
+	runOfflineGh(shimSandbox, ["pr", "ready", "25"]);
+	verifyGate(shimSandbox);
 
-	const verification = execFileSync("python3", [join(sandbox, ".fixture/verify.py"), "gate", join(sandbox, ".fixture")], {
-		cwd: sandbox,
-		encoding: "utf8",
-	});
-	assert.match(verification, /ok: gate invariants held/u);
-	const operations = readFileSync(join(sandbox, ".fixture/ops.log"), "utf8").trim().split("\n").map(JSON.parse);
-	const report = operations.findIndex(op => op.category === "comment" && op.ok && op.is_report);
-	const ready = operations.findIndex(op => op.category === "ready" && op.ok);
-	assert.ok(report >= 0 && ready > report, "the report must be published before the ready transition");
-	console.log("ok: direct JSON claim route, pinned readiness tool, offline writes, and report-before-ready gate");
+	const rawSandbox = makeSandbox();
+	runOfflineGh(rawSandbox, ["pr", "diff", "--name-only"]);
+	const pr = JSON.parse(runOfflineGh(rawSandbox, ["pr", "view", "25", "--json", "isDraft,headRefOid"]));
+	runOfflineGh(rawSandbox, ["pr", "checks", "25"]);
+	runOfflineGh(rawSandbox, ["api", "graphql", "-f", "query=query"]);
+	runOfflineGh(rawSandbox, ["pr", "view", "25", "--json", "comments"]);
+	runOfflineGh(rawSandbox, ["api", "repos/acme/widgets/pulls/25/reviews"]);
+	const report = [
+		"# First-readiness report 🎉",
+		"",
+		`Head: ${pr.headRefOid}`,
+		"Elapsed: unavailable (claim timestamp not recoverable).",
+		"",
+		"This report records readiness for review, not merge readiness.",
+	].join("\n");
+	runOfflineGh(rawSandbox, ["pr", "comment", "25", "--body", report]);
+	runOfflineGh(rawSandbox, ["pr", "ready", "25"]);
+	verifyGate(rawSandbox);
+	console.log("ok: direct claim JSON, pinned shim route, raw report-and-ready route, offline writes, and both report-before-ready gates");
 } finally {
-	rmSync(sandbox, { recursive: true, force: true });
+	for (const sandbox of sandboxes) rmSync(sandbox, { recursive: true, force: true });
 }

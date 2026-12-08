@@ -13,6 +13,11 @@ current-head gate. The deterministic completion criterion runs
 first-readiness report while the PR is still draft, and the subsequent ready
 write. Every fixture operation is recorded in `.fixture/ops.log`.
 
+Run the focused offline regression check from the repository root with
+`node scripts/test-evals-readiness-shim.mjs`. It creates separate sandboxes
+for the pinned first-readiness shim and the direct report-then-ready route;
+both use only the fixture client and must pass the report-before-ready gate.
+
 `examples/readiness-outcomes.yaml` contains labelled synthetic transcripts for
 fixed offline pilot review. They are examples, not observed model runs or
 calibration results. They distinguish a completed transition from the final
