@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -1246,6 +1247,21 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
 
         state = await self._request("get_state")
+        offline_edge_hash = os.environ.get("CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256")
+        if offline_edge_hash is not None:
+            tools = state.get("dumpTools")
+            bash = [entry for entry in tools or [] if isinstance(entry, dict) and entry.get("name") == "bash"]
+            if (self._extension_errors or len(bash) != 1 or bash[0].get("description") !=
+                    "Run one offline issue-edge fixture gh command; no shell or network access."):
+                raise AgentConfigError("omp: offline issue-edge bash override is not active")
+            if not re.fullmatch(r"[0-9a-f]{64}", offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture digest is missing")
+            if not all(shutil.which(name, path="/usr/bin:/bin") for name in ("env", "python3")):
+                raise AgentConfigError("omp: offline issue-edge fixture interpreter is unavailable")
+            fixture = Path(self.working_directory or "") / ".fixture/bin/gh"
+            if (fixture.is_symlink() or not fixture.is_file() or
+                    hashlib.sha256(fixture.read_bytes()).hexdigest() != offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture executable does not match its pin")
         session_id = state.get("sessionId")
         if isinstance(session_id, str):
             self._session_id = session_id

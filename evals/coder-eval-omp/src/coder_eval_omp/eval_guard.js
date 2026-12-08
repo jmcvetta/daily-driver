@@ -32,6 +32,10 @@
  * No third-party dependencies.
  */
 import { guardReadCall } from "./read_boundary.js";
+import { OFFLINE_EDGE_DESCRIPTION, runFixtureCommand } from "./offline_issue_edge.js";
+
+const OFFLINE_EDGE_ENV = "CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256";
+const OFFLINE_EDGE_TOOLS = new Set(["bash", "read", "grep", "glob"]);
 
 
 /** Schemes a row may name: Omp's local ones, none of which leaves the machine. */
@@ -104,6 +108,9 @@ export function grantedTools(env) {
 
 /** The refusal for one tool call, or undefined to let it run. */
 export function guardToolCall(event, env, commands = []) {
+	if (env[OFFLINE_EDGE_ENV] && !OFFLINE_EDGE_TOOLS.has(event.toolName)) {
+		return { block: true, reason: "This offline tracker case does not permit this tool." };
+	}
 	if (event.toolName === "bash") return undefined;
 	const scheme = refusedScheme(event.toolName === "task" ? withoutTaskProse(event.input) : event.input);
 	if (scheme !== null) {
@@ -139,5 +146,22 @@ export function guardToolCall(event, env, commands = []) {
 
 /** The extension factory Omp calls with its `ExtensionAPI`. */
 export default function evalGuardExtension(pi) {
+	if (process.env[OFFLINE_EDGE_ENV]) {
+		pi.registerTool({
+			name: "bash",
+			label: "Offline fixture command",
+			description: OFFLINE_EDGE_DESCRIPTION,
+			parameters: pi.zod.object({ command: pi.zod.string(), i: pi.zod.string().optional() }),
+			async execute(_id, params) {
+				try {
+					const policy = JSON.parse(process.env.CODER_EVAL_OMP_READ_POLICY || "{}");
+					const result = await runFixtureCommand(params.command, policy.taskRoot, process.env[OFFLINE_EDGE_ENV]);
+					return { content: [{ type: "text", text: result.text }], isError: result.error, details: {} };
+				} catch (error) {
+					return { content: [{ type: "text", text: String(error) }], isError: true, details: {} };
+				}
+			},
+		});
+	}
 	pi.on("tool_call", (event) => guardToolCall(event, process.env, pi.getCommands()));
 }
