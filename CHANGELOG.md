@@ -91,6 +91,14 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.88.1](https://github.com/jmcvetta/daily-driver/compare/v0.88.0...v0.88.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **dignify:** simplify the bug-to-task handoff ([#1281](https://github.com/jmcvetta/daily-driver/issues/1281)) ([13e99ff](https://github.com/jmcvetta/daily-driver/commit/13e99ff457420fc750160229fcdc2fa54699b25f))
+* **watch:** observe detached Omp services ([#1279](https://github.com/jmcvetta/daily-driver/issues/1279)) ([bb14005](https://github.com/jmcvetta/daily-driver/commit/bb1400538a452677be25140e400af2241ba27c2c))
+
 ## [0.88.0](https://github.com/jmcvetta/daily-driver/compare/v0.87.0...v0.88.0) (2026-12-08)
 
 
