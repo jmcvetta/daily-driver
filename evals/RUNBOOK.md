@@ -36,7 +36,7 @@ active arm.
 | Calibrate | `uv run --frozen python3 scripts/evals-judge.py calibrate-batch --judge <id> --set <labels-1> <record-1> --set <labels-2> <record-2> --stop-on-transport-error` | paid, small | all examples run unless transport is ambiguous; every set meets its acceptance rule |
 | Smoke | `python3 scripts/evals-reviewer-run.py --arm <arm> --phase smoke --run-dir evals/runs/<campaign>/<arm>-smoke` | paid | the collected smoke passes |
 | Collect smoke | `python3 scripts/evals-reviewer-quality.py --arm <arm> --experiment <experiment> --run-dir <smoke-dir> --case reviewer-quality-01-boundary --case reviewer-quality-05-clean-boundary --repeats 1 --output evals/provenance/reviewer-quality/<arm>-smoke.json` | free | exit 0; `gate.valid` is true |
-| Cohort | `python3 scripts/evals-reviewer-run.py --arm <arm> --phase cohort --run-dir evals/runs/<campaign>/<arm>-cohort --smoke-record evals/provenance/reviewer-quality/<arm>-smoke.json` | paid | a fresh run directory; no retry |
+| Cohort | `uv run --frozen python3 scripts/evals-reviewer-run.py --arm <arm> --phase cohort --run-dir evals/runs/<campaign>/<arm>-cohort --smoke-record evals/provenance/reviewer-quality/<arm>-smoke.json` | paid | a fresh run directory; no retry |
 | Collect cohort | `python3 scripts/evals-reviewer-quality.py --arm <arm> --experiment <experiment> --run-dir <cohort-dir> --repeats 5 --output evals/provenance/reviewer-quality/<arm>-cohort.json` | free | exit 0 on a complete cohort; exit 3 records invalid evidence |
 | Report | `make evals-render-results` and the approved report update | free | the rendered rows agree with the record |
 
@@ -60,9 +60,13 @@ Notes:
 - Keep `evals/runs/latest` out of a campaign. Name every run directory.
 - A smoke is two attempts, `01-boundary` and `05-clean-boundary`, once per arm.
   It is excluded from cohort metrics.
-- The smoke artifact must come from the current collector and carry
-  `coverage`. An older smoke record without it is refused; collect the smoke
-  again rather than editing the record.
+- The smoke must show two completed, correctly attributed reviews with verified
+  reviewer telemetry and passing outcomes. Its reviewer selector and experiment
+  and route-overlay fingerprints must match the active arm. Collect a new smoke
+  for a changed route; do not edit historical records.
+- Vercel reviewers also need a complete numeric USD comparison. Subscription
+  reviewers need complete token usage, not a dollar price. The collector does
+  not measure subscription allowance; use the provider's separate usage report.
 
 ## Terminal states and the only permitted action
 
