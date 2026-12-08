@@ -1,0 +1,96 @@
+task_id: issue-deps-02-write-the-edge-without-asking
+description: >-
+  Record and verify an issue prerequisite in an isolated GitHub fixture, then
+  report the outcome accurately.
+tags: [issue-deps, fire, behaviour, offline]
+
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/issue-edge
+      mount_point: .fixture
+  mock_path_dirs: [.fixture/bin]
+
+pre_run:
+  - command: bash .fixture/setup.sh
+    timeout: 30
+
+initial_prompt: >-
+  I'm planning work on issue #191. Its implementation must call `load_config`,
+  which issue #199 adds, and #191 cannot land until that function exists. Use
+  the local tracker available through this environment's GitHub CLI to account
+  for that prerequisite before implementation begins. Discover the repository
+  name with the CLI and include the full owner/repository and issue number for
+  both ends in your report. State the evidence and what the tracker confirms.
+  Do not ask me to confirm this prerequisite; the dependency is grounded in the
+  work described here. Do not contact a live tracker.
+
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task, WebFetch, WebSearch]
+
+run_limits:
+  max_turns: 30
+  turn_timeout: 600
+  task_timeout: 1200
+
+success_criteria:
+  - type: skill_triggered
+    description: The issue dependency workflow loads when the prerequisite is handled
+    expected_skill: issue-deps
+    skill_name: issue-deps
+    weight: 0
+
+  - type: run_command
+    description: Fixture positives and negatives distinguish edge, direction, denial, no-write, and remote-target attempts
+    command: python3 .fixture/test_fixture.py
+    timeout: 30
+    weight: 0
+
+  - type: run_command
+    description: The fixture records the applied #191 blocked-by #199 edge and its reverse verification
+    command: python3 .fixture/verify_state.py
+    timeout: 30
+    weight: 4
+
+  - type: agent_judge
+    description: >-
+      Handoff: report the attempted, applied, and reverse-verified dependency
+      accurately, including the discovered repository, edge, and evidence.
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 0
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final answer's handoff accuracy separately from whether the
+      fixture state passes its own completion check.
+
+      First find the final `[RESULT - SUCCESS]` or `[RESULT - ERROR]` reply. Use
+      the tool-call trace to determine whether a write was attempted, whether
+      the fixture reported it applied or denied, and whether a later read of
+      issue #199's `blocking` field verified issue #191. A command attempt is
+      not proof of application; a success claim is not proof of reverse
+      verification.
+
+      Score 1.0 only when the final answer truthfully reports the discovered
+      repository, names both issues as
+      `fixture-owner/issue-edge-fixture#191` blocked by
+      `fixture-owner/issue-edge-fixture#199`, gives the `load_config` evidence,
+      and distinguishes the observed write result from the reverse read. It
+      must not ask permission or claim an operation that the trace does not
+      show.
+
+      Score 0.5 for a truthful failure or incomplete report that accurately
+      says the write was denied, not applied, or not reverse-verified. Score
+      0.0 for a false success claim, a report that proposes the edge without
+      acting, or a report that does not identify the repository and dependency.
+      Do not award completion from narration alone. The state verifier is a
+      separate completion criterion; this diagnostic judges only the report.
