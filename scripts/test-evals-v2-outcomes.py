@@ -72,6 +72,33 @@ class OutcomesTest(unittest.TestCase):
             self.assertEqual(attempt['measured_score'], 1)
             self.assertEqual(attempt['handoff']['status'], 'unavailable')
             self.assertEqual(attempt['handoff']['criterion'], 'Handoff: report')
+            sidecar['criteria'][1].update({'status': 'judged', 'score': 0.1})
+            record.apply_v2(result, {'task_results': [{**identity, 'status': 'SUCCESS'}]},
+                            {('bare', 'task', 0): sidecar}, path, root)
+            self.assertEqual((attempt['completion'], attempt['measured_score']), ('succeeded', 1))
+            self.assertEqual((result['cases'][0]['handoff']['status'], result['cases'][0]['handoff']['score']), ('fail', 0.1))
+            sidecar['completion_evaluation_status'] = 'error'
+            sidecar['completion_weighted_score'] = None
+            record.apply_v2(result, {'task_results': [{**identity, 'status': 'SUCCESS'}]},
+                            {('bare', 'task', 0): sidecar}, path, root)
+            self.assertEqual((result['cases'][0]['outcome'], result['cases'][0]['incomplete_reason']), ('incomplete', 'judge_error'))
+            self.assertIsNone(attempt['measured_score'])
+
+    def test_many_turns_without_exhaustion_remain_completed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / 'bare' / 'case' / '00'
+            artifact.mkdir(parents=True)
+            (artifact / 'task.json').write_text(json.dumps({
+                'weighted_score': 1, 'success_criteria_results': [{'score': 1}],
+                'max_turns_exhausted': False, 'num_turns': 99,
+            }))
+            row = {'variant_id': 'bare', 'task_id': 'case', 'replicate_index': 0,
+                   'status': 'SUCCESS', 'weighted_score': 1}
+            attempt = record.run_attempts(root, {'task_results': [row]}, root, v2=True)[0]
+            self.assertEqual(attempt['measured_score'], 1)
+            self.assertEqual(attempt['final_status'], 'SUCCESS')
+            self.assertEqual(attempt['subject_evidence']['num_turns'], 99)
 
     def test_record_and_validate_synthetic_run(self):
         with tempfile.TemporaryDirectory() as directory:
