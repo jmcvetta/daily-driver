@@ -195,6 +195,7 @@ def main() -> int:
             "vercel-qwen",
             "vercel-mimo",
             "vercel-mistral",
+            "vercel-hy4-flash",
             "vercel-minimax-m4",
         ),
         required=True,
@@ -218,6 +219,7 @@ def main() -> int:
         "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
         "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
+        "vercel-hy4-flash": "omp-reviewer-hy4-flash-vercel.yaml",
         "vercel-minimax-m4": "omp-reviewer-minimax-m4-vercel.yaml",
     }[args.arm]
     if args.phase == "cohort":
