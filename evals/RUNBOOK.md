@@ -93,8 +93,11 @@ messages from that sidecar.
 
 ## Stop and resume
 
-- Stop new dispatch on provider pushback. The wrapper writes
-  `provider-stop.json` and terminates the process group.
+- The runner takes `.reviewer-campaign.lock` for dispatch. On provider
+  pushback it terminates the process group, exits 3, and writes
+  `provider-stop.json` at both the run and campaign levels. Keep both
+  records. Do not remove the campaign marker to resume; any authorized
+  replacement uses a fresh campaign directory and accounts for prior slots.
 - Do not purchase credit, change a plan, migrate credentials, or evade a limit.
   A fallback provider, model, upstream, or effort is not a permitted recovery.
 - Refused slots are not model results. They keep their place in the record and
