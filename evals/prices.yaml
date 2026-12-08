@@ -85,12 +85,6 @@ models:
     unpriced_reason: Antigravity quota is a subscription allowance with no applicable per-token USD rate.
     source: https://antigravity.google/docs/plans
     read_on: 2026-10-08
-  kimi-code/k3.1-pro:
-    unpriced_reason: >-
-      Kimi Code is separate from the pay-as-you-go Kimi API, so the API model
-      rate card does not price Kimi Code allowance usage.
-    source: https://platform.kimi.ai/docs/guide/product-plans.md
-    read_on: 2026-12-05
   # Claude Code prices its own rows. This entry prices only a row it left
   # unpriced, such as an early-stopped Haiku turn. The rates are the tier for
   # prompts up to 100,000 tokens, and `cache_write` is the 5-minute rate; a
