@@ -855,3 +855,14 @@ evals-run-cohort-695:
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
 	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
 	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
+
+.PHONY: evals-validate-benchmark-v2 evals-run-benchmark-v2
+evals-validate-benchmark-v2:
+	$(COHORT_695_RUNNER) scripts/evals-benchmark-v2-validate.py $(if $(BATCH),--batch "$(BATCH)") $(if $(PHASE),--phase "$(PHASE)")
+
+evals-run-benchmark-v2:
+	@test -n "$(BATCH)" && test -n "$(ROUTE)" && test -n "$(PHASE)" || { echo "Set BATCH, ROUTE and PHASE" >&2; exit 1; }
+	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
+	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
+	@case "$(RESUME)" in ""|1) ;; *) echo "RESUME must be unset or 1" >&2; exit 1;; esac
+	$(COHORT_695_RUNNER) scripts/evals-benchmark-v2.py --batch "$(BATCH)" --route "$(ROUTE)" --phase "$(PHASE)" --run "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(if $(filter 1,$(DRY_RUN)),--dry-run)
