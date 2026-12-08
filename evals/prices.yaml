@@ -100,6 +100,15 @@ models:
     cache_write: 0.000000125
     source: https://platform.claude.com/docs/en/about-claude/pricing
     read_on: 2026-10-18
+  vercel-ai-gateway/minimax/minimax-m4:
+    unpriced_reason: >-
+      Vercel's first-party MiniMax endpoint publishes input, output and
+      cache-read rates but no cache-write rate, so aggregate token counts cannot
+      support a complete four-bucket price without inventing one. The Omp
+      reviewer card prices assistant messages from
+      `coder-eval-omp/prices.json`.
+    source: https://ai-gateway.vercel.sh/v1/models/minimax/minimax-m4/endpoints
+    read_on: 2026-12-08
   kimi-code/k3.1-pro:
     unpriced_reason: >-
       Kimi Code is separate from the pay-as-you-go Kimi API, so the API model
