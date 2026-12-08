@@ -30,6 +30,7 @@ CASE_IDS = (
     "reviewer-quality-07-delta-fixed",
     "reviewer-quality-08-delta-incomplete",
 )
+SMOKE_CASE_IDS = (CASE_IDS[0], CASE_IDS[4])
 MAX_FINDINGS_CHARS = 4_000
 CLASSIFICATION_RE = re.compile(r"^(TP:[\w-]+|FN:[\w-]+|FP:.+|DELTA:(?:clear|defects)|UNEXPECTED_VALID:.+)$")
 
@@ -813,6 +814,32 @@ def evidence_gate(
     }
 
 
+def split_smoke_rows(
+    args: argparse.Namespace, cases: list[str]
+) -> list[list[str]]:
+    """Select the original passing case and the explicitly replaced case."""
+    replacement = args.replace_smoke_case
+    if not replacement:
+        return [cases] * len(args.run_dir)
+    if (len(args.run_dir) != 2 or args.repeats != 1
+            or set(cases) != set(SMOKE_CASE_IDS)
+            or args.run_dir[0].resolve() == args.run_dir[1].resolve()):
+        raise ValueError("a replacement smoke needs both smoke cases, one repeat, and two distinct run directories")
+    retained = next(case for case in SMOKE_CASE_IDS if case != replacement)
+    return [[retained], [replacement]]
+
+
+def split_smoke_judge(run_dir: Path) -> tuple:
+    """Require split evidence to use the same independent judge and frozen rubric."""
+    manifests = sorted((run_dir / "judge").glob("*/manifest.json"))
+    if len(manifests) != 1:
+        raise ValueError(f"expected exactly one independent judge manifest in {run_dir}")
+    manifest = json_file(manifests[0])
+    if not all(manifest.get(field) for field in ("judge", "prompt_version", "freeze_sha")):
+        raise ValueError(f"incomplete independent judge identity in {run_dir}")
+    return manifest["judge"], manifest["prompt_version"], manifest["freeze_sha"]
+
+
 def build(args: argparse.Namespace) -> dict[str, Any]:
     cases = args.case or list(CASE_IDS)
     unknown = sorted(set(cases) - set(CASE_IDS))
@@ -837,8 +864,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     entries = []
     observed_identities: list[str] = []
     attribution_mismatches: list[dict[str, str]] = []
+    per_run_cases = split_smoke_rows(args, cases)
+    original_judge = None
+    original_revision = None
     links = []
-    for run_dir, record_path in zip(args.run_dir, args.record or [None] * len(args.run_dir)):
+    for run_dir, record_path, selected_cases in zip(
+        args.run_dir, args.record or [None] * len(args.run_dir), per_run_cases
+    ):
         run = json_file(run_dir / "run.json")
         run_id = str(run.get("run_id", run_dir.name))
         resolved_path, record = find_record(run_id, record_path, args.provenance)
@@ -852,7 +884,33 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
             "run_record_sha256": sha256_file(resolved_path) if resolved_path else "unavailable",
         })
         rows = task_rows(run)
-        for case in cases:
+        if args.replace_smoke_case:
+            revision = (record or {}).get("plugin_revision") or {}
+            commit = revision.get("commit")
+            if (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
+                    or revision.get("dirty") is not False):
+                raise ValueError(f"split smoke requires a clean, pinned run record for {run_dir}")
+            if original_revision is not None and commit != original_revision:
+                raise ValueError("split smoke runs do not share the same frozen execution revision")
+            original_revision = commit
+            expected = cases if original_judge is None else selected_cases
+            if set(rows) != {(args.variant, case, 0) for case in expected}:
+                raise ValueError(f"unexpected case/repeat rows in split smoke run {run_dir}")
+            judge_identity = split_smoke_judge(run_dir)
+            judge, _, _ = judge_identity
+            if not isinstance(judge, dict) or judge.get("route") != "omp" or not judge.get("model_requested"):
+                raise ValueError("split smoke needs an independent Omp judge")
+            if original_judge is None:
+                # Refuse a second chance to improve an observed reviewer result.
+                slot = run_dir / args.variant / args.replace_smoke_case / "00"
+                task_file = slot / "task.json"
+                if (not task_file.is_file() or delivered_reviewer_id(task_file)
+                        or reviewer_telemetry_evidence(slot, None)["status"] != "no_reviewer"):
+                    raise ValueError("original replacement slot has reviewer evidence or no saved task result")
+            if original_judge is not None and judge_identity != original_judge:
+                raise ValueError("split smoke runs do not share the same frozen judge")
+            original_judge = judge_identity
+        for case in selected_cases:
             for repeat in range(args.repeats):
                 row = rows.get((args.variant, case, repeat))
                 artifact = run_dir / args.variant / case / f"{repeat:02d}" / "task.json"
@@ -982,6 +1040,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     "judge_freeze_sha": judge.get("freeze_sha", "unreported"),
                     "artifact_sha256": sha256_file(result_path) if result_path and result_path.is_file() else "unavailable",
                 })
+        if args.replace_smoke_case:
+            entry = entries[-1]
+            expected_verdict = "defects" if entry["case_id"] == SMOKE_CASE_IDS[0] else "clear"
+            if (entry["status"] != "completed" or entry["reviewer_telemetry_status"] != "verified"
+                    or entry["reviewer_verdict"] != expected_verdict
+                    or not rubric_correct(entry)):
+                raise ValueError(f"{run_dir}: selected smoke case did not pass")
     identity_required = sum(entry["reviewer_status"] == "completed" for entry in entries)
     attribution_valid = (
         not attribution_mismatches
@@ -1089,8 +1154,10 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
             "judge": {
                 "requested": (record or {}).get("judge", {}).get("model_requested", "unreported"),
                 "served": (record or {}).get("judge", {}).get("models_observed", "unreported"),
-                "tokens": judge_usage,
-                "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+                "tokens": "unavailable" if args.replace_smoke_case else judge_usage,
+                "source": ("split smoke judge usage remains in the linked original and replacement records"
+                           if args.replace_smoke_case else
+                           "the run record's judge usage; per-attempt judge usage is in its sidecar"),
             },
         },
         "settings": {
@@ -1099,7 +1166,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
             "route_overlay_path": config.overlay_path.as_posix(),
             "route_overlay_sha256": config.overlay_sha256,
         },
-        "planned": {"cases": cases, "repeats_per_case": args.repeats, "attempts": len(cases) * args.repeats * len(args.run_dir)},
+        "planned": {"cases": cases, "repeats_per_case": args.repeats, "attempts": len(entries)},
         "coverage_complete": all(entry["status"] not in {"unattempted", "interrupted"} for entry in entries),
         "cohort_complete": all(entry["status"] not in {"unattempted", "interrupted"} and str(entry["task_status"]).upper() not in {"UNREPORTED", "PENDING", "RUNNING"} for entry in entries),
         "runs": links,
@@ -1501,6 +1568,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--record", type=Path, action="append", help="record path for each --run-dir, in matching order")
     p.add_argument("--repeats", type=int, required=True, help="planned repeats per case per run")
     p.add_argument("--case", action="append", help="planned case id; default is the frozen eight-case suite")
+    p.add_argument(
+        "--replace-smoke-case", choices=SMOKE_CASE_IDS,
+        help="use two --run-dir arguments: the original smoke, then the one-case replacement",
+    )
     p.add_argument("--variant", default="reviewer")
     p.add_argument("--provenance", type=Path, default=Path("evals/provenance"), help="directory containing evals-record outputs")
     p.add_argument("--output", type=Path, required=True, help="supplementary JSON output path")

@@ -24,8 +24,9 @@ are the source.
 ## Phases
 
 Run from the repository root, in this order. Every attempt in a campaign runs
-serially: `--max-parallel 1` is fixed in the runner and the runner holds one
-active arm.
+serially. Use the same run parent directory for every arm and phase in a
+campaign: the runner locks that directory and refuses dispatch after provider
+pushback has been recorded there.
 
 | Phase | Command | Cost | Gate |
 | --- | --- | --- | --- |
@@ -68,6 +69,30 @@ Notes:
   reviewers need complete token usage, not a dollar price. The collector does
   not measure subscription allowance; use the provider's separate usage report.
 
+### Replace a failed smoke case
+
+Use this procedure only for a scoped replacement of a case that stopped before
+reviewer dispatch. Preserve the original run and do not repeat its passing case.
+Before dispatch, verify the title command in the pinned Omp setup without
+inference: inspect `daily_driver_set_session_title --help` and confirm the
+command can set a title in that session. Do not change the frozen case, adapter,
+plugin, or reviewer configuration to obtain a pass.
+
+From the runner checkout, add `--smoke-case 01-boundary` or
+`--smoke-case 05-clean-boundary` to the smoke command and give it a fresh
+directory under the same campaign parent. For a prior smoke from a different
+execution checkout, pass `--execution-root` and `--execution-commit` to use the
+same clean revision. Record and grade only the replacement run, from the pinned
+execution checkout with the same independent judge and frozen rubric.
+
+Collect with both smoke `--case` arguments, `--repeats 1`,
+`--run-dir <original> --record <original-record>`,
+`--run-dir <replacement> --record <replacement-record>`, and
+`--replace-smoke-case reviewer-quality-<case>`. The collector selects one
+attempt from each run, rejects a different execution revision or judge freeze,
+and leaves both source records intact. Use the cohort runner's normal smoke
+gate; a failing replacement does not open the cohort or authorize another run.
+
 ## Terminal states and the only permitted action
 
 The collector writes the status and the cause; the runbook says what may
@@ -77,7 +102,7 @@ happen next. In every row, preserve the record and the run directory.
 | --- | --- | --- | --- |
 | `provider_error` | The provider refused the request: quota, rate limit, `402`, or insufficient funds. | Stop the process group. Do not retry, switch provider, buy credit, or change a plan. Resume only on explicit operator authorization and with a fresh run directory. | `provider-stop.json`; `attempts[].error`; `gate.reasons` |
 | `harness_error` | The harness or adapter failed before a reviewer result. | Read `attempts[].error` (`message`, `category`, `component`, `stderr_tail`), fix the cause, then rerun the affected slot only with authorization. Never count it as a model result. | `attempts[].error`; the local task log |
-| `interrupted` | The run stopped before a terminal evaluator record. | Keep the original log. Write a clearly labelled synthetic `ERROR` `task.json` so `coder-eval --resume` cannot replay the slot. Rerun the slot only with authorization. | the synthetic record; the original log |
+| `interrupted` | The run stopped before a terminal evaluator record. | Keep the original log. The resume wrapper stages a labelled `ERROR` marker in the successor so the evaluator cannot replay the slot. Rerun only with authorization. | the marker; the original log |
 | `judge_error` | The judge could not grade a completed reviewer result. | Do not rerun the subject. Fix the calibration or the label definitions, recalibrate, and regrade the preserved responses. | the judge sidecar and the calibration record |
 | `attribution_mismatch` | The delivered reviewer result, the parent's final JSON, or the adapter's resolved route disagree. | Treat the attempt as unattributable. Fix the capture path (the parent calls `wait` immediately after dispatch), then rerun with authorization. | `attribution.mismatches`; `attempts[].reviewer_telemetry` |
 | `delivery_unverified` | A final response exists but no completed reviewer result was captured. | Same as `attribution_mismatch`: fix capture, rerun with authorization, never infer the reviewer wrote it. | `attempts[].reviewer_delivery_observed` |
@@ -92,8 +117,11 @@ messages from that sidecar.
 
 ## Stop and resume
 
-- Stop new dispatch on provider pushback. The wrapper writes
-  `provider-stop.json` and terminates the process group.
+- The runner takes `.reviewer-campaign.lock` for dispatch. On provider
+  pushback it terminates the process group, exits 3, and writes
+  `provider-stop.json` at both the run and campaign levels. Keep both
+  records. Do not remove the campaign marker to resume; any authorized
+  replacement uses a fresh campaign directory and accounts for prior slots.
 - Do not purchase credit, change a plan, migrate credentials, or evade a limit.
   A fallback provider, model, upstream, or effort is not a permitted recovery.
 - Refused slots are not model results. They keep their place in the record and
@@ -102,6 +130,22 @@ messages from that sidecar.
   not authorize the subject cohort.
 - A stop leaves the record publishable. The collector writes the artifact
   before it exits, and a partial cohort is reported as partial.
+
+To inspect an interrupted cohort without spending, use the cohort command
+with `--run-dir` pointing at the existing run and add `--resume --plan-only`.
+Provide the passing smoke for that route. If the original subject inputs are
+in a different checkout, pass `--execution-root` and its full
+`--execution-commit`. Keep the original experiment, overlay, materialized
+cases, fixtures, adapter, and Omp runtime fixed. Do not mix results across a
+change to them.
+
+After reconciling the plan against the preserved evidence and passing preflight,
+remove `--plan-only` to launch only untouched slots. The runner creates a
+single `<original>-resume` successor, never edits the source, and preserves
+terminal and interrupted slots in their original case/repeat positions.
+If the successor is interrupted, inspect and resume that successor, not its
+source. Grade and collect the successor as one run after it has an aggregate
+record. Do not pool the source and successor as separate cohorts.
 
 ## Pointers
 
