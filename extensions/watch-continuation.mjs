@@ -876,6 +876,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		const registrations = lastInput?.customType === WAKE ? lastInput.details?.registrations : undefined;
 		wakeRegistrations = Array.isArray(registrations) ? registrations : undefined;
 		const stale = wakeRegistrations?.filter(item => !activeWake(item, facts)) ?? [];
+		if (!records.length && !stale.length) return { messages };
 		const content = [RULE];
 		if (stale.length && stale.length === registrations.length) content.push("This wake is stopped or superseded. It authorizes no watch work, reply, registration, recovery, or rearm. Do not revive it. Answer any actual user question normally.");
 		else if (stale.length) content.push(`These wake registrations are stopped or superseded and authorize no work, recovery, or rearm: ${JSON.stringify(stale)}.`);

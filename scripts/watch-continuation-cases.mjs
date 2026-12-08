@@ -596,6 +596,33 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.notEqual(result.messages, messages);
 	});
 
+	// An ordinary turn with no watches and no wake carries no watch context at all.
+	watchCheck("no active watches and no stale wake hydrates no watch context", async create => {
+		const s = await create();
+		const messages = [
+			{ role: "user", content: "Why is the build red?" },
+			{ role: "assistant", content: [{ type: "toolCall", id: "read-2", name: "read", arguments: { path: "notes" } }] },
+			{ role: "toolResult", toolCallId: "read-2", toolName: "read", content: [{ type: "text", text: "Worker requires a decision." }] },
+			{ role: "custom", customType: "other-extension", content: "Keep this reference." },
+		];
+		const original = structuredClone(messages);
+		for (let pass = 0; pass < 2; pass++) {
+			const result = await s.context(messages);
+			assert.deepEqual(result.messages.filter(message => [CONTEXT, WAKE].includes(message.customType)), [], "ordinary turns hydrate no watch context");
+			assert.deepEqual(result.messages, original, "ordinary messages are preserved in order");
+			assert.notEqual(result.messages, messages);
+		}
+		const withStaleHistory = [
+			{ role: "custom", customType: CONTEXT, content: "OLD SNAPSHOT" },
+			{ role: "custom", customType: WAKE, content: "OLD WAKE" },
+			{ role: "user", content: "What is next?" },
+		];
+		const staleOriginal = structuredClone(withStaleHistory);
+		const staleResult = await s.context(withStaleHistory);
+		assert.deepEqual(staleResult.messages.filter(message => [CONTEXT, WAKE].includes(message.customType)), [], "old wake and snapshot stay filtered");
+		assert.deepEqual(staleResult.messages, staleOriginal.slice(2), "unrelated history stays intact");
+	});
+
 	// A real worker/service reconciliation covers the old timer without a duplicate model turn.
 	watchCheck("599-second native reconciliation moves the fallback to 1199 seconds", async create => {
 		for (const nativeEvent of ["subagent_end", "async_result"]) {
