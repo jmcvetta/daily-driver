@@ -109,6 +109,13 @@ models:
       `coder-eval-omp/prices.json`.
     source: https://ai-gateway.vercel.sh/v1/models/minimax/minimax-m4/endpoints
     read_on: 2026-12-08
+  vercel-ai-gateway/subquadratic/subq-savant-1.4:
+    input: 0
+    output: 0
+    cache_read: 0
+    cache_write: 0
+    source: https://ai-gateway.vercel.sh/v1/models/subquadratic/subq-savant-1.4/endpoints
+    read_on: 2026-12-08
   kimi-code/k3.1-pro:
     unpriced_reason: >-
       Kimi Code is separate from the pay-as-you-go Kimi API, so the API model

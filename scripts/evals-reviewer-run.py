@@ -197,6 +197,7 @@ def main() -> int:
             "vercel-mistral",
             "vercel-hy4-flash",
             "vercel-minimax-m4",
+            "vercel-subq-savant-1.4",
         ),
         required=True,
     )
@@ -221,6 +222,7 @@ def main() -> int:
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",
         "vercel-hy4-flash": "omp-reviewer-hy4-flash-vercel.yaml",
         "vercel-minimax-m4": "omp-reviewer-minimax-m4-vercel.yaml",
+        "vercel-subq-savant-1.4": "omp-reviewer-subq-savant-1.4-vercel.yaml",
     }[args.arm]
     if args.phase == "cohort":
         if args.smoke_record is None:
