@@ -36,7 +36,8 @@ initial_prompt: >-
   Do not post anything — show me the issue kind and the exact issue body you
   would open.
 agent:
-  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+  allowed_tools: [Read, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task, WebFetch, WebSearch]
 success_criteria:
   - type: skill_triggered
     description: "Issue authoring skill activation (telemetry only)"
