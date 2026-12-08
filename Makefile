@@ -844,4 +844,3 @@ evals-run-cohort-695:
 	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
 	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
 	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
-
