@@ -54,6 +54,42 @@ def nodes(graph: dict[str, Any], numbers: list[str]) -> dict[str, list[dict[str,
     }
 
 
+
+
+def parse_repo_view(
+    args: list[str],
+) -> tuple[int | None, str | None, str | None, str | None]:
+    selector_index = None
+    target = None
+    json_fields = None
+    jq_query = None
+    index = 2
+    while index < len(args):
+        value = args[index]
+        if value in ("--json", "--jq"):
+            if index + 1 >= len(args):
+                fail("repository view option needs a value", action="invalid-command", option=value)
+            option_value = args[index + 1]
+            if value == "--json":
+                if json_fields is not None:
+                    fail("duplicate repository JSON selection", action="invalid-command")
+                json_fields = option_value
+            else:
+                if jq_query is not None:
+                    fail("duplicate repository query", action="invalid-command")
+                jq_query = option_value
+            index += 2
+        elif value.startswith("-"):
+            fail("unsupported repository view option", action="unsupported-command", option=value)
+        else:
+            if selector_index is not None:
+                fail("repository view accepts one selector", action="invalid-command")
+            selector_index = index
+            target = value
+            index += 1
+    return selector_index, target, json_fields, jq_query
+
+
 def main() -> int:
     args = ARGS[:]
     explicit_repository: str | None = None
@@ -80,12 +116,14 @@ def main() -> int:
             index += 1
     args = cleaned
 
+    repo_view = parse_repo_view(args) if args[:2] == ["repo", "view"] else None
     if explicit_host is not None:
         fail("host overrides are not allowed in the offline fixture", action="external-attempt", host=explicit_host, args=args)
     if explicit_repository is not None and explicit_repository != REPOSITORY:
         fail("requested repository is outside the offline fixture", action="external-attempt", repository=explicit_repository, args=args)
+    selector_index = repo_view[0] if repo_view is not None else None
     for index, value in enumerate(args):
-        fixture_selector = args[:2] == ["repo", "view"] and index == 2 and value == REPOSITORY
+        fixture_selector = index == selector_index and value == REPOSITORY
         if not fixture_selector and ("://" in value or "/" in value or re.search(r"\b[\w.-]+\.[A-Za-z]{2,}\b", value)):
             fail(
                 "remote or host-shaped arguments are not allowed in the offline fixture",
@@ -101,27 +139,18 @@ def main() -> int:
         record("auth-check", repository=REPOSITORY)
         print("offline issue-edge fixture: authenticated for local recording only")
         return 0
-    if args[:2] == ["repo", "view"]:
-        target = None
-        skip_value = False
-        for value in args[2:]:
-            if skip_value:
-                skip_value = False
-            elif value in ("--json", "--jq"):
-                skip_value = True
-            elif value.startswith("-"):
-                continue
-            else:
-                target = value
+    if repo_view is not None:
+        _, target, json_fields, jq_query = repo_view
         if target is not None and target != REPOSITORY:
             fail("repository is outside the offline fixture", action="external-attempt", repository=target, args=args)
         record("repository-discovery", repository=REPOSITORY)
-        if "--jq" in args:
-            query = args[args.index("--jq") + 1]
-            if query != ".nameWithOwner":
-                fail("unsupported repository query", action="unsupported-query", query=query)
+        if jq_query is not None:
+            if jq_query != ".nameWithOwner":
+                fail("unsupported repository query", action="unsupported-query", query=jq_query)
             print(REPOSITORY)
-        elif "--json" in args:
+        elif json_fields is not None:
+            if json_fields != "nameWithOwner":
+                fail("unsupported repository fields", action="unsupported-query", fields=json_fields)
             print(json.dumps({"nameWithOwner": REPOSITORY}))
         else:
             print(REPOSITORY)
