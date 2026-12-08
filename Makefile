@@ -438,7 +438,8 @@ REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
 	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml \
 	evals/experiments/omp-reviewer-hy4-flash-vercel.yaml \
-	evals/experiments/omp-reviewer-minimax-m4-vercel.yaml
+	evals/experiments/omp-reviewer-minimax-m4-vercel.yaml \
+	evals/experiments/omp-reviewer-subq-savant-1.4-vercel.yaml
 # evals-campaign-preflight: refuse a paid reviewer campaign whose inputs are
 # incomplete. Read-only: it checks omp, provider balance, judge calibration
 # freshness, price cards, materialized tasks and route/arm agreement. The
