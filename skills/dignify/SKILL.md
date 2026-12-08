@@ -7,11 +7,10 @@ description: >-
 
 # Dignify a bug
 
-For `/dignify 1273`: Make bug 1273 an assignable task. Ensure it is ready for
-handoff to a cheaper worker.
+Prepare the named GitHub bug report for handoff using the
+[`task` body contract](../issue-body/SKILL.md). Only after the task readiness
+test passes, publish the revised body on the same issue and replace its
+`bug` label with `task`.
 
-Use [`issue`](../issue/SKILL.md) to rewrite the report in place and replace
-`bug` with `task`. The request accepts the bug as work to do; publish the
-conversion only if the handoff passes the task readiness test. If a gap
-prevents readiness, report it and leave the issue unchanged. Do not assign,
-dispatch, or implement the task.
+If a gap prevents readiness, report it and leave the issue unchanged. Do not
+assign, dispatch, or implement the task.
