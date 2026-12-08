@@ -91,6 +91,19 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.88.0](https://github.com/jmcvetta/daily-driver/compare/v0.87.0...v0.88.0) (2026-12-08)
+
+
+### Features
+
+* **dignify:** add a bug-to-task shortcut ([#1275](https://github.com/jmcvetta/daily-driver/issues/1275)) ([ce7764f](https://github.com/jmcvetta/daily-driver/commit/ce7764f6cf5369a84b853bfa14022522aafcfb48))
+
+
+### Bug Fixes
+
+* **pr:** accept SHA-256 commit IDs ([#1276](https://github.com/jmcvetta/daily-driver/issues/1276)) ([e6b105a](https://github.com/jmcvetta/daily-driver/commit/e6b105a38477a2a2c023b0b2bc113fde2a255f4a))
+* **watch-continuation:** omit empty watch context on ordinary turns ([#1270](https://github.com/jmcvetta/daily-driver/issues/1270)) ([38306eb](https://github.com/jmcvetta/daily-driver/commit/38306eb3863e6fd608159d3866c74566962722f9))
+
 ## [0.87.0](https://github.com/jmcvetta/daily-driver/compare/v0.86.1...v0.87.0) (2026-12-07)
 
 
