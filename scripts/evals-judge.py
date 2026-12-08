@@ -631,18 +631,13 @@ def run_omp(judge: Judge, system_prompt: str, user_message: str, env: dict[str, 
     return result
 
 
-def _require_observed_identity(judge: Judge, result: RouteResult) -> None:
-    """Refuse a calibration result without the exact requested provider and model."""
+def _require_observed_identity(judge: Judge, model: str | None, provider: str | None) -> None:
+    """Refuse a grade without the exact requested provider and model."""
     expected_provider, separator, expected_model = judge.model.partition("/")
-    if (
-        not separator
-        or result.observed_provider != expected_provider
-        or result.observed_model != expected_model
-    ):
+    if not separator or provider != expected_provider or model != expected_model:
         raise JudgeError(
             "route_mismatch",
-            f"requested {judge.model!r}; observed provider/model "
-            f"{result.observed_provider!r}/{result.observed_model!r}",
+            f"requested {judge.model!r}; observed provider/model {provider!r}/{model!r}",
         )
 
 
@@ -721,7 +716,7 @@ def run_calibration(
         try:
             message = build_user_message(criterion, f"{heading}\n{transcript}" if heading else transcript)
             raw = runner(judge, JUDGE_SYSTEM_PROMPT, message)
-            _require_observed_identity(judge, raw)
+            _require_observed_identity(judge, raw.observed_model, raw.observed_provider)
             verdict = parse_verdict(raw.text)
             row.update(
                 {
@@ -915,7 +910,7 @@ def judge_replicate(
                     "duration_seconds": raw.duration_seconds,
                 }
             )
-            _require_observed_identity(judge, raw)
+            _require_observed_identity(judge, raw.observed_model, raw.observed_provider)
             verdict = parse_verdict(raw.text)
             entry.update(
                 {
@@ -1029,6 +1024,16 @@ def judge_run(
                 or not isinstance(sidecar.get("criteria"), list)
             ):
                 raise JudgeError("config", f"existing sidecar does not match the frozen run: {path}")
+            for criterion in sidecar["criteria"]:
+                if criterion["status"] != "judged":
+                    continue
+                observed = criterion.get("observed")
+                if not isinstance(observed, dict):
+                    observed = {}
+                try:
+                    _require_observed_identity(judge, observed.get("model"), observed.get("provider"))
+                except JudgeError as exc:
+                    raise JudgeError(exc.kind, f"cannot resume sidecar {path}: {exc.message}") from exc
             completed.append(sidecar)
             continue
 

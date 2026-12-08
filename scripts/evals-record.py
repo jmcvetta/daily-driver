@@ -340,10 +340,19 @@ def _run_cost_self_tests() -> None:
         assert cost_usd(gateway, [*reducer.price_messages, {**message(), "upstream": upstream}], gateway_cards) == UNREPORTED
     assert cost_usd(gateway, [{"tokens": {}, "upstream": "first", "timestamp": off_peak}], gateway_cards) == UNREPORTED
     assert case_price({**row, "agent_cost_usd": None, "total_cost_usd": None}, gateway, {}, "omp") == (None, "unreported")
-    for subscription in ("openai-codex/gpt-6-luna:high", "kimi-code/k3.1-pro:high"):
+    sol = "openai-codex/gpt-6.2-sol"
+    for subscription in ("openai-codex/gpt-6-luna:high", f"{sol}:low", "kimi-code/k3.1-pro:high"):
         assert case_price(row, subscription, {}, "omp") == (None, "subscription")
     for metered in ("vercel-ai-gateway/openai/gpt-6-luna:high", "vercel-ai-gateway/moonshotai/kimi-k3.1-pro:high"):
         assert case_price(row, metered, {}, "omp") == (0.000109, "computed")
+    judge = judge_block(
+        {
+            "judge": {"route": "omp", "model_requested": sol},
+            "prompt_version": "test", "freeze_sha": "test", "criterion_errors": 0,
+        },
+        {}, [], _ADAPTER_SRC,
+    )
+    assert judge["cost_source"] == "subscription"
 
     missing = {"task_id": "t", "variant_id": "v", "replicate_index": 0, "status": "ERROR", "duration": 1.0}
     cost, source = case_price(missing, luna, {}, "omp")
@@ -1131,8 +1140,14 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
         record["judge"] = judge
     return record
 
-def validate_record(record: dict[str, Any]) -> list[str]:
-    """Return validation errors for one provenance record."""
+def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = False) -> list[str]:
+    """Validate saved provenance or require current billing fields for new records."""
+    # Existing schema-5 Sol records predate its subscription classification.
+    def requires_subscription_source(client: str, route: str, model: str) -> bool:
+        return uses_omp_codex_subscription(client, route, model) and (
+            enforce_current_billing or model != "openai-codex/gpt-6.2-sol"
+        )
+
     errors = sorted(REQUIRED_RECORD_FIELDS - record.keys())
     version = record.get("schema_version")
     if version not in (1, 2, 3, 4, 5):
@@ -1217,7 +1232,7 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 for field in ("judge_id", "freeze_sha", "prompt_version"):
                     if not isinstance(judge.get(field), str) or not judge[field]:
                         errors.append(f"judge.{field} must be a non-empty string")
-                if version in (4, 5) and uses_omp_codex_subscription(
+                if version in (4, 5) and requires_subscription_source(
                     "omp",
                     judge.get("route", ""),
                     judge.get("model_requested", ""),
@@ -1299,7 +1314,7 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                         if not _number(cost) or cost < 0:
                             errors.append(f"{prefix}.cost must be a non-negative number for cost_source {source}")
                     elif source == "unreported":
-                        if cost is not None or uses_omp_codex_subscription(
+                        if cost is not None or requires_subscription_source(
                             record.get("client", {}).get("name", ""),
                             "omp",
                             case.get("model_requested", ""),
@@ -1433,7 +1448,7 @@ def main() -> int:
         record = build_record(args.run, args.experiment, root, load_prices(args.prices))
     except ValueError as error:
         raise SystemExit(f"cannot record {args.run} (price table {args.prices}): {error}")
-    errors = validate_record(record)
+    errors = validate_record(record, enforce_current_billing=True)
     if errors:
         raise SystemExit("invalid generated record:\n" + "\n".join(errors))
     args.output.mkdir(parents=True, exist_ok=True)
