@@ -263,11 +263,12 @@ class OmpAgentConfig(BaseAgentConfig):
     vercel_gateway_only: list[str] | dict[str, list[str]] | None = None
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
-    selector it names, which is how a reviewer arm pins the model behind
-    `modelRoles.review`. A mapping requires a provider-qualified parent model.
-    When that parent is itself a Vercel Gateway model, its selector must also
-    be in the mapping; a non-Gateway parent is left alone while the mapped
-    Gateway routes stay restricted.
+    A list applies the same allowed upstreams to every named selector. A
+    mapping names each selector it covers, which is how a reviewer arm pins
+    the model behind `modelRoles.review`. A mapping requires a
+    provider-qualified parent model. When that parent is itself a Vercel
+    Gateway model, its selector must also be in the mapping; a non-Gateway
+    parent is left alone while the mapped Gateway routes stay restricted.
 
     The adapter writes each allowlist into the throwaway home's `models.yml` as
     `providers.vercel-ai-gateway.modelOverrides.<model>.compat.

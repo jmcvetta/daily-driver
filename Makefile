@@ -123,7 +123,7 @@ check-plugin-validity: check-plugin check-skills check-agents \
 
 check-runtime: check-constitution check-ask-in-chat check-title-gate check-omp-extension check-model-class-roles \
 	check-omp-guard-differential check-omp-cache-clean check-git-sync \
-	check-worktrunk-install check-scripts check-pr-keep-current
+	check-worktrunk-install check-scripts check-pr-keep-current check-evals-judge-runtime
 
 # Exercise the shell-integrated alias in isolated Git repositories only.
 check-git-sync:
@@ -437,6 +437,7 @@ REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-qwen4-max-vercel.yaml \
 	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
 	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml \
+	evals/experiments/omp-reviewer-inkling-2-small-vercel.yaml \
 	evals/experiments/omp-reviewer-hy4-flash-vercel.yaml \
 	evals/experiments/omp-reviewer-minimax-m4-vercel.yaml
 # evals-campaign-preflight: refuse a paid reviewer campaign whose inputs are
