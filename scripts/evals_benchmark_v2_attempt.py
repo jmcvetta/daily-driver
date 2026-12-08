@@ -17,7 +17,8 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def run_attempt(command: list[str], *, attempt_dir: Path, cwd: Path, env: dict[str, str],
-                identity: dict[str, Any], timeout: float = 1200) -> tuple[int, bool]:
+                identity: dict[str, Any], run_dir: Path | None = None,
+                timeout: float = 1200) -> tuple[int, bool]:
     """Dispatch once; retain output and an incomplete receipt on watchdog expiry."""
     if timeout <= 0:
         raise ValueError("watchdog must be positive")
@@ -43,6 +44,6 @@ def run_attempt(command: list[str], *, attempt_dir: Path, cwd: Path, env: dict[s
                 process.wait()
             write_json(attempt_dir / "watchdog-receipt.json", {
                 **identity, "limit_cause": "whole_task_watchdog", "completion": "incomplete",
-                "score": None, "raw_run_present": (attempt_dir / "run" / "run.json").is_file(),
+                "score": None, "raw_run_present": run_dir is not None and (run_dir / "run.json").is_file(),
             })
             return process.returncode, True

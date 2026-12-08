@@ -48,6 +48,11 @@ COMMON = (
     *PINNED,
     "evals/coder-eval-omp/pyproject.toml",
     "scripts/evals-judge.py",
+    "scripts/evals-record.py",
+    "scripts/evals-cohort-run.py",
+    "scripts/evals-benchmark-v2.py",
+    "scripts/evals-benchmark-v2-validate.py",
+    "scripts/evals_benchmark_v2_attempt.py",
     "scripts/evals-benchmark-v2-snapshot.py",
     "Makefile",
 )

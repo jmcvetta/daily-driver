@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
+/** OFFLINE_EDGE_DESCRIPTION identifies the restricted fixture tool at startup. */
 export const OFFLINE_EDGE_DESCRIPTION = "Run one offline issue-edge fixture gh command; no shell or network access.";
 
 /** Parse a single fixture command without shell expansion or execution. */
