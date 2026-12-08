@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { serviceInventory } from "./omp-service-inventory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts");
 
@@ -33,13 +34,13 @@ async function services(state, ctx) {
 	if (!state.services.length) return [];
 	if (!state.worktree) throw new Error("Service worktree is unavailable");
 	const result = await run("omp", ["ps", "list", "--json", "--dir", state.worktree]);
-	const actors = Array.isArray(result) ? result : result?.processes ?? result?.services;
-	if (!Array.isArray(actors)) throw new Error("Service lifecycle inventory is unavailable");
+	const actors = serviceInventory(result);
 	return state.services.map(key => {
 		const matches = actors.filter(actor => (actor?.key ?? actor?.name ?? actor?.unit) === key &&
 			actor.cwd === state.worktree && actor.owner === ctx.sessionManager.getSessionId());
-		if (matches.length !== 1 || typeof matches[0].status !== "string") throw new Error("Service lifecycle is unavailable");
-		return { key, status: matches[0].status };
+		const status = matches[0]?.status ?? matches[0]?.state;
+		if (matches.length !== 1 || typeof status !== "string" || !status.trim()) throw new Error("Service lifecycle is unavailable");
+		return { key, status };
 	}).sort((a, b) => a.key.localeCompare(b.key));
 }
 
