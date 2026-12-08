@@ -19,7 +19,7 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
 def run_attempt(command: list[str], *, attempt_dir: Path, cwd: Path, env: dict[str, str],
                 identity: dict[str, Any], run_dir: Path | None = None,
                 timeout: float = 1200) -> tuple[int, bool]:
-    """Dispatch once; retain output and an incomplete receipt on watchdog expiry."""
+    """Dispatch once; retain the raw exit and mark watchdog expiry incomplete."""
     if timeout <= 0:
         raise ValueError("watchdog must be positive")
     attempt_dir.mkdir(parents=True, exist_ok=False)
@@ -28,7 +28,7 @@ def run_attempt(command: list[str], *, attempt_dir: Path, cwd: Path, env: dict[s
         process = subprocess.Popen(command, cwd=cwd, env=env, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            return process.wait(timeout=timeout), False
+            process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGTERM)
@@ -45,5 +45,8 @@ def run_attempt(command: list[str], *, attempt_dir: Path, cwd: Path, env: dict[s
             write_json(attempt_dir / "watchdog-receipt.json", {
                 **identity, "limit_cause": "whole_task_watchdog", "completion": "incomplete",
                 "score": None, "raw_run_present": run_dir is not None and (run_dir / "run.json").is_file(),
+                "subprocess_returncode": process.returncode,
             })
             return process.returncode, True
+        write_json(attempt_dir / "process-exit.json", {**identity, "subprocess_returncode": process.returncode})
+        return process.returncode, False
