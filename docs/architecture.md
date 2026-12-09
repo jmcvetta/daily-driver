@@ -172,10 +172,9 @@ flowchart TB
 ```
 
 `inject-constitution.py` reports a failed constitution load in model context, a
-system message, and stderr. Antigravity has no `SubagentStart` or programmable
-title gate. Claude Code can deliver the constitution through both its legacy
-pre-tool route and `SubagentStart`; the design accepts that duplicate to keep one
-shared hook contract. Exact support limits are in
+system message, and stderr. Claude Code and Codex use `SessionStart` and
+`SubagentStart` for constitution delivery. Antigravity has no `SubagentStart`
+or programmable title gate. Exact support limits are in
 [Runtime integration](harness-integration.md#runtime-integration).
 
 ## C4 level 3: Omp runtime components
