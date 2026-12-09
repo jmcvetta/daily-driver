@@ -81,6 +81,7 @@ supervised_watch() {
     until pr_url=$(gh pr view "$PR" --json url --jq '.url'); do
         read_failed
     done
+    require_helper pr-active-supervisor.py
     if ! binding=$(python3 "$backend" --database "$SUPERVISOR" legacy-bind --url "$pr_url" --worktree "$PWD"); then
         echo "pr-keep-current: supervisor registration for pull request $PR is unavailable or does not match this task worktree; no update is permitted" >&2
         exit 4
@@ -187,6 +188,7 @@ while :; do
                 fi
                 pending_head=
             fi
+            require_helper pr-supervisor.py
             if ! latest=$(python3 "$SCRIPT_DIR/pr-supervisor.py" currency --url "$pr_url"); then
                 echo "pr-keep-current: pre-update comparison failed; retrying next tick" >&2
                 sleep "$INTERVAL"
