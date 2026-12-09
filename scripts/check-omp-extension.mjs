@@ -1569,7 +1569,9 @@ for (let i = 0; i < args.length; i++) {
     if (field.startsWith("body=")) body = field.slice(5);
   }
 }
-fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath }));
+let stdin = "";
+try { stdin = fs.readFileSync(0, "utf8"); } catch {}
+fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin }));
 const exitCode = Number(process.env.GH_EXIT_CODE || 0);
 const viewExitCode = args[0] === "pr" && args[1] === "view"
   ? Number(process.env.GH_VIEW_EXIT_CODE || 0)
@@ -1748,6 +1750,8 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 			["api", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
 			["api", "-f", "body=summary", "repos/o/r/pulls/7/reviews"],
 			["api", "-f", "event=COMMENT", "repos/o/r/pulls/7/reviews"],
+			["pr", "review", "7", "--comment", "--body", "summary"],
+			["pr", "review", "7", "--body-file", reviewFile],
 		];
 		const submissionsBeforeRejection = reviewSubmissions().length;
 		for (const args of rejectedForms) {
@@ -1777,10 +1781,17 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 			assert.equal(unknown.capture.body, `Fix delta passed\n\nReviewer model: ${model}\nReviewer provider: unreported\nReviewer session: unreported\n\n${publisher}`);
 		}
 
-		// A read-only review listing is not a creation and is not diverted.
-		const reviewRead = await execute(["api", "GET", "repos/o/r/pulls/7/reviews"]);
-		assert.equal(reviewRead.result.isError, true);
-		assert.match(reviewRead.result.content[0].text, /Only body-bearing/u);
+		// A read-only review listing is not a creation and is not diverted,
+		// including when GET is spelled as a real method flag.
+		for (const args of [
+			["api", "--method", "GET", "repos/o/r/pulls/7/reviews"],
+			["api", "-X", "GET", "repos/o/r/pulls/7/reviews"],
+		]) {
+			const reviewRead = await execute(args);
+			assert.equal(reviewRead.result.isError, true, JSON.stringify(args));
+			assert.match(reviewRead.result.content[0].text, /Only body-bearing/u);
+			assert.doesNotMatch(reviewRead.result.content[0].text, /daily_driver_post_review/u);
+		}
 
 		// The implementing tool posts the reviewer's own review with the
 		// reviewer's ordinary provenance, not implementor or publisher blocks.
@@ -1804,6 +1815,8 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.equal(cleanCapture.payload.event, "COMMENT");
 		assert.equal(cleanCapture.payload.commit_id, sha);
 		assert.equal("comments" in cleanCapture.payload, false);
+		assert.equal(cleanCapture.args[cleanCapture.args.indexOf("--hostname") + 1], "github.com");
+		assert.equal(cleanCapture.stdin, "", "materialized input is not also piped to gh");
 		assert.equal((cleanCapture.payload.body.match(/Model: model-b/gu) ?? []).length, 1);
 		assert.doesNotMatch(cleanCapture.payload.body, /Reviewer model:/u);
 		assert.equal(existsSync(cleanCapture.temporaryPath), false, "the private review JSON was removed");
@@ -1835,17 +1848,18 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 
 		const beforeLocalRejections = reviewSubmissions().length;
 		const localRejections = [
-			[{ pr: "7", body: "x" }, /commitId/u],
-			[{ pr: "7", commitId: "not-a-sha", body: "x" }, /commitId/u],
-			[{ pr: "7", commitId: sha, body: "   " }, /body/u],
-			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "MIDDLE", line: 1, body: "x" }] }, /side/u],
-			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 0, body: "x" }] }, /line/u],
-			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 1, body: "" }] }, /body/u],
+			[{ pr: "7", body: "x" }, /commitId/u, "invalid_commit_id"],
+			[{ pr: "7", commitId: "not-a-sha", body: "x" }, /commitId/u, "invalid_commit_id"],
+			[{ pr: "7", commitId: sha, body: "   " }, /body/u, "empty_body"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "MIDDLE", line: 1, body: "x" }] }, /side/u, "invalid_comments"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 0, body: "x" }] }, /line/u, "invalid_comments"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 1, body: "" }] }, /body/u, "invalid_comments"],
 		];
-		for (const [params, pattern] of localRejections) {
+		for (const [params, pattern, code] of localRejections) {
 			const rejected = await postReview.execute("bad", params, undefined, undefined, ctx);
 			assert.equal(rejected.isError, true, JSON.stringify(params));
 			assert.match(rejected.content[0].text, pattern, JSON.stringify(params));
+			assert.equal(rejected.details.code, code, JSON.stringify(params));
 		}
 		assert.equal(reviewSubmissions().length, beforeLocalRejections, "input rejections submit nothing");
 
@@ -1853,6 +1867,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const moved = await postReview.execute("moved", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
 		assert.equal(moved.isError, true);
 		assert.match(moved.content[0].text, /head moved/u);
+		assert.equal(moved.details.code, "head_moved");
 		assert.equal(reviewSubmissions().length, beforeLocalRejections, "a moved head submits nothing");
 
 		prViewResponse = { headRefOid: sha, url: "https://github.com/o/r/pull/7" };
@@ -1866,6 +1881,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		}, undefined, undefined, ctx);
 		assert.equal(invalid.isError, true);
 		assert.match(invalid.content[0].text, /Validation Failed/u);
+		assert.equal(invalid.details.code, "submission_failed");
 		assert.equal(
 			reviewSubmissions().length,
 			beforeLocalRejections + 1,
@@ -1876,6 +1892,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		reviewStderr = "timed out\n";
 		const uncertain = await postReview.execute("uncertain", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
 		assert.equal(uncertain.isError, true);
+		assert.equal(uncertain.details.code, "submission_failed");
 		assert.equal(
 			reviewSubmissions().length,
 			beforeLocalRejections + 2,
@@ -1888,6 +1905,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const noUrl = await postReview.execute("no-url", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
 		assert.equal(noUrl.isError, true);
 		assert.match(noUrl.content[0].text, /no review URL/u);
+		assert.equal(noUrl.details.code, "ambiguous_result");
 		assert.equal(reviewSubmissions().length, beforeLocalRejections + 3, "a URL-less result is reported as incomplete");
 		reviewResponse = null;
 

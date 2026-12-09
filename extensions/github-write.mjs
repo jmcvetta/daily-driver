@@ -118,14 +118,15 @@ export function isGitHubBodyWrite(args) {
 /** Whether `args` creates a pull-request review through `gh api`. */
 export function isGitHubReviewCreate(args) {
 	if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) return false;
-	const { operands, fieldOptions, inputOptions, method } = optionValues(args);
-	const [group] = operands.map((word) => word.value);
+	const { operands, bodyOptions, fieldOptions, inputOptions, method } = optionValues(args);
+	const [group, verb] = operands.map((word) => word.value);
+	if (group === "pr" && verb === "review") return bodyOptions.length > 0;
 	if (group !== "api") return false;
 	const endpoint = apiEndpoint(args);
 	if (!endpoint || !GH_REVIEW_COLLECTION_ENDPOINT.test(endpoint)) return false;
-	const verb = method?.toUpperCase() ?? null;
-	if (verb === "POST") return true;
-	if (verb !== null) return false;
+	const methodVerb = method?.toUpperCase() ?? null;
+	if (methodVerb === "POST") return true;
+	if (methodVerb !== null) return false;
 	return inputOptions.length > 0 || fieldOptions.length > 0;
 }
 
@@ -363,7 +364,10 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
 			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
-			return await runProcess(spawnProcess, preparedArgs, stdin, ctx?.cwd, signal);
+			// Preparation materializes every stdin body into a private file, so
+			// the child never needs the original pipe; closing it avoids EPIPE
+			// when a large payload no longer has a reader.
+			return await runProcess(spawnProcess, preparedArgs, undefined, ctx?.cwd, signal);
 		} finally {
 			if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
 		}

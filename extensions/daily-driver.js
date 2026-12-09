@@ -2934,33 +2934,38 @@ export default function dailyDriverExtension(pi, {
 		return { status: "published", head: reportHead, timing: elapsed };
 	}
 	const reviewCommitId = /^[0-9a-f]{40,64}$/iu;
+	function reviewError(code, message) {
+		const error = new Error(message);
+		error.code = code;
+		return error;
+	}
 	function reviewComment(comment, index) {
 		if (comment === null || typeof comment !== "object" || Array.isArray(comment)) {
-			throw new Error(`comments[${index}] must be a review comment object.`);
+			throw reviewError("invalid_comments", `comments[${index}] must be a review comment object.`);
 		}
 		const { path, side, line, startLine, startSide, body } = comment;
 		if (typeof path !== "string" || path.trim() === "") {
-			throw new Error(`comments[${index}].path must be a non-empty file path.`);
+			throw reviewError("invalid_comments", `comments[${index}].path must be a non-empty file path.`);
 		}
 		if (side !== "LEFT" && side !== "RIGHT") {
-			throw new Error(`comments[${index}].side must be LEFT or RIGHT.`);
+			throw reviewError("invalid_comments", `comments[${index}].side must be LEFT or RIGHT.`);
 		}
 		if (!Number.isInteger(line) || line < 1) {
-			throw new Error(`comments[${index}].line must be a positive integer.`);
+			throw reviewError("invalid_comments", `comments[${index}].line must be a positive integer.`);
 		}
 		if (typeof body !== "string" || body.trim() === "") {
-			throw new Error(`comments[${index}].body must be non-empty.`);
+			throw reviewError("invalid_comments", `comments[${index}].body must be non-empty.`);
 		}
 		const mapped = { path, side, line, body };
 		if (startLine !== undefined) {
 			if (!Number.isInteger(startLine) || startLine < 1) {
-				throw new Error(`comments[${index}].startLine must be a positive integer.`);
+				throw reviewError("invalid_comments", `comments[${index}].startLine must be a positive integer.`);
 			}
 			mapped.start_line = startLine;
 		}
 		if (startSide !== undefined) {
 			if (startSide !== "LEFT" && startSide !== "RIGHT") {
-				throw new Error(`comments[${index}].startSide must be LEFT or RIGHT.`);
+				throw reviewError("invalid_comments", `comments[${index}].startSide must be LEFT or RIGHT.`);
 			}
 			mapped.start_side = startSide;
 		}
@@ -2968,29 +2973,32 @@ export default function dailyDriverExtension(pi, {
 	}
 	async function postReview(params, signal, ctx) {
 		if (typeof params.commitId !== "string" || !reviewCommitId.test(params.commitId)) {
-			throw new Error("commitId must be a 40–64 character hexadecimal SHA.");
+			throw reviewError("invalid_commit_id", "commitId must be a 40–64 character hexadecimal SHA.");
 		}
 		if (typeof params.body !== "string" || params.body.trim() === "") {
-			throw new Error("body must be a non-empty review summary.");
+			throw reviewError("empty_body", "body must be a non-empty review summary.");
 		}
 		if (params.comments !== undefined && !Array.isArray(params.comments)) {
-			throw new Error("comments must be an array when supplied.");
+			throw reviewError("invalid_comments", "comments must be an array when supplied.");
 		}
 		const comments = (params.comments ?? []).map(reviewComment);
 		const reference = String(params.pr ?? "").trim();
 		if (!/^\d+$/u.test(reference) && !/^https?:\/\/\S+$/u.test(reference)) {
-			throw new Error("pr must be a pull request URL or a pull request number.");
+			throw reviewError("invalid_pr", "pr must be a pull request URL or a pull request number.");
 		}
 		const pullRequest = readGitHubJson(
 			["pr", "view", reference, "--json", "headRefOid,url"],
 			ctx,
 		);
-		const identity = /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/u.exec(pullRequest.url ?? "");
-		if (!identity) throw new Error("The pull request read returned no canonical pull request URL.");
-		const [, owner, repository, number] = identity;
+		const identity = /^https?:\/\/([^/]+)\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/u.exec(pullRequest.url ?? "");
+		if (!identity) {
+			throw reviewError("invalid_pr", "The pull request read returned no canonical pull request URL.");
+		}
+		const [, host, owner, repository, number] = identity;
 		if (typeof pullRequest.headRefOid !== "string" ||
 			pullRequest.headRefOid.toLowerCase() !== params.commitId.toLowerCase()) {
-			throw new Error(
+			throw reviewError(
+				"head_moved",
 				`head moved: pull request head is ${pullRequest.headRefOid ?? "unknown"}, not ${params.commitId}. ` +
 				"Inspect the new head before retrying.",
 			);
@@ -3002,23 +3010,23 @@ export default function dailyDriverExtension(pi, {
 			...(comments.length > 0 ? { comments } : {}),
 		};
 		const result = await runGitHubWrite(
-			["api", "--method", "POST", `repos/${owner}/${repository}/pulls/${number}/reviews`, "--input", "-"],
+			["api", "--hostname", host, "--method", "POST", `repos/${owner}/${repository}/pulls/${number}/reviews`, "--input", "-"],
 			JSON.stringify(payload),
 			ctx,
 			signal,
 		);
 		if (result.code !== 0) {
-			throw new Error(`Review submission failed: ${result.stderr || result.stdout || `exit ${result.code}`}`);
+			throw reviewError("submission_failed", `Review submission failed: ${result.stderr || result.stdout || `exit ${result.code}`}`);
 		}
 		let review;
 		try {
 			review = JSON.parse(result.stdout);
 		} catch {
-			throw new Error("Review submission returned no review object; the result is ambiguous. Read the pull request's reviews before retrying.");
+			throw reviewError("ambiguous_result", "Review submission returned no review object; the result is ambiguous. Read the pull request's reviews before retrying.");
 		}
 		if (!review || typeof review !== "object" || review.id === undefined ||
 			typeof review.html_url !== "string" || !/^https?:\/\//u.test(review.html_url)) {
-			throw new Error("Review submission returned no review URL; the result is ambiguous. Read the pull request's reviews before retrying.");
+			throw reviewError("ambiguous_result", "Review submission returned no review URL; the result is ambiguous. Read the pull request's reviews before retrying.");
 		}
 		return {
 			reviewId: review.id,
@@ -3582,6 +3590,7 @@ export default function dailyDriverExtension(pi, {
 			} catch (error) {
 				return {
 					content: [{ type: "text", text: `Review submission failed: ${error.message}` }],
+					details: { code: typeof error.code === "string" ? error.code : "review_failed" },
 					isError: true,
 				};
 			}

@@ -106,14 +106,18 @@ from commit ancestry alone. It reports whether each implemented finding is
 solved and any concrete regressions in that delta. It must not perform a
 full-PR audit or offer style improvements.
 
-The fix-delta reviewer posts its own review at the new head through
-`daily_driver_post_review`, under the same contract: the reviewed revision,
-whether each implemented finding is solved, and any concrete regression or
-coverage limit in its body; anchored defects inline; a clean pass as a body
-with no comments. A pass that returns no current review URL is incomplete.
-Do not record the result as an implementor comment. Preserve enough result
-history to recognize repeated unresolved defects and failed approaches. The
-author must not invent the reviewer's verdict.
+When the default Omp delegate performs the fix-delta pass, it posts its own
+review at the new head through `daily_driver_post_review`, under the same
+contract: the reviewed revision, whether each implemented finding is solved,
+and any concrete regression or coverage limit in its body; anchored defects
+inline; a clean pass as a body with no comments. A pass that returns no current
+review URL is incomplete. Do not record the result as an implementor comment.
+Preserve enough result history to recognize repeated unresolved defects and
+failed approaches. The author must not invent the reviewer's verdict.
+
+An operator-selected method applies its own surface and publication rules to
+the delta; do not require this tool of it. A method that cannot post directly
+retains its closest supported native review record and states the limitation.
 
 The tool adds the reviewer's ordinary provenance to the body and each comment;
 do not put an attribution block in the authored text.
