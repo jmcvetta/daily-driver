@@ -1928,6 +1928,18 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.equal(stdinField.isError, undefined);
 		assert.equal(stdinCapture.stdin, "from-stdin", "an unconsumed stdin stays available to gh");
 
+		// `--input -` is materialized to a file, but a remaining typed field
+		// reading `@-` still receives the caller's stdin.
+		const mixedPayload = JSON.stringify({ body: "mixed body" });
+		const mixedStdin = await tool.execute("mixed-stdin", {
+			args: ["api", "--input", "-", "-F", "title=@-", "repos/o/r/issues/91"],
+			stdin: mixedPayload,
+		}, undefined, undefined, ctx);
+		const mixedCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(mixedStdin.isError, undefined);
+		assert.equal(mixedCapture.stdin, mixedPayload, "a remaining field reader keeps stdin");
+		assert.ok(mixedCapture.payload.body.startsWith("mixed body"));
+
 		// The provider is part of the identity: same model, harness and
 		// session with a different provider must append, or the block that
 		// names the new serving provider is silently lost.

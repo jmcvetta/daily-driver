@@ -251,16 +251,23 @@ function bodyFileContents(path, stdin, cwd) {
 	return readFileSync(resolve(cwd || process.cwd(), path), "utf8");
 }
 
+/** Whether prepared `gh` arguments still read from standard input. */
+function readsStdin(args) {
+	const parsed = optionValues(args);
+	if (parsed.inputOptions.some((option) => option.value === "-")) return true;
+	if (parsed.bodyOptions.some((option) => option.flag === "--body-file" && option.value === "-")) return true;
+	return parsed.fieldOptions.some((option) =>
+		typeof option.value === "string" && /^[^=]+=@-$/u.test(option.value));
+}
+
 function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 	const prepared = [...args];
 	const parsed = optionValues(prepared);
 	let bodyCount = 0;
-	let consumedStdin = false;
 	for (const option of parsed.bodyOptions) {
 		if (option.value === null) throw new Error(`${option.flag} requires a value.`);
 		let body;
 		if (option.flag === "--body-file") {
-			if (option.value === "-") consumedStdin = true;
 			body = bodyFileContents(option.value, stdin, cwd);
 			const path = writePrivateFile(directory, `body-${bodyCount}.txt`, attributedBody(body, attribution, reviewer));
 			putOptionValue(prepared, option, path);
@@ -288,7 +295,6 @@ function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 
 	for (const [index, input] of parsed.inputOptions.entries()) {
 		if (input.value === null) throw new Error("--input requires a file path or `-`.");
-		if (input.value === "-") consumedStdin = true;
 		const source = bodyFileContents(input.value, stdin, cwd);
 		let payload;
 		try {
@@ -305,7 +311,7 @@ function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 		bodyCount += targets.length;
 	}
 	if (bodyCount === 0) throw new Error("No supported body payload was found. Use `--body`, `--body-file`, a `body=` API field, or JSON `--input`.");
-	return { args: prepared, consumedStdin };
+	return prepared;
 }
 
 function runProcess(spawnProcess, args, stdin, cwd, signal) {
@@ -366,14 +372,14 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		let temporaryDirectory;
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
-			const prepared = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
-			// A supported body source that read stdin is now materialized into a
-			// private file, so that pipe is closed to avoid EPIPE. Other stdin
-			// consumers, such as `gh api -F field=@-`, keep their input.
+			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
+			// Materialized body sources no longer read stdin, but another
+			// argument such as `gh api -F field=@-` still may; close the pipe
+			// only when nothing prepared reads it.
 			return await runProcess(
 				spawnProcess,
-				prepared.args,
-				prepared.consumedStdin ? undefined : stdin,
+				preparedArgs,
+				readsStdin(preparedArgs) ? stdin : undefined,
 				ctx?.cwd,
 				signal,
 			);
