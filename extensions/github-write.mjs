@@ -9,6 +9,7 @@ const VALUE_FLAGS = new Set([
 ]);
 const BODY_COMMANDS = new Set(["create", "edit", "comment", "review"]);
 const GH_BODY_ENDPOINT = /(?:^|\/)repos\/[^/]+\/[^/]+\/(?:issues(?:\/\d+)?(?:\/comments)?|pulls(?:\/\d+)?(?:\/(?:comments(?:\/\d+\/replies)?|reviews))?)(?:\?.*)?$/iu;
+const GH_REVIEW_COLLECTION_ENDPOINT = /(?:^|\/)repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews(?:\?.*)?$/iu;
 const COMPLETE_BLOCK = /(^|\r?\n)---\r?\nModel: ([^\r\n]*)\r?\n(?:Provider: ([^\r\n]*)\r?\n)?Harness: ([^\r\n]*)\r?\n[Ss]ession: ([^\r\n]*)/gmu;
 
 /** Direct body-bearing `gh` calls must use the attributed wrapper. */
@@ -112,6 +113,20 @@ export function isGitHubBodyWrite(args) {
 	if (!endpoint || method?.toUpperCase() === "GET") return false;
 	const hasBodyField = fieldOptions.some((option) => option.value?.split("=", 1)[0] === "body");
 	return hasBodyField || inputOptions.length > 0;
+}
+
+/** Whether `args` creates a pull-request review through `gh api`. */
+export function isGitHubReviewCreate(args) {
+	if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) return false;
+	const { operands, fieldOptions, inputOptions, method } = optionValues(args);
+	const [group] = operands.map((word) => word.value);
+	if (group !== "api") return false;
+	const endpoint = apiEndpoint(args);
+	if (!endpoint || !GH_REVIEW_COLLECTION_ENDPOINT.test(endpoint)) return false;
+	const verb = method?.toUpperCase() ?? null;
+	if (verb === "POST") return true;
+	if (verb !== null) return false;
+	return inputOptions.length > 0 || fieldOptions.length > 0;
 }
 
 /** Whether `args` names an issue or pull-request comment write. */

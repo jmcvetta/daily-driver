@@ -17,35 +17,44 @@ this default for its stated scope under `Operator-selected review method`.
 the depth judgement is the agent's. `SKILL.md`'s `Name the level` has nothing
 to bind here — there is no remembered level to override.
 
-**Record returned findings durably on the pull request.** Give the reviewer
-the relevant history, reviewed revision, and current head. Tell it in the
-dispatch that its brief is the complete contract and that it must not load
-`review-cycle`. The routes below
-support submitted reviews and ordinary pull-request comments; neither one
-publication shape nor a matching author account is a prerequisite. Existing
-credible independent human or agent review can supply this evidence without
-another task dispatch.
+**The delegated reviewer posts its own review.** Give it the relevant history,
+the reviewed revision, and the current head. Tell it in the dispatch that its
+brief is the complete contract and that it must not load `review-cycle`.
+Before it returns, it calls `daily_driver_post_review` with the reviewed
+`commitId`, a `body` recording verdict, scope, and coverage limits, and one
+inline `comments` entry per line-specific finding. A clean review has the body
+and no comments. It must not edit files, run checks, answer findings, or
+resolve threads; posting the review is its only repository-side write.
 
-### Delegated reviewer attribution
+`daily_driver_post_review` fixes the event to `COMMENT`, rejects a head that
+moved from `commitId`, and returns `{reviewId, htmlUrl, commitId}`. A full
+review that returns no current review URL is incomplete: no corrections and
+no readiness. Input and GitHub validation rejections may be corrected and
+retried, but one pass creates one successful review. After a timeout,
+disconnect, or other uncertain submission, read the pull request's existing
+reviews before any retry so a created review is not duplicated. The owner also
+verifies that the returned review still covers the current head before fixes.
 
-For every delegated Omp full review and fix-delta pass, ask in the dispatch
-for the reviewer's own observed model, provider, and session in its result,
-including clean results. Use identity Omp reports for that execution, or
-have the reviewer read its live session in the child (for example, the
-child's `daily_driver_get_session` result: `details.model`,
-`details.provider`, and `details.sessionId`, where exposed). Do not inspect
-persisted reviewer transcripts or infer identity from the configured role,
-another review pass, or the publisher's session.
+There is no owner-scribe route, per-comment posting mode, separate
+review-summary comment, or ordinary-comment fallback for the default delegated
+review. An implementor-authored summary is not this evidence. Existing
+credible independent human or agent review can supply the review evidence
+without another task dispatch.
 
-For a new GitHub write that records that pass, pass its three values as
-`reviewerModel`, `reviewerProvider`, and `reviewerSession` to
-`daily_driver_gh_write`. Use `unreported` for each unavailable field,
-including `reviewerModel` when no identity is available, so the wrapper
-still adds the reviewer record and separate publisher provenance. Publish
-passes separately when recording new results; a single wrapper call
-attributes only one reviewer. Link existing published results without
-rewriting them. Publisher provenance identifies the writer, not the
-reviewer or the scope reviewed.
+### Delegated reviewer posting and attribution
+
+Every review body, inline comment, and threaded reply carries one provenance
+block for its actual author. The reviewer child's own session writes the
+review, so the tool adds that child's ordinary provenance to the review body
+and to every inline comment. Do not pass `reviewerModel`, `reviewerProvider`,
+or `reviewerSession` for this route.
+
+The wrapper's reviewer-attribution parameters remain available to unrelated
+callers that record someone else's result: for those, use the observed model,
+provider, and session, with `unreported` for each unavailable field. Do not
+inspect persisted reviewer transcripts or infer identity from the configured
+role, another review pass, or the publisher's session. Link existing published
+results without rewriting them.
 
 Operator-selected review method
 -------------------------------
@@ -72,10 +81,11 @@ concrete findings. Include valid diff anchors where available. A failed
 invocation or partial coverage is not a clean result. Do not silently switch
 methods again on failure.
 
-Keep the selected method and scope clear in the review evidence. Use native
-publication or the routes below, and link an existing published result instead
-of duplicating it. Apply `Delegated reviewer attribution` if the selected
-method delegates the pass in Omp.
+Keep the selected method and scope clear in the review evidence. Use the
+selected surface's own publication, and link an existing published result
+instead of duplicating it. Apply
+`Delegated reviewer posting and attribution` if the selected method delegates
+the pass in Omp.
 
 
 Fix-delta verification
@@ -96,23 +106,17 @@ from commit ancestry alone. It reports whether each implemented finding is
 solved and any concrete regressions in that delta. It must not perform a
 full-PR audit or offer style improvements.
 
-After receiving the independent result, link it or record a concise account
-of the checked content and fixes, outcome, and any defects or coverage limits:
+The fix-delta reviewer posts its own review at the new head through
+`daily_driver_post_review`, under the same contract: the reviewed revision,
+whether each implemented finding is solved, and any concrete regression or
+coverage limit in its body; anchored defects inline; a clean pass as a body
+with no comments. A pass that returns no current review URL is incomplete.
+Do not record the result as an implementor comment. Preserve enough result
+history to recognize repeated unresolved defects and failed approaches. The
+author must not invent the reviewer's verdict.
 
-```text
-daily_driver_gh_write({
-  args: ["pr", "comment", <number>, "--body-file", <path>],
-  reviewerModel: <observed model or "unreported">,
-  reviewerProvider: <observed provider or "unreported">,
-  reviewerSession: <observed session or "unreported">
-})
-```
-
-Use the fix-delta pass's own values, even if the pass is clean. Preserve
-enough result history to recognize repeated unresolved defects and failed
-approaches. The author must not invent the reviewer's verdict.
-Let the wrapper add provenance; do not put an attribution block in the
-authored comment body.
+The tool adds the reviewer's ordinary provenance to the body and each comment;
+do not put an attribution block in the authored text.
 
 The wait
 ========
@@ -330,55 +334,35 @@ provides `id`, `isResolved`, `isOutdated`, comments, replies, revisions, paths,
 lines, and bodies. A REST comments page does not supply the `PRRT_…` node ID
 needed to resolve a thread.
 
-After review, check current-head content and any inline anchors. Preserve the
-reviewed revision if the head moved, and obtain applicable new review for
-behavioral changes. Check the existing record before posting to avoid duplicate
-findings. Use native publication, or put line-specific findings in `review.json`
-and submit a review, for example:
+After review, check current-head content and any inline anchors. The default
+Omp delegate posts through `daily_driver_post_review`, so the owner reads that
+review rather than republishing it. Preserve the reviewed revision if the head
+moved, and obtain applicable new review for behavioral changes. Check the
+existing record before dispatching so a resumed run does not duplicate
+findings.
 
-```json
-{
-  "event": "COMMENT",
-  "commit_id": "<reviewed-sha>",
-  "body": "<clean or cross-cutting review summary>",
-  "comments": [
-    {
-      "path": "<path>",
-      "side": "RIGHT",
-      "line": 42,
-      "body": "<finding, with a suggestion block when useful>"
-    }
-  ]
-}
-```
+The review body and its inline comments are the durable record. The
+implementor replies verdict-first on each finding thread, resolves it, and
+links a cross-cutting disposition to the review. GitHub validates paths,
+sides, lines, and ranges; the tool does not parse the diff or rewrite anchors.
+Never invent an anchor.
 
-Run `daily_driver_gh_write({ args: ["api", "--method", "POST",
-"/repos/{owner}/{repo}/pulls/{n}/reviews", "--input", "review.json"] })`.
-`COMMENT` is an example, not an evidence gate. Use `start_side` and
-`start_line` for a valid range. Cross-cutting or clean results can use the
-summary without `comments`. If inline publication is unavailable, record
-findings with clear file and code references in a pull-request comment through
-`daily_driver_gh_write({ args: ["pr", "comment", <number>, "--body-file", <path>] })`.
-Never invent an anchor. If no durable route works, retain the findings and
-report publication as incomplete.
-
-For a delegated pass, supply the three `reviewer*` arguments described in
-`Delegated reviewer attribution` on either route. They apply to the review
-summary and each inline finding in a submitted review, or to the fallback
-comment, even when it reports a clean result.
+For an unrelated write that records someone else's result, supply the three
+`reviewer*` arguments described in `Delegated reviewer posting and
+attribution`. Do not use them for the default delegated review, whose author
+posts it.
 
 | Operation | Call |
 | --------- | ---- |
 | Read reviews | `gh api --paginate /repos/{owner}/{repo}/pulls/{n}/reviews` |
 | Read threads | paginated `gh api graphql` query of `PullRequest.reviewThreads` |
-| Publish review | `daily_driver_gh_write({ args: ["api", "--method", "POST", "/repos/{owner}/{repo}/pulls/{n}/reviews", "--input", "review.json"] })` |
-| Publish result or summary | `daily_driver_gh_write({ args: ["pr", "comment", <number>, "--body-file", <path>] })` |
+| Post review (reviewer child) | `daily_driver_post_review({ pr, commitId, body, comments })` |
 | Reply on a thread | `daily_driver_gh_write({ args: ["api", "-X", "POST", "/repos/{owner}/{repo}/pulls/{n}/comments/{comment_id}/replies", "--input", "reply.json"] })` |
 | Resolve a thread | `gh api graphql` with the `resolveReviewThread` mutation |
 
-The identifier trap `SKILL.md` states applies to the last two: the mutation
-takes the thread's `PRRT_…` node ID, while reply takes the comment's numeric
-ID. Keep returned review or comment links with the covered revision and
-dispositions so later rounds can find the evidence without republishing it.
-The wrapper adds and deduplicates ordinary provenance for review and reply
-bodies; do not add a new block to `review.json` or `reply.json`.
+The identifier trap `SKILL.md` states applies to reply and resolve: the
+mutation takes the thread's `PRRT_…` node ID, while reply takes the comment's
+numeric ID. Keep returned review or comment links with the covered revision
+and dispositions so later rounds can find the evidence without republishing
+it. The wrapper adds and deduplicates ordinary provenance for reply bodies; do
+not add a new block to `reply.json`.
