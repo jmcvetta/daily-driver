@@ -1940,6 +1940,26 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.equal(mixedCapture.stdin, mixedPayload, "a remaining field reader keeps stdin");
 		assert.ok(mixedCapture.payload.body.startsWith("mixed body"));
 
+		// Every typed-field spelling that gh reads forwards stdin; a raw field
+		// treats `@-` literally and must not keep the body pipe.
+		for (const args of [
+			["api", "-f", "body=text", "-F=title=@-", "repos/o/r/issues/91"],
+			["api", "-f", "body=text", "--field=title=@-", "repos/o/r/issues/91"],
+			["api", "-f", "body=text", "-iF", "title=@-", "repos/o/r/issues/91"],
+		]) {
+			const forwarded = await tool.execute("field-spelling", { args, stdin: "field-stdin" }, undefined, undefined, ctx);
+			const capture = JSON.parse(readFileSync(capturePath, "utf8"));
+			assert.equal(forwarded.isError, undefined, JSON.stringify(args));
+			assert.equal(capture.stdin, "field-stdin", JSON.stringify(args));
+		}
+		const rawField = await tool.execute("raw-field", {
+			args: ["api", "--input", "-", "-f", "title=@-", "repos/o/r/issues/91"],
+			stdin: JSON.stringify({ body: "raw body" }),
+		}, undefined, undefined, ctx);
+		const rawCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(rawField.isError, undefined);
+		assert.equal(rawCapture.stdin, "", "a raw field treats @- literally and must not keep stdin");
+
 		// The provider is part of the identity: same model, harness and
 		// session with a different provider must append, or the block that
 		// names the new serving provider is silently lost.

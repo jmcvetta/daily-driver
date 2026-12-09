@@ -251,13 +251,62 @@ function bodyFileContents(path, stdin, cwd) {
 	return readFileSync(resolve(cwd || process.cwd(), path), "utf8");
 }
 
+/** Whether one `-F`/`--field` value reads its value from standard input. */
+function typedFieldReadsStdin(value) {
+	if (typeof value !== "string") return false;
+	const normalized = value.startsWith("=") ? value.slice(1) : value;
+	const separator = normalized.indexOf("=");
+	return separator > 0 && normalized.slice(separator + 1) === "@-";
+}
+
+/**
+ * Whether any `-F`/`--field` argument reads `@-` from standard input.
+ * `-f`/`--raw-field` treats `@-` literally, and pflag also accepts
+ * `-F=value`, `-Fvalue`, and clustered shorthand such as `-iF value`.
+ */
+function typedFieldAwaitsStdin(args) {
+	for (let index = 0; index < args.length; index++) {
+		const arg = args[index];
+		if (typeof arg !== "string") continue;
+		if (arg === "--field" || arg === "-F") {
+			if (typedFieldReadsStdin(args[index + 1])) return true;
+			index++;
+			continue;
+		}
+		if (arg.startsWith("--field=")) {
+			if (typedFieldReadsStdin(arg.slice("--field=".length))) return true;
+			continue;
+		}
+		if (arg.startsWith("-F") && !arg.startsWith("--")) {
+			const value = arg.slice(2).startsWith("=") ? arg.slice(3) : arg.slice(2);
+			if (value !== "") {
+				if (typedFieldReadsStdin(value)) return true;
+				continue;
+			}
+			if (typedFieldReadsStdin(args[index + 1])) return true;
+			index++;
+			continue;
+		}
+		if (/^-[A-Za-z]+F(?:=|$)/u.test(arg)) {
+			const equals = arg.indexOf("=");
+			const value = equals >= 0 ? arg.slice(equals + 1) : "";
+			if (value !== "") {
+				if (typedFieldReadsStdin(value)) return true;
+				continue;
+			}
+			if (typedFieldReadsStdin(args[index + 1])) return true;
+			index++;
+		}
+	}
+	return false;
+}
+
 /** Whether prepared `gh` arguments still read from standard input. */
 function readsStdin(args) {
 	const parsed = optionValues(args);
 	if (parsed.inputOptions.some((option) => option.value === "-")) return true;
 	if (parsed.bodyOptions.some((option) => option.flag === "--body-file" && option.value === "-")) return true;
-	return parsed.fieldOptions.some((option) =>
-		typeof option.value === "string" && /^[^=]+=@-$/u.test(option.value));
+	return typedFieldAwaitsStdin(args);
 }
 
 function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
