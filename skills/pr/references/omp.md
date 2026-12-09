@@ -145,7 +145,10 @@ The script ticks every two minutes and requests an expected-head update only
 for proven stale ancestry, including while CI is in flight. It never judges CI,
 reviews, or readiness. Exit 0 means merged or closed; exit 3 means a conflict
 needs the owner. After resolving and pushing it, restart the watch. Thirty
-consecutive failed reads exit 2. When the user stops maintenance, kill
+consecutive failed reads exit 2. Exit 5 means the installation that launched
+the watch was removed or superseded by a plugin upgrade: the watch did no
+currency work once its helper was gone, so restart it from the loaded plugin
+and report the interval that had no watch. When the user stops maintenance, kill
 `proc://<name>` and stop any separate CI watcher through `review-cycle`'s route.
 
 **A service exit is not a failure report by itself.** Ignore delayed exit
