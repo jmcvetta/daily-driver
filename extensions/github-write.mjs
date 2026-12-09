@@ -9,6 +9,7 @@ const VALUE_FLAGS = new Set([
 ]);
 const BODY_COMMANDS = new Set(["create", "edit", "comment", "review"]);
 const GH_BODY_ENDPOINT = /(?:^|\/)repos\/[^/]+\/[^/]+\/(?:issues(?:\/\d+)?(?:\/comments)?|pulls(?:\/\d+)?(?:\/(?:comments(?:\/\d+\/replies)?|reviews))?)(?:\?.*)?$/iu;
+const GH_REVIEW_COLLECTION_ENDPOINT = /(?:^|\/)repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews(?:\?.*)?$/iu;
 const COMPLETE_BLOCK = /(^|\r?\n)---\r?\nModel: ([^\r\n]*)\r?\n(?:Provider: ([^\r\n]*)\r?\n)?Harness: ([^\r\n]*)\r?\n[Ss]ession: ([^\r\n]*)/gmu;
 
 /** Direct body-bearing `gh` calls must use the attributed wrapper. */
@@ -112,6 +113,21 @@ export function isGitHubBodyWrite(args) {
 	if (!endpoint || method?.toUpperCase() === "GET") return false;
 	const hasBodyField = fieldOptions.some((option) => option.value?.split("=", 1)[0] === "body");
 	return hasBodyField || inputOptions.length > 0;
+}
+
+/** Whether `args` creates a pull-request review through `gh api`. */
+export function isGitHubReviewCreate(args) {
+	if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) return false;
+	const { operands, bodyOptions, fieldOptions, inputOptions, method } = optionValues(args);
+	const [group, verb] = operands.map((word) => word.value);
+	if (group === "pr" && verb === "review") return bodyOptions.length > 0;
+	if (group !== "api") return false;
+	const endpoint = apiEndpoint(args);
+	if (!endpoint || !GH_REVIEW_COLLECTION_ENDPOINT.test(endpoint)) return false;
+	const methodVerb = method?.toUpperCase() ?? null;
+	if (methodVerb === "POST") return true;
+	if (methodVerb !== null) return false;
+	return inputOptions.length > 0 || fieldOptions.length > 0;
 }
 
 /** Whether `args` names an issue or pull-request comment write. */
@@ -314,6 +330,10 @@ function runProcess(spawnProcess, args, stdin, cwd, signal) {
 			stdout: Buffer.concat(stdout).toString("utf8"),
 			stderr: Buffer.concat(stderr).toString("utf8"),
 		}));
+		// The child may exit without reading stdin. The write is best-effort;
+		// the process result comes from its exit code and output, so a closed
+		// pipe must not surface as an unhandled stream error.
+		child.stdin.on("error", () => {});
 		child.stdin.end(typeof stdin === "string" ? stdin : undefined);
 	});
 }
@@ -348,6 +368,9 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
 			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
+			// Keep the caller's stdin available to the child: gh may read it
+			// for another argument such as `-F field=@-`, even when a body
+			// source was materialized. `runProcess` handles an unread pipe.
 			return await runProcess(spawnProcess, preparedArgs, stdin, ctx?.cwd, signal);
 		} finally {
 			if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });

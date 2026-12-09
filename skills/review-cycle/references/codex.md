@@ -61,7 +61,11 @@ refuses above `high` for the reason it gives there.
 **Record returned findings durably on the pull request.** Give the reviewer
 the relevant history, reviewed revision, and current head. Use the publication
 routes below, with ordinary `provenance`. Neither a particular account nor a
-GitHub review event type is required.
+GitHub review event type is required. The helper returns its review on stdout
+to the owner and has no documented direct reviewer-posting route. The owner
+therefore records that result as the closest supported native record and
+states the limitation; a summary the owner invents is not a substitute for the
+returned result.
 
 The app-server starts a separate agent review thread and is billed as one.
 Honor an operator-selected independent method under `SKILL.md`. Existing
@@ -94,7 +98,9 @@ reports whether implemented findings are solved and any concrete regressions
 in the delta. It must not perform a full-PR audit or solicit style work. The
 author records the independent result, never substitutes a verdict.
 
-Publish any new findings through the routes below. Link the result or use
+Publish any new findings through the routes below. The delegated reviewer
+returns its result; no direct reviewer-posting capability is documented, so
+the owner records the returned result and states that limitation. Use
 `gh pr comment <number> --body-file <path>` for a concise account of the
 checked content and fixes, outcome, and any remaining defects or coverage
 limits. Preserve enough prior results to recognize repeated unresolved defects
