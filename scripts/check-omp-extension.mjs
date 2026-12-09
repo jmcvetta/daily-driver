@@ -1918,6 +1918,16 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.ok(shortBody.capture.body.startsWith("inline shorthand"));
 		assert.ok(shortBody.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
 
+		// A body write that does not consume stdin must still forward it for
+		// another `gh` reader such as a typed `-F field=@-`.
+		const stdinField = await tool.execute("stdin-field", {
+			args: ["api", "-f", "body=text", "-F", "title=@-", "repos/o/r/issues/91"],
+			stdin: "from-stdin",
+		}, undefined, undefined, ctx);
+		const stdinCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(stdinField.isError, undefined);
+		assert.equal(stdinCapture.stdin, "from-stdin", "an unconsumed stdin stays available to gh");
+
 		// The provider is part of the identity: same model, harness and
 		// session with a different provider must append, or the block that
 		// names the new serving provider is silently lost.

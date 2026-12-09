@@ -255,10 +255,12 @@ function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 	const prepared = [...args];
 	const parsed = optionValues(prepared);
 	let bodyCount = 0;
+	let consumedStdin = false;
 	for (const option of parsed.bodyOptions) {
 		if (option.value === null) throw new Error(`${option.flag} requires a value.`);
 		let body;
 		if (option.flag === "--body-file") {
+			if (option.value === "-") consumedStdin = true;
 			body = bodyFileContents(option.value, stdin, cwd);
 			const path = writePrivateFile(directory, `body-${bodyCount}.txt`, attributedBody(body, attribution, reviewer));
 			putOptionValue(prepared, option, path);
@@ -286,6 +288,7 @@ function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 
 	for (const [index, input] of parsed.inputOptions.entries()) {
 		if (input.value === null) throw new Error("--input requires a file path or `-`.");
+		if (input.value === "-") consumedStdin = true;
 		const source = bodyFileContents(input.value, stdin, cwd);
 		let payload;
 		try {
@@ -302,7 +305,7 @@ function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 		bodyCount += targets.length;
 	}
 	if (bodyCount === 0) throw new Error("No supported body payload was found. Use `--body`, `--body-file`, a `body=` API field, or JSON `--input`.");
-	return prepared;
+	return { args: prepared, consumedStdin };
 }
 
 function runProcess(spawnProcess, args, stdin, cwd, signal) {
@@ -363,11 +366,17 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		let temporaryDirectory;
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
-			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
-			// Preparation materializes every stdin body into a private file, so
-			// the child never needs the original pipe; closing it avoids EPIPE
-			// when a large payload no longer has a reader.
-			return await runProcess(spawnProcess, preparedArgs, undefined, ctx?.cwd, signal);
+			const prepared = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
+			// A supported body source that read stdin is now materialized into a
+			// private file, so that pipe is closed to avoid EPIPE. Other stdin
+			// consumers, such as `gh api -F field=@-`, keep their input.
+			return await runProcess(
+				spawnProcess,
+				prepared.args,
+				prepared.consumedStdin ? undefined : stdin,
+				ctx?.cwd,
+				signal,
+			);
 		} finally {
 			if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
 		}
