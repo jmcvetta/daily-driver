@@ -1570,7 +1570,9 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 let stdin = "";
-try { stdin = fs.readFileSync(0, "utf8"); } catch {}
+if (process.env.GH_IGNORE_STDIN !== "1") {
+  try { stdin = fs.readFileSync(0, "utf8"); } catch {}
+}
 fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin }));
 const exitCode = Number(process.env.GH_EXIT_CODE || 0);
 const viewExitCode = args[0] === "pr" && args[1] === "view"
@@ -1599,6 +1601,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 	let prViewResponse = { headRefOid: "a".repeat(40), url: "https://github.com/o/r/pull/7" };
 	let reviewResponse = null;
 	let reviewStderr;
+	let ignoreStdin = false;
 	const callLog = join(root, "calls.log");
 	const env = () => ({
 		...process.env,
@@ -1609,6 +1612,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		GH_PR_VIEW_JSON: JSON.stringify(prViewResponse),
 		...(reviewResponse === null ? {} : { GH_REVIEW_JSON: JSON.stringify(reviewResponse) }),
 		...(reviewStderr === undefined ? {} : { GH_STDERR: reviewStderr }),
+		...(ignoreStdin ? { GH_IGNORE_STDIN: "1" } : {}),
 		OMP_VERSION_LOG: versionLog,
 	});
 	const ghCalls = () => existsSync(callLog)
@@ -1816,7 +1820,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.equal(cleanCapture.payload.commit_id, sha);
 		assert.equal("comments" in cleanCapture.payload, false);
 		assert.equal(cleanCapture.args[cleanCapture.args.indexOf("--hostname") + 1], "github.com");
-		assert.equal(cleanCapture.stdin, "", "materialized input is not also piped to gh");
+		assert.ok(cleanCapture.stdin.includes("Clean review"), "the caller's stdin stays available to gh");
 		assert.equal((cleanCapture.payload.body.match(/Model: model-b/gu) ?? []).length, 1);
 		assert.doesNotMatch(cleanCapture.payload.body, /Reviewer model:/u);
 		assert.equal(existsSync(cleanCapture.temporaryPath), false, "the private review JSON was removed");
@@ -1918,47 +1922,17 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.ok(shortBody.capture.body.startsWith("inline shorthand"));
 		assert.ok(shortBody.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
 
-		// A body write that does not consume stdin must still forward it for
-		// another `gh` reader such as a typed `-F field=@-`.
-		const stdinField = await tool.execute("stdin-field", {
-			args: ["api", "-f", "body=text", "-F", "title=@-", "repos/o/r/issues/91"],
-			stdin: "from-stdin",
+		// A child that never reads a large stdin payload must not crash the
+		// write on EPIPE; the process result carries the outcome.
+		ignoreStdin = true;
+		const largeStdin = JSON.stringify({ body: "x".repeat(1_000_000) });
+		const largeWrite = await tool.execute("large-stdin", {
+			args: ["api", "--input", "-", "repos/o/r/issues/91"],
+			stdin: largeStdin,
 		}, undefined, undefined, ctx);
-		const stdinCapture = JSON.parse(readFileSync(capturePath, "utf8"));
-		assert.equal(stdinField.isError, undefined);
-		assert.equal(stdinCapture.stdin, "from-stdin", "an unconsumed stdin stays available to gh");
-
-		// `--input -` is materialized to a file, but a remaining typed field
-		// reading `@-` still receives the caller's stdin.
-		const mixedPayload = JSON.stringify({ body: "mixed body" });
-		const mixedStdin = await tool.execute("mixed-stdin", {
-			args: ["api", "--input", "-", "-F", "title=@-", "repos/o/r/issues/91"],
-			stdin: mixedPayload,
-		}, undefined, undefined, ctx);
-		const mixedCapture = JSON.parse(readFileSync(capturePath, "utf8"));
-		assert.equal(mixedStdin.isError, undefined);
-		assert.equal(mixedCapture.stdin, mixedPayload, "a remaining field reader keeps stdin");
-		assert.ok(mixedCapture.payload.body.startsWith("mixed body"));
-
-		// Every typed-field spelling that gh reads forwards stdin; a raw field
-		// treats `@-` literally and must not keep the body pipe.
-		for (const args of [
-			["api", "-f", "body=text", "-F=title=@-", "repos/o/r/issues/91"],
-			["api", "-f", "body=text", "--field=title=@-", "repos/o/r/issues/91"],
-			["api", "-f", "body=text", "-iF", "title=@-", "repos/o/r/issues/91"],
-		]) {
-			const forwarded = await tool.execute("field-spelling", { args, stdin: "field-stdin" }, undefined, undefined, ctx);
-			const capture = JSON.parse(readFileSync(capturePath, "utf8"));
-			assert.equal(forwarded.isError, undefined, JSON.stringify(args));
-			assert.equal(capture.stdin, "field-stdin", JSON.stringify(args));
-		}
-		const rawField = await tool.execute("raw-field", {
-			args: ["api", "--input", "-", "-f", "title=@-", "repos/o/r/issues/91"],
-			stdin: JSON.stringify({ body: "raw body" }),
-		}, undefined, undefined, ctx);
-		const rawCapture = JSON.parse(readFileSync(capturePath, "utf8"));
-		assert.equal(rawField.isError, undefined);
-		assert.equal(rawCapture.stdin, "", "a raw field treats @- literally and must not keep stdin");
+		ignoreStdin = false;
+		assert.equal(largeWrite.isError, undefined);
+		assert.equal(largeWrite.details.exitCode, 0);
 
 		// The provider is part of the identity: same model, harness and
 		// session with a different provider must append, or the block that

@@ -251,64 +251,6 @@ function bodyFileContents(path, stdin, cwd) {
 	return readFileSync(resolve(cwd || process.cwd(), path), "utf8");
 }
 
-/** Whether one `-F`/`--field` value reads its value from standard input. */
-function typedFieldReadsStdin(value) {
-	if (typeof value !== "string") return false;
-	const normalized = value.startsWith("=") ? value.slice(1) : value;
-	const separator = normalized.indexOf("=");
-	return separator > 0 && normalized.slice(separator + 1) === "@-";
-}
-
-/**
- * Whether any `-F`/`--field` argument reads `@-` from standard input.
- * `-f`/`--raw-field` treats `@-` literally, and pflag also accepts
- * `-F=value`, `-Fvalue`, and clustered shorthand such as `-iF value`.
- */
-function typedFieldAwaitsStdin(args) {
-	for (let index = 0; index < args.length; index++) {
-		const arg = args[index];
-		if (typeof arg !== "string") continue;
-		if (arg === "--field" || arg === "-F") {
-			if (typedFieldReadsStdin(args[index + 1])) return true;
-			index++;
-			continue;
-		}
-		if (arg.startsWith("--field=")) {
-			if (typedFieldReadsStdin(arg.slice("--field=".length))) return true;
-			continue;
-		}
-		if (arg.startsWith("-F") && !arg.startsWith("--")) {
-			const value = arg.slice(2).startsWith("=") ? arg.slice(3) : arg.slice(2);
-			if (value !== "") {
-				if (typedFieldReadsStdin(value)) return true;
-				continue;
-			}
-			if (typedFieldReadsStdin(args[index + 1])) return true;
-			index++;
-			continue;
-		}
-		if (/^-[A-Za-z]+F(?:=|$)/u.test(arg)) {
-			const equals = arg.indexOf("=");
-			const value = equals >= 0 ? arg.slice(equals + 1) : "";
-			if (value !== "") {
-				if (typedFieldReadsStdin(value)) return true;
-				continue;
-			}
-			if (typedFieldReadsStdin(args[index + 1])) return true;
-			index++;
-		}
-	}
-	return false;
-}
-
-/** Whether prepared `gh` arguments still read from standard input. */
-function readsStdin(args) {
-	const parsed = optionValues(args);
-	if (parsed.inputOptions.some((option) => option.value === "-")) return true;
-	if (parsed.bodyOptions.some((option) => option.flag === "--body-file" && option.value === "-")) return true;
-	return typedFieldAwaitsStdin(args);
-}
-
 function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 	const prepared = [...args];
 	const parsed = optionValues(prepared);
@@ -388,6 +330,10 @@ function runProcess(spawnProcess, args, stdin, cwd, signal) {
 			stdout: Buffer.concat(stdout).toString("utf8"),
 			stderr: Buffer.concat(stderr).toString("utf8"),
 		}));
+		// The child may exit without reading stdin. The write is best-effort;
+		// the process result comes from its exit code and output, so a closed
+		// pipe must not surface as an unhandled stream error.
+		child.stdin.on("error", () => {});
 		child.stdin.end(typeof stdin === "string" ? stdin : undefined);
 	});
 }
@@ -422,16 +368,10 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
 			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
-			// Materialized body sources no longer read stdin, but another
-			// argument such as `gh api -F field=@-` still may; close the pipe
-			// only when nothing prepared reads it.
-			return await runProcess(
-				spawnProcess,
-				preparedArgs,
-				readsStdin(preparedArgs) ? stdin : undefined,
-				ctx?.cwd,
-				signal,
-			);
+			// Keep the caller's stdin available to the child: gh may read it
+			// for another argument such as `-F field=@-`, even when a body
+			// source was materialized. `runProcess` handles an unread pipe.
+			return await runProcess(spawnProcess, preparedArgs, stdin, ctx?.cwd, signal);
 		} finally {
 			if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
 		}
