@@ -1,0 +1,569 @@
+# Daily Driver architecture
+
+Daily Driver is a versioned plugin that gives coding agents a shared engineering
+constitution, task-specific workflows, and harness-specific runtime integrations.
+It is not a hosted application. Its runtime executes inside a user's coding-agent
+environment; GitHub holds the workflow control plane, and Git worktrees hold task
+changes.
+
+This document describes the current logical architecture. C4 levels 1–3 show the
+system context, containers, and the components with substantial runtime or
+delivery behavior. Deployment, sequence, and state views show how those parts
+operate. The linked source files and workflow skills remain authoritative for
+exact behavior.
+
+## Architectural shape
+
+- **One shared instruction tree.** [`rules/constitution.md`](../rules/constitution.md)
+  supplies standing rules. [`skills/`](../skills/) supplies workflows; each
+  skill's `references/` files select harness-specific tools.
+- **Thin shared-hook delivery, deep Omp integration.** Claude Code and Codex use
+  Python hooks. Antigravity converts the Claude plugin and uses the compatible
+  hook route. Omp loads the constitution directly and installs a JavaScript
+  extension with tools, guards, routing, notifications, watches, and optional PR
+  supervision.
+- **Local execution, external control plane.** Agents modify dedicated local Git
+  worktrees. GitHub owns issues, pull requests, reviews, checks, releases, and
+  repository policy. Model providers belong to the hosting harness, not Daily
+  Driver.
+- **No implicit deployment or persistent service.** Installation is per harness
+  environment. Optional PR supervision requires explicit owner-only SQLite
+  configuration and external process lifecycle management.
+- **Evidence at transition points.** Implementation, review, CI, readiness,
+  release, and evaluation are separate evidence paths. A tool receipt, completed
+  write, or passed local check does not by itself establish a later gate.
+
+Support is asymmetric: Omp has required evaluation arms and live runtime checks;
+Claude Code, Codex, and Antigravity are best effort. See
+[Runtime integration and compatibility](harness-integration.md#support-levels).
+
+## C4 level 1: system context
+
+The operator supplies intent and authority. The coding-agent harness executes the
+model and tools. Daily Driver supplies instructions and integration behavior; it
+does not replace either one.
+
+```mermaid
+flowchart LR
+  Operator["Operator<br/>Person"]
+  Maintainer["Maintainer<br/>Person"]
+  Harness["Coding-agent harness<br/>Omp, Claude Code, Codex, or Antigravity"]
+  DD["Daily Driver<br/>Agent workflow plugin"]
+  Git["Git repositories and worktrees<br/>Local source and task state"]
+  GitHub["GitHub<br/>Issues, PRs, reviews, checks, releases"]
+  Models["Model providers<br/>Inference and evaluation"]
+
+  Operator -->|"Requests work; answers decisions; stops or holds work"| Harness
+  Maintainer -->|"Changes source; reviews and merges; applies repository policy"| GitHub
+  Harness -->|"Loads skills, rules, hooks, and extensions"| DD
+  DD -->|"Delivers workflows and runtime integration"| Harness
+  Harness -->|"Reads and changes task source"| Git
+  Harness -->|"Reads issues and PRs; writes attributed contributions"| GitHub
+  Harness -->|"Requests model inference"| Models
+  DD -->|"Optionally observes PR and CI evidence"| GitHub
+  GitHub -->|"Distributes versioned plugin source"| Harness
+```
+
+### Context responsibilities
+
+| Element | Responsibility |
+| --- | --- |
+| Operator | Defines the task, grants or revokes authority, resolves human-only decisions, and controls stop/hold actions. |
+| Maintainer | Changes Daily Driver, reviews contributions, operates releases, and manually applies the repository's OpenTofu stack. |
+| Coding-agent harness | Owns the model session, tool execution, plugin loading, session persistence, and harness-native permissions. |
+| Daily Driver | Owns shared workflow decisions, standing rules, harness routes, adapter-enforced policies, and supporting automation. |
+| Git and GitHub | Own source state and remote workflow state respectively. Neither is replaced by plugin session state. |
+| Model providers | Supply inference to the active harness or evaluation runner. Provider identity does not identify the harness. |
+
+## C4 level 2: containers
+
+These are logical C4 containers: installable content, executable modules, or
+runnable tool groups. They are not all network services, and contributor-only
+containers are not installed as part of the ordinary runtime path.
+
+```mermaid
+flowchart TB
+  Harness["Coding-agent harness<br/>Runtime host"]
+  Git["Git CLI and target worktrees"]
+  GitHub["GitHub control plane"]
+  Actions["GitHub Actions runners"]
+  EvalRunner["coder-eval<br/>External evaluation runner"]
+  Maintainer["Maintainer workstation"]
+
+  subgraph DD["Daily Driver"]
+    Shared["Shared instruction package<br/>Markdown: constitution, skills, routes, agents"]
+    Omp["Omp runtime adapter<br/>JavaScript modules"]
+    Hooks["Shared hook adapter<br/>Python processes and hooks.json"]
+    Supervision["Optional PR supervision<br/>Python controllers and owner-only SQLite"]
+    Delivery["Validation and release automation<br/>Make, scripts, and workflows"]
+    Evals["Evaluation package<br/>Cases, experiments, adapters, judges, records"]
+  end
+
+  Harness -->|"Loads workflow and standing instructions"| Shared
+  Harness -->|"Loads Omp extension"| Omp
+  Harness -->|"Invokes lifecycle and pre-tool hooks"| Hooks
+  Hooks -->|"Reads canonical constitution"| Shared
+  Omp -->|"Uses session APIs; guards and augments tools"| Harness
+  Omp -->|"Executes Git and gh operations"| Git
+  Omp -->|"Reads and writes remote workflow state"| GitHub
+  Omp -->|"Delegates configured supervision operations"| Supervision
+  Supervision -->|"Reads fresh PR, review, and CI evidence"| GitHub
+  Supervision -->|"Binds owner sessions and task worktrees"| Harness
+  Supervision -->|"Verifies registered task branches"| Git
+  Maintainer -->|"Runs local checks and evaluations"| Delivery
+  Actions -->|"Runs selected checks and release workflows"| Delivery
+  Delivery -->|"Updates versions and tags through release workflows"| GitHub
+  Maintainer -->|"Applies OpenTofu repository policy"| GitHub
+  Maintainer -->|"Plans and runs authorized evaluations"| Evals
+  EvalRunner -->|"Loads cases and harness adapters"| Evals
+  EvalRunner -->|"Launches subject and judge sessions"| Harness
+  Evals -->|"Stores committed evidence and rendered results"| GitHub
+```
+
+### Runtime containers
+
+| Container | Source | Runtime role |
+| --- | --- | --- |
+| Shared instruction package | [`rules/`](../rules/), [`skills/`](../skills/), [`agents/`](../agents/) | Standing rules, task workflows, progressive-disclosure references, and Omp role contracts. |
+| Omp runtime adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) | In-process Omp tools, lifecycle handlers, guards, routing, attribution, notifications, watches, and supervision integration. |
+| Shared hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) | Short-lived Python hook processes for Claude Code and Codex; Antigravity uses the converted compatible route. |
+| Optional PR supervision | [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py), [`scripts/pr-inbox-host.py`](../scripts/pr-inbox-host.py), [`extensions/pr-supervision-inbox.mjs`](../extensions/pr-supervision-inbox.mjs) | Explicitly configured observation, fenced owner delivery, persistence, hold/stop, transfer, and recovery. |
+
+### Contributor and delivery containers
+
+| Container | Source | Role |
+| --- | --- | --- |
+| Validation and release automation | [`Makefile`](../Makefile), [`scripts/`](../scripts/), [`.github/workflows/`](../.github/workflows/) | Local checks, path-selected CI, release projection, versioned releases, and component tests. |
+| Evaluation package | [`evals/`](../evals/) | Behavioral cases, harness adapters, model experiments, judging, and auditable result records. Evaluations are not CI merge gates. |
+| Repository policy stack | [`infra/github/`](../infra/github/) | OpenTofu management of branch protection, required checks, labels, and repository settings. A person applies it. |
+
+## C4 level 3: shared instruction components
+
+The constitution has one canonical body but two delivery mechanisms. Skills stay
+shared until a workflow needs an executable tool route; the active harness's
+reference file owns that route.
+
+```mermaid
+flowchart TB
+  Harness["Coding-agent harness"]
+  Constitution["rules/constitution.md<br/>Canonical standing rules"]
+  Catalog["skills/README.md<br/>Workflow catalog"]
+  Skills["skills/*/SKILL.md<br/>Workflow decisions and boundaries"]
+  Routes["skills/*/references/<br/>omp, claude, codex, antigravity routes"]
+  Inject["inject-constitution.py<br/>Validate, strip frontmatter, render context"]
+  Question["ask-in-chat.py<br/>Deny question widgets"]
+  Title["title-gate.py<br/>Cloud title gate and small session record"]
+  RuleProvider["Omp rule provider<br/>alwaysApply delivery"]
+  Registry["hooks.json<br/>Event registration"]
+
+  Harness -->|"SessionStart and SubagentStart"| Registry
+  Registry --> Inject
+  Inject -->|"Reads one canonical body"| Constitution
+  Inject -->|"additionalContext or injectSteps"| Harness
+  Harness -->|"alwaysApply rules"| RuleProvider
+  RuleProvider -->|"Reads canonical body"| Constitution
+  RuleProvider -->|"Injects standing rules"| Harness
+  Harness -->|"Matches task intent"| Catalog
+  Catalog --> Skills
+  Skills -->|"Loads only the active harness route"| Routes
+  Routes -->|"Executes harness-native tools"| Harness
+  Harness -->|"Question widget pre-tool event"| Question
+  Harness -->|"Cloud issue-comment or dispatch event"| Title
+```
+
+`inject-constitution.py` reports a failed constitution load in model context, a
+system message, and stderr. Antigravity has no `SubagentStart` or programmable
+title gate. Claude Code can deliver the constitution through both its legacy
+pre-tool route and `SubagentStart`; the design accepts that duplicate to keep one
+shared hook contract. Exact support limits are in
+[Runtime integration](harness-integration.md#runtime-integration).
+
+## C4 level 3: Omp runtime components
+
+`extensions/daily-driver.js` is the composition root. Imported modules separate
+major policies; session and repository authority remain with Omp, Git, and
+GitHub.
+
+```mermaid
+flowchart TB
+  Pi["Omp ExtensionAPI and session manager"]
+  Entry["daily-driver.js<br/>Composition root, tool guards, session tools"]
+  Routing["undertaking-routing.mjs<br/>Class selection and recoverable ownership"]
+  Roles["role-default-helper.mjs<br/>Model-role defaults"]
+  Writes["github-write.mjs<br/>Attributed body-bearing gh writes"]
+  Commits["commit-message.mjs<br/>Commit attribution text"]
+  Notify["notification-policy.mjs<br/>Explicit notification policy and deduplication"]
+  Watches["watch-continuation.mjs<br/>Typed watches and bounded continuation state"]
+  PRTools["pr-supervisor-tools.mjs<br/>Managed supervision operation and transfer"]
+  Active["pr-active-supervisor.py<br/>Managed supervision backend"]
+  Inbox["pr-supervision-inbox.mjs<br/>Durable fenced owner delivery"]
+  Local["Git, gh, Omp process inventory"]
+  GitHub["GitHub APIs"]
+  Store["Owner-only SQLite supervision store"]
+
+  Pi -->|"Loads extension and emits lifecycle events"| Entry
+  Entry --> Routing
+  Entry --> Roles
+  Entry --> Writes
+  Entry --> Commits
+  Entry --> Notify
+  Entry --> Watches
+  Entry --> PRTools
+  Entry --> Inbox
+  Routing -->|"Reads configured roles and session state"| Pi
+  Entry -->|"Classifies tool calls and repository mutations"| Local
+  Writes -->|"Adds provenance; executes without a shell"| Local
+  Local -->|"Performs authorized remote write"| GitHub
+  PRTools -->|"Validates owner, worktree, actors, and evidence"| Pi
+  PRTools -->|"Runs active supervisor operations"| Active
+  Active -->|"Persists fenced supervision state"| Store
+  Inbox -->|"Binds persisted owner and admitted generation"| Pi
+  Inbox -->|"Stores deliveries and receipts"| Store
+  Watches -->|"Schedules or resumes bounded observations"| Pi
+```
+
+Important boundaries:
+
+- The primary-checkout mutation guard is targeted accident protection, **not an
+  OS sandbox**. Arbitrary programs and eval kernels are not filesystem-contained.
+- `daily_driver_gh_write` attributes a completed body-bearing write. A successful
+  write followed by failed supervision registration is reported as two distinct
+  outcomes; the write is not repeated.
+- `daily_driver_commit_message` prepares text only. It does not stage, commit,
+  push, merge, or change configuration.
+- Reminders are process-local and disappear at session shutdown. Optional durable
+  supervision uses SQLite and explicit recovery instead.
+- Operator model, provider, effort, cancellation, and approval choices remain
+  authoritative over routing defaults.
+
+## C4 level 3: PR supervision components
+
+Supervision is opt-in. `DAILY_DRIVER_PR_SUPERVISOR` enables the managed operation;
+`DAILY_DRIVER_PR_INBOX` selects its owner-only database for the inbox extension.
+The repository does not install or enable a continuously running service.
+
+```mermaid
+flowchart LR
+  Owner["Recorded Omp owner session"]
+  Tool["daily_driver_pr_supervise<br/>Single public operation"]
+  Active["pr-active-supervisor.py<br/>Registration, reconciliation, obligations"]
+  Ledger[("SQLite store v2<br/>Authorities, obligations, deliveries, fences")]
+  Inbox["pr-supervision-inbox.mjs<br/>Admission, delivery, receipt, drain"]
+  Host["pr-inbox-host.py<br/>Exclusive cold-recovery pass"]
+  GitHub["GitHub PR, base, checks, reviews"]
+  Session["Persisted Omp session and native branch"]
+  ServiceManager["External service manager<br/>Optional restart ownership"]
+
+  Owner -->|"reconcile, inspect, hold, release, stop, rebind"| Tool
+  Tool --> Active
+  Active <-->|"Short transactions; fenced revisions"| Ledger
+  Active -->|"Bracketed fresh reads"| GitHub
+  Ledger -->|"One eligible admitted generation"| Inbox
+  Inbox -->|"Delivers owner work; records native evidence"| Session
+  Inbox <-->|"Receipts, owner metadata, running state"| Ledger
+  Host -->|"Lease check and bounded cold resume"| Session
+  Host <-->|"Exclusive recovery and retries"| Ledger
+  ServiceManager -->|"Owns controller restart policy"| Active
+  ServiceManager -->|"Owns host restart policy"| Host
+```
+
+The shadow observer in `scripts/pr-supervisor.py` is a separate read-only consumer
+mode: it records normalized evidence and proposals but does not activate an owner.
+A receipt proves transport, not task completion. Stop and terminal fences take
+precedence over later delivery. Network reads occur outside database transactions.
+
+## Workflow components
+
+The principal workflow skills compose rather than duplicate one another:
+
+```mermaid
+flowchart LR
+  Issue["issue, issue-body, issue-labels, issue-deps<br/>Ready task and graph"]
+  Undertake["undertake<br/>Issue-to-result owner"]
+  Worktree["task-worktree<br/>Dedicated branch and execution root"]
+  Implement["Implementation and project validation"]
+  PR["pr, pr-title, pr-body<br/>Draft, currency, and landing contract"]
+  Review["review-cycle<br/>Stable-head review and fix-delta verification"]
+  Gate["Readiness gate and first report"]
+  Provenance["provenance<br/>Git and GitHub attribution"]
+
+  Issue --> Undertake
+  Undertake -->|"Repository-changing work"| Worktree
+  Worktree --> Implement
+  Implement --> PR
+  PR --> Review
+  Review -->|"Findings or failed checks"| Implement
+  Review --> Gate
+  Gate -->|"Ready; merge only in explicit merge mode"| PR
+  Undertake --> Provenance
+  Review --> Provenance
+```
+
+`epic`, `specification`, `embark`, and `stand-down` coordinate larger or parallel
+work without changing this per-task contract. Ordinary coding requests without an
+issue or explicit invocation do not start `undertake`.
+
+## Deployment view
+
+There are two deployment concerns: plugin installation into an execution
+environment, and repository automation on GitHub. No Daily Driver application
+server exists.
+
+```mermaid
+flowchart TB
+  subgraph Execution["User workstation or cloud execution environment"]
+    Plugin["Harness plugin cache<br/>Versioned Daily Driver files"]
+    Host["Coding-agent process<br/>Session, model, and tools"]
+    Adapter["In-process extension or short-lived hooks"]
+    Tools["Local Python, Node, Git, gh, and optional Worktrunk"]
+    Primary["Target repository primary checkout<br/>Preserved"]
+    Task["Dedicated non-primary task worktree<br/>Feature branch and edits"]
+    Journal["Harness-owned session journal"]
+    Private["Owner-only private state<br/>Optional SQLite; credentials stay outside Git"]
+  end
+
+  subgraph GitHubCloud["GitHub"]
+    Repo["Source repository and marketplace"]
+    Control["Issues, PRs, reviews, and branch protection"]
+    CI["Hosted Actions<br/>Checks and Release Projection"]
+    Release["Release Please<br/>Release PR, versions, and tags"]
+  end
+
+  Models["External model providers"]
+  Maintainer["Maintainer<br/>Manual OpenTofu apply"]
+
+  Repo -->|"Install or convert plugin per environment"| Plugin
+  Plugin --> Host
+  Host --> Adapter
+  Adapter --> Tools
+  Tools --> Task
+  Host --> Journal
+  Adapter --> Private
+  Host -->|"Inference"| Models
+  Host <-->|"Task and PR operations"| Control
+  Control --> CI
+  Repo --> Release
+  Release -->|"Publishes versioned source and tags"| Repo
+  Maintainer -->|"Applies settings and required-check policy"| Control
+```
+
+Installation state and cached bytes are harness-specific. A repository-local
+pointer does not install the plugin. Codex keeps registration in
+`$CODEX_HOME/config.toml`; Antigravity converts the Claude plugin. Setup and
+migration details are in [Bootstrapping a repository](bootstrapping-a-repository.md).
+
+OpenTofu state for this repository is local and committed. It contains repository
+configuration, not credentials. Actions secrets and the release-bot credentials
+are deliberately outside that stack.
+
+## Dynamic view: session startup and skill selection
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Operator
+  participant Harness as Coding-agent harness
+  participant Rules as Canonical constitution
+  participant Adapter as Rule provider or hook
+  participant Skills as Shared skill tree
+  participant Route as Active harness reference
+  participant Runtime as Runtime tools and external systems
+
+  Harness->>Adapter: Start root or subagent session
+  Adapter->>Rules: Read canonical body
+  Rules-->>Adapter: Standing instructions
+  Adapter-->>Harness: Inject constitution or explicit load failure
+  Operator->>Harness: Request a task
+  Harness->>Skills: Match request to workflow contract
+  Skills-->>Harness: Skill decisions and boundaries
+  Harness->>Route: Read only the active harness route
+  Route-->>Harness: Exact tool calls and support limits
+  Harness->>Runtime: Execute with authority, guards, and evidence rules
+```
+
+A missing plugin cannot report its own absence. Verification therefore starts
+outside the plugin: inspect installation, then observe the delivered rules and
+skills in an actual session. Installation alone is not runtime proof.
+
+## Dynamic view: issue to pull request
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Operator
+  participant Agent as Agent session
+  participant GitHub as GitHub
+  participant Git as Task worktree
+  participant Checks as Local and remote checks
+  participant Reviewer as Independent reviewer
+
+  Operator->>Agent: Assign issue or invoke undertake
+  Agent->>GitHub: Read readiness, relationships, and existing authority
+  Agent->>Git: Establish or reuse dedicated non-primary worktree
+  Agent->>GitHub: Record claim
+  Agent->>Git: Implement and commit focused changes
+  Agent->>Checks: Run applicable local validation
+  Agent->>GitHub: Push branch and open or adopt attributed draft PR
+  par Validation and review
+    GitHub->>Checks: Run required checks on the pushed head
+  and
+    Agent->>Reviewer: Review the stable pushed head
+  end
+  loop Until findings and fix deltas are resolved
+    Reviewer-->>Agent: Findings and dispositions
+    Agent->>Git: Correct and verify the fix batch
+    Agent->>GitHub: Push and resolve the review round
+  end
+  Agent->>GitHub: Re-read readiness gate and publish first readiness report
+  Agent->>GitHub: Mark ready for review
+  opt Explicit merge mode only
+    Agent->>GitHub: Re-read landing gate and squash the recorded head
+    GitHub->>GitHub: Close linked issue through the merged PR
+  end
+```
+
+A content-changing push after readiness returns the PR to draft and reapplies the
+gate. A clean base merge is the exception. Ordinary mode stops at ready for
+review; only explicit merge mode reaches landing.
+
+## State view: pull-request workflow
+
+This is the workflow state, not merely GitHub's draft flag. CI evidence and review
+evidence attach to a particular head.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft: Push branch and open or adopt draft
+  Draft --> Review: Stable pushed head
+  Review --> Correction: Finding, failed check, or defective fix-delta pass
+  Correction --> Review: Push corrected batch and verify delta
+  Review --> Gate: Findings resolved and applicable checks green
+  Gate --> Review: Evidence pending
+  Gate --> Correction: Content or check gate unmet
+  Gate --> Ready: Publish first report and mark ready
+  Ready --> Ready: Maintain base currency and revalidate head
+  Ready --> Draft: Content-changing follow-up required
+  Draft --> Gate: Existing first report; reapply full gate
+  Ready --> Merged: Explicit merge mode and landing gate
+  Draft --> Closed: Close without merge
+  Ready --> Closed: Close without merge
+  Merged --> [*]
+  Closed --> [*]
+```
+
+Human-action blockers, unresolved findings, stale evidence, and pending or failed
+required checks are not readiness. Supervision may retain an obligation while the
+workflow waits; waiting is not completion.
+
+## Dynamic view: validation and evaluation
+
+CI and model evaluation are deliberately separate. CI is deterministic and
+required; evaluations measure model/workflow behavior and run through authorized
+evaluation sessions.
+
+```mermaid
+flowchart TB
+  PR["Pull-request change"]
+  Select["scripts/ci-select.mjs<br/>Maps the diff to leaf checks"]
+  Checks["Checks job<br/>Selected Make targets; always reports"]
+  Projection["Release Projection job<br/>Title validation and projected tags"]
+  Protect["Branch protection<br/>Both required contexts and current base"]
+  Merge["Protected merge to master"]
+
+  EvalPlan["Authorized evaluation plan"]
+  Preflight["Preflight and judge calibration"]
+  Attempts["coder-eval attempts<br/>Subject harness and task fixtures"]
+  Judge["Semantic judge and deterministic graders"]
+  Record["Committed provenance records"]
+  Results["Rendered results and route summaries"]
+
+  PR --> Select --> Checks --> Protect
+  PR --> Projection --> Protect --> Merge
+  EvalPlan --> Preflight --> Attempts --> Judge --> Record --> Results
+  Results -. "Evidence for later changes; not a CI gate" .-> EvalPlan
+```
+
+The required `Checks` job has no workflow-level path filter. Step-level selection
+allows inexpensive checks to be skipped without leaving the required status
+pending. Production dependency audit behavior and component-specific live checks
+remain defined by [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+
+## Dynamic view: release and installation
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Maintainer
+  participant GitHub as master and pull requests
+  participant CI as Required checks
+  participant Release as Release Please
+  participant Tags as Version files and tags
+  participant User as User harness environment
+
+  Maintainer->>GitHub: Merge a validated change to master
+  GitHub->>Release: Push event
+  Release->>GitHub: Open or update release PR
+  Release->>Tags: Update versions and changelog in release PR
+  GitHub->>CI: Validate release PR title and required contexts
+  Maintainer->>GitHub: Merge release PR
+  GitHub->>Release: Create exact release and tag
+  Release->>Tags: Move major and minor tag aliases
+  User->>GitHub: Install from marketplace in each harness environment
+  GitHub-->>User: Versioned plugin source
+```
+
+`release-please-config.json` excludes documentation, evaluation, infrastructure,
+and other contributor-only paths from release impact. The release PR workflow
+uses a GitHub App when configured; the workflow file documents its fallback and
+permission requirements.
+
+## State and persistence
+
+| State | Owner and location | Lifetime and architectural use |
+| --- | --- | --- |
+| Source and task changes | Git repositories and registered worktrees | Durable task execution state; the primary checkout stays unchanged. |
+| Issues, PRs, reviews, checks | GitHub | Authoritative remote workflow and readiness evidence. |
+| Session identity and transcript | Harness session manager and journal | Owner binding, native evidence references, routing, and recovery. |
+| Reminders | Omp process | Live-session wake-ups only; cleared at shutdown. |
+| Title-gate record | Hook scratchpad or temporary directory | Small per-session gate state for the supported Claude cloud route. |
+| PR supervision | Owner-only SQLite database outside Git | Optional durable authority, evidence, obligation, delivery, and fencing state. |
+| Evaluation runs | Ignored local run directories | Temporary attempts and raw runner output. |
+| Evaluation evidence | [`evals/provenance/`](../evals/provenance/) | Committed records used to render auditable results and routes. |
+| Repository policy | [`infra/github/`](../infra/github/) and committed OpenTofu state | Manually applied GitHub settings and merge policy; no secrets. |
+
+## Trust and safety boundaries
+
+- **Authority is preserved across delegation and resume.** Session state does not
+  grant new approval, and failures do not revoke existing approval.
+- **GitHub evidence is re-read at transitions.** A stale green head, transport
+  receipt, or proposed action does not establish readiness or merge authority.
+- **Attribution is added at execution.** Omp body-bearing GitHub writes carry live
+  model, provider, harness/version, and session provenance; commit attribution is
+  prepared separately.
+- **Protected data stays outside Git and artifacts.** Credentials, device codes,
+  and protected instructions use owner-only files and existing authorized access.
+- **Worktree guards are not containment.** Harness permissions, operator
+  authority, and task isolation remain necessary.
+- **Optional supervision fails closed on ambiguity.** Holds, stops, stale
+  generations, moved heads, incomplete actor inventories, and unverified owner
+  bindings do not authorize work.
+- **Harness parity is not assumed.** Shared workflow intent does not erase missing
+  events, tools, durable timers, or runtime gates on a particular harness.
+
+## Source map
+
+| Architecture area | Authoritative sources |
+| --- | --- |
+| Product and installation | [`README.md`](../README.md), [Bootstrapping](bootstrapping-a-repository.md) |
+| Runtime behavior and support | [Runtime integration](harness-integration.md), [`rules/omp-runtime.md`](../rules/omp-runtime.md) |
+| Workflow catalog | [`skills/README.md`](../skills/README.md), [`rules/constitution.md`](../rules/constitution.md) |
+| Task lifecycle | [`skills/undertake/SKILL.md`](../skills/undertake/SKILL.md), [PR stages](../skills/undertake/references/pull-request-stages.md) |
+| Review and readiness | [`skills/review-cycle/SKILL.md`](../skills/review-cycle/SKILL.md), [`skills/pr/SKILL.md`](../skills/pr/SKILL.md) |
+| Omp adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) |
+| Hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) |
+| PR supervision | [PR supervision](pr-supervision.md), [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py) |
+| Validation | [`Makefile`](../Makefile), [Quality controls](quality-controls.md), [Testing standards](testing-standards.md) |
+| Evaluation | [`evals/README.md`](../evals/README.md), [`evals/RUNBOOK.md`](../evals/RUNBOOK.md) |
+| CI and release | [`.github/workflows/`](../.github/workflows/), [`release-please-config.json`](../release-please-config.json) |
+| Repository policy | [`infra/github/README.md`](../infra/github/README.md) |
+| Design history | [`docs/notes/`](notes/) |
