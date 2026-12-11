@@ -20,7 +20,7 @@ The fleet
 | `Cancel the watches` | Stop a persistent CI service | `write proc://<name>/kill`, by the service name review-cycle started |
 | `Secure the work` | Inspect changes | `git -C <worktree> status --short` |
 | `Secure the work` | Cancel a subagent | `write proc://<job-id>/kill`, using that same job ID |
-| `Secure the work` | Commit named files when needed | `bash`, `git -C <worktree> add <named files>` then `git -C <worktree> commit -m <message>` |
+| `Secure the work` | Commit named files when needed | Prepare with `daily_driver_commit_message({ body })`, then commit with Omp's native selective commit (`commit.draft({ repo: <worktree> })`, then `draft.commit(subject, { body: <details.body> })`) under the [`provenance` Omp route](../../provenance/references/omp.md#commits) |
 | `Secure the work` | Push the branch | `bash`, `git -C <worktree> push` |
 | `Write the handoff` | Read a task's pull-request state | `pr://<number>` |
 | `Write the handoff` | Comment on a task issue or the epic | `daily_driver_gh_write({ args: ["issue", "comment", <number>, "--body-file", <path>] })` |
@@ -29,10 +29,13 @@ The wrapper appends provenance to the supplied comment body; do not format or
 include a block in the body file.
 
 For each member, inspect status, request cancellation, commit named files when
-needed, and push even when there is no new commit. Do not poll for
-cancellation. A job no longer listed by `proc://` is retired, not cancelled.
-Record failed cancellation, staging, commit, or push as residuals under
-`SKILL.md`; the handoff names the worktree and branch.
+needed through the provenance Omp commit route, and push even when there is no
+new commit. Do not poll for cancellation. A job no longer listed by `proc://` is
+retired, not cancelled. Record failed cancellation, staging, commit, or push as
+residuals under `SKILL.md`; the handoff names the worktree and branch.
+
+That route keeps its one narrow plain-Git recovery for a native helper identity
+failure; no other direct `git add` or `git commit -m` is a stand-down route.
 
 Read `git -C <worktree> rev-parse HEAD` for the local tip and
 `git ls-remote origin <branch>` for the observed remote tip. Include local-only
