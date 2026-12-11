@@ -91,6 +91,25 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.90.0](https://github.com/jmcvetta/daily-driver/compare/v0.89.0...v0.90.0) (2026-12-11)
+
+
+### Features
+
+* **omp:** standardize background job progress ([#1321](https://github.com/jmcvetta/daily-driver/issues/1321)) ([441c52b](https://github.com/jmcvetta/daily-driver/commit/441c52bd18aefd50c49519abbed045093e7d5e41))
+* publish inspected mechanical PR conflict resolutions ([#1325](https://github.com/jmcvetta/daily-driver/issues/1325)) ([5696f23](https://github.com/jmcvetta/daily-driver/commit/5696f236e3cdfdc737a3a08052da5acf141c8a0c))
+
+
+### Bug Fixes
+
+* **agents:** route Omp writes through attributed tools ([#1305](https://github.com/jmcvetta/daily-driver/issues/1305)) ([6cea364](https://github.com/jmcvetta/daily-driver/commit/6cea364845018b243216de53842b51996e6b4422))
+* bind first-readiness timing to the pull request head ([145a5aa](https://github.com/jmcvetta/daily-driver/commit/145a5aaea9c0530d4be15604a9c7fadc3e219a52))
+* bind first-readiness timing to the pull request head ([#1307](https://github.com/jmcvetta/daily-driver/issues/1307)) ([145a5aa](https://github.com/jmcvetta/daily-driver/commit/145a5aaea9c0530d4be15604a9c7fadc3e219a52))
+* **omp:** scope title admission to verified sessions ([#1306](https://github.com/jmcvetta/daily-driver/issues/1306)) ([a2860c9](https://github.com/jmcvetta/daily-driver/commit/a2860c9fea858b007c04c4abde01319610a306fa))
+* **readiness:** serialize first-readiness calls ([#1309](https://github.com/jmcvetta/daily-driver/issues/1309)) ([df61045](https://github.com/jmcvetta/daily-driver/commit/df61045e572046065ed34648f54b38bf882e5845))
+* report completion notification delivery failures ([#1308](https://github.com/jmcvetta/daily-driver/issues/1308)) ([3c760eb](https://github.com/jmcvetta/daily-driver/commit/3c760eb88f7ef90cab779c3d2d7a62b942242862))
+* **worktree:** preserve local worktrees during routine sync ([#1315](https://github.com/jmcvetta/daily-driver/issues/1315)) ([1d58523](https://github.com/jmcvetta/daily-driver/commit/1d58523bf8d6a5120441d8adbb47e9c900f9e23f))
+
 ## [0.89.0](https://github.com/jmcvetta/daily-driver/compare/v0.88.1...v0.89.0) (2026-12-09)
 
 
