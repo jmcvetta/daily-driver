@@ -88,8 +88,12 @@ def main():
                     continue
                 if command("git", "worktree", "remove", "--", path).returncode:
                     continue
+            # update-ref compares the current tip atomically; never delete a ref
+            # newly attached to a worktree, even when its tip is unchanged.
+            if any(tree.get(b"branch") == b"refs/heads/" + name_bytes for tree in worktrees()):
+                continue
             if git("rev-parse", "--verify", "refs/heads/" + name).decode().strip() == tip:
-                deleted = command("git", "branch", "-D", "--", name)
+                deleted = command("git", "update-ref", "-d", "refs/heads/" + name, tip)
                 if deleted.returncode:
                     print(f"git sync: could not remove branch {name}: {deleted.stderr.decode(errors="replace").strip()}", file=sys.stderr)
     except (OSError, RuntimeError, ValueError, UnicodeError, json.JSONDecodeError) as error:

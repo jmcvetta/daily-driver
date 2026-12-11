@@ -253,6 +253,28 @@ class SyncTest(unittest.TestCase):
         self.assertTrue(caller.exists())
         self.assertTrue(branch_exists(self.primary, "caller"))
 
+    def test_branch_tip_change_at_deletion_preserves_ref(self) -> None:
+        self.integrate_fast_forward()
+        self.record_merge()
+        run(self.primary, "git", "worktree", "remove", str(self.linked))
+        original = run(self.primary, "git", "rev-parse", "stale").stdout.strip()
+        changed = run(self.primary, "git", "rev-parse", "stale^").stdout.strip()
+        real_git = shutil.which("git")
+        git_shim = self.root / "bin" / "git"
+        git_shim.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = update-ref ] && [ "$2" = -d ] && [ "$3" = refs/heads/stale ]; then\n'
+            '  "$REAL_GIT" update-ref "$3" "$NEW_TIP" "$4" || exit 1\n'
+            'fi\n'
+            'exec "$REAL_GIT" "$@"\n', encoding="utf-8"
+        )
+        git_shim.chmod(0o755)
+        self.env.update(REAL_GIT=real_git, NEW_TIP=changed)
+        result = self.sync()
+        self.assertNotEqual(original, changed)
+        self.assertEqual(run(self.primary, "git", "rev-parse", "stale").stdout.strip(), changed)
+        self.assertIn("could not remove branch stale", result.stderr)
+
     def test_wrong_base_and_fork_records_are_ignored(self) -> None:
         self.integrate_fast_forward()
         for overrides in ({"baseRefName": "other"}, {"isCrossRepository": True}):
