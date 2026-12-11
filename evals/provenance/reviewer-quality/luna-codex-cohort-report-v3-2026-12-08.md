@@ -10,7 +10,7 @@
 
 ## Coverage and evidence gate
 
-All 40 planned case/repeat slots have terminal evaluator records (`SUCCESS`), and all 40 have an independent judge result. There were 0 harness errors, 0 provider errors, 0 judge errors, and 0 unattempted slots. No max-turn exhaustion was recorded. The collector has no separate timeout count, so a zero timeout rate is not claimed.
+All 40 planned case/repeat slots have terminal evaluator records: the `coder_eval` task status (`coder_eval_status`/`task_status`) is `SUCCESS` for 40/40, and all 40 have an independent judge result. The run record's `final_status` is `FAILURE` for 7/40 attempts (case outcome `failed`): the seven judge-score-0 slots, namely six reviewer-incomplete attempts plus `reviewer-quality-07-delta-fixed` repeat 4, the one completed-but-missed delta. Those seven failures are the judge gate, not evaluator crashes: there were 0 harness errors, 0 provider errors, 0 judge errors, and 0 unattempted slots. No max-turn exhaustion was recorded. The collector has no separate timeout count, so a zero timeout rate is not claimed.
 
 Only 28/40 attempts have a captured completed reviewer result. Twelve terminal slots are reviewer-incomplete/error outcomes, not reviewer findings or successes. Reviewer telemetry is verified for 38/40 attempts: 10 telemetry-verified attempts lack a completed reviewer delivery, and 2 have no reviewer telemetry. These gaps remain in the planned denominators.
 
