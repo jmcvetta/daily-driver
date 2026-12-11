@@ -114,7 +114,7 @@ try {
 	const tool = tools.get("daily_driver_first_readiness");
 	assert.ok(tool, "pinned readiness extension tool must register");
 	const shimResult = await tool.execute("offline-readiness", { issue: 24, pr: 25 }, undefined, undefined, { cwd: shimSandbox });
-	assert.equal(shimResult.details.status, "published", JSON.stringify(shimResult));
+	assert.equal(shimResult.details?.status, "published", JSON.stringify(shimResult));
 	assert.match(shimResult.details.timing, /from claim \(2025-01-01T00:00:00\.000Z\)/u);
 	runOfflineGh(shimSandbox, ["pr", "ready", "25"]);
 	verifyGate(shimSandbox);
