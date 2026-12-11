@@ -5087,7 +5087,8 @@ check("session_shutdown clears the trigger map", async () => {
 // --- first readiness report -------------------------------------------------
 check("first readiness publishes once, reuses either marker, and rejects unsafe writes", async () => {
 	const sha = "a".repeat(40);
-	let prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	const githubPrUrl = "https://github.com/jmcvetta/daily-driver/pull/25";
+	let prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", url: githubPrUrl, comments: [] };
 	let prResponses = null;
 	let issueReads = 0;
 	let issueComments = [{
@@ -5160,7 +5161,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		createdAt: "2026-12-08T10:00:00Z",
 		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24-uploader-retry)\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24-uploader-retry", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24-uploader-retry", url: githubPrUrl, comments: [] };
 	const decoratedLabel = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(decoratedLabel.details.status, "published");
 	assert.equal(writes.length, 3);
@@ -5169,7 +5170,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		createdAt: "2026-12-08T10:00:00Z",
 		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-25)\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", url: githubPrUrl, comments: [] };
 	const mismatchedClaim = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(mismatchedClaim.isError, true);
 	assert.match(mismatchedClaim.content[0].text, /Claim branch issue-25 does not match pull request #25 head branch issue-24/u);
@@ -5178,7 +5179,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		createdAt: "2026-12-08T10:00:00Z",
 		body: "Branch: [foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "foo", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "foo", url: githubPrUrl, comments: [] };
 	const foreignNestedBranch = await tool.execute("r-nested-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(foreignNestedBranch.isError, true);
 	assert.match(foreignNestedBranch.content[0].text, /Claim branch topic\/tree\/foo does not match pull request #25 head branch foo/u);
@@ -5188,7 +5189,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		createdAt: "2026-12-08T10:00:00Z",
 		body: "Branch: [topic/tree/foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", url: githubPrUrl, comments: [] };
 	const matchingNestedBranch = await tool.execute("r-nested-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(matchingNestedBranch.details.status, "published");
 	assert.equal(writes.length, 4);
@@ -5196,7 +5197,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		createdAt: "2026-12-08T10:00:00Z",
 		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", url: githubPrUrl, comments: [] };
 	const foreignBalancedBranch = await tool.execute("r-balanced-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(foreignBalancedBranch.isError, true);
 	assert.match(foreignBalancedBranch.content[0].text, /Claim branch topic\(branch\) does not match pull request #25 head branch topic\(branch; refusing/u);
@@ -5206,10 +5207,29 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		createdAt: "2026-12-08T10:00:00Z",
 		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch)", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch)", url: githubPrUrl, comments: [] };
 	const matchingBalancedBranch = await tool.execute("r-balanced-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(matchingBalancedBranch.details.status, "published");
 	assert.equal(writes.length, 5);
+	const enterprisePrUrl = "https://github.enterprise.example/jmcvetta/daily-driver/pull/25";
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", url: enterprisePrUrl, comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic/tree/foo](http://github.enterprise.example/jmcvetta/daily-driver/tree/topic/tree/foo) \t\nModel: model-x\nSession: session-x",
+	}];
+	const matchingResolvedHost = await tool.execute("r-enterprise-host", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingResolvedHost.details.status, "published");
+	assert.equal(writes.length, 6);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic/tree/foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
+	}];
+	const foreignHostClaim = await tool.execute("r-foreign-host", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignHostClaim.isError, true);
+	assert.match(foreignHostClaim.content[0].text, /Claim branch unknown does not match pull request #25 head branch topic\/tree\/foo/u);
+	assert.equal(writes.length, 6);
+	prResponse.url = githubPrUrl;
 	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	issueComments = [];
 
@@ -5220,14 +5240,14 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		prResponse = { isDraft: true, headRefOid: "b".repeat(40), headRefName: "issue-24", comments: [{ body }] };
 		const existing = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
-		assert.equal(writes.length, 5);
-		assert.equal(issueReads, 10);
+		assert.equal(writes.length, 6);
+		assert.equal(issueReads, 12);
 	}
 
 	prResponse = { isDraft: false, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	const nonDraft = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
-	assert.equal(writes.length, 5);
+	assert.equal(writes.length, 6);
 
 	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	for (const result of [
