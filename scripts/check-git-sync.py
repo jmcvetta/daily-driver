@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Exercise Worktrunk sync against disposable Git repositories, never this checkout.
 
-Sync pulls master and prunes remote references but does not automatically remove
-local branches or worktrees, even when Worktrunk considers them integrated.
+Sync pulls master and prunes remote references, then removes only branches with
+matching GitHub merge evidence and no protected local work.
 """
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -57,6 +58,14 @@ class SyncTest(unittest.TestCase):
         system = self.root / "system.toml"
         system.touch()
         self.env.update(WORKTRUNK_CONFIG_PATH=str(config), WORKTRUNK_SYSTEM_CONFIG_PATH=str(system))
+        self.records = self.root / "merged.json"
+        self.records.write_text("[]", encoding="utf-8")
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        gh = bin_dir / "gh"
+        gh.write_text('#!/bin/sh\n[ "$GH_FIXTURE_FAIL" != 1 ] || exit 1\ncat "$GH_FIXTURE"\n', encoding="utf-8")
+        gh.chmod(0o755)
+        self.env.update(PATH=f"{bin_dir}:{self.env['PATH']}", GH_FIXTURE=str(self.records))
         self.env.pop("WORKTRUNK_PROJECT_CONFIG_PATH", None)
         self.env.pop("WORKTRUNK_WORKTREE_PATH", None)
 
@@ -65,12 +74,15 @@ class SyncTest(unittest.TestCase):
         (self.primary / ".config").mkdir()
         shutil.copy2(ROOT / ".config/wt.toml", self.primary / ".config/wt.toml")
         shutil.copy2(ROOT / "Makefile", self.primary / "Makefile")
+        (self.primary / "scripts").mkdir()
+        shutil.copy2(ROOT / "scripts/git-sync-cleanup.py", self.primary / "scripts/git-sync-cleanup.py")
         (self.primary / "tracked.txt").write_text("master\n", encoding="utf-8")
         run(self.primary, "git", "config", "user.name", "Sync Test")
         run(self.primary, "git", "config", "user.email", "sync@example.invalid")
-        run(self.primary, "git", "add", "Makefile", ".config/wt.toml", "tracked.txt")
+        run(self.primary, "git", "add", "Makefile", ".config/wt.toml", "scripts/git-sync-cleanup.py", "tracked.txt")
         run(self.primary, "git", "commit", "-m", "seed")
-        run(self.primary, "git", "remote", "add", "origin", str(self.remote))
+        run(self.primary, "git", "config", f"url.{self.remote}.insteadOf", "https://github.com/example/repo.git")
+        run(self.primary, "git", "remote", "add", "origin", "https://github.com/example/repo.git")
         run(self.primary, "git", "push", "-u", "origin", "master")
         run(self.primary, "git", "worktree", "add", "-b", "stale", str(self.linked), "master")
         (self.linked / "tracked.txt").write_text("integrated\n", encoding="utf-8")
@@ -95,6 +107,17 @@ class SyncTest(unittest.TestCase):
         run(self.primary, "git", "commit", "-m", "integrate stale by squash")
         run(self.primary, "git", "push", "origin", "master")
 
+    def record_merge(self, branch: str = "stale", **overrides: object) -> None:
+        record = {
+            "headRefName": branch,
+            "headRefOid": run(self.primary, "git", "rev-parse", branch).stdout.strip(),
+            "isCrossRepository": False,
+            "mergeCommit": {"oid": run(self.primary, "git", "rev-parse", "master").stdout.strip()},
+            "baseRefName": "master",
+        }
+        record.update(overrides)
+        self.records.write_text(json.dumps([record]), encoding="utf-8")
+
     def add_caller(self) -> Path:
         caller = self.root / "caller worktree"
         run(self.primary, "git", "worktree", "add", "-b", "caller", str(caller), "master")
@@ -111,29 +134,31 @@ class SyncTest(unittest.TestCase):
         self.assertTrue(caller.exists())
         self.assertTrue(branch_exists(self.primary, "caller"))
 
-    def test_fast_forward_merged_branch_keeps_worktree_and_branch(self) -> None:
-        """A branch whose commits master contains remains after routine sync."""
+    def test_fast_forward_verified_branch_is_removed(self) -> None:
         self.integrate_fast_forward()
+        self.record_merge()
         self.sync()
-        self.assertTrue(self.linked.exists())
-        self.assertTrue(branch_exists(self.primary))
+        self.assertFalse(self.linked.exists())
+        self.assertFalse(branch_exists(self.primary))
 
-    def test_squash_integrated_branch_with_live_upstream_is_kept(self) -> None:
-        """Routine sync keeps a squash-integrated worktree and branch."""
+    def test_squash_verified_branch_is_removed(self) -> None:
+        """A verified squash merge removes the clean local worktree."""
         self.publish_upstream()
         self.integrate_squash()
+        self.record_merge()
         self.sync()
-        self.assertTrue(self.linked.exists())
-        self.assertTrue(branch_exists(self.primary))
+        self.assertFalse(self.linked.exists())
+        self.assertFalse(branch_exists(self.primary))
         self.assertTrue(remote_ref_exists(self.primary, "stale"))
 
-    def test_merged_direct_branch_with_live_upstream_is_kept(self) -> None:
-        """Routine sync keeps local branches even when they have a live upstream."""
+    def test_verified_direct_branch_with_live_upstream_is_removed(self) -> None:
+        """A verified branch-only ref is removed without deleting its upstream."""
         tip = run(self.primary, "git", "rev-parse", "master").stdout.strip()
         run(self.primary, "git", "branch", "direct", tip)
         self.publish_upstream("direct")
+        self.record_merge("direct")
         self.sync()
-        self.assertTrue(branch_exists(self.primary, "direct"))
+        self.assertFalse(branch_exists(self.primary, "direct"))
         self.assertTrue(remote_ref_exists(self.primary, "direct"))
 
     def test_merged_linked_branch_with_live_upstream_is_kept(self) -> None:
@@ -180,6 +205,7 @@ class SyncTest(unittest.TestCase):
         """Cleanup must not delete user files or the branch that owns them."""
         (self.linked / "user-data.txt").write_text("keep\n", encoding="utf-8")
         self.integrate_fast_forward()
+        self.record_merge()
         result = self.sync()
         self.assertEqual(result.stdout.splitlines()[-1], str(self.primary))
         self.assertNotIn("could not be removed", result.stderr)
@@ -191,6 +217,7 @@ class SyncTest(unittest.TestCase):
         """Routine sync also leaves locked worktrees intact."""
         self.integrate_fast_forward()
         run(self.primary, "git", "worktree", "lock", str(self.linked))
+        self.record_merge()
         self.sync()
         self.assertTrue(self.linked.exists())
         self.assertTrue(branch_exists(self.primary))
@@ -198,11 +225,58 @@ class SyncTest(unittest.TestCase):
     def test_advanced_stale_worktree_is_kept(self) -> None:
         """A commit made after integration must keep the worktree alive."""
         self.integrate_fast_forward()
+        self.record_merge()
         (self.linked / "later.txt").write_text("later work\n", encoding="utf-8")
         run(self.linked, "git", "add", "later.txt")
         run(self.linked, "git", "commit", "-m", "later work")
         self.sync()
         self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
+
+    def test_sync_pulls_remote_update_and_prunes_stale_ref_from_fresh_caller(self) -> None:
+        caller = self.add_caller()
+        upstream = self.root / "upstream"
+        run(self.root, "git", "clone", str(self.remote), str(upstream))
+        run(upstream, "git", "config", "user.name", "Sync Test")
+        run(upstream, "git", "config", "user.email", "sync@example.invalid")
+        (upstream / "update.txt").write_text("updated\n", encoding="utf-8")
+        run(upstream, "git", "add", "update.txt")
+        run(upstream, "git", "commit", "-m", "upstream update")
+        run(upstream, "git", "push", "origin", "master")
+        stale_tip = run(self.primary, "git", "rev-parse", "stale").stdout.strip()
+        run(self.primary, "git", "update-ref", "refs/remotes/origin/stale", stale_tip)
+        self.assertTrue(remote_ref_exists(self.primary, "stale"))
+        result = self.sync(caller)
+        self.assertEqual(result.stdout.splitlines()[-1], str(self.primary))
+        self.assertEqual((self.primary / "update.txt").read_text(encoding="utf-8"), "updated\n")
+        self.assertFalse(remote_ref_exists(self.primary, "stale"))
+        self.assertTrue(caller.exists())
+        self.assertTrue(branch_exists(self.primary, "caller"))
+
+    def test_wrong_base_and_fork_records_are_ignored(self) -> None:
+        self.integrate_fast_forward()
+        for overrides in ({"baseRefName": "other"}, {"isCrossRepository": True}):
+            with self.subTest(overrides=overrides):
+                self.record_merge(**overrides)
+                self.sync()
+                self.assertTrue(self.linked.exists())
+                self.assertTrue(branch_exists(self.primary))
+
+    def test_failed_lookup_preserves_branch(self) -> None:
+        self.integrate_fast_forward()
+        self.record_merge()
+        self.env["GH_FIXTURE_FAIL"] = "1"
+        result = self.sync()
+        self.assertIn("cleanup skipped", result.stderr)
+        self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
+
+    def test_tracked_change_survives_matching_record(self) -> None:
+        self.integrate_fast_forward()
+        self.record_merge()
+        (self.linked / "tracked.txt").write_text("local change\n", encoding="utf-8")
+        self.sync()
+        self.assertEqual((self.linked / "tracked.txt").read_text(encoding="utf-8"), "local change\n")
         self.assertTrue(branch_exists(self.primary))
 
     def test_ignored_artifact_survives_routine_sync(self) -> None:
@@ -213,6 +287,8 @@ class SyncTest(unittest.TestCase):
         run(self.linked, "git", "check-ignore", "irreplaceable.txt")
         artifact.write_text("raw run data\n", encoding="utf-8")
         self.integrate_fast_forward()
+        self.record_merge()
+        self.assertEqual(run(self.linked, "git", "status", "--porcelain").stdout, "")
         self.sync()
         self.assertTrue(artifact.exists())
         self.assertEqual(artifact.read_text(encoding="utf-8"), "raw run data\n")

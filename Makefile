@@ -76,12 +76,12 @@ export PATH := $(PATH):$(HOME)/.local/bin:$(HOME)/.bun/bin
 # laptop and CI get PyYAML from the same lock and cannot drift apart.
 
 # __git_sync_run: implementation for the `wt sync` alias, which switches to
-# master's worktree before invoking this target. Pull commits and prune remote
-# references only; worktree cleanup is a separate, explicit operation because
-# ignored files can contain local-only data that Git does not report as dirty.
+# master's worktree before invoking this target. Cleanup requires a matching
+# merged PR and preserves worktrees containing local-only data.
 __git_sync_run:
 	git pull
 	git fetch --prune
+	python3 scripts/git-sync-cleanup.py
 
 # omp-update-daily-driver: refresh this repository's installed Omp plugin
 # without deleting Omp's shared plugin state. Updating the marketplace replaces
