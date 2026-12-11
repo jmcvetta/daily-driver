@@ -1426,6 +1426,18 @@ check("the GitHub wrapper preserves the title gate for comments", async () => {
 	assert.match(direct.reason, /daily_driver_gh_write/u);
 });
 
+check("the reviewer's own review posting is not title-gated", () => {
+	const s = makeSession();
+	assert.equal(
+		titleCall(s, "daily_driver_post_review", {
+			pr: "7",
+			commitId: "a".repeat(40),
+			body: "review",
+		}, namedCtx(undefined)),
+		undefined,
+	);
+});
+
 check("the title record is session-scoped for wrapped comments", async () => {
 	const titled = makeSession();
 	await titled.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, namedCtx(undefined));
@@ -1537,6 +1549,7 @@ check("GitHub writer attributes real gh arguments and cleans temporary bodies", 
 	writeFileSync(fakeGh, `#!/usr/bin/env node
 const fs = require("node:fs");
 const args = process.argv.slice(2);
+fs.appendFileSync(process.env.GH_CALL_LOG, JSON.stringify(args) + "\\n");
 let body = null;
 let payload = null;
 let temporaryPath = null;
@@ -1547,18 +1560,35 @@ for (let i = 0; i < args.length; i++) {
     body = fs.readFileSync(temporaryPath, "utf8");
   } else if (args[i] === "--input") {
     temporaryPath = args[++i];
-    payload = JSON.parse(fs.readFileSync(temporaryPath, "utf8"));
-    body = payload.body ?? payload.comments?.map((comment) => comment.body).join("\\n") ?? null;
+    const source = fs.readFileSync(temporaryPath, "utf8");
+    try { payload = JSON.parse(source); } catch { payload = null; }
+    body = payload?.body ?? payload?.comments?.map((comment) => comment.body).join("\\n") ?? source;
   } else if (args[i].startsWith("-b") && args[i].length > 2) body = args[i].slice(2);
   else if (["-f", "-F", "--field", "--raw-field"].includes(args[i])) {
     const field = args[++i];
     if (field.startsWith("body=")) body = field.slice(5);
   }
 }
-fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath }));
-process.stdout.write("fake stdout\\n");
-process.stderr.write("fake stderr\\n");
-process.exitCode = Number(process.env.GH_EXIT_CODE || 0);
+let stdin = "";
+if (process.env.GH_IGNORE_STDIN !== "1") {
+  try { stdin = fs.readFileSync(0, "utf8"); } catch {}
+}
+fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin }));
+const exitCode = Number(process.env.GH_EXIT_CODE || 0);
+const viewExitCode = args[0] === "pr" && args[1] === "view"
+  ? Number(process.env.GH_VIEW_EXIT_CODE || 0)
+  : exitCode;
+if (args[0] === "pr" && args[1] === "view") {
+  process.stdout.write((process.env.GH_PR_VIEW_JSON || "{}") + "\\n");
+} else if (args[0] === "api" && exitCode === 0) {
+  process.stdout.write(JSON.stringify(process.env.GH_REVIEW_JSON
+    ? JSON.parse(process.env.GH_REVIEW_JSON)
+    : { id: 501, commit_id: payload?.commit_id ?? null, html_url: "https://github.com/o/r/pull/7#pullrequestreview-501" }) + "\\n");
+} else {
+  process.stdout.write("fake stdout\\n");
+}
+process.stderr.write(process.env.GH_STDERR || "fake stderr\\n");
+process.exitCode = viewExitCode;
 `, { mode: 0o755 });
 	writeFileSync(fakeOmp, `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -1568,18 +1598,38 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 	chmodSync(fakeGh, 0o755);
 	chmodSync(fakeOmp, 0o755);
 	let nextExitCode = 0;
+	let prViewResponse = { headRefOid: "a".repeat(40), url: "https://github.com/o/r/pull/7" };
+	let reviewResponse = null;
+	let reviewStderr;
+	let ignoreStdin = false;
+	const callLog = join(root, "calls.log");
 	const env = () => ({
 		...process.env,
 		PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
 		GH_CAPTURE_PATH: capturePath,
+		GH_CALL_LOG: callLog,
 		GH_EXIT_CODE: String(nextExitCode),
+		GH_PR_VIEW_JSON: JSON.stringify(prViewResponse),
+		...(reviewResponse === null ? {} : { GH_REVIEW_JSON: JSON.stringify(reviewResponse) }),
+		...(reviewStderr === undefined ? {} : { GH_STDERR: reviewStderr }),
+		...(ignoreStdin ? { GH_IGNORE_STDIN: "1" } : {}),
 		OMP_VERSION_LOG: versionLog,
 	});
+	const ghCalls = () => existsSync(callLog)
+		? readFileSync(callLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+		: [];
+	const reviewSubmissions = () => ghCalls().filter((args) =>
+		args[0] === "api" && args.some((arg) => /\/pulls\/\d+\/reviews$/u.test(arg)));
 	const githubWriteDependencies = {
 		spawnProcess: (command, args, options) => spawn(command, args, { ...options, env: env() }),
 		versionReader: () => execFileSync("omp", ["--version"], { encoding: "utf8", env: env() }),
 	};
-	const session = makeSession({}, { githubWriteDependencies });
+	const session = makeSession({}, {
+		githubWriteDependencies,
+		firstReadinessDependencies: {
+			execFileSync: (command, args, options) => execFileSync(command, args, { ...options, env: env() }),
+		},
+	});
 	const tool = session.tools.get("daily_driver_gh_write");
 	let model = "model-a";
 	let provider = "provider-a";
@@ -1685,23 +1735,45 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const prCommentFile = await execute(["pr", "comment", "7", "--body-file", originalFile]);
 		assert.ok(prCommentFile.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
 
+		const publisher = "Publisher provenance:\n\n---\nModel: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b";
+		const reviewer = { model: "mistral", provider: "gateway", session: "review-session" };
 		const reviewFile = join(root, "review.json");
 		writeFileSync(reviewFile, JSON.stringify({
 			event: "COMMENT",
 			body: "review summary",
 			comments: [{ path: "a.js", line: 3, body: "line comment" }],
 		}));
-		const review = await execute(["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile]);
-		assert.ok(review.capture.payload.body.includes("Model: model-b"));
-		assert.ok(review.capture.payload.comments[0].body.includes("Model: model-b"));
-		assert.equal(existsSync(review.capture.temporaryPath), false, "the private review JSON was removed");
 
-		const publisher = "Publisher provenance:\n\n---\nModel: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b";
-		const reviewer = { model: "mistral", provider: "gateway", session: "review-session" };
-		const delegated = await execute(["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile], reviewer);
-		const fullReviewAttribution = `Reviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session\n\n${publisher}`;
-		assert.equal(delegated.capture.payload.body, `review summary\n\n${fullReviewAttribution}`);
-		assert.equal(delegated.capture.payload.comments[0].body, `line comment\n\n${fullReviewAttribution}`);
+		// Review creation through the public wrapper is closed in every
+		// spelling `gh` accepts; `daily_driver_post_review` is the only route.
+		const rejectedForms = [
+			["api", "-XPOST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "-X", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "--method=POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "-f", "body=summary", "repos/o/r/pulls/7/reviews"],
+			["api", "-f", "event=COMMENT", "repos/o/r/pulls/7/reviews"],
+			["pr", "review", "7", "--comment", "--body", "summary"],
+			["pr", "review", "7", "--body-file", reviewFile],
+		];
+		const submissionsBeforeRejection = reviewSubmissions().length;
+		for (const args of rejectedForms) {
+			const rejected = await execute(args);
+			assert.equal(rejected.result.isError, true, JSON.stringify(args));
+			assert.match(rejected.result.content[0].text, /daily_driver_post_review/u, JSON.stringify(args));
+		}
+		assert.equal(reviewSubmissions().length, submissionsBeforeRejection, "no rejected form reached gh");
+
+		// A review edit stays available; only creation is diverted.
+		const editReviewFile = join(root, "review-edit.json");
+		writeFileSync(editReviewFile, JSON.stringify({
+			body: `review summary\n\nReviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session\n\n${publisher}`,
+		}));
+		const reviewEdit = await execute(["api", "--method", "PATCH", "repos/o/r/pulls/7/reviews", "--input", editReviewFile], reviewer);
+		assert.equal((reviewEdit.capture.payload.body.match(/Reviewer model:/gu) ?? []).length, 1);
+		assert.equal((reviewEdit.capture.payload.body.match(/Publisher provenance:/gu) ?? []).length, 1);
+		assert.equal((reviewEdit.capture.payload.body.match(/\nModel: model-b/gu) ?? []).length, 1);
 
 		const verification = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], {
 			model: "other-reviewer", provider: "other-provider", session: "verification-session",
@@ -1712,12 +1784,134 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 			const unknown = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], identity);
 			assert.equal(unknown.capture.body, `Fix delta passed\n\nReviewer model: ${model}\nReviewer provider: unreported\nReviewer session: unreported\n\n${publisher}`);
 		}
-		const editReviewFile = join(root, "review-edit.json");
-		writeFileSync(editReviewFile, JSON.stringify({ body: delegated.capture.payload.body }));
-		const reviewEdit = await execute(["api", "--method", "PATCH", "repos/o/r/pulls/7/reviews", "--input", editReviewFile], reviewer);
-		assert.equal((reviewEdit.capture.payload.body.match(/Reviewer model:/gu) ?? []).length, 1);
-		assert.equal((reviewEdit.capture.payload.body.match(/Publisher provenance:/gu) ?? []).length, 1);
-		assert.equal((reviewEdit.capture.payload.body.match(/\nModel: model-b/gu) ?? []).length, 1);
+
+		// A read-only review listing is not a creation and is not diverted,
+		// including when GET is spelled as a real method flag.
+		for (const args of [
+			["api", "--method", "GET", "repos/o/r/pulls/7/reviews"],
+			["api", "-X", "GET", "repos/o/r/pulls/7/reviews"],
+		]) {
+			const reviewRead = await execute(args);
+			assert.equal(reviewRead.result.isError, true, JSON.stringify(args));
+			assert.match(reviewRead.result.content[0].text, /Only body-bearing/u);
+			assert.doesNotMatch(reviewRead.result.content[0].text, /daily_driver_post_review/u);
+		}
+
+		// The implementing tool posts the reviewer's own review with the
+		// reviewer's ordinary provenance, not implementor or publisher blocks.
+		const postReview = session.tools.get("daily_driver_post_review");
+		const sha = "a".repeat(40);
+		prViewResponse = { headRefOid: sha, url: "https://github.com/o/r/pull/7" };
+		const clean = await postReview.execute(
+			"clean",
+			{ pr: "7", commitId: sha, body: "Clean review\n\nCoverage: full diff." },
+			undefined,
+			undefined,
+			ctx,
+		);
+		assert.equal(clean.isError, undefined, JSON.stringify(clean));
+		assert.deepEqual(clean.details, {
+			reviewId: 501,
+			htmlUrl: "https://github.com/o/r/pull/7#pullrequestreview-501",
+			commitId: sha,
+		});
+		const cleanCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(cleanCapture.payload.event, "COMMENT");
+		assert.equal(cleanCapture.payload.commit_id, sha);
+		assert.equal("comments" in cleanCapture.payload, false);
+		assert.equal(cleanCapture.args[cleanCapture.args.indexOf("--hostname") + 1], "github.com");
+		assert.ok(cleanCapture.stdin.includes("Clean review"), "the caller's stdin stays available to gh");
+		assert.equal((cleanCapture.payload.body.match(/Model: model-b/gu) ?? []).length, 1);
+		assert.doesNotMatch(cleanCapture.payload.body, /Reviewer model:/u);
+		assert.equal(existsSync(cleanCapture.temporaryPath), false, "the private review JSON was removed");
+
+		const inlineReview = await postReview.execute("inline", {
+			pr: "https://github.com/o/r/pull/7",
+			commitId: sha,
+			body: "Two findings.",
+			comments: [
+				{ path: "a.js", side: "RIGHT", line: 3, body: "first finding" },
+				{ path: "b.js", side: "LEFT", line: 9, startLine: 4, startSide: "LEFT", body: "second finding" },
+			],
+		}, undefined, undefined, ctx);
+		assert.equal(inlineReview.isError, undefined, JSON.stringify(inlineReview));
+		const inlineCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(inlineCapture.payload.event, "COMMENT");
+		assert.equal(inlineCapture.payload.commit_id, sha);
+		assert.equal(inlineCapture.payload.comments.length, 2);
+		assert.equal(inlineCapture.payload.comments[0].path, "a.js");
+		assert.equal(inlineCapture.payload.comments[0].side, "RIGHT");
+		assert.equal(inlineCapture.payload.comments[0].line, 3);
+		assert.equal(inlineCapture.payload.comments[1].start_line, 4);
+		assert.equal(inlineCapture.payload.comments[1].start_side, "LEFT");
+		for (const comment of inlineCapture.payload.comments) {
+			assert.equal((comment.body.match(/Model: model-b/gu) ?? []).length, 1);
+			assert.doesNotMatch(comment.body, /Reviewer model:/u);
+		}
+		assert.equal((inlineCapture.payload.body.match(/Model: model-b/gu) ?? []).length, 1);
+
+		const beforeLocalRejections = reviewSubmissions().length;
+		const localRejections = [
+			[{ pr: "7", body: "x" }, /commitId/u, "invalid_commit_id"],
+			[{ pr: "7", commitId: "not-a-sha", body: "x" }, /commitId/u, "invalid_commit_id"],
+			[{ pr: "7", commitId: sha, body: "   " }, /body/u, "empty_body"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "MIDDLE", line: 1, body: "x" }] }, /side/u, "invalid_comments"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 0, body: "x" }] }, /line/u, "invalid_comments"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 1, body: "" }] }, /body/u, "invalid_comments"],
+		];
+		for (const [params, pattern, code] of localRejections) {
+			const rejected = await postReview.execute("bad", params, undefined, undefined, ctx);
+			assert.equal(rejected.isError, true, JSON.stringify(params));
+			assert.match(rejected.content[0].text, pattern, JSON.stringify(params));
+			assert.equal(rejected.details.code, code, JSON.stringify(params));
+		}
+		assert.equal(reviewSubmissions().length, beforeLocalRejections, "input rejections submit nothing");
+
+		prViewResponse = { headRefOid: "b".repeat(40), url: "https://github.com/o/r/pull/7" };
+		const moved = await postReview.execute("moved", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
+		assert.equal(moved.isError, true);
+		assert.match(moved.content[0].text, /head moved/u);
+		assert.equal(moved.details.code, "head_moved");
+		assert.equal(reviewSubmissions().length, beforeLocalRejections, "a moved head submits nothing");
+
+		prViewResponse = { headRefOid: sha, url: "https://github.com/o/r/pull/7" };
+		nextExitCode = 1;
+		reviewStderr = "Validation Failed: line must be part of the diff\n";
+		const invalid = await postReview.execute("invalid", {
+			pr: "7",
+			commitId: sha,
+			body: "review",
+			comments: [{ path: "a.js", side: "RIGHT", line: 999, body: "finding" }],
+		}, undefined, undefined, ctx);
+		assert.equal(invalid.isError, true);
+		assert.match(invalid.content[0].text, /Validation Failed/u);
+		assert.equal(invalid.details.code, "submission_failed");
+		assert.equal(
+			reviewSubmissions().length,
+			beforeLocalRejections + 1,
+			"GitHub validation errors are neither retried nor replaced by a comment",
+		);
+
+		nextExitCode = 124;
+		reviewStderr = "timed out\n";
+		const uncertain = await postReview.execute("uncertain", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
+		assert.equal(uncertain.isError, true);
+		assert.equal(uncertain.details.code, "submission_failed");
+		assert.equal(
+			reviewSubmissions().length,
+			beforeLocalRejections + 2,
+			"an uncertain submission is not automatically retried",
+		);
+		nextExitCode = 0;
+		reviewStderr = undefined;
+
+		reviewResponse = { id: 777, commit_id: sha };
+		const noUrl = await postReview.execute("no-url", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
+		assert.equal(noUrl.isError, true);
+		assert.match(noUrl.content[0].text, /no review URL/u);
+		assert.equal(noUrl.details.code, "ambiguous_result");
+		assert.equal(reviewSubmissions().length, beforeLocalRejections + 3, "a URL-less result is reported as incomplete");
+		reviewResponse = null;
 
 		const replyFile = join(root, "reply.json");
 		writeFileSync(replyFile, JSON.stringify({ body: "thread reply" }));
@@ -1727,6 +1921,18 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const shortBody = await execute(["issue", "comment", "91", "-binline shorthand"]);
 		assert.ok(shortBody.capture.body.startsWith("inline shorthand"));
 		assert.ok(shortBody.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
+
+		// A child that never reads a large stdin payload must not crash the
+		// write on EPIPE; the process result carries the outcome.
+		ignoreStdin = true;
+		const largeStdin = JSON.stringify({ body: "x".repeat(1_000_000) });
+		const largeWrite = await tool.execute("large-stdin", {
+			args: ["api", "--input", "-", "repos/o/r/issues/91"],
+			stdin: largeStdin,
+		}, undefined, undefined, ctx);
+		ignoreStdin = false;
+		assert.equal(largeWrite.isError, undefined);
+		assert.equal(largeWrite.details.exitCode, 0);
 
 		// The provider is part of the identity: same model, harness and
 		// session with a different provider must append, or the block that

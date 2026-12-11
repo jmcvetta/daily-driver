@@ -22,7 +22,6 @@ check-manifests:
   - '.omp-plugin/plugin.json'
   - 'package.json'
   - 'template/.claude/settings.json'
-  - '.claude/settings.json'
   - 'README.md'
   - 'docs/**/*.md'
 check-claude-dependency:
