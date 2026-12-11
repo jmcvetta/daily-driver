@@ -8,8 +8,10 @@
 #
 # Exits 0 when the pull request is merged or closed, 3 on a merge conflict
 # (the call fails and changes nothing; the conflict stop is the session's),
-# and 2 after thirty consecutive failed reads — a watch polling a repository
-# it cannot read is noise, not a watch.
+# 2 after thirty consecutive failed reads — a watch polling a repository
+# it cannot read is noise, not a watch — and 5 when the installation that
+# launched the watch was removed or superseded by an upgrade; restart it from
+# the active plugin.
 #
 # `gh` resolves the repository from its working directory, so run this with
 # its working directory set to a checkout of the repository the pull request
@@ -38,6 +40,18 @@ pending_head=
 
 failures=0
 
+# The detached service keeps the versioned installation directory it was
+# started from. An upgrade removes that directory, so every later helper call
+# would fail as an ordinary read and the watch would report ready while no
+# currency check could run.
+require_helper() {
+    helper="$SCRIPT_DIR/$1"
+    if [ ! -f "$helper" ] || [ ! -r "$helper" ]; then
+        echo "pr-keep-current: installation helper $helper is missing or unreadable; the plugin installation was removed or superseded by an upgrade; restart the watch from the active plugin" >&2
+        exit 5
+    fi
+}
+
 read_failed() {
     failures=$((failures + 1))
     echo "pr-keep-current: read failed ($failures/$MAX_READ_FAILURES); retrying next tick"
@@ -51,6 +65,7 @@ read_failed() {
 # Configured route: the supervisor store admits, issues and accounts for every
 # update. This branch has no PUT of its own.
 supervised_watch() {
+    require_helper pr-active-supervisor.py
     case "$SUPERVISOR" in
         /*) ;;
         *)
@@ -66,6 +81,7 @@ supervised_watch() {
     until pr_url=$(gh pr view "$PR" --json url --jq '.url'); do
         read_failed
     done
+    require_helper pr-active-supervisor.py
     if ! binding=$(python3 "$backend" --database "$SUPERVISOR" legacy-bind --url "$pr_url" --worktree "$PWD"); then
         echo "pr-keep-current: supervisor registration for pull request $PR is unavailable or does not match this task worktree; no update is permitted" >&2
         exit 4
@@ -76,6 +92,7 @@ supervised_watch() {
         exit 4
     fi
     while :; do
+        require_helper pr-active-supervisor.py
         if ! tick=$(python3 "$backend" --database "$SUPERVISOR" legacy-currency "$identity" --epoch "$epoch") ||
             ! result=$(printf '%s' "$tick" | jq -er '.result'); then
             read_failed
@@ -129,6 +146,7 @@ if [ -n "$SUPERVISOR" ]; then
 fi
 
 while :; do
+    require_helper pr-supervisor.py
     if pr_url=$(gh pr view "$PR" --json url --jq '.url') &&
         observation=$(python3 "$SCRIPT_DIR/pr-supervisor.py" currency --url "$pr_url") &&
         pr_state=$(printf '%s' "$observation" | jq -er '.state') &&
@@ -170,6 +188,7 @@ while :; do
                 fi
                 pending_head=
             fi
+            require_helper pr-supervisor.py
             if ! latest=$(python3 "$SCRIPT_DIR/pr-supervisor.py" currency --url "$pr_url"); then
                 echo "pr-keep-current: pre-update comparison failed; retrying next tick" >&2
                 sleep "$INTERVAL"

@@ -173,11 +173,10 @@ is asked for, and — measured — a user-scope install then loads the plugin in
 repository carrying no settings of its own at all. That is what makes
 bootstrapping a once-per-machine act rather than a once-per-repository one.
 
-That last row is a **laptop** measurement and has not been repeated in the
-cloud, where every row below was taken against this repository, which carries
-the stanza in its own `.claude/settings.json`. So the cloud case for a
-second, stanza-less repository in an already-bootstrapped environment is
-confounded rather than proven: check it there rather than inheriting it.
+Loading the plugin in a repository with no project settings was verified on
+a laptop, not in the cloud. The cloud tests below used a Daily Driver revision
+that still carried the project stanza, so they do not prove that user-scope
+installation alone loads the plugin in a cloud checkout without the stanza.
 
 ## Migration
 
@@ -253,8 +252,9 @@ scripts/stanza.py --write <repo>` merges instead of replacing, says what it
 changed, and is a no-op when the stanza is already there; it runs from *this*
 checkout precisely because it must not depend on the plugin being enabled in
 the repository it is fixing. `python3 scripts/stanza.py` alone prints the
-stanza, and `make check` fails when any copy of it — the template, this
-repository's own settings, the block above — has drifted from the manifests.
+stanza. `make check` checks the template and documented copies against the
+manifests. The Daily Driver checkout does not enable the plugin at project
+scope; use a user-scope install to load it there.
 
 Two names in it are easy to get wrong, and each fails the same silent way:
 

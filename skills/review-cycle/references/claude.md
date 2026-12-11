@@ -25,6 +25,8 @@ load-bearing.
 If the CLI returns findings without publishing them, record them through the
 fallback below. A durable pull-request comment is also suitable evidence when
 it identifies the reviewed content and preserves findings and dispositions.
+An implementor-authored summary is not acceptable when `/code-review
+--comment` published the review; answer its threads instead.
 
 
 Fix-delta verification
@@ -47,6 +49,12 @@ ancestry alone is not.
 The reviewer reports whether implemented findings are solved and any concrete
 regressions in the delta. It must not perform a full-PR audit or solicit style
 work. The author records the independent result, never substitutes a verdict.
+
+Ask the delegated reviewer to publish its own review with its GitHub tools
+when the dispatch grants them, including inline anchors for line-specific
+defects. When that surface cannot post directly, the owner records the
+returned result and states the limitation; an implementor-authored summary is
+not acceptable where direct posting was available.
 
 Publish new findings through the routes below. Link the result or use
 `mcp__github__add_issue_comment` for a concise account of the checked content

@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -87,6 +88,10 @@ else:
 
 
 class KeepCurrentTests(unittest.TestCase):
+    INSTALL_NAME = "install"
+    HELPERS = ("pr-supervisor.py",)
+    HELPER = "pr-supervisor.py"
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="keep-current-test-")
         self.root = Path(self.temporary.name)
@@ -105,9 +110,9 @@ class KeepCurrentTests(unittest.TestCase):
         self.stop_watch()
         self.temporary.cleanup()
 
-    def start_watch(self, supervisor=None, cwd=None, **overrides):
+    def start_watch(self, supervisor=None, cwd=None, script=None, **overrides):
         self.write_initial_state(**overrides)
-        self.launch(supervisor, cwd)
+        self.launch(supervisor, cwd, script=script)
 
     def write_initial_state(self, **overrides):
         state = {
@@ -125,7 +130,7 @@ class KeepCurrentTests(unittest.TestCase):
         }
         self.write_state(state)
 
-    def launch(self, supervisor=None, cwd=None):
+    def launch(self, supervisor=None, cwd=None, script=None):
         """Start the real watcher on the existing fixture state."""
         environment = os.environ.copy()
         environment.pop("DAILY_DRIVER_PR_SUPERVISOR", None)
@@ -139,7 +144,7 @@ class KeepCurrentTests(unittest.TestCase):
             environment["DAILY_DRIVER_PR_SUPERVISOR"] = str(supervisor)
         self.output = self.output_path.open("a+", encoding="utf-8")
         self.process = subprocess.Popen(
-            ["bash", str(SCRIPT), "25"],
+            ["bash", str(script or SCRIPT), "25"],
             cwd=cwd or self.root,
             env=environment,
             stdout=self.output,
@@ -147,6 +152,20 @@ class KeepCurrentTests(unittest.TestCase):
             text=True,
             start_new_session=True,
         )
+
+    def copy_install(self):
+        """Copy the watch and this route's helpers into a disposable installation."""
+        install = self.root / self.INSTALL_NAME
+        install.mkdir(parents=True)
+        script = install / SCRIPT.name
+        shutil.copy(SCRIPT, script)
+        for helper in self.HELPERS:
+            shutil.copy(ROOT / "scripts" / helper, install / helper)
+        self.prepare_install(install)
+        return install, script
+
+    def prepare_install(self, install):
+        """Add any route-specific auxiliary files to the copied installation."""
 
     def write_state(self, state):
         temporary = self.state_path.with_suffix(".tmp")
@@ -263,6 +282,30 @@ class KeepCurrentTests(unittest.TestCase):
         self.wait_for(lambda: "read failed" in self.read_log(self.output_path), "the comparison failure")
         self.assertEqual(self.read_state()["updates"], 0)
 
+    def test_vanished_installation_stops_with_exit_five(self):
+        """Catch a watch that reports ready after an upgrade removed its helper."""
+        install, script = self.copy_install()
+        helper = install / self.HELPER
+        self.start_watch(script=script, stale=False)
+        self.wait_for(lambda: "compare" in self.read_log(self.log_path), "the initial comparison")
+        helper.unlink()
+        self.wait_for(lambda: self.process.poll() is not None, "the vanished-installation stop")
+        self.assertEqual(5, self.process.returncode)
+        output = self.read_log(self.output_path)
+        self.assertIn(str(helper), output)
+        self.assertIn("restart the watch from the active plugin", output)
+        self.assertEqual(0, self.read_state()["updates"])
+
+    def test_missing_installation_stops_on_the_first_tick(self):
+        """Catch a watch that waits for read failures when its helper is gone."""
+        install, script = self.copy_install()
+        (install / self.HELPER).unlink()
+        self.start_watch(script=script)
+        self.wait_for(lambda: self.process.poll() is not None, "the first-tick stop")
+        self.assertEqual(5, self.process.returncode)
+        self.assertIn(self.HELPER, self.read_log(self.output_path))
+        self.assertEqual(0, self.read_state()["updates"])
+
     def test_merged_and_closed_prs_stop(self):
         """Catch a watcher that keeps polling a PR after it has ended."""
         for state in ("MERGED", "CLOSED"):
@@ -276,6 +319,15 @@ class KeepCurrentTests(unittest.TestCase):
 
 class ConfiguredKeepCurrentTests(KeepCurrentTests):
     """Run the real watcher through a disposable configured supervisor store."""
+
+    INSTALL_NAME = "plugin/scripts"
+    HELPERS = ("pr-active-supervisor.py", "pr-supervisor.py", "pr-inbox.py", "pr-inbox-host.py")
+    HELPER = "pr-active-supervisor.py"
+
+    def prepare_install(self, install):
+        extensions = install.parent / "extensions"
+        extensions.mkdir()
+        shutil.copy(ROOT / "extensions" / "pr-inbox-statements.json", extensions / "pr-inbox-statements.json")
 
     def setUp(self):
         super().setUp()
@@ -298,11 +350,11 @@ class ConfiguredKeepCurrentTests(KeepCurrentTests):
             actor.register("github.com", "example/project", 25, "author",
                            {"session": "owner", "worktree": str(self.worktree), "branch": "task", "task": "issue://25"})
 
-    def start_watch(self, supervisor=None, cwd=None, fresh=True, **overrides):
+    def start_watch(self, supervisor=None, cwd=None, fresh=True, script=None, **overrides):
         """Inherited cases run the configured route from the registered worktree."""
         if fresh:
             self.new_store()
-        super().start_watch(supervisor or self.store, cwd or self.worktree, **overrides)
+        super().start_watch(supervisor or self.store, cwd or self.worktree, script=script, **overrides)
 
     def restart(self):
         self.stop_watch()

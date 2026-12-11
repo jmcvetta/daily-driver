@@ -121,6 +121,8 @@ already supply. Amend it through a pull request against Daily Driver.
 
 ## Links
 
+- [Architecture](docs/architecture.md): C4 context, container and component
+  diagrams, deployment, runtime sequences, state and trust boundaries.
 - [Repository setup](docs/bootstrapping-a-repository.md): detailed installation,
   migration, configuration and verification.
 - [Shared workflow case study](docs/shared-workflow-case-study.md): the
