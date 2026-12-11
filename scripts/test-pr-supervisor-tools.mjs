@@ -103,7 +103,7 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	const supervise = tools.get("daily_driver_pr_supervise");
 	// A stop racing the final admission cannot be cleared by the caller's prior binding.
 	const conflictTools = new Map();
-	const conflictOwner = {session:"fixture-owner",worktree,branch:"task"};
+	const conflictOwner = {session:"fixture-owner",worktree,branch:"task",issue:7};
 	let admitPush, permitCheck;
 	const atFence = new Promise(resolve => { permitCheck = resolve; });
 	const prConflict = installPrConflictTool({...pi,on() {},registerTool(t) {conflictTools.set(t.name,t);}}, {
@@ -122,7 +122,7 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	await assert.rejects(conflict.execute("deny", {url:conflictUrl,operation:"complete",previewId:"1".repeat(32),branch:"other"}, undefined,undefined,ctx),/Unexpected publisher parameter/);
 	const completion = assert.rejects(conflict.execute("complete", {url:conflictUrl,operation:"complete",previewId:"1".repeat(32)}, undefined,undefined,ctx),/fenced/);
 	await atFence;
-	const drained = prConflict.drain("github.com/fixture/project/7");
+	const drained = prConflict.drainIssue(7);
 	admitPush();
 	await Promise.all([drained,completion]);
 	const call = (params, context = ctx) => supervise.execute("supervise", {url, ...params}, undefined, undefined, context);

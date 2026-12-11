@@ -236,15 +236,37 @@ class ConflictGitTests(unittest.TestCase):
         args = dict(preview_id=preview["previewId"], message="Merge with authority\n\nOmp-Session: fixture-owner\n")
         with self.assertRaises(PUBLISHER.Unresolved):
             publisher.execute("complete", **args)
+        self.assertEqual(len(pushes), 1)
+        subsequent = self.git(self.remote, "commit-tree", preview["tree"], "-p", pushes[0], input=b"Later base work\n")
+        self.git(self.remote, "update-ref", self.scope["head_ref"], subsequent, pushes[0])
         published = publisher.execute("complete", **args)
         self.assertEqual(publisher.execute("complete", **args), published)
         self.assertEqual(pushes, [published["head"]])
         self.assertEqual(self.git(self.remote, "show", "-s", "--format=%P", published["head"]), f"{self.head} {self.base}")
         self.assertEqual(self.git(self.remote, "show", "-s", "--format=%T", published["head"]), preview["tree"])
         self.assertIn("Omp-Session: fixture-owner", self.git(self.remote, "show", "-s", "--format=%B", published["head"]))
-        self.assertEqual(self.refs().splitlines(), [f"refs/heads/base {self.base}", f"refs/heads/head {published['head']}"])
+        self.assertEqual(self.refs().splitlines(), [f"refs/heads/base {self.base}", f"refs/heads/head {subsequent}"])
         self.assertTrue(fixture.is_draft)
         self.assertEqual(self.checkout_state(), self.before)
+
+    def test_transient_read_after_commit_keeps_exact_candidate(self):
+        class InterruptAfterCommit(MODULE.ConflictGit):
+            def commit(inner, *args):
+                commit = super().commit(*args)
+                if fixture.failure is None:
+                    fixture.failure = "closed"
+                return commit
+
+        publisher, fixture = self.publisher(git=InterruptAfterCommit)
+        preview = publisher.execute("preview", {"conflict.txt": self.resolved})
+        args = dict(preview_id=preview["previewId"], message="Merge with authority")
+        before = self.refs()
+        with self.assertRaises(PUBLISHER.Refusal):
+            publisher.execute("complete", **args)
+        self.assertEqual(self.refs(), before)
+        fixture.failure = "resolved read"
+        published = publisher.execute("complete", **args)
+        self.assertEqual(self.git(self.remote, "show", "-s", "--format=%T", published["head"]), preview["tree"])
 
     def publisher(self, git=MODULE.ConflictGit):
         self.counter += 1

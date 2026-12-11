@@ -10,7 +10,7 @@ const publisher = fileURLToPath(new URL("../scripts/pr-conflict-publisher.py", i
 export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
 	const z = pi.zod;
 	const mutations = new Map();
-	const uncertain = new Set();
+	const uncertain = new Map();
 	let lifecycle = 0;
 	for (const event of ["session_start", "session_switch", "session_branch", "session_tree", "session_shutdown"]) {
 		pi.on(event, () => { lifecycle++; });
@@ -54,7 +54,7 @@ export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
 					current != null && Object.entries(owner).every(([key,value]) => current[key] === value && binding[key] === value);
 			});
 			const response = await record.done;
-			if (response.unresolved) uncertain.add(identity);
+			if (response.unresolved) uncertain.set(identity, owner.issue);
 			if (response.result?.status === "published") uncertain.delete(identity);
 			if (response.refused) throw new Error(response.refused);
 			const result = response.result;
@@ -73,15 +73,23 @@ export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
 			resolutions:z.array(z.object({path:z.string(),text:z.string()})).optional(),previewId:z.string().optional()}),
 		execute: (_id, params, signal, _onUpdate, ctx) => execute(params, ctx, signal),
 	});
+	async function drain(identity) {
+		const record = mutations.get(identity);
+		if (record) {
+			record.stopped = true;
+			if ((await record.done)?.unresolved) uncertain.set(identity, record.owner.issue);
+		}
+		if (uncertain.has(identity)) throw new Error("Conflict push delivery remains unresolved; do not push on stop");
+	}
 	return {
-		/** Fence an in-flight owner request and await any already admitted push. */
-		async drain(identity) {
-			const record = mutations.get(identity);
-			if (record) {
-				record.stopped = true;
-				await record.done;
-			}
-			if (uncertain.has(identity)) throw new Error("Conflict push delivery remains unresolved; do not push on stop");
+		/** Fence this PR and await any already admitted push. */
+		drain,
+		/** Drain this undertaking's publisher even if its watch journal is damaged. */
+		async drainIssue(issue) {
+			const identities = new Set();
+			for (const [identity, record] of mutations) if (record.owner.issue === issue) identities.add(identity);
+			for (const [identity, ownerIssue] of uncertain) if (ownerIssue === issue) identities.add(identity);
+			await Promise.all([...identities].map(drain));
 		},
 	};
 }

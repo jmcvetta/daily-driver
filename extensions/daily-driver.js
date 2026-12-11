@@ -3098,9 +3098,8 @@ export default function dailyDriverExtension(pi, {
 			}
 		},
 		async (ctx, issue) => {
-			const identities = watchContinuations.snapshotOwnerPr(ctx, issue);
-			watchContinuations.stopOwner(ctx, issue);
-			await Promise.all(identities.map(identity => conflictTool.drain(identity)));
+			try { watchContinuations.stopOwner(ctx, issue); }
+			finally { await conflictTool.drainIssue(issue); }
 		},
 		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
 	);

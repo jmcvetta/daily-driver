@@ -226,9 +226,11 @@ class Publisher:
         try:
             git = self.git(self.state / record["id"], config)
             observed = git.tip(scope["head_url"], scope["head_ref"])
+            published = observed == record["commit"] or (observed and observed != scope["head_sha"]
+                and git.contains(scope["head_url"], scope["head_ref"], record["commit"], observed))
         except (ValueError, OSError, subprocess.SubprocessError):
-            observed = None
-        if observed == record["commit"]:
+            published = False
+        if published:
             self.authority.account(record)
             record["phase"] = "published"
             self.record_attempt(record)
@@ -295,7 +297,7 @@ class Publisher:
                 _, version = self.grant(scope["base_repo"], login, scope["head_repo"])
                 if version != binding["config"]:
                     raise Refusal("publisher configuration changed before publication")
-                with self.authority.admission(binding["authority"], scope["head_sha"], commit):
+                with self.authority.admission(binding["authority"], scope, commit):
                     self.record_attempt({**prior, "phase": "writing", "commit": commit})
                 outcome = git.push(git_scope(scope), commit)
                 return self.settle({**prior, "phase": "writing", "commit": commit}, config, outcome)
@@ -394,15 +396,17 @@ class OwnerAuthority:
         return {**self.owner, "store": self.epoch, "gitdir": metadata, "login": login}
 
     @contextmanager
-    def admission(self, expected, old_head, commit):
+    def admission(self, expected, scope, commit):
         """Linearize admission with managed stop/hold; an admitted request drains."""
+        old_head = scope["head_sha"]
         with self.actor.ledger.transaction() if self.actor else nullcontext():
             if self.check_control() != expected["store"]:
                 raise Refusal("PR authority changed before push")
             if self.actor:
                 self.actor.db.execute("""UPDATE authorities SET update_head=?,update_started=?,update_evidence=?
                     WHERE identity=?""", (old_head, self.actor.clock(), json.dumps({
-                    "expected_head": old_head, "expected_commit": commit, "outcome": "admitted"
+                    "expected_head": old_head, "expected_commit": commit, "outcome": "admitted",
+                    "head_repo": scope["head_repo"], "head_ref": scope["head_ref"]
                 }), self.identity))
             yield
 

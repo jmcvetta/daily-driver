@@ -893,12 +893,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	return {
 		hasOwnerPr, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
-		/** Return current PR identities before fencing an undertaking's watches. */
-		snapshotOwnerPr(ctx, issue) {
-			bind(ctx);
-			return active(journal(ctx)).filter(record => record.state.workflow === "pr" && record.state.ownerIssue === issue)
-				.map(({state}) => `${state.host}/${state.repository}/${state.number}`);
-		},
 		/** Inventory this PR's watches; any damaged registration may match it and is reported. */
 		inspectPr(ctx, identity) {
 			bind(ctx);

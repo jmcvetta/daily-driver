@@ -589,7 +589,9 @@ unsupported conflict types need the existing owner decision route. The preview
 is not permission to change the PR, and a stale preview is never republished.
 
 If completion reports an unresolved push, retry completion for the same ID
-only to reconcile the recorded commit. Do not start a second publication. A
+only to reconcile the recorded commit. Its continued presence in the exact
+head branch history also proves delivery. An unchanged tip by itself does not
+prove refusal. Do not start a second publication. A
 confirmed push returns the merge SHA; resume the current authority and review
 and check CI on that head. A later base advance is new currency work. Do not
 land or mark ready based on this result.

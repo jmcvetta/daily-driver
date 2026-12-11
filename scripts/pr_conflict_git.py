@@ -608,14 +608,16 @@ class ConflictGit:
         if not {"user.name", "user.email"} <= self.settings.keys():
             raise ValueError("operator Git config must supply a commit identity")
         self._pins_match(parents)
-        self._merge_state(parents)
-        index = self._git("write-tree", cwd=self.checkout, limit=41)
-        if index != (tree + "\n").encode():
-            raise ValueError("Git index does not match the preview tree")
         trailers = self._trailers(prepared)
-        self._git("commit", "--file=-", "--cleanup=verbatim", cwd=self.checkout, data=prepared,
-                  settings=self._settings(_COMMIT_SETTINGS))
         sha = self._rev("HEAD")
+        if sha == parents[0]:
+            self._merge_state(parents)
+            index = self._git("write-tree", cwd=self.checkout, limit=41)
+            if index != (tree + "\n").encode():
+                raise ValueError("Git index does not match the preview tree")
+            self._git("commit", "--file=-", "--cleanup=verbatim", cwd=self.checkout, data=prepared,
+                      settings=self._settings(_COMMIT_SETTINGS))
+            sha = self._rev("HEAD")
         actual_parents, actual_tree, actual_message = self._commit_object(sha)
         if actual_parents != parents or actual_tree != tree:
             raise ValueError("Git commit does not match the preview parents and tree")
@@ -646,6 +648,21 @@ class ConflictGit:
         if len(matches) > 1:
             raise ValueError("Git reported multiple tips for the target branch")
         return matches[0] if matches else None
+
+    def contains(self, url, ref, old, observed):
+        """Prove an already admitted commit remains in the exact observed branch tip."""
+        self._target(url, ref)
+        _oid(old)
+        _oid(observed)
+        target = "refs/conflict/observed"
+        self._git("fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--",
+                  url, f"+{ref}:{target}", cwd=self.repository, settings=self._settings(_TRANSPORT_SETTINGS))
+        if self._rev(target, cwd=self.repository) != observed:
+            raise ValueError("Git branch moved during delivery reconciliation")
+        code, _ = self._run("merge-base", "--is-ancestor", old, observed, cwd=self.repository)
+        if code not in (0, 1):
+            raise ValueError("Git could not verify the published commit's ancestry")
+        return code == 0
 
     def push(self, scope, commit):
         """Compare-and-swap only the pinned branch with a verified fast-forward."""
