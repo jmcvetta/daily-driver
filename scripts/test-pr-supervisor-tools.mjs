@@ -87,7 +87,9 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	const pi = {zod:{object:value=>({...value,optional() {return this;}}),string:()=>node,number:()=>node,array:()=>node,enum:()=>node,boolean:()=>node},
 		registerTool:tool=>tools.set(tool.name,tool)};
 	let timersTaken = 0;
-	const service = installPrSupervisorTools(pi, {takeTimers() { timersTaken++; return []; },restoreTimers() { return []; },
+	let ownerWatches = [];
+	const service = installPrSupervisorTools(pi, {currentIssue: () => 7, authorizesIssue: (_ctx, issue) => issue === 7,
+		inspectWatches: () => ({active:ownerWatches,suspended:[]}),takeTimers() { timersTaken++; return []; },restoreTimers() { return []; },
 		takeWatches:()=>[],stopWatches() {},restoreWatches:()=>[]});
 	await service.initialize();
 	const ctx = {cwd:primary,hasPendingMessages:()=>false,
@@ -143,6 +145,13 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	assert.equal(result.details.coverage.kind, "gap", "no verified legacy actor is not reported as supervision");
 	assert.equal(result.details.obligation, null);
 	assert.equal(backendStatus(result.details.identity).authority.state, "shadow");
+	ownerWatches = [{sessionId:"fixture-owner",state:{worktree,branch:"task",ownerIssue:7,holds:[]}}];
+	const registeredConflict = await service.conflictOwner(result.details.identity, ctx);
+	assert.equal(registeredConflict.issue, 7, "a managed registry owner carries the undertaking cancellation scope");
+	assert.equal(registeredConflict.route, "shadow");
+	ownerWatches[0].state.ownerIssue = 8;
+	assert.equal(await service.conflictOwner(result.details.identity, ctx), undefined, "conflicting issue bindings fail closed");
+	ownerWatches = [];
 	await service.afterWrite(["pr","create"], url + "\n", ctx);
 	await service.afterWrite(["pr","edit","7"], url + "\n", ctx);
 	const other = {...ctx,sessionManager:{...ctx.sessionManager,getSessionId:()=>"another-owner"}};

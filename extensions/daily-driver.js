@@ -3261,6 +3261,11 @@ export default function dailyDriverExtension(pi, {
 		return triggerId;
 	}
 	const prSupervisor = installPrSupervisorTools(pi, {
+		currentIssue(ctx) {
+			const issue = undertakingRouting.describe(ctx).undertaking?.issue;
+			return undertakingRouting.ownsIssue(ctx, issue) ? issue : null;
+		},
+		authorizesIssue: (ctx, issue) => undertakingRouting.ownsIssue(ctx, issue),
 		inspectWatches: (ctx,identity) => watchContinuations.inspectPr(ctx,identity),
 		prTimers(ctx, identity) {
 			// Tagged reminders are this PR's; an untagged one naming the PR may be.
