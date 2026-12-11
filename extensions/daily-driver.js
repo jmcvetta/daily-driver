@@ -3084,12 +3084,15 @@ export default function dailyDriverExtension(pi, {
 		settingsFor,
 		async (ctx, issue) => {
 			watchContinuations.stopOwnerNonPr(ctx, issue);
-			await notificationPolicy.notify(ctx, {
+			const result = await notificationPolicy.notify(ctx, {
 				reason: "work_complete",
 				key: `undertaking-${issue}-complete`,
 				message: `Undertaking #${issue} is complete.`,
 				workIdentity: `undertaking:${issue}`,
 			});
+			if (result.suppressed === "delivery-failed") {
+				throw new Error(`Completion notification was not delivered: ${result.error ?? "unknown transport error"}`);
+			}
 		},
 		(ctx, issue) => watchContinuations.stopOwner(ctx, issue),
 		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
