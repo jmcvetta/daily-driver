@@ -511,3 +511,4 @@ inputs or settings and are not pooled with the nine-model snapshot.
 | 2026-12-08 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 30s |
 | 2026-12-11 | omp-reviewer-kimi-vercel | omp | openai-codex/gpt-6.2-sol:low (requested) | omp-gpt-6.2-sol (run-selected) | 2 | 2/2 | subscription | subscription | 1m 50s |
 | 2026-12-11 | omp-reviewer-kimi-vercel | omp | openai-codex/gpt-6.2-sol:low (requested) | omp-gpt-6.2-sol (run-selected) | 40 | 33/40 | subscription | subscription | 43m 54s |
+| 2026-12-11 | base-vs-candidate | claude-code | claude-sonnet-5 (requested) | claude-code claude-sonnet-5 (task-pinned) | 740 | 392/740 | $134.14 | $0.34 | 6m 48s |
