@@ -1,5 +1,7 @@
 # Issue 963: Kimi Code cohort recovery
 
+**Superseded for the fresh cohort.** The [2026-12-11 cohort report](../../kimi-code-fresh-cohort-2026-12-11.md) records a separate fresh 40-slot run. The five successful case `08` repeats below are historical and do not count toward it; fresh case `08` produced three telemetry-verified reviews and two terminal no-review failures.
+
 This is a no-inference handoff. The receipt is a non-secret summary of
 observed outputs, not the original smoke gate, raw run records, or judge
 sidecars. It does not authorize dispatch. The failed and successful case `08`
