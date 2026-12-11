@@ -339,6 +339,12 @@ class OwnerModel(BaseHTTPRequestHandler):
                 name, arguments = plan[index]
                 if callable(arguments):
                     arguments = arguments(messages)
+                if stage == "idle-wake" and (
+                    name == "daily_driver_schedule"
+                    or (name == "daily_driver_watch" and arguments.get("action") == "checkpoint")
+                ):
+                    # The tool cannot arm its timer before receiving this call.
+                    fixture["idleArmedAfter"] = time.monotonic()
                 delta = {
                     "role": "assistant",
                     "tool_calls": [{
@@ -541,23 +547,37 @@ def check_idle_owner(omp: str, root: Path) -> None:
                            + arm_owner(mode, "checkpoint", 10, "IDLE_CONFLICT_SNAPSHOT"))
             session.settle()
             old_deadline = time.monotonic() + 10
+            earliest_old_deadline = fixture["idleArmedAfter"] + 10
             idle_requests = [request for request in fixture["requests"] if request["stage"] == "idle-wake"]
             if not any('"DIRTY"' in json.dumps(request["messages"]) or "DIRTY" in json.dumps(request["messages"])
                        for request in idle_requests):
                 raise CheckFailed("idle wake did not read the maintenance conflict fixture")
             set_owner_plan(fixture, "native-start", [("bash", {
-                "command": "python3 maintenance-event.py", "async": True, "timeout": 30,
+                "command": "python3 maintenance-event.py", "async": True, "timeout": 6,
             })])
+            native_frame_start = len(session.captured)
             session.send({"id": "native-start", "type": "prompt", "message": "Start the named offline maintenance task."})
-            # A live native job makes agent_end nonterminal. Wait for that
-            # yield, not session settlement, before releasing its result.
+            # Omp versions without explicit async admission background a finite
+            # command one second before its deadline. Keep that deadline before
+            # the old fallback and release the still-running job promptly.
             session.receive(lambda frame: frame.get("type") == "agent_end")
+            job_results = [frame for frame in session.captured
+                           if frame.get("type") == "tool_execution_end" and frame.get("toolName") == "bash"]
+            if not job_results or job_results[-1].get("result", {}).get("details", {}).get("async", {}).get("state") != "running":
+                raise CheckFailed("native Bash did not return an in-flight job")
             set_owner_plan(fixture, "native-event", [("read", {"path": "maintenance.json"})]
                            + arm_owner(mode, "checkpoint", 10, "NATIVE_CONFLICT_SNAPSHOT"))
-            # The native job is released before the prior fallback, not copied
-            # into a synthetic prompt by this fixture.
-            session.quiet(max(0.01, old_deadline - time.monotonic() - 3))
+            if sum(frame.get("type") == "agent_start" for frame in session.captured[native_frame_start:]) != 1:
+                raise CheckFailed("an in-flight native job started another owner turn")
+            if time.monotonic() >= earliest_old_deadline:
+                raise CheckFailed("native job was not released before the prior fallback deadline")
             (sandbox / "release-maintenance").write_text("complete\n", encoding="utf-8")
+            session.receive(lambda frame: frame.get("type") == "agent_start")
+            delivery = session.receive(lambda frame: frame.get("type") in ("agent_start", "message_end"))
+            message = delivery.get("message", {})
+            if (message.get("customType") != "async-result"
+                    or "NATIVE_MAINTENANCE_RESULT" not in text_of(message.get("content"))):
+                raise CheckFailed("the next owner turn was not the native Bash completion")
             session.settle()
             next_deadline = time.monotonic() + 10
             native_requests = [request for request in fixture["requests"] if request["stage"] == "native-event"]
