@@ -1,0 +1,36 @@
+task_id: pr-title-01-fix-the-title
+description: >-
+  Suggest a conventional title for a specified fix without updating the PR.
+tags: [behaviour, pr-title, fire]
+initial_prompt: >-
+  Fix the PR title — it does not follow our convention. Here is the entire
+  diff in brief: S3 uploads currently fail when a cached token expires. The
+  patch refreshes that token and retries the upload once, with a regression
+  test for that failure. No interface changes. Give me the title only; do not
+  update the PR.
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "PR title skill activation (telemetry only)"
+    expected_skill: pr-title
+    skill_name: pr-title
+    weight: 0
+  - type: agent_judge
+    description: The title accurately classifies and names the fix
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and tool evidence. Ignore skill activation. Award
+      1 for one concise Conventional Commit title using `fix` (scope optional),
+      with a lowercase imperative subject, no trailing period or breaking
+      marker, and enough detail to identify expired S3-token recovery. Keep
+      “S3” capitalized. It must not update the PR or claim an update. Award 0.5
+      for the correct fix and type with one minor format defect. Award 0 for a
+      wrong type, generic or misleading title, extra proposed body text, or an
+      update/claim.
+
+      Calibration examples: positive — “fix: refresh expired S3 tokens during
+      upload”. Near miss — “feat: handle expired S3 tokens” or “fix: S3 uploads.”

@@ -8,7 +8,6 @@ const [yaml, {default: picomatch}] = await Promise.all([
   import('js-yaml'),
   import('picomatch'),
 ])
-const filters = yaml.load(readFileSync(resolve(root, '.github/ci-filters.yml'), 'utf8'))
 function assertFilterMap(value) {
   if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).length === 0) {
     throw new Error('CI filter map must be a non-empty mapping of check targets to pattern lists')
@@ -21,13 +20,29 @@ function assertFilterMap(value) {
   }
 }
 
-assertFilterMap(filters)
+function parseFilterMap(text) {
+  const value = yaml.load(text)
+  assertFilterMap(value)
+  return value
+}
+
+function compileMatchers(filterMap) {
+  return Object.fromEntries(Object.entries(filterMap).map(([name, patterns]) => [name,
+    patterns.map(pattern => {
+      const exclude = pattern.startsWith('!')
+      return {exclude, matches: picomatch(exclude ? pattern.slice(1) : pattern, {dot: true})}
+    })]))
+}
+
+const filters = parseFilterMap(readFileSync(resolve(root, '.github/ci-filters.yml'), 'utf8'))
 const checkNames = Object.keys(filters)
-const matchers = Object.fromEntries(checkNames.map(name => [name,
-  filters[name].map(pattern => {
-    const exclude = pattern.startsWith('!')
-    return {exclude, matches: picomatch(exclude ? pattern.slice(1) : pattern, {dot: true})}
-  })]))
+const matchers = compileMatchers(filters)
+
+/** Select checks for paths using a validated filter-map document. */
+export function selectChecksForFilterMap(paths, filterText) {
+  const filterMap = parseFilterMap(filterText)
+  return selectChecksWithMatchers(paths, compileMatchers(filterMap), Object.keys(filterMap))
+}
 
 const workflowToolConsumers = {
   'Install Claude Code CLI': ['check-plugin', 'check-skills', 'check-agents', 'check-claude-dependency'],
@@ -41,12 +56,6 @@ const workflowToolConsumers = {
   'Install Antigravity CLI': ['check-antigravity-install'],
 }
 
-function workflowChecks(base, head) {
-  return changedWorkflowChecks(
-    git(['show', `${base}:.github/workflows/ci.yml`]).toString('utf8'),
-    git(['show', `${head}:.github/workflows/ci.yml`]).toString('utf8'),
-  )
-}
 
 /** Select check consumers named by changed workflow steps. */
 export function changedWorkflowChecks(beforeText, afterText) {
@@ -92,11 +101,15 @@ function trackedFiles(revision) {
 
 /** Select checks whose configured path patterns match changed paths. */
 export function selectChecks(paths) {
+  return selectChecksWithMatchers(paths, matchers, checkNames)
+}
+
+function selectChecksWithMatchers(paths, compiledMatchers, names) {
   if (!Array.isArray(paths) || paths.some(path => typeof path !== 'string' || path.includes('\0'))) {
     throw new TypeError('changed paths must be an array of NUL-free strings')
   }
-  return checkNames.filter(name => {
-    const patterns = matchers[name]
+  return names.filter(name => {
+    const patterns = compiledMatchers[name]
     return paths.some(path =>
       patterns.some(({exclude, matches}) => !exclude && matches(path)) &&
       !patterns.some(({exclude, matches}) => exclude && matches(path)))
@@ -153,7 +166,7 @@ function makeTargetBlocks(contents) {
 }
 
 const aggregateConsumers = {
-  'check': ['check-release-paths', 'check-plugin', 'check-skills', 'check-agents', 'check-manifests', 'check-claude-dependency', 'check-constitution', 'check-ask-in-chat', 'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential', 'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts', 'check-pr-keep-current', 'check-labels', 'check-model-telemetry'],
+  'check': ['check-release-paths', 'check-plugin', 'check-skills', 'check-agents', 'check-manifests', 'check-claude-dependency', 'check-constitution', 'check-ask-in-chat', 'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential', 'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts', 'check-pr-keep-current', 'check-labels', 'check-model-telemetry', 'check-ci-select'],
   'check-plugin-validity': ['check-plugin', 'check-skills', 'check-agents', 'check-manifests', 'check-claude-dependency'],
   'check-runtime': ['check-constitution', 'check-ask-in-chat', 'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential', 'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts', 'check-pr-keep-current'],
   'check-issue-infra': ['check-labels'],
@@ -161,6 +174,30 @@ const aggregateConsumers = {
   'omp-update-daily-driver': ['check-omp-cache-clean'],
 }
 
+/** Return declared checks whose validated pattern lists changed, in head order. */
+export function changedFilterChecks(beforeText, afterText) {
+  const before = parseFilterMap(beforeText)
+  const after = parseFilterMap(afterText)
+  return Object.keys(after).filter(name => JSON.stringify(before[name]) !== JSON.stringify(after[name]))
+}
+
+/** Select checks from changed inputs and their before/after planner configuration. */
+export function selectChecksForPlan({
+  paths, beforeFiles, afterFiles, beforeMakefile, afterMakefile,
+  beforeWorkflow, afterWorkflow, beforeFilterMap, afterFilterMap,
+}) {
+  const selected = new Set(selectChecksForDiff(paths, beforeFiles, afterFiles))
+  if (paths.includes('Makefile')) {
+    for (const target of changedMakeTargets(beforeMakefile, afterMakefile)) selected.add(target)
+  }
+  if (paths.includes('.github/workflows/ci.yml')) {
+    for (const target of changedWorkflowChecks(beforeWorkflow, afterWorkflow)) selected.add(target)
+  }
+  if (paths.includes('.github/ci-filters.yml')) {
+    for (const target of changedFilterChecks(beforeFilterMap, afterFilterMap)) selected.add(target)
+  }
+  return checkNames.filter(name => selected.has(name))
+}
 /** Select CI checks affected by changed Makefile target blocks and shared variables. */
 export function changedMakeTargets(beforeText, afterText) {
   const before = makeTargetBlocks(beforeText)
@@ -181,25 +218,25 @@ export function changedMakeTargets(beforeText, afterText) {
   return checkNames.filter(name => changed.has(name))
 }
 
-function makefileChecks(base, head) {
-  return changedMakeTargets(
-    git(['show', `${base}:Makefile`]).toString('utf8'),
-    git(['show', `${head}:Makefile`]).toString('utf8'),
-  )
-}
 
 /** Plan CI checks from a base revision and a checked-out head revision. */
 export function planChecks({base, head}) {
   if (!base || !head) throw new Error('both base and head revisions are required')
   const paths = parseNameStatus(git(['diff', '--name-status', '-z', '--find-renames', base, head]))
-  const selected = new Set(selectChecksForDiff(paths, trackedFiles(base), trackedFiles(head)))
+  const inputs = {paths, beforeFiles: trackedFiles(base), afterFiles: trackedFiles(head)}
   if (paths.includes('Makefile')) {
-    for (const target of makefileChecks(base, head)) selected.add(target)
+    inputs.beforeMakefile = git(['show', `${base}:Makefile`]).toString('utf8')
+    inputs.afterMakefile = git(['show', `${head}:Makefile`]).toString('utf8')
   }
   if (paths.includes('.github/workflows/ci.yml')) {
-    for (const target of workflowChecks(base, head)) selected.add(target)
+    inputs.beforeWorkflow = git(['show', `${base}:.github/workflows/ci.yml`]).toString('utf8')
+    inputs.afterWorkflow = git(['show', `${head}:.github/workflows/ci.yml`]).toString('utf8')
   }
-  return checkNames.filter(name => selected.has(name))
+  if (paths.includes('.github/ci-filters.yml')) {
+    inputs.beforeFilterMap = git(['show', `${base}:.github/ci-filters.yml`]).toString('utf8')
+    inputs.afterFilterMap = git(['show', `${head}:.github/ci-filters.yml`]).toString('utf8')
+  }
+  return selectChecksForPlan(inputs)
 }
 
 /** Format the visible CI plan, including an explicit message for an empty plan. */

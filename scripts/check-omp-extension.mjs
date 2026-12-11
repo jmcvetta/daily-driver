@@ -1415,7 +1415,7 @@ check("the title reason names the call, both forms, session-title and no retry",
 
 check("the GitHub wrapper preserves the title gate for comments", async () => {
 	const s = makeSession();
-	const unnamed = namedCtx(undefined);
+	const unnamed = startupCtx(s, "session-a");
 	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, unnamed));
 	assertTitleBlocked(titleCall(s, "bash", { command: GH_COMMENT }, unnamed));
 	await s.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, unnamed);
@@ -1426,11 +1426,49 @@ check("the GitHub wrapper preserves the title gate for comments", async () => {
 	assert.match(direct.reason, /daily_driver_gh_write/u);
 });
 
+check("the reviewer's own review posting is not title-gated", () => {
+	const s = makeSession();
+	assert.equal(
+		titleCall(s, "daily_driver_post_review", {
+			pr: "7",
+			commitId: "a".repeat(40),
+			body: "review",
+		}, namedCtx(undefined)),
+		undefined,
+	);
+});
+
 check("the title record is session-scoped for wrapped comments", async () => {
 	const titled = makeSession();
-	await titled.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, namedCtx(undefined));
-	const other = makeSession();
-	assertTitleBlocked(titleCall(other, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, namedCtx(undefined)));
+	await titled.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, startupCtx(titled, "session-a"));
+	const otherSession = startupCtx(titled, "session-b");
+	otherSession.sessionManager.getSessionName = () => undefined;
+	assertTitleBlocked(titleCall(titled, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, otherSession));
+});
+check("ordinary title admission follows the verified current session", async () => {
+	const s = makeSession();
+	const sessionA = startupCtx(s, "session-a");
+	const sessionB = startupCtx(s, "session-b");
+	sessionB.sessionManager.getSessionName = () => undefined;
+	await s.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, sessionA);
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionA), undefined);
+	assert.equal(titleCall(s, "task", { tasks: [] }, sessionA), undefined);
+	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionB));
+	assertTitleBlocked(titleCall(s, "task", { tasks: [] }, sessionB));
+	s.fire("session_switch", {}, sessionB);
+	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionB));
+	assertTitleBlocked(titleCall(s, "task", { tasks: [] }, sessionB));
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionA), undefined);
+	assert.equal(titleCall(s, "task", { tasks: [] }, sessionA), undefined);
+});
+
+check("a no-op ordinary title rename is rejected without admission", async () => {
+	const s = makeSession({ setSessionName: async () => {} });
+	const ctx = startupCtx(s, "session-a");
+	const result = await s.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, ctx);
+	assert.equal(result.isError, true);
+	assert.deepEqual(result.details, { titled: null, rejected: true });
+	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx));
 });
 
 check("an existing issue or epic title allows wrapped comments", () => {
@@ -1537,6 +1575,7 @@ check("GitHub writer attributes real gh arguments and cleans temporary bodies", 
 	writeFileSync(fakeGh, `#!/usr/bin/env node
 const fs = require("node:fs");
 const args = process.argv.slice(2);
+fs.appendFileSync(process.env.GH_CALL_LOG, JSON.stringify(args) + "\\n");
 let body = null;
 let payload = null;
 let temporaryPath = null;
@@ -1547,18 +1586,35 @@ for (let i = 0; i < args.length; i++) {
     body = fs.readFileSync(temporaryPath, "utf8");
   } else if (args[i] === "--input") {
     temporaryPath = args[++i];
-    payload = JSON.parse(fs.readFileSync(temporaryPath, "utf8"));
-    body = payload.body ?? payload.comments?.map((comment) => comment.body).join("\\n") ?? null;
+    const source = fs.readFileSync(temporaryPath, "utf8");
+    try { payload = JSON.parse(source); } catch { payload = null; }
+    body = payload?.body ?? payload?.comments?.map((comment) => comment.body).join("\\n") ?? source;
   } else if (args[i].startsWith("-b") && args[i].length > 2) body = args[i].slice(2);
   else if (["-f", "-F", "--field", "--raw-field"].includes(args[i])) {
     const field = args[++i];
     if (field.startsWith("body=")) body = field.slice(5);
   }
 }
-fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath }));
-process.stdout.write("fake stdout\\n");
-process.stderr.write("fake stderr\\n");
-process.exitCode = Number(process.env.GH_EXIT_CODE || 0);
+let stdin = "";
+if (process.env.GH_IGNORE_STDIN !== "1") {
+  try { stdin = fs.readFileSync(0, "utf8"); } catch {}
+}
+fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin }));
+const exitCode = Number(process.env.GH_EXIT_CODE || 0);
+const viewExitCode = args[0] === "pr" && args[1] === "view"
+  ? Number(process.env.GH_VIEW_EXIT_CODE || 0)
+  : exitCode;
+if (args[0] === "pr" && args[1] === "view") {
+  process.stdout.write((process.env.GH_PR_VIEW_JSON || "{}") + "\\n");
+} else if (args[0] === "api" && exitCode === 0) {
+  process.stdout.write(JSON.stringify(process.env.GH_REVIEW_JSON
+    ? JSON.parse(process.env.GH_REVIEW_JSON)
+    : { id: 501, commit_id: payload?.commit_id ?? null, html_url: "https://github.com/o/r/pull/7#pullrequestreview-501" }) + "\\n");
+} else {
+  process.stdout.write("fake stdout\\n");
+}
+process.stderr.write(process.env.GH_STDERR || "fake stderr\\n");
+process.exitCode = viewExitCode;
 `, { mode: 0o755 });
 	writeFileSync(fakeOmp, `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -1568,18 +1624,38 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 	chmodSync(fakeGh, 0o755);
 	chmodSync(fakeOmp, 0o755);
 	let nextExitCode = 0;
+	let prViewResponse = { headRefOid: "a".repeat(40), url: "https://github.com/o/r/pull/7" };
+	let reviewResponse = null;
+	let reviewStderr;
+	let ignoreStdin = false;
+	const callLog = join(root, "calls.log");
 	const env = () => ({
 		...process.env,
 		PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
 		GH_CAPTURE_PATH: capturePath,
+		GH_CALL_LOG: callLog,
 		GH_EXIT_CODE: String(nextExitCode),
+		GH_PR_VIEW_JSON: JSON.stringify(prViewResponse),
+		...(reviewResponse === null ? {} : { GH_REVIEW_JSON: JSON.stringify(reviewResponse) }),
+		...(reviewStderr === undefined ? {} : { GH_STDERR: reviewStderr }),
+		...(ignoreStdin ? { GH_IGNORE_STDIN: "1" } : {}),
 		OMP_VERSION_LOG: versionLog,
 	});
+	const ghCalls = () => existsSync(callLog)
+		? readFileSync(callLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+		: [];
+	const reviewSubmissions = () => ghCalls().filter((args) =>
+		args[0] === "api" && args.some((arg) => /\/pulls\/\d+\/reviews$/u.test(arg)));
 	const githubWriteDependencies = {
 		spawnProcess: (command, args, options) => spawn(command, args, { ...options, env: env() }),
 		versionReader: () => execFileSync("omp", ["--version"], { encoding: "utf8", env: env() }),
 	};
-	const session = makeSession({}, { githubWriteDependencies });
+	const session = makeSession({}, {
+		githubWriteDependencies,
+		firstReadinessDependencies: {
+			execFileSync: (command, args, options) => execFileSync(command, args, { ...options, env: env() }),
+		},
+	});
 	const tool = session.tools.get("daily_driver_gh_write");
 	let model = "model-a";
 	let provider = "provider-a";
@@ -1685,23 +1761,45 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const prCommentFile = await execute(["pr", "comment", "7", "--body-file", originalFile]);
 		assert.ok(prCommentFile.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
 
+		const publisher = "Publisher provenance:\n\n---\nModel: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b";
+		const reviewer = { model: "mistral", provider: "gateway", session: "review-session" };
 		const reviewFile = join(root, "review.json");
 		writeFileSync(reviewFile, JSON.stringify({
 			event: "COMMENT",
 			body: "review summary",
 			comments: [{ path: "a.js", line: 3, body: "line comment" }],
 		}));
-		const review = await execute(["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile]);
-		assert.ok(review.capture.payload.body.includes("Model: model-b"));
-		assert.ok(review.capture.payload.comments[0].body.includes("Model: model-b"));
-		assert.equal(existsSync(review.capture.temporaryPath), false, "the private review JSON was removed");
 
-		const publisher = "Publisher provenance:\n\n---\nModel: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b";
-		const reviewer = { model: "mistral", provider: "gateway", session: "review-session" };
-		const delegated = await execute(["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile], reviewer);
-		const fullReviewAttribution = `Reviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session\n\n${publisher}`;
-		assert.equal(delegated.capture.payload.body, `review summary\n\n${fullReviewAttribution}`);
-		assert.equal(delegated.capture.payload.comments[0].body, `line comment\n\n${fullReviewAttribution}`);
+		// Review creation through the public wrapper is closed in every
+		// spelling `gh` accepts; `daily_driver_post_review` is the only route.
+		const rejectedForms = [
+			["api", "-XPOST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "-X", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "--method", "POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "--method=POST", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "repos/o/r/pulls/7/reviews", "--input", reviewFile],
+			["api", "-f", "body=summary", "repos/o/r/pulls/7/reviews"],
+			["api", "-f", "event=COMMENT", "repos/o/r/pulls/7/reviews"],
+			["pr", "review", "7", "--comment", "--body", "summary"],
+			["pr", "review", "7", "--body-file", reviewFile],
+		];
+		const submissionsBeforeRejection = reviewSubmissions().length;
+		for (const args of rejectedForms) {
+			const rejected = await execute(args);
+			assert.equal(rejected.result.isError, true, JSON.stringify(args));
+			assert.match(rejected.result.content[0].text, /daily_driver_post_review/u, JSON.stringify(args));
+		}
+		assert.equal(reviewSubmissions().length, submissionsBeforeRejection, "no rejected form reached gh");
+
+		// A review edit stays available; only creation is diverted.
+		const editReviewFile = join(root, "review-edit.json");
+		writeFileSync(editReviewFile, JSON.stringify({
+			body: `review summary\n\nReviewer model: mistral\nReviewer provider: gateway\nReviewer session: review-session\n\n${publisher}`,
+		}));
+		const reviewEdit = await execute(["api", "--method", "PATCH", "repos/o/r/pulls/7/reviews", "--input", editReviewFile], reviewer);
+		assert.equal((reviewEdit.capture.payload.body.match(/Reviewer model:/gu) ?? []).length, 1);
+		assert.equal((reviewEdit.capture.payload.body.match(/Publisher provenance:/gu) ?? []).length, 1);
+		assert.equal((reviewEdit.capture.payload.body.match(/\nModel: model-b/gu) ?? []).length, 1);
 
 		const verification = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], {
 			model: "other-reviewer", provider: "other-provider", session: "verification-session",
@@ -1712,12 +1810,134 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 			const unknown = await execute(["pr", "comment", "7", "--body", "Fix delta passed"], identity);
 			assert.equal(unknown.capture.body, `Fix delta passed\n\nReviewer model: ${model}\nReviewer provider: unreported\nReviewer session: unreported\n\n${publisher}`);
 		}
-		const editReviewFile = join(root, "review-edit.json");
-		writeFileSync(editReviewFile, JSON.stringify({ body: delegated.capture.payload.body }));
-		const reviewEdit = await execute(["api", "--method", "PATCH", "repos/o/r/pulls/7/reviews", "--input", editReviewFile], reviewer);
-		assert.equal((reviewEdit.capture.payload.body.match(/Reviewer model:/gu) ?? []).length, 1);
-		assert.equal((reviewEdit.capture.payload.body.match(/Publisher provenance:/gu) ?? []).length, 1);
-		assert.equal((reviewEdit.capture.payload.body.match(/\nModel: model-b/gu) ?? []).length, 1);
+
+		// A read-only review listing is not a creation and is not diverted,
+		// including when GET is spelled as a real method flag.
+		for (const args of [
+			["api", "--method", "GET", "repos/o/r/pulls/7/reviews"],
+			["api", "-X", "GET", "repos/o/r/pulls/7/reviews"],
+		]) {
+			const reviewRead = await execute(args);
+			assert.equal(reviewRead.result.isError, true, JSON.stringify(args));
+			assert.match(reviewRead.result.content[0].text, /Only body-bearing/u);
+			assert.doesNotMatch(reviewRead.result.content[0].text, /daily_driver_post_review/u);
+		}
+
+		// The implementing tool posts the reviewer's own review with the
+		// reviewer's ordinary provenance, not implementor or publisher blocks.
+		const postReview = session.tools.get("daily_driver_post_review");
+		const sha = "a".repeat(40);
+		prViewResponse = { headRefOid: sha, url: "https://github.com/o/r/pull/7" };
+		const clean = await postReview.execute(
+			"clean",
+			{ pr: "7", commitId: sha, body: "Clean review\n\nCoverage: full diff." },
+			undefined,
+			undefined,
+			ctx,
+		);
+		assert.equal(clean.isError, undefined, JSON.stringify(clean));
+		assert.deepEqual(clean.details, {
+			reviewId: 501,
+			htmlUrl: "https://github.com/o/r/pull/7#pullrequestreview-501",
+			commitId: sha,
+		});
+		const cleanCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(cleanCapture.payload.event, "COMMENT");
+		assert.equal(cleanCapture.payload.commit_id, sha);
+		assert.equal("comments" in cleanCapture.payload, false);
+		assert.equal(cleanCapture.args[cleanCapture.args.indexOf("--hostname") + 1], "github.com");
+		assert.ok(cleanCapture.stdin.includes("Clean review"), "the caller's stdin stays available to gh");
+		assert.equal((cleanCapture.payload.body.match(/Model: model-b/gu) ?? []).length, 1);
+		assert.doesNotMatch(cleanCapture.payload.body, /Reviewer model:/u);
+		assert.equal(existsSync(cleanCapture.temporaryPath), false, "the private review JSON was removed");
+
+		const inlineReview = await postReview.execute("inline", {
+			pr: "https://github.com/o/r/pull/7",
+			commitId: sha,
+			body: "Two findings.",
+			comments: [
+				{ path: "a.js", side: "RIGHT", line: 3, body: "first finding" },
+				{ path: "b.js", side: "LEFT", line: 9, startLine: 4, startSide: "LEFT", body: "second finding" },
+			],
+		}, undefined, undefined, ctx);
+		assert.equal(inlineReview.isError, undefined, JSON.stringify(inlineReview));
+		const inlineCapture = JSON.parse(readFileSync(capturePath, "utf8"));
+		assert.equal(inlineCapture.payload.event, "COMMENT");
+		assert.equal(inlineCapture.payload.commit_id, sha);
+		assert.equal(inlineCapture.payload.comments.length, 2);
+		assert.equal(inlineCapture.payload.comments[0].path, "a.js");
+		assert.equal(inlineCapture.payload.comments[0].side, "RIGHT");
+		assert.equal(inlineCapture.payload.comments[0].line, 3);
+		assert.equal(inlineCapture.payload.comments[1].start_line, 4);
+		assert.equal(inlineCapture.payload.comments[1].start_side, "LEFT");
+		for (const comment of inlineCapture.payload.comments) {
+			assert.equal((comment.body.match(/Model: model-b/gu) ?? []).length, 1);
+			assert.doesNotMatch(comment.body, /Reviewer model:/u);
+		}
+		assert.equal((inlineCapture.payload.body.match(/Model: model-b/gu) ?? []).length, 1);
+
+		const beforeLocalRejections = reviewSubmissions().length;
+		const localRejections = [
+			[{ pr: "7", body: "x" }, /commitId/u, "invalid_commit_id"],
+			[{ pr: "7", commitId: "not-a-sha", body: "x" }, /commitId/u, "invalid_commit_id"],
+			[{ pr: "7", commitId: sha, body: "   " }, /body/u, "empty_body"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "MIDDLE", line: 1, body: "x" }] }, /side/u, "invalid_comments"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 0, body: "x" }] }, /line/u, "invalid_comments"],
+			[{ pr: "7", commitId: sha, body: "x", comments: [{ path: "a.js", side: "RIGHT", line: 1, body: "" }] }, /body/u, "invalid_comments"],
+		];
+		for (const [params, pattern, code] of localRejections) {
+			const rejected = await postReview.execute("bad", params, undefined, undefined, ctx);
+			assert.equal(rejected.isError, true, JSON.stringify(params));
+			assert.match(rejected.content[0].text, pattern, JSON.stringify(params));
+			assert.equal(rejected.details.code, code, JSON.stringify(params));
+		}
+		assert.equal(reviewSubmissions().length, beforeLocalRejections, "input rejections submit nothing");
+
+		prViewResponse = { headRefOid: "b".repeat(40), url: "https://github.com/o/r/pull/7" };
+		const moved = await postReview.execute("moved", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
+		assert.equal(moved.isError, true);
+		assert.match(moved.content[0].text, /head moved/u);
+		assert.equal(moved.details.code, "head_moved");
+		assert.equal(reviewSubmissions().length, beforeLocalRejections, "a moved head submits nothing");
+
+		prViewResponse = { headRefOid: sha, url: "https://github.com/o/r/pull/7" };
+		nextExitCode = 1;
+		reviewStderr = "Validation Failed: line must be part of the diff\n";
+		const invalid = await postReview.execute("invalid", {
+			pr: "7",
+			commitId: sha,
+			body: "review",
+			comments: [{ path: "a.js", side: "RIGHT", line: 999, body: "finding" }],
+		}, undefined, undefined, ctx);
+		assert.equal(invalid.isError, true);
+		assert.match(invalid.content[0].text, /Validation Failed/u);
+		assert.equal(invalid.details.code, "submission_failed");
+		assert.equal(
+			reviewSubmissions().length,
+			beforeLocalRejections + 1,
+			"GitHub validation errors are neither retried nor replaced by a comment",
+		);
+
+		nextExitCode = 124;
+		reviewStderr = "timed out\n";
+		const uncertain = await postReview.execute("uncertain", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
+		assert.equal(uncertain.isError, true);
+		assert.equal(uncertain.details.code, "submission_failed");
+		assert.equal(
+			reviewSubmissions().length,
+			beforeLocalRejections + 2,
+			"an uncertain submission is not automatically retried",
+		);
+		nextExitCode = 0;
+		reviewStderr = undefined;
+
+		reviewResponse = { id: 777, commit_id: sha };
+		const noUrl = await postReview.execute("no-url", { pr: "7", commitId: sha, body: "review" }, undefined, undefined, ctx);
+		assert.equal(noUrl.isError, true);
+		assert.match(noUrl.content[0].text, /no review URL/u);
+		assert.equal(noUrl.details.code, "ambiguous_result");
+		assert.equal(reviewSubmissions().length, beforeLocalRejections + 3, "a URL-less result is reported as incomplete");
+		reviewResponse = null;
 
 		const replyFile = join(root, "reply.json");
 		writeFileSync(replyFile, JSON.stringify({ body: "thread reply" }));
@@ -1727,6 +1947,18 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const shortBody = await execute(["issue", "comment", "91", "-binline shorthand"]);
 		assert.ok(shortBody.capture.body.startsWith("inline shorthand"));
 		assert.ok(shortBody.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
+
+		// A child that never reads a large stdin payload must not crash the
+		// write on EPIPE; the process result carries the outcome.
+		ignoreStdin = true;
+		const largeStdin = JSON.stringify({ body: "x".repeat(1_000_000) });
+		const largeWrite = await tool.execute("large-stdin", {
+			args: ["api", "--input", "-", "repos/o/r/issues/91"],
+			stdin: largeStdin,
+		}, undefined, undefined, ctx);
+		ignoreStdin = false;
+		assert.equal(largeWrite.isError, undefined);
+		assert.equal(largeWrite.details.exitCode, 0);
 
 		// The provider is part of the identity: same model, harness and
 		// session with a different provider must append, or the block that
@@ -4484,13 +4716,15 @@ check("a non-zero exit with no message fails closed", () => {
 });
 
 // --- set_session_title ------------------------------------------------------
-check("set_session_title calls pi.setSessionName", async () => {
+check("set_session_title calls pi.setSessionName and verifies the name", async () => {
 	const s = makeSession();
 	const def = s.tools.get("daily_driver_set_session_title");
 	assert.ok(def, "daily_driver_set_session_title is registered");
-	const result = await def.execute("c1", { title: "Fix the parser" }, undefined, undefined, {});
-	assert.deepEqual(s.rec.sessionNames, ["Fix the parser"]);
-	assert.deepEqual(result.details, { titled: "Fix the parser" });
+	const ctx = startupCtx(s, "session-a");
+	const result = await def.execute("c1", { title: ISSUE_TITLE }, undefined, undefined, ctx);
+	assert.deepEqual(s.rec.sessionNames, [ISSUE_TITLE]);
+	assert.deepEqual(result.details, { titled: ISSUE_TITLE });
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx), undefined);
 });
 
 check("set_session_title rejects serialized JSON arguments without renaming", async () => {
@@ -4524,9 +4758,10 @@ check("set_session_title rejects serialized JSON arguments without renaming", as
 check("set_session_title keeps prose containing braces or brackets", async () => {
 	const s = makeSession();
 	const def = s.tools.get("daily_driver_set_session_title");
+	const ctx = startupCtx(s, "session-a");
 	const titles = ["{draft} Fix the parser", "[WIP] Fix the parser", "#978 Omp title {json}"];
 	for (const title of titles) {
-		const result = await def.execute("ok", { title }, undefined, undefined, {});
+		const result = await def.execute("ok", { title }, undefined, undefined, ctx);
 		assert.deepEqual(result.details, { titled: title }, title);
 	}
 	assert.deepEqual(s.rec.sessionNames, titles);
@@ -4881,7 +5116,7 @@ check("session_shutdown clears the trigger map", async () => {
 // --- first readiness report -------------------------------------------------
 check("first readiness publishes once, reuses either marker, and rejects unsafe writes", async () => {
 	const sha = "a".repeat(40);
-	let prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	let prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	let prResponses = null;
 	let issueReads = 0;
 	let issueComments = [{
@@ -4889,15 +5124,28 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24)\nModel: model-x\nSession: session-x",
 	}];
 	let writeResult = { code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-1", stderr: "" };
+	let reconciliationError = null;
+	let reconciliationReads = 0;
 	const writes = [];
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
-				if (args[0] === "pr") return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
+				if (args[0] === "pr" && args.at(-1) === "url") {
+					return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/25" });
+				}
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				if (args[0] === "pr") {
+					if (args.at(-1) === "comments") {
+						reconciliationReads++;
+						if (reconciliationError) throw reconciliationError;
+					}
+					return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
+				}
 				issueReads++;
 				return JSON.stringify({ comments: issueComments });
 			},
 			async runGitHubWrite(args) {
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
 				writes.push(args);
 				return writeResult;
 			},
@@ -4916,8 +5164,8 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 
 	issueComments = [];
 	prResponses = [
-		{ isDraft: true, headRefOid: sha, comments: [] },
-		{ isDraft: true, headRefOid: "c".repeat(40) },
+		{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+		{ isDraft: true, headRefOid: "c".repeat(40), headRefName: "issue-24" },
 	];
 	const changedHead = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(changedHead.isError, true);
@@ -4925,8 +5173,8 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(writes.length, 1);
 	assert.equal(issueReads, 2);
 	prResponses = [
-		{ isDraft: true, headRefOid: sha, comments: [] },
-		{ isDraft: false, headRefOid: sha },
+		{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+		{ isDraft: false, headRefOid: sha, headRefName: "issue-24" },
 	];
 	const noLongerDraft = await tool.execute("r3", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(noLongerDraft.isError, true);
@@ -4935,34 +5183,301 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(issueReads, 3);
 
 	prResponses = null;
-	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	const unavailable = await tool.execute("r4", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(unavailable.details.status, "published");
 	assert.equal(unavailable.details.timing, "Elapsed: unavailable (claim timestamp not recoverable).");
+	assert.match(writes[1][writes[1].indexOf("--body") + 1], /^# First-readiness report 🎉\n\nHead: [a-f0-9]{40}\nElapsed: unavailable \(claim timestamp not recoverable\)\.\nReady at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/mu);
 	assert.equal(writes.length, 2);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24-uploader-retry)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24-uploader-retry", comments: [] };
+	const decoratedLabel = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(decoratedLabel.details.status, "published");
+	assert.equal(writes.length, 3);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-25)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	const mismatchedClaim = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(mismatchedClaim.isError, true);
+	assert.match(mismatchedClaim.content[0].text, /Claim branch issue-25 does not match pull request #25 head branch issue-24/u);
+	assert.equal(writes.length, 3);
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "foo", comments: [] };
+	const foreignNestedBranch = await tool.execute("r-nested-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignNestedBranch.isError, true);
+	assert.match(foreignNestedBranch.content[0].text, /Claim branch topic\/tree\/foo does not match pull request #25 head branch foo/u);
+	assert.equal(writes.length, 3);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic/tree/foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", comments: [] };
+	const matchingNestedBranch = await tool.execute("r-nested-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingNestedBranch.details.status, "published");
+	assert.equal(writes.length, 4);
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", comments: [] };
+	const foreignBalancedBranch = await tool.execute("r-balanced-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignBalancedBranch.isError, true);
+	assert.match(foreignBalancedBranch.content[0].text, /Claim branch topic\(branch\) does not match pull request #25 head branch topic\(branch; refusing/u);
+	assert.equal(writes.length, 4);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch)", comments: [] };
+	const matchingBalancedBranch = await tool.execute("r-balanced-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingBalancedBranch.details.status, "published");
+	assert.equal(writes.length, 5);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic/tree/foo](http://github.enterprise.example/fork-owner/daily-driver/tree/topic/tree/foo) \t\nModel: model-x\nSession: session-x",
+	}];
+	const matchingForkEnterprise = await tool.execute("r-fork-enterprise", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingForkEnterprise.details.status, "published");
+	assert.equal(writes.length, 6);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic#branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic#branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%23branch)\nModel: model-x\nSession: session-x",
+	}];
+	const encodedMatchingBranch = await tool.execute("r-encoded-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(encodedMatchingBranch.details.status, "published");
+	assert.equal(writes.length, 7);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "50%off", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [50%off](https://github.enterprise.example/fork-owner/daily-driver/tree/50%off)\nModel: model-x\nSession: session-x",
+	}];
+	const matchingBarePercent = await tool.execute("r-bare-percent-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingBarePercent.details.status, "published");
+	assert.equal(writes.length, 8);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic%23branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic%23branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%2523branch)\nModel: model-x\nSession: session-x",
+	}];
+	const matchingEncodedLookingBranch = await tool.execute("r-encoded-looking-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingEncodedLookingBranch.details.status, "published");
+	assert.equal(writes.length, 9);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic%23branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic%23branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%23branch)\nModel: model-x\nSession: session-x",
+	}];
+	const foreignDecodedBranch = await tool.execute("r-foreign-decoded-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignDecodedBranch.isError, true);
+	assert.match(foreignDecodedBranch.content[0].text, /Claim branch topic#branch does not match pull request #25 head branch topic%23branch/u);
+	assert.equal(writes.length, 9);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	issueComments = [];
+
 
 	for (const body of [
 		`# First-readiness report 🎉\n\nHead: ${sha}\n\nElapsed: 4 minutes.`,
 		"First-readiness report\n\nElapsed: 4 minutes.",
 	]) {
-		prResponse = { isDraft: true, headRefOid: "b".repeat(40), comments: [{ body }] };
-		const existing = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+		prResponse = { isDraft: true, headRefOid: "b".repeat(40), headRefName: "issue-24", comments: [{ body }] };
+		const existing = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
-		assert.equal(writes.length, 2);
-		assert.equal(issueReads, 4);
+		assert.equal(writes.length, 9);
+		assert.equal(issueReads, 15);
 	}
 
-	prResponse = { isDraft: false, headRefOid: sha, comments: [] };
-	const nonDraft = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	prResponse = { isDraft: false, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	const nonDraft = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
-	assert.equal(writes.length, 2);
+	assert.equal(writes.length, 9);
 
-	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
-	writeResult = { code: 1, stdout: "", stderr: "permission denied" };
-	const failed = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
-	assert.equal(failed.isError, true);
-	assert.match(failed.content[0].text, /permission denied/u);
-	assert.equal(writes.length, 3);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	for (const result of [
+		{ write: { code: 1, stdout: "", stderr: "permission denied" }, error: /permission denied/u },
+		{ write: { code: 0, stdout: "not a URL", stderr: "" }, error: /no comment URL/u },
+	]) {
+		for (const outcome of ["found", "absent", "read-error"]) {
+			writeResult = result.write;
+			prResponses = [
+				{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+				{ isDraft: true, headRefOid: sha, headRefName: "issue-24" },
+				{
+					comments: outcome === "found"
+						? [{ body: `# First-readiness report 🎉\n\nHead: ${sha}\nElapsed: 4 minutes.` }]
+						: [],
+				},
+			];
+			reconciliationError = outcome === "read-error" ? new Error("distinct reconciliation failure") : null;
+			reconciliationReads = 0;
+			const writesBefore = writes.length;
+			const resultValue = await tool.execute("r8", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+			if (outcome === "found") {
+				assert.equal(resultValue.details.status, "existing");
+				assert.equal(resultValue.details.head, sha);
+				assert.equal(resultValue.details.timing, "Elapsed: 4 minutes.");
+			} else {
+				assert.equal(resultValue.isError, true);
+				assert.match(resultValue.content[0].text, result.error);
+				assert.doesNotMatch(resultValue.content[0].text, /distinct reconciliation failure/u);
+			}
+			assert.equal(writes.length, writesBefore + 1);
+			assert.equal(reconciliationReads, 1);
+		}
+	}
+});
+
+check("overlapping first-readiness calls serialize by resolved repository and issue", async () => {
+	const sha = "d".repeat(40);
+	const url = "https://github.com/jmcvetta/daily-driver/pull/25";
+	let comments = [];
+	let commentReads = 0;
+	let writes = 0;
+	let releaseWrite;
+	const heldWrite = new Promise(resolvePromise => { releaseWrite = resolvePromise; });
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				if (args[0] === "pr") {
+					if (args.at(-1).split(",").includes("comments")) {
+						commentReads++;
+						return JSON.stringify({ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments });
+					}
+					return JSON.stringify({ isDraft: true, headRefOid: sha, headRefName: "issue-24" });
+				}
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite(args) {
+				writes++;
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[1], "comment");
+				return heldWrite;
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const second = tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	assert.equal(writes, 1);
+	comments = [{ body: `# First-readiness report 🎉\n\nHead: ${sha}` }];
+	releaseWrite({ code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-2", stderr: "" });
+	const [published, existing] = await Promise.all([first, second]);
+	assert.equal(published.details.status, "published");
+	assert.equal(existing.details.status, "existing");
+	assert.equal(writes, 1);
+	assert.equal(commentReads, 2);
+});
+
+check("first-readiness queues do not serialize distinct repositories", async () => {
+	const sha = "e".repeat(40);
+	let releaseFirst;
+	const firstWrite = new Promise(resolvePromise => { releaseFirst = resolvePromise; });
+	const writes = [];
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args, options) {
+				const repository = options.cwd === "/worktree/one" ? "first-owner/first-repo" : "second-owner/second-repo";
+				if (args[0] === "pr" && args.at(-1) === "url") {
+					const [owner, repo] = repository.split("/");
+					return JSON.stringify({ url: `https://github.com/${owner}/${repo}/pull/25` });
+				}
+				assert.equal(args[args.indexOf("--repo") + 1], `github.com/${repository}`);
+				if (args[0] === "pr") return JSON.stringify(args.at(-1).split(",").includes("comments")
+					? { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] }
+					: { isDraft: true, headRefOid: sha, headRefName: "issue-24" });
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite(args, _input, ctx) {
+				writes.push(args);
+				assert.equal(args[args.indexOf("--repo") + 1], `github.com/${ctx.cwd === "/worktree/one" ? "first-owner/first-repo" : "second-owner/second-repo"}`);
+				if (ctx.cwd === "/worktree/one") return firstWrite;
+				return { code: 0, stdout: "https://github.com/second-owner/second-repo/pull/25#issuecomment-3", stderr: "" };
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const second = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
+	assert.equal(second.details.status, "published");
+	assert.equal(writes.length, 2);
+	releaseFirst({ code: 0, stdout: "https://github.com/first-owner/first-repo/pull/25#issuecomment-4", stderr: "" });
+	assert.equal((await first).details.status, "published");
+});
+
+check("first-readiness queue continues after a rejected write", async () => {
+	const sha = "f".repeat(40);
+	const url = "https://github.com/jmcvetta/daily-driver/pull/25";
+	let rejectFirstWrite;
+	const heldWrite = new Promise((_resolvePromise, rejectPromise) => { rejectFirstWrite = rejectPromise; });
+	let writes = 0;
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				if (args[0] === "pr") return JSON.stringify(args.at(-1).split(",").includes("comments")
+					? { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] }
+					: { isDraft: true, headRefOid: sha, headRefName: "issue-24" });
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite(args) {
+				writes++;
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				return writes === 1 ? heldWrite : {
+					code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-5", stderr: "",
+				};
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const second = tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	rejectFirstWrite(new Error("write rejected"));
+	assert.equal((await first).isError, true);
+	assert.equal((await second).details.status, "published");
+	assert.equal(writes, 2);
+});
+
+check("first-readiness rejects mismatched PR identities without writes", async () => {
+	let writes = 0;
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] !== "pr" || args.at(-1) !== "url") throw new Error("unexpected read");
+				return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/26" });
+			},
+			async runGitHubWrite() { writes++; return { code: 0, stdout: "https://example.test", stderr: "" }; },
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const result = await tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	assert.equal(result.isError, true);
+	assert.match(result.content[0].text, /expected #25/u);
+	assert.equal(writes, 0);
 });
 
 // --- package.json omp wiring -------------------------------------------------

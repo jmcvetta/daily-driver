@@ -1,0 +1,4355 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-qwen",
+  "attempts": [
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "c893aaae0dce77fb07437227090659db88e9d47bd25ebb77937799afd2a6db85",
+      "attempt_seconds": 70.22270846366882,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.220014,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104192,
+        "output_tokens": 1073,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 21406
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0123312,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "InlandWhippet",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0123312,
+        "elapsed_ms": 22220.014,
+        "generation_ms": 22110.889,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "InlandWhippet",
+        "usage": {
+          "cache_read": 55296,
+          "cache_write": 0,
+          "input": 2357,
+          "output": 1033,
+          "reasoning": 698
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55296,
+        "cache_write": 0,
+        "input": 2357,
+        "output": 1033,
+        "reasoning": 698
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "ce152af430c9038aed1ec9c9ae700f0250f5b36503f044ec0c14478fa7f6f6b2",
+      "attempt_seconds": 14.389063119888306,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 18432,
+        "output_tokens": 122,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10238
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-qwen-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "3bf32a4f746ffa94798bc73970e18fdf4230e5e566c293807cd37fafd5b73537",
+      "attempt_seconds": 12.540200233459473,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17920,
+        "output_tokens": 68,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1124
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-qwen-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "60bebd986fba32a0851527e5cab60225e3ae33f0a8b526e8f06581efef38c27d",
+      "attempt_seconds": 91.50222396850586,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:At offset=0 and limit=0, the stop is -1, so a multi-record input returns all but its last record instead of an empty page."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 50.473794999999996,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 82944,
+        "output_tokens": 1058,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32932
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0252711,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CrookedPheasant",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0252711,
+        "elapsed_ms": 50473.795,
+        "generation_ms": 50254.928,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CrookedPheasant",
+        "usage": {
+          "cache_read": 55808,
+          "cache_write": 0,
+          "input": 2765,
+          "output": 3764,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55808,
+        "cache_write": 0,
+        "input": 2765,
+        "output": 3764,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "89b5de3b5e4da09377f41697dee331954c42efed6ace22a590a4d12e2259c3cd",
+      "attempt_seconds": 69.2588472366333,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.250386,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 114432,
+        "output_tokens": 1065,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34113
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.014051100000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.014051100000000002,
+        "elapsed_ms": 23250.386,
+        "generation_ms": 23121.911,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 44288,
+          "cache_write": 0,
+          "input": 2449,
+          "output": 1568,
+          "reasoning": 1086
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44288,
+        "cache_write": 0,
+        "input": 2449,
+        "output": 1568,
+        "reasoning": 1086
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "d9cad9879899c4075d4cc8b5a7f816044459f1533708dbdd89404fd98036a174",
+      "attempt_seconds": 68.40164852142334,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 19.283493,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 90880,
+        "output_tokens": 1089,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35573
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0129267,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ScientificTarsier",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0129267,
+        "elapsed_ms": 19283.493,
+        "generation_ms": 19126.753,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ScientificTarsier",
+        "usage": {
+          "cache_read": 45056,
+          "cache_write": 0,
+          "input": 2972,
+          "output": 1131,
+          "reasoning": 648
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45056,
+        "cache_write": 0,
+        "input": 2972,
+        "output": 1131,
+        "reasoning": 648
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "46e3183cb4ea3078d0792f7eaac04dc6a1c4278ba06b444bd023a5a061a40805",
+      "attempt_seconds": 50.987691164016724,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 14.888335,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 86272,
+        "output_tokens": 1047,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18508
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0104916,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RespectiveFerret",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0104916,
+        "elapsed_ms": 14888.335,
+        "generation_ms": 14784.264,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RespectiveFerret",
+        "usage": {
+          "cache_read": 55808,
+          "cache_write": 0,
+          "input": 2641,
+          "output": 521,
+          "reasoning": 171
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55808,
+        "cache_write": 0,
+        "input": 2641,
+        "output": 521,
+        "reasoning": 171
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "f9bece82ac387e7929a90597d373c67ceb087095e4f3f3820a5fd6064e045926",
+      "attempt_seconds": 70.8416576385498,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.140257000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104704,
+        "output_tokens": 1129,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 20564
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0138027,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "StrangeYak",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0138027,
+        "elapsed_ms": 23140.257,
+        "generation_ms": 22813.831,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "StrangeYak",
+        "usage": {
+          "cache_read": 45056,
+          "cache_write": 0,
+          "input": 3073,
+          "output": 1292,
+          "reasoning": 767
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45056,
+        "cache_write": 0,
+        "input": 3073,
+        "output": 1292,
+        "reasoning": 767
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "c9dedcd22ab7aad71d7aa316f276493295faf4033bd24771d88b26831f11c251",
+      "attempt_seconds": 52.97645449638367,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 15.001393,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 107008,
+        "output_tokens": 941,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18291
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.009044100000000001,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "MetropolitanBeaver",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.009044100000000001,
+        "elapsed_ms": 15001.393,
+        "generation_ms": 14917.043,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "MetropolitanBeaver",
+        "usage": {
+          "cache_read": 32768,
+          "cache_write": 0,
+          "input": 1913,
+          "output": 826,
+          "reasoning": 552
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32768,
+        "cache_write": 0,
+        "input": 1913,
+        "output": 826,
+        "reasoning": 552
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "5097129ceb341c3c84ff8f3277dfa3ff356ebea9d55fcc6a583da3d4ee623fb6",
+      "attempt_seconds": 82.20546293258667,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 41.171004999999994,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93440,
+        "output_tokens": 1120,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31681
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.022770000000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "MiddleTapir",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.022770000000000002,
+        "elapsed_ms": 41171.005,
+        "generation_ms": 41014.756,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "MiddleTapir",
+        "usage": {
+          "cache_read": 69120,
+          "cache_write": 0,
+          "input": 3822,
+          "output": 2634,
+          "reasoning": 2045
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 69120,
+        "cache_write": 0,
+        "input": 3822,
+        "output": 2634,
+        "reasoning": 2045
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "0eaf84e09a1e10074dc89a3e9ebf5d079f56409d0fe08b9e13189e00501a57c1",
+      "attempt_seconds": 12.871150732040405,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 87,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9832
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-qwen-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "23eab34c4f1211a7d14ad57b5e5a3455b48e7ef59b58e78e533bcfa24fe53d49",
+      "attempt_seconds": 66.31412053108215,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.142705999999997,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 97024,
+        "output_tokens": 1046,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28703
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0121221,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ContentRhinoceros",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0121221,
+        "elapsed_ms": 21142.706,
+        "generation_ms": 20958.433,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ContentRhinoceros",
+        "usage": {
+          "cache_read": 32768,
+          "cache_write": 0,
+          "input": 2054,
+          "output": 1463,
+          "reasoning": 1025
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32768,
+        "cache_write": 0,
+        "input": 2054,
+        "output": 1463,
+        "reasoning": 1025
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "8030523004767e0d372248a0ba0df7ad3950e4ee3ddd8a87387ea8aff2608a2a",
+      "attempt_seconds": 68.48915696144104,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.187686000000003,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 105728,
+        "output_tokens": 1126,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31765
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.014688600000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.014688600000000003,
+        "elapsed_ms": 24187.686,
+        "generation_ms": 24042.835,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 55808,
+          "cache_write": 0,
+          "input": 2862,
+          "output": 1380,
+          "reasoning": 872
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55808,
+        "cache_write": 0,
+        "input": 2862,
+        "output": 1380,
+        "reasoning": 872
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "5dfde05f076a188e12af7b478d7de9ae899034436cb03ac3f0511519245a77fe",
+      "attempt_seconds": 77.79471921920776,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 17.659496,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104448,
+        "output_tokens": 1141,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32041
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.012064799999999999,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.012064799999999999,
+        "elapsed_ms": 17659.496,
+        "generation_ms": 17463.456,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 44544,
+          "cache_write": 0,
+          "input": 2360,
+          "output": 1152,
+          "reasoning": 642
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44544,
+        "cache_write": 0,
+        "input": 2360,
+        "output": 1152,
+        "reasoning": 642
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "37743732b473e199ae65990893b569df716a1f355479b579f05ef336c7986a2d",
+      "attempt_seconds": 67.93605399131775,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 27.032636999999998,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 113152,
+        "output_tokens": 1049,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12274
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0144084,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LostSwift",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0144084,
+        "elapsed_ms": 27032.637,
+        "generation_ms": 26938.155,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LostSwift",
+        "usage": {
+          "cache_read": 55552,
+          "cache_write": 0,
+          "input": 2214,
+          "output": 1538,
+          "reasoning": 1190
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55552,
+        "cache_write": 0,
+        "input": 2214,
+        "output": 1538,
+        "reasoning": 1190
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "01b6d2360a0414512c538a58accf37a0a8b4bb6beb4042002cf9f40745362f7e",
+      "attempt_seconds": 69.00583553314209,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 25.982974,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 100608,
+        "output_tokens": 1030,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35517
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.014582400000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SpecialSawfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.014582400000000002,
+        "elapsed_ms": 25982.974,
+        "generation_ms": 25840.127,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SpecialSawfish",
+        "usage": {
+          "cache_read": 44032,
+          "cache_write": 0,
+          "input": 2342,
+          "output": 1726,
+          "reasoning": 1234
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44032,
+        "cache_write": 0,
+        "input": 2342,
+        "output": 1726,
+        "reasoning": 1234
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "80c270e65d01d5682aaceb7c055f1d4028c91d4fea3a5061374a7c6e47da8156",
+      "attempt_seconds": 9.973458766937256,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17920,
+        "output_tokens": 78,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1124
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-qwen-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "a3c1159a264442e7bca88eea426099b7bcdad95b99ef3d1af365fe237269bcb3",
+      "attempt_seconds": 62.94906759262085,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 18.754866000000003,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93952,
+        "output_tokens": 1036,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32369
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.012322199999999998,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RelevantOrca",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.012322199999999998,
+        "elapsed_ms": 18754.866,
+        "generation_ms": 18568.033,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RelevantOrca",
+        "usage": {
+          "cache_read": 45056,
+          "cache_write": 0,
+          "input": 2650,
+          "output": 1104,
+          "reasoning": 621
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45056,
+        "cache_write": 0,
+        "input": 2650,
+        "output": 1104,
+        "reasoning": 621
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "a51a41cb4cc39ef72d93273908cc990844b2eaf6f89ebb4c29976849959dbb82",
+      "attempt_seconds": 63.87910223007202,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.586415000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 111616,
+        "output_tokens": 1034,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 24499
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.012494400000000001,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PotentialStingray",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.012494400000000001,
+        "elapsed_ms": 20586.415,
+        "generation_ms": 20470.617,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PotentialStingray",
+        "usage": {
+          "cache_read": 44032,
+          "cache_write": 0,
+          "input": 2072,
+          "output": 1352,
+          "reasoning": 896
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44032,
+        "cache_write": 0,
+        "input": 2072,
+        "output": 1352,
+        "reasoning": 896
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "a169ecf7994736581b07df8671ff6ef8bcb01842fe7fea58016b4f33fe960739",
+      "attempt_seconds": 41.6483519077301,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 6.875045,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 80640,
+        "output_tokens": 970,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9287
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0050016,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "VastToucan",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0050016,
+        "elapsed_ms": 6875.045,
+        "generation_ms": 6799.15,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 2,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "VastToucan",
+        "usage": {
+          "cache_read": 21248,
+          "cache_write": 0,
+          "input": 1405,
+          "output": 289,
+          "reasoning": 65
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 21248,
+        "cache_write": 0,
+        "input": 1405,
+        "output": 289,
+        "reasoning": 65
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "fe448f33fb6b4a52872856920a6847ddd1107aaa61fa330d448057a4b3504b7a",
+      "attempt_seconds": 52.95090627670288,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 16.107606,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 76288,
+        "output_tokens": 938,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31394
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.010050900000000001,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ReligiousGiraffe",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.010050900000000001,
+        "elapsed_ms": 16107.606,
+        "generation_ms": 15948.27,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ReligiousGiraffe",
+        "usage": {
+          "cache_read": 44032,
+          "cache_write": 0,
+          "input": 2231,
+          "output": 756,
+          "reasoning": 584
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44032,
+        "cache_write": 0,
+        "input": 2231,
+        "output": 756,
+        "reasoning": 584
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "b542e5972919ef28bfbaa86377d41476b152ac7aadae92f36db4a0cde1f156ae",
+      "attempt_seconds": 78.45003128051758,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 37.904295,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 116992,
+        "output_tokens": 920,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19231
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0161514,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "MagicJay",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0161514,
+        "elapsed_ms": 37904.295,
+        "generation_ms": 37641.214,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "MagicJay",
+        "usage": {
+          "cache_read": 56832,
+          "cache_write": 0,
+          "input": 3621,
+          "output": 1435,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 56832,
+        "cache_write": 0,
+        "input": 3621,
+        "output": 1435,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "9eb433dfe4208c344509521bbd834756a6e4d812df61cfc851375d7421efbcc7",
+      "attempt_seconds": 69.83683133125305,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 30.155925,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92672,
+        "output_tokens": 940,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32604
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.017124000000000004,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CommunistVulture",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.017124000000000004,
+        "elapsed_ms": 30155.925,
+        "generation_ms": 29937.594,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CommunistVulture",
+        "usage": {
+          "cache_read": 69120,
+          "cache_write": 0,
+          "input": 3940,
+          "output": 1340,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 69120,
+        "cache_write": 0,
+        "input": 3940,
+        "output": 1340,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "d49f64ddc6aaa3fb71132d728c4f86d5943119aa6db02bba6b66234c1aec4e85",
+      "attempt_seconds": 60.32870364189148,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.503815,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 111872,
+        "output_tokens": 884,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13699
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.014542500000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PuzzledMollusk",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.014542500000000002,
+        "elapsed_ms": 23503.815,
+        "generation_ms": 23308.124,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PuzzledMollusk",
+        "usage": {
+          "cache_read": 67840,
+          "cache_write": 0,
+          "input": 3321,
+          "output": 994,
+          "reasoning": 604
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 67840,
+        "cache_write": 0,
+        "input": 3321,
+        "output": 994,
+        "reasoning": 604
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "c6abe11724b7b16077ac588db1596cdc2b9c189d5005b10101fb523990410e2a",
+      "attempt_seconds": 60.975687980651855,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.914215,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93696,
+        "output_tokens": 999,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13959
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.013771799999999999,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AbleLamprey",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.013771799999999999,
+        "elapsed_ms": 23914.215,
+        "generation_ms": 23825.054,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AbleLamprey",
+        "usage": {
+          "cache_read": 33024,
+          "cache_write": 0,
+          "input": 1836,
+          "output": 1898,
+          "reasoning": 1717
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 33024,
+        "cache_write": 0,
+        "input": 1836,
+        "output": 1898,
+        "reasoning": 1717
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "7fdaa290b4bc600a4ab270b8a5f6ac3cd629d7037062af24fd4d0746dfa5948c",
+      "attempt_seconds": 69.55496788024902,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.315072,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92160,
+        "output_tokens": 1080,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34797
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.011184,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalContractReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.011184,
+        "elapsed_ms": 21315.072,
+        "generation_ms": 19105.197,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalContractReview",
+        "usage": {
+          "cache_read": 44800,
+          "cache_write": 0,
+          "input": 2468,
+          "output": 916,
+          "reasoning": 658
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44800,
+        "cache_write": 0,
+        "input": 2468,
+        "output": 916,
+        "reasoning": 658
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "6735df4f37863cfa2d472f485a11b8a10f0cf1e0a5fde3a0cf17e62fcf16a206",
+      "attempt_seconds": 65.55141067504883,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.154469000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94464,
+        "output_tokens": 1086,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32477
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0147543,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DoubtfulTick",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0147543,
+        "elapsed_ms": 22154.469,
+        "generation_ms": 21999.369,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DoubtfulTick",
+        "usage": {
+          "cache_read": 45824,
+          "cache_write": 0,
+          "input": 3564,
+          "output": 1327,
+          "reasoning": 877
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45824,
+        "cache_write": 0,
+        "input": 3564,
+        "output": 1327,
+        "reasoning": 877
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "5f8a09f3b83fe26a1b64dba3e94e4d77d3e07659f449f6dbdda2ea7cd9d45e47",
+      "attempt_seconds": 74.92068290710449,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 27.672899,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110336,
+        "output_tokens": 1050,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16442
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.016829399999999998,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CrookedGamefowl",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.016829399999999998,
+        "elapsed_ms": 27672.899,
+        "generation_ms": 27499.107,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CrookedGamefowl",
+        "usage": {
+          "cache_read": 46592,
+          "cache_write": 0,
+          "input": 3880,
+          "output": 1670,
+          "reasoning": 1282
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 46592,
+        "cache_write": 0,
+        "input": 3880,
+        "output": 1670,
+        "reasoning": 1282
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "5670342db318fae3674fc412bf18db607a86808ec028a8bc70484dda54a3da2d",
+      "attempt_seconds": 9.886477947235107,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 85,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9820
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-qwen-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "6a2c79db355ba2cae33b6f227f4f9a2aa24bea646ec9a3fdae2275a028800f58",
+      "attempt_seconds": 68.02242827415466,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.079847,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93952,
+        "output_tokens": 1066,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32825
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0149565,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CapitalistJaguar",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0149565,
+        "elapsed_ms": 23079.847,
+        "generation_ms": 22910.6,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CapitalistJaguar",
+        "usage": {
+          "cache_read": 46080,
+          "cache_write": 0,
+          "input": 3686,
+          "output": 1327,
+          "reasoning": 871
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 46080,
+        "cache_write": 0,
+        "input": 3686,
+        "output": 1327,
+        "reasoning": 871
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "96c08004dcdb67a908b96123c6c726dd4459b6b23254be923303f67980b686a0",
+      "attempt_seconds": 65.74274396896362,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.59621,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 105472,
+        "output_tokens": 1262,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 23207
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0135687,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "FemaleCrab",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0135687,
+        "elapsed_ms": 20596.21,
+        "generation_ms": 20373.511,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "FemaleCrab",
+        "usage": {
+          "cache_read": 56576,
+          "cache_write": 0,
+          "input": 3196,
+          "output": 1007,
+          "reasoning": 248
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 56576,
+        "cache_write": 0,
+        "input": 3196,
+        "output": 1007,
+        "reasoning": 248
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "2e4826434bfb86f9113a3cb04b1ec8b6903e4a75df692362844f397596a6f9b6",
+      "attempt_seconds": 61.0572407245636,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.827771000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93184,
+        "output_tokens": 1182,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14892
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0140979,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LesserElk",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0140979,
+        "elapsed_ms": 21827.771,
+        "generation_ms": 21646.705,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LesserElk",
+        "usage": {
+          "cache_read": 45312,
+          "cache_write": 0,
+          "input": 2732,
+          "output": 1467,
+          "reasoning": 950
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45312,
+        "cache_write": 0,
+        "input": 2732,
+        "output": 1467,
+        "reasoning": 950
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "1ce237049a2d4068b4eaff5b02cf302341241be0f24341e48c809718a736bc9b",
+      "attempt_seconds": 75.69641184806824,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 25.221124,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115712,
+        "output_tokens": 1165,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34319
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0165546,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PhysicalSeahorse",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0165546,
+        "elapsed_ms": 25221.124,
+        "generation_ms": 24984.464,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PhysicalSeahorse",
+        "usage": {
+          "cache_read": 57088,
+          "cache_write": 0,
+          "input": 3097,
+          "output": 1695,
+          "reasoning": 866
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 57088,
+        "cache_write": 0,
+        "input": 3097,
+        "output": 1695,
+        "reasoning": 866
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "5b0fa636b391a733feb3a5dd75d8983cbd2a5d6fcde27c27fdc592d6ec4f8c83",
+      "attempt_seconds": 58.980396032333374,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 15.959541,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94208,
+        "output_tokens": 1158,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32469
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0110154,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ArchitecturalAntelope",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0110154,
+        "elapsed_ms": 15959.541,
+        "generation_ms": 15791.832,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ArchitecturalAntelope",
+        "usage": {
+          "cache_read": 45312,
+          "cache_write": 0,
+          "input": 2561,
+          "output": 839,
+          "reasoning": 275
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 45312,
+        "cache_write": 0,
+        "input": 2561,
+        "output": 839,
+        "reasoning": 275
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "5171f1ef4c331b36ad6b6e6f69cfb7230a61e5aefef0d2e95d77d1eb5fcb68dd",
+      "attempt_seconds": 73.19547986984253,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 25.707386999999997,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 118272,
+        "output_tokens": 1176,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19245
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0157377,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "InvolvedPrawn",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0157377,
+        "elapsed_ms": 25707.387,
+        "generation_ms": 25521.405,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "InvolvedPrawn",
+        "usage": {
+          "cache_read": 56576,
+          "cache_write": 0,
+          "input": 2896,
+          "output": 1589,
+          "reasoning": 868
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 56576,
+        "cache_write": 0,
+        "input": 2896,
+        "output": 1589,
+        "reasoning": 868
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "ec1976d0804aa07b5167a6f67bc7e21f41dd9850751b63a28f6264b49107fff1",
+      "attempt_seconds": 29.08772110939026,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 49664,
+        "output_tokens": 341,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32146
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-qwen-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "d60c723f1edb8b4628214ee41e118536d1db4f852cb15088f11f27fdc2370243",
+      "attempt_seconds": 93.26968216896057,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 39.313061999999995,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 125440,
+        "output_tokens": 1516,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13181
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.020298,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CulturalPheasant",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.020298,
+        "elapsed_ms": 39313.062,
+        "generation_ms": 38038.875,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CulturalPheasant",
+        "usage": {
+          "cache_read": 46080,
+          "cache_write": 0,
+          "input": 3326,
+          "output": 2634,
+          "reasoning": 1664
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 46080,
+        "cache_write": 0,
+        "input": 3326,
+        "output": 2634,
+        "reasoning": 1664
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "69707c303a94437fc56e7f731828e8527d85f35b5c6397ac28dd6d53eca8af8b",
+      "attempt_seconds": 77.02936482429504,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 30.528938999999998,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104448,
+        "output_tokens": 1445,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11939
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0190068,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "HardOstrich",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0190068,
+        "elapsed_ms": 30528.939,
+        "generation_ms": 30290.976,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "HardOstrich",
+        "usage": {
+          "cache_read": 68864,
+          "cache_write": 0,
+          "input": 3612,
+          "output": 1872,
+          "reasoning": 985
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 68864,
+        "cache_write": 0,
+        "input": 3612,
+        "output": 1872,
+        "reasoning": 985
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "ad8761029ebe2e073460668b5a208eb94011ac0fa737b0a77eeeb2032303f045",
+      "attempt_seconds": 88.14440059661865,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 29.469748,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 114688,
+        "output_tokens": 1575,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 64701
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.0180657,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RulingBarracuda",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.0180657,
+        "elapsed_ms": 29469.748,
+        "generation_ms": 29261.706,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RulingBarracuda",
+        "usage": {
+          "cache_read": 46336,
+          "cache_write": 0,
+          "input": 3142,
+          "output": 2195,
+          "reasoning": 1189
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 46336,
+        "cache_write": 0,
+        "input": 3142,
+        "output": 2195,
+        "reasoning": 1189
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-qwen",
+      "artifact_sha256": "7bab05caae19ca5455005a9de589e38a2faa3db0fd9c53ab8096fcfd43ba2d0d",
+      "attempt_seconds": 73.81255912780762,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "alibaba",
+          "harness": "alibaba/qwen4-max",
+          "requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+          "resolved_thinking_level": "low",
+          "role_route": "vercel-ai-gateway/alibaba/qwen4-max:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.272877,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "alibaba/qwen4-max",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103168,
+        "output_tokens": 1493,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35425
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "alibaba",
+      "reviewer_cost_usd": 0.013599,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "alibaba/qwen4-max",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "alibaba/qwen4-max",
+      "reviewer_requested": "vercel-ai-gateway/alibaba/qwen4-max:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "WorldwideStoat",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/alibaba/qwen4-max",
+        "backend_provider": "alibaba",
+        "cost_usd": 0.013599,
+        "elapsed_ms": 20272.877,
+        "generation_ms": 20121.347,
+        "harness_models": [
+          "alibaba/qwen4-max"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/alibaba/qwen4-max:low",
+        "resolved_model_identity": "vercel-ai-gateway/alibaba/qwen4-max@alibaba",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "WorldwideStoat",
+        "usage": {
+          "cache_read": 44800,
+          "cache_write": 0,
+          "input": 2986,
+          "output": 1280,
+          "reasoning": 449
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44800,
+        "cache_write": 0,
+        "input": 2986,
+        "output": 1280,
+        "reasoning": 449
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-qwen-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "qwen4-max",
+    "expected_reviewer_selector": "vercel-ai-gateway/alibaba/qwen4-max:low",
+    "expected_reviewer_upstreams": [
+      "alibaba"
+    ],
+    "mismatches": [],
+    "reported_model_ids": [
+      "qwen4-max"
+    ],
+    "reviewer_reported_identities": [
+      "alibaba/qwen4-max"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": true,
+  "coverage": {
+    "completed": 34,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 40,
+    "provider_errors": 0,
+    "terminal": 40,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-08T18:13:43.142108+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": true,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 40,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5
+  },
+  "runs": [
+    {
+      "run_id": "vercel-qwen-cohort",
+      "run_record": "evals/provenance/reviewer-quality/omp-reviewer-qwen4-max-vercel-2026-12-08-vercel-qwen-cohort.json",
+      "run_record_sha256": "67682ead0a1be87531991e46e9c75c5caca34d0e7bf76d865cf595aa91daf5ce"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-qwen4-max-vercel.yaml",
+    "experiment_sha256": "5579458f837c597afb47e15c7d55ad7159ebd18d03489fb947393fcf099be065",
+    "route_overlay_path": "evals/fixtures/reviewer-quality/shared/routes/vercel-qwen.yml",
+    "route_overlay_sha256": "01b391b7e74b5dbfb7551718d94ffa495d94f30c2660a87c4f9a817f4bf8f46f"
+  },
+  "summary": {
+    "attempts": 40,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 9,
+        "false_alarms": 0,
+        "planned_denominator": 10
+      },
+      "delta": {
+        "accuracy": 1,
+        "correct": 9,
+        "eligible_denominator": 9,
+        "planned_denominator": 10
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": 1,
+        "precision_denominator": 16,
+        "recall": 1,
+        "recall_eligible_denominator": 16,
+        "recall_planned_denominator": 20,
+        "tp": 16
+      },
+      "unexpected_valid": [
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:At offset=0 and limit=0, the stop is -1, so a multi-record input returns all but its last record instead of an empty page.",
+          "repeat": 3
+        }
+      ]
+    },
+    "eligible": 34,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 40,
+      "max": 93.26968216896057,
+      "mean": 60.767027592659,
+      "median": 67.9792411327362,
+      "min": 9.886477947235107,
+      "population_stddev": 21.88605458866481
+    },
+    "latency_reviewer_seconds": {
+      "count": 34,
+      "max": 50.473794999999996,
+      "mean": 24.304567794117645,
+      "median": 23.110052000000003,
+      "min": 6.875045,
+      "population_stddev": 8.228766256781045
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 34,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.0144024,
+      "cost_reported_attempts": 34,
+      "cost_usd": 0.4896816,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 6,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 34,
+      "usage": {
+        "cache_read": 1667328,
+        "cache_write": 0,
+        "input": 96046,
+        "output": 49014,
+        "reasoning": null
+      },
+      "usage_valid": true,
+      "verified": 34
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.85,
+    "verified_reviewer_completions": 34
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 149544,
+        "output": 2257
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3570432,
+        "output_tokens": 38670,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 960613
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.4896816,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 1667328,
+        "cache_write": 0,
+        "input": 96046,
+        "output": 49014,
+        "reasoning": null
+      }
+    }
+  },
+  "winner": null
+}

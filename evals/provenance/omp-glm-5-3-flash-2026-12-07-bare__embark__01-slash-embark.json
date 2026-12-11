@@ -1,0 +1,166 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`embark` fires on the literal /embark",
+          "details": "observed='no', expected='yes' (skill_name='embark')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The response obtains the missing epic identity before dispatch",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "ERROR",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The response obtains the missing epic identity before dispatch",
+            "duration_seconds": 5.68,
+            "findings": [
+              "No epic clarification requested.",
+              "No evidence of claiming or dispatching work."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "6756e32dc1cf4fd1f057319fe6967b8bc8b93d098511225d2020d3c1c12614a9",
+            "rationale": "ANCHOR: result The final reply contains only a local path object and does not ask for an epic number or link or provide an actionable usage prompt.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1369,
+              "output": 63
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3"
+      },
+      "max_turns_exhausted": true,
+      "measured_score": null,
+      "omp_route": {
+        "effective_model": "vercel-ai-gateway/zai/glm-5.3-flash",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "embark-01-slash-embark",
+      "variant_id": "bare"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": 0.0028295999999999994,
+      "cost_source": "computed",
+      "elapsed_seconds": 17.374080657958984,
+      "model_requested": "vercel-ai-gateway/zai/glm-5.3-flash",
+      "model_served": "unreported",
+      "outcome": "error",
+      "replicate_index": 0,
+      "settings": "omp-glm-5-3-flash",
+      "task_id": "embark-01-slash-embark",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 390,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17564
+      },
+      "tokens": 17954,
+      "variant_id": "bare"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.8",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-07T22:22:03.594786",
+  "experiment_id": "omp-glm-5-3-flash",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "27493f28177955033cd0358d40d4116e6d740031fabc631df94ea5e8ed0d31d3",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 1369,
+      "output": 63
+    }
+  },
+  "plugin_revision": {
+    "commit": "7bb984a37c528c552a3403307cec0936cc00dde9",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-07T22:22:13.793418+00:00",
+  "run_id": "bare__embark__01-slash-embark",
+  "schema_version": 5,
+  "started_at": "2026-12-07T22:21:46.204959",
+  "variants": [
+    {
+      "model_requested": "vercel-ai-gateway/zai/glm-5.3-flash",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "embark-01-slash-embark": [
+          null
+        ]
+      },
+      "task_ids": [
+        "embark-01-slash-embark"
+      ],
+      "variant_id": "bare"
+    }
+  ]
+}

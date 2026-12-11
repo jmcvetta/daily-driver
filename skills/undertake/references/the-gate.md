@@ -40,6 +40,14 @@ dispositions to establish coverage and avoid losing or duplicating findings.
 Reconstruct the complete history when resuming without incremental state,
 resolving a dispute, or when the available record is insufficient.
 
+For Omp's default delegated review route, a comment written by the implementor
+is not review evidence, even when it quotes the reviewer. Require the
+reviewer's submitted review object, with the reviewed revision and its inline
+findings, for a full review and for each behavioral fix-delta pass. That review
+is the durable record the implementor answers on its threads. Human review,
+operator-selected methods, and credible existing independent review keep their
+current evidence rules; do not impose this object on them.
+
 Identify the reviewed content and compare it to the current head. A merge-only
 base update retains evidence when relevant content is unchanged. Behavioral
 changes, including fixes and conflict resolutions, require independent review

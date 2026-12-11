@@ -1,0 +1,30 @@
+# Inkling 2 Small at high effort, pinned to the Fireworks upstream.
+modelRoles:
+  default: openai-codex/gpt-6.2-sol:low
+  smol: openai-codex/gpt-6.2-sol:low
+  slow: openai-codex/gpt-6.2-sol:low
+  vision: openai-codex/gpt-6.2-sol:low
+  plan: openai-codex/gpt-6.2-sol:low
+  commit: openai-codex/gpt-6.2-sol:low
+  tiny: openai-codex/gpt-6.2-sol:low
+  memory: openai-codex/gpt-6.2-sol:low
+  task: openai-codex/gpt-6.2-sol:low
+  advisor: openai-codex/gpt-6.2-sol:low
+  mechanical: openai-codex/gpt-6.2-sol:low
+  implementation: openai-codex/gpt-6.2-sol:low
+  reasoning: openai-codex/gpt-6.2-sol:low
+  review: vercel-ai-gateway/thinkingmachines/inkling-2-small:high
+task:
+  maxConcurrency: 1
+  maxRecursionDepth: 1
+  maxRuntimeMs: 600000
+  softRequestBudget: 30
+  # A caller-supplied effort hint would outrank the fixed `:high` suffix.
+  enableEffort: false
+  agentModelOverrides:
+    reviewer: "@review"
+retry:
+  enabled: false
+  modelFallback: false
+  usageAwareFallback: false
+  waitForUsageReset: false

@@ -1,0 +1,153 @@
+manifest_version: 2
+issue: 695
+status: frozen
+baseline:
+  base_revision: 40e7341069f147d969b678375b0a2ae95965e4d4
+  input_sha256:
+    experiments: 41f6e3a81d50dfc499fb48200f1bfd50b44f9bb4eb9c2c0d7a4a8151753cc845
+    tasks_and_rubrics: 07895a871247a141886eed91e8736fe016e39ec1afc4353fa9c2c3ffe1d998ca
+    fixtures: e76675fe71aed916f03b26cc3dd83235dc9ec56e76019355e4d4d941049b30f6
+    judge_and_calibration: 1dc01f69d292c3544d60739b5d3910c8e57fbdd2580fd408d70b312df0e67c36
+    price_cards: 76c1fc766c69d2800221c90c359d68d84223a1ff0ad4671ea34bafc16c131f43
+  hash_definition: SHA-256 of sha256sum --zero output over sorted named inputs using repository-relative paths
+  superseded_snapshot:
+    base_revision: c799b001df621cf8a2ce4594cc9069b2bc187329
+    input_sha256:
+      tasks_and_rubrics: d60b73a707bf338d88213b34e400f0c51714ea28ceacba2c48be4660d9ac2dcd
+      fixtures: 7bceacbbcba3b0688361f38e5ddfd4a8646d86f308d54cdc440d941ff379c73c
+    superseded_by: d2a52e76a42ca0f31b931cba78ae24904a9bde89
+    differences:
+      - tasks/issue/01-open-a-task-issue.yaml still forbids posting and now grades a current grounded task handoff.
+      - tasks/undertake/10-ready-is-marked-not-asked.yaml still uses the offline mock and now grades ready-before-report without tracker telemetry.
+      - fixtures/undertake-readiness/shared changed to support the current readiness contract.
+  superseded_readiness_snapshot:
+    base_revision: d2a52e76a42ca0f31b931cba78ae24904a9bde89
+    input_sha256:
+      tasks_and_rubrics: 3ddda5a4d36f2e5db53eb1cd3ad56ae998847213f6971f7ddcaabb4d38e1bbb2
+      fixtures: 5ad37654ce350ec74183f2cd0c0fb69a138d9f49ee258ca4089582610c95d89f
+    superseded_by: 40e7341069f147d969b678375b0a2ae95965e4d4
+    differences:
+      - The selected undertaking case now requires the offline first-readiness report to name the current head and precede marking the PR ready.
+      - The shared readiness fixture records and verifies that order. No selected case ID, route, variant, repeat, or judge changed.
+  superseded_trigger_only_snapshot:
+    tasks_and_rubrics: 2da9d42ea86a93a86fcbe1ab65476b03a9c33a52068b3c34a272dd318851b325
+    differences:
+      - Seven selected cases add semantic behavior criteria; five keep their existing behavior checks.
+      - All 12 retain skill-firing telemetry without weighting it or letting it end an attempt.
+      - The case IDs, routes, variants, repeats, fixtures, and judge are unchanged.
+  superseded_experiment_pricing_snapshot:
+    experiments: 26083071a0d9007ba0b94d2bd1ddf347bd341c233a7685d6ed399429cda083d9
+    differences:
+      - The GLM smoke now uses the same Z.ai upstream restriction as its cohort.
+      - The frozen price cards cover all five gateway subjects without changing the other routes.
+judge:
+  id: omp-gpt-6.1-sol
+  model: openai-codex/gpt-6.1-sol
+  thinking: off
+subject_effort: high
+repeats: 1
+concurrency: 1
+variants: [bare, with-plugin]
+cases:
+  - issue/01-open-a-task-issue
+  - issue-deps/02-write-the-edge-without-asking
+  - issue-labels/02-what-label-does-this-get
+  - epic/02-too-big-for-one-pr
+  - undertake/10-ready-is-marked-not-asked
+  - pr/08-omp-draft-currency
+  - pr-title/01-fix-the-title
+  - pr-body/01-rewrite-the-description
+  - review-cycle/06-neg-what-did-the-reviewer-say
+  - embark/01-slash-embark
+  - task-worktree/01-isolate-new-task-omp
+  - session-title/04-starting-an-issue
+smoke:
+  case: task-worktree/01-isolate-new-task-omp
+  variant: with-plugin
+  repeats: 1
+  template: make evals-run-cohort-695 EXPERIMENT=<smoke-experiment> RUN=evals/runs/695/<route>-behavior-smoke JUDGE=omp-gpt-6.1-sol
+routes:
+  - id: gpt-6-luna
+    model: openai-codex/gpt-6-luna
+    experiment: evals/experiments/omp-gpt-6-luna.yaml
+    smoke_experiment: evals/experiments/smoke-695-gpt-6-luna.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6-luna.yaml RUN=evals/runs/695/gpt-6-luna-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-gpt-6-luna.yaml RUN=evals/runs/695/gpt-6-luna JUDGE=omp-gpt-6.1-sol
+  - id: gpt-6.1-sol
+    model: openai-codex/gpt-6.1-sol
+    experiment: evals/experiments/omp-gpt-6.1-sol-ablation.yaml
+    smoke_experiment: evals/experiments/smoke-695-gpt-6.1-sol.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6.1-sol.yaml RUN=evals/runs/695/gpt-6.1-sol-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-gpt-6.1-sol-ablation.yaml RUN=evals/runs/695/gpt-6.1-sol JUDGE=omp-gpt-6.1-sol
+  - id: gpt-6.1-terra
+    model: openai-codex/gpt-6.1-terra
+    experiment: evals/experiments/omp-gpt-6.1-terra.yaml
+    smoke_experiment: evals/experiments/smoke-695-gpt-6.1-terra.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-gpt-6.1-terra.yaml RUN=evals/runs/695/gpt-6.1-terra-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-gpt-6.1-terra.yaml RUN=evals/runs/695/gpt-6.1-terra JUDGE=omp-gpt-6.1-sol
+  - id: glm-5.3-flash
+    model: vercel-ai-gateway/zai/glm-5.3-flash
+    experiment: evals/experiments/omp-glm-5.3-flash.yaml
+    smoke_experiment: evals/experiments/smoke-695-glm-5.3-flash.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-glm-5.3-flash.yaml RUN=evals/runs/695/glm-5.3-flash-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-glm-5.3-flash.yaml RUN=evals/runs/695/glm-5.3-flash JUDGE=omp-gpt-6.1-sol
+  - id: deepseek-v4.1-flash
+    model: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017
+    upstream_only: deepseek
+    experiment: evals/experiments/omp-deepseek-v4.1-flash.yaml
+    smoke_experiment: evals/experiments/smoke-695-deepseek-v4.1-flash.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-deepseek-v4.1-flash.yaml RUN=evals/runs/695/deepseek-v4.1-flash-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-deepseek-v4.1-flash.yaml RUN=evals/runs/695/deepseek-v4.1-flash JUDGE=omp-gpt-6.1-sol
+  - id: minimax-m4
+    model: vercel-ai-gateway/minimax/minimax-m4
+    experiment: evals/experiments/omp-minimax-m4.yaml
+    smoke_experiment: evals/experiments/smoke-695-minimax-m4.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-minimax-m4.yaml RUN=evals/runs/695/minimax-m4-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-minimax-m4.yaml RUN=evals/runs/695/minimax-m4 JUDGE=omp-gpt-6.1-sol
+  - id: hy4-flash
+    model: vercel-ai-gateway/tencent/hy4-flash
+    experiment: evals/experiments/omp-hy4-flash.yaml
+    smoke_experiment: evals/experiments/smoke-695-hy4-flash.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-hy4-flash.yaml RUN=evals/runs/695/hy4-flash-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-hy4-flash.yaml RUN=evals/runs/695/hy4-flash JUDGE=omp-gpt-6.1-sol
+  - id: inkling-2-small
+    model: vercel-ai-gateway/thinkingmachines/inkling-2-small
+    experiment: evals/experiments/omp-inkling-2-small.yaml
+    smoke_experiment: evals/experiments/smoke-695-inkling-2-small.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-inkling-2-small.yaml RUN=evals/runs/695/inkling-2-small-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-inkling-2-small.yaml RUN=evals/runs/695/inkling-2-small JUDGE=omp-gpt-6.1-sol
+  - id: k3.1-pro
+    model: kimi-code/k3.1-pro
+    experiment: evals/experiments/omp-kimi-k3.1-pro-code.yaml
+    smoke_experiment: evals/experiments/smoke-695-k3.1-pro.yaml
+    smoke_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/smoke-695-k3.1-pro.yaml RUN=evals/runs/695/k3.1-pro-behavior-smoke JUDGE=omp-gpt-6.1-sol
+    cohort_command: make evals-run-cohort-695 EXPERIMENT=evals/experiments/omp-kimi-k3.1-pro-code.yaml RUN=evals/runs/695/k3.1-pro JUDGE=omp-gpt-6.1-sol
+limits:
+  concurrency: 1
+  stop_new_dispatch_on_quota_or_rate_limit: true
+  retry_until_green: false
+  fallback: forbidden
+  purchases: forbidden
+  plan_changes: forbidden
+  credential_copying: forbidden
+  default_role_changes: forbidden
+  fixture_actions_against_live_targets: forbidden
+exclusions:
+  - Claude Code and all Claude setup or judge runs
+  - standalone Codex CLI
+  - OpenCode Go
+  - model-classes
+  - reviewer-quality
+  - unlisted routes, cases, variants, repeats and cohorts
+billing:
+  vercel_cost: computed_cash_from_recorded_usage_and_refreshed_price_cards
+  codex_and_kimi: subscription_allowance_reported_separately
+  missing_usage_or_price: unreported
+  estimate: smoke_usage_per_route_projected_to_24_cohort_attempts_per_vercel_route
+commands:
+  validate: make evals-validate-cohort-695
+  preflight: make evals-preflight-cohort-695
+  record: make evals-record RUN=<explicit-run-directory> EXPERIMENT=<exact-experiment-file> JUDGE=omp-gpt-6.1-sol
+  render:
+    - make evals-render-results
+    - make evals-render-routes

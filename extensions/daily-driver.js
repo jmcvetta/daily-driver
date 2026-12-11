@@ -47,6 +47,7 @@ import {
 	GITHUB_WRITE_BLOCK_REASON,
 	isGitHubBodyWrite,
 	isGitHubCommentWrite,
+	isGitHubReviewCreate,
 } from "./github-write.mjs";
 import { installNotificationPolicy } from "./notification-policy.mjs";
 import { installUndertakingRouting } from "./undertaking-routing.mjs";
@@ -2841,6 +2842,7 @@ export default function dailyDriverExtension(pi, {
 	notificationDependencies,
 	firstReadinessDependencies = {},
 } = {}) {
+	const firstReadinessQueues = new Map();
 	const z = pi.zod;
 	const runGitHubWrite = firstReadinessDependencies.runGitHubWrite ?? createGitHubWriteRunner(githubWriteDependencies);
 	const runFirstReadinessProcess = firstReadinessDependencies.execFileSync ?? execFileSync;
@@ -2870,26 +2872,39 @@ export default function dailyDriverExtension(pi, {
 		}
 		return parts.join(" ");
 	}
-	async function firstReadiness(params, signal, ctx) {
+	function claimBranchForPullRequest(body) {
+		const link = /^Branch: \[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+)\)[ \t]*\r?$/mu.exec(body);
+		if (!link) return null;
+		let branch = link[1];
+		try {
+			branch = decodeURIComponent(branch);
+		} catch (error) {
+			if (!(error instanceof URIError)) throw error;
+		}
+		return branch;
+	}
+
+	async function firstReadiness(params, signal, ctx, target) {
+		const repository = `${target.host}/${target.repository}`;
 		const pullRequest = readGitHubJson([
-			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,comments",
+		"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName,comments",
 		], ctx);
 		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
 		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
 			throw new Error(`Pull request #${params.pr} did not return a valid head SHA.`);
 		}
-		const existing = (pullRequest.comments ?? []).find(comment =>
+		const matchingReport = comments => (comments ?? []).find(comment =>
 			/^# First-readiness report 🎉(?:\r?\n|$)/u.test(comment.body) ||
 			/^First-readiness report(?:\r?\n|$)/u.test(comment.body),
 		);
-		if (existing) {
-			return {
-				status: "existing",
-				head: existing.body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
-				timing: existing.body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
-			};
-		}
-		const issue = readGitHubJson(["issue", "view", String(params.issue), "--json", "comments"], ctx);
+		const reportResult = (status, body) => ({
+			status,
+			head: body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
+			timing: body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
+		});
+		const existing = matchingReport(pullRequest.comments);
+		if (existing) return reportResult("existing", existing.body);
+		const issue = readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx);
 		const claims = (issue.comments ?? []).filter(comment =>
 			/^Branch: .*\/tree\//mu.test(comment.body) &&
 			/^Model: \S+/mu.test(comment.body) &&
@@ -2898,8 +2913,14 @@ export default function dailyDriverExtension(pi, {
 			.filter(claim => Number.isFinite(claim.timestamp))
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
+		if (claim) {
+			const branch = claimBranchForPullRequest(claim.comment.body);
+			if (branch !== pullRequest.headRefName) {
+				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
+			}
+		}
 		const postState = readGitHubJson([
-			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid",
+			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName",
 		], ctx);
 		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
 			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
@@ -2915,22 +2936,133 @@ export default function dailyDriverExtension(pi, {
 			"",
 			`Head: ${reportHead}`,
 			elapsed,
+			...claim ? [] : [`Ready at: ${readyAtIso}`],
 			"",
 			"This report records readiness for review, not merge readiness.",
 		].join("\n");
 		const result = await runGitHubWrite(
-			["pr", "comment", String(params.pr), "--body", body],
+			["pr", "comment", String(params.pr), "--repo", repository, "--body", body],
 			undefined,
 			ctx,
 			signal,
 		);
 		if (result.code !== 0 || !/^https?:\/\//u.test(result.stdout.trim())) {
-			throw new Error(result.code !== 0
+			const writeError = new Error(result.code !== 0
 				? `Readiness report write failed: ${result.stderr || result.stdout || `exit ${result.code}`}`
-				: "Readiness report write returned no comment URL; the result is ambiguous.",
-			);
+				: "Readiness report write returned no comment URL; the result is ambiguous.");
+			try {
+				const comments = readGitHubJson([
+					"pr", "view", String(params.pr), "--repo", repository, "--json", "comments",
+				], ctx);
+				const reconciled = matchingReport(comments.comments);
+				if (reconciled) return reportResult("existing", reconciled.body);
+			} catch {
+				// Preserve the write failure; publication remains unconfirmed.
+			}
+			throw writeError;
 		}
 		return { status: "published", head: reportHead, timing: elapsed };
+	}
+	const reviewCommitId = /^[0-9a-f]{40,64}$/iu;
+	function reviewError(code, message) {
+		const error = new Error(message);
+		error.code = code;
+		return error;
+	}
+	function reviewComment(comment, index) {
+		if (comment === null || typeof comment !== "object" || Array.isArray(comment)) {
+			throw reviewError("invalid_comments", `comments[${index}] must be a review comment object.`);
+		}
+		const { path, side, line, startLine, startSide, body } = comment;
+		if (typeof path !== "string" || path.trim() === "") {
+			throw reviewError("invalid_comments", `comments[${index}].path must be a non-empty file path.`);
+		}
+		if (side !== "LEFT" && side !== "RIGHT") {
+			throw reviewError("invalid_comments", `comments[${index}].side must be LEFT or RIGHT.`);
+		}
+		if (!Number.isInteger(line) || line < 1) {
+			throw reviewError("invalid_comments", `comments[${index}].line must be a positive integer.`);
+		}
+		if (typeof body !== "string" || body.trim() === "") {
+			throw reviewError("invalid_comments", `comments[${index}].body must be non-empty.`);
+		}
+		const mapped = { path, side, line, body };
+		if (startLine !== undefined) {
+			if (!Number.isInteger(startLine) || startLine < 1) {
+				throw reviewError("invalid_comments", `comments[${index}].startLine must be a positive integer.`);
+			}
+			mapped.start_line = startLine;
+		}
+		if (startSide !== undefined) {
+			if (startSide !== "LEFT" && startSide !== "RIGHT") {
+				throw reviewError("invalid_comments", `comments[${index}].startSide must be LEFT or RIGHT.`);
+			}
+			mapped.start_side = startSide;
+		}
+		return mapped;
+	}
+	async function postReview(params, signal, ctx) {
+		if (typeof params.commitId !== "string" || !reviewCommitId.test(params.commitId)) {
+			throw reviewError("invalid_commit_id", "commitId must be a 40–64 character hexadecimal SHA.");
+		}
+		if (typeof params.body !== "string" || params.body.trim() === "") {
+			throw reviewError("empty_body", "body must be a non-empty review summary.");
+		}
+		if (params.comments !== undefined && !Array.isArray(params.comments)) {
+			throw reviewError("invalid_comments", "comments must be an array when supplied.");
+		}
+		const comments = (params.comments ?? []).map(reviewComment);
+		const reference = String(params.pr ?? "").trim();
+		if (!/^\d+$/u.test(reference) && !/^https?:\/\/\S+$/u.test(reference)) {
+			throw reviewError("invalid_pr", "pr must be a pull request URL or a pull request number.");
+		}
+		const pullRequest = readGitHubJson(
+			["pr", "view", reference, "--json", "headRefOid,url"],
+			ctx,
+		);
+		const identity = /^https?:\/\/([^/]+)\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/u.exec(pullRequest.url ?? "");
+		if (!identity) {
+			throw reviewError("invalid_pr", "The pull request read returned no canonical pull request URL.");
+		}
+		const [, host, owner, repository, number] = identity;
+		if (typeof pullRequest.headRefOid !== "string" ||
+			pullRequest.headRefOid.toLowerCase() !== params.commitId.toLowerCase()) {
+			throw reviewError(
+				"head_moved",
+				`head moved: pull request head is ${pullRequest.headRefOid ?? "unknown"}, not ${params.commitId}. ` +
+				"Inspect the new head before retrying.",
+			);
+		}
+		const payload = {
+			event: "COMMENT",
+			commit_id: params.commitId,
+			body: params.body,
+			...(comments.length > 0 ? { comments } : {}),
+		};
+		const result = await runGitHubWrite(
+			["api", "--hostname", host, "--method", "POST", `repos/${owner}/${repository}/pulls/${number}/reviews`, "--input", "-"],
+			JSON.stringify(payload),
+			ctx,
+			signal,
+		);
+		if (result.code !== 0) {
+			throw reviewError("submission_failed", `Review submission failed: ${result.stderr || result.stdout || `exit ${result.code}`}`);
+		}
+		let review;
+		try {
+			review = JSON.parse(result.stdout);
+		} catch {
+			throw reviewError("ambiguous_result", "Review submission returned no review object; the result is ambiguous. Read the pull request's reviews before retrying.");
+		}
+		if (!review || typeof review !== "object" || review.id === undefined ||
+			typeof review.html_url !== "string" || !/^https?:\/\//u.test(review.html_url)) {
+			throw reviewError("ambiguous_result", "Review submission returned no review URL; the result is ambiguous. Read the pull request's reviews before retrying.");
+		}
+		return {
+			reviewId: review.id,
+			htmlUrl: review.html_url,
+			commitId: typeof review.commit_id === "string" ? review.commit_id : params.commitId,
+		};
 	}
 	const routingSettings = new Map();
 	function settingsFor(ctx) {
@@ -2954,12 +3086,15 @@ export default function dailyDriverExtension(pi, {
 		settingsFor,
 		async (ctx, issue) => {
 			watchContinuations.stopOwnerNonPr(ctx, issue);
-			await notificationPolicy.notify(ctx, {
+			const result = await notificationPolicy.notify(ctx, {
 				reason: "work_complete",
 				key: `undertaking-${issue}-complete`,
 				message: `Undertaking #${issue} is complete.`,
 				workIdentity: `undertaking:${issue}`,
 			});
+			if (result.suppressed === "delivery-failed") {
+				throw new Error(`Completion notification was not delivered: ${result.error ?? "unknown transport error"}`);
+			}
 		},
 		(ctx, issue) => watchContinuations.stopOwner(ctx, issue),
 		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
@@ -2980,9 +3115,9 @@ export default function dailyDriverExtension(pi, {
 	// dropped wholesale on shutdown.
 	const TRIGGERS = new Map();
 
-	// Whether this session titled itself on purpose: `daily_driver_set_session_title`
-	// ran. Per-session state, so it lives in the factory closure like TRIGGERS.
-	let titleSet = false;
+	// Sessions titled through `daily_driver_set_session_title` retain admission
+	// only for their own session id across switches.
+	const titledSessions = new Set();
 	let startupSessionId;
 	let startupStateLoaded = false;
 	let cachedStartupState;
@@ -3030,7 +3165,8 @@ export default function dailyDriverExtension(pi, {
 	 * session is the worse failure, so the call is allowed and the operator told.
 	 */
 	function titleGateAllows(ctx) {
-		if (titleSet) return true;
+		const sessionId = ctx?.sessionManager?.getSessionId?.();
+		if (typeof sessionId === "string" && sessionId && titledSessions.has(sessionId)) return true;
 		const sessionManager = ctx?.sessionManager;
 		if (typeof sessionManager?.getSessionName !== "function") {
 			console.error(
@@ -3411,6 +3547,12 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
 			try {
+				if (isGitHubReviewCreate(params.args)) {
+					throw new Error(
+						"Review creation through `daily_driver_gh_write` is blocked. " +
+						"Call `daily_driver_post_review` with `pr`, `commitId`, `body`, and optional `comments`.",
+					);
+				}
 				const reviewer = params.reviewerModel === undefined ? undefined : {
 					model: params.reviewerModel, provider: params.reviewerProvider, session: params.reviewerSession,
 				};
@@ -3453,6 +3595,43 @@ export default function dailyDriverExtension(pi, {
 	});
 
 	pi.registerTool({
+		name: "daily_driver_post_review",
+		label: "Post a pull request review",
+		description:
+			"Submit one GitHub `COMMENT` review on a pull request, with inline findings. " +
+			"The reviewed `commitId` must still be the pull request head; a moved head is rejected. " +
+			"The tool adds this session's provenance to the review body and every inline comment.",
+		parameters: z.object({
+			pr: z.string().describe("Pull request URL, or a number resolved in the current repository"),
+			commitId: z.string().describe("Reviewed head commit SHA, 40–64 hexadecimal characters"),
+			body: z.string().describe("Review summary recording verdict, scope, and coverage limits"),
+			comments: z.array(z.object({
+				path: z.string().describe("Changed file path in the pull request diff"),
+				side: z.string().describe("Diff side for the finding: LEFT or RIGHT"),
+				line: z.number().int().min(1).describe("Line in the reviewed commit"),
+				startLine: z.number().int().min(1).optional().describe("First line of a multi-line finding"),
+				startSide: z.string().optional().describe("Diff side for startLine: LEFT or RIGHT"),
+				body: z.string().describe("Inline finding text"),
+			})).optional().describe("Line-specific findings anchored to the diff"),
+		}),
+		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
+			try {
+				const review = await postReview(params, signal, ctx);
+				return {
+					content: [{ type: "text", text: review.htmlUrl }],
+					details: review,
+				};
+			} catch (error) {
+				return {
+					content: [{ type: "text", text: `Review submission failed: ${error.message}` }],
+					details: { code: typeof error.code === "string" ? error.code : "review_failed" },
+					isError: true,
+				};
+			}
+		},
+	});
+
+	pi.registerTool({
 		name: "daily_driver_first_readiness",
 		label: "Publish first readiness report",
 		description:
@@ -3464,7 +3643,17 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
 			try {
-				const result = await firstReadiness(params, signal, ctx);
+				const resolved = readGitHubJson(["pr", "view", String(params.pr), "--json", "url"], ctx);
+				const target = pullRequestIdentity(resolved.url);
+				if (target.number !== params.pr) throw new Error(`Pull request identity returned #${target.number}, expected #${params.pr}.`);
+				const key = JSON.stringify([target.identity, params.issue]);
+				const previous = firstReadinessQueues.get(key) ?? Promise.resolve();
+				const operation = previous.then(() => firstReadiness(params, signal, ctx, target));
+				const tail = operation.then(() => {}, () => {});
+				firstReadinessQueues.set(key, tail);
+				let result;
+				try { result = await operation; }
+				finally { if (firstReadinessQueues.get(key) === tail) firstReadinessQueues.delete(key); }
 				return {
 					content: [{ type: "text", text: `First-readiness report ${result.status}.` }],
 					details: result,
@@ -3548,7 +3737,18 @@ export default function dailyDriverExtension(pi, {
 					saveStartupState(ctx, { ...startup, status: "satisfied" });
 				}
 			} else {
-				titleSet = true;
+				const manager = ctx?.sessionManager;
+				const applied = manager?.getSessionName?.();
+				const sessionId = manager?.getSessionId?.();
+				if (applied === params.title) {
+					if (typeof sessionId === "string" && sessionId) titledSessions.add(sessionId);
+				} else {
+					return {
+						content: [{ type: "text", text: `Title rejected. The session name did not change to \`${params.title}\`; the session was not admitted.` }],
+						details: { titled: null, rejected: true },
+						isError: true,
+					};
+				}
 			}
 			return {
 				content: [{ type: "text", text: `Session titled: ${params.title}` }],

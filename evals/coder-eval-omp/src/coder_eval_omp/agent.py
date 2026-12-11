@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -53,6 +54,7 @@ from pydantic import model_validator
 
 from coder_eval.agent import Agent
 from coder_eval.errors import AgentConfigError, AgentCrashError, TurnTimeoutError
+from coder_eval.errors.categories import ErrorCategory, RETRY_CONFIG, RetryConfig
 from coder_eval.models import (
     AgentState,
     ApiRoute,
@@ -99,6 +101,11 @@ from .rpc import (
 from .launch import OMP_CONFIG, child_env, reject_tool_flags, rpc_argv
 from .tools import ToolSelection, UnenforceableToolList, select_tools
 
+
+if os.environ.get("CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK") == "1":
+    # The cohort runner checks each isolated attempt before dispatching another.
+    for category in (ErrorCategory.AGENT_RATE_LIMIT, ErrorCategory.AGENT_API_ERROR):
+        RETRY_CONFIG[category] = RetryConfig()
 
 logger = logging.getLogger(__name__)
 
@@ -257,10 +264,12 @@ class OmpAgentConfig(BaseAgentConfig):
     vercel_gateway_only: list[str] | dict[str, list[str]] | None = None
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
-    A list restricts only `model`, the parent route. A mapping restricts every
-    selector it names, which is how a reviewer arm also pins the model behind
-    `modelRoles.review`; the parent's own selector must be one of the keys, so
-    a mapping can never leave the subject unrestricted.
+    A list applies the same allowed upstreams to every named selector. A
+    mapping names each selector it covers, which is how a reviewer arm pins
+    the model behind `modelRoles.review`. A mapping requires a
+    provider-qualified parent model. When that parent is itself a Vercel
+    Gateway model, its selector must also be in the mapping; a non-Gateway
+    parent is left alone while the mapped Gateway routes stay restricted.
 
     The adapter writes each allowlist into the throwaway home's `models.yml` as
     `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
@@ -269,10 +278,10 @@ class OmpAgentConfig(BaseAgentConfig):
     fails instead of falling back to another provider, and a model id that
     begins with `deepseek/` is not evidence of which upstream served it.
 
-    `None` leaves routing as the caller configured it. Every supplied model
-    must be a `vercel-ai-gateway/<model>` selector and every allowlist must be
-    non-empty and hold provider slugs; anything else is refused rather than
-    silently running unrestricted.
+    `None` leaves routing as the caller configured it. Every supplied mapping
+    route must be a `vercel-ai-gateway/<model>` selector and every allowlist
+    must be non-empty and hold provider slugs; anything else is refused rather
+    than silently running unrestricted.
     """
 
     @model_validator(mode="after")
@@ -283,21 +292,33 @@ class OmpAgentConfig(BaseAgentConfig):
             return self
         if isinstance(restriction, dict):
             if not restriction:
-                raise ValueError("vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted")
+                raise ValueError(
+                    "vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted"
+                )
             routes = list(restriction.items())
-            parent = model_commands(self.model or "")[0]
-            parent_key = f"{parent.get('provider', '')}/{parent.get('modelId', '')}"
-            if parent.get("provider") != VERCEL_GATEWAY_PROVIDER or not parent.get("modelId"):
+            parent_model = self.model
+            if (
+                not isinstance(parent_model, str)
+                or any(not part for part in parent_model.split("/"))
+                or "/" not in parent_model
+            ):
                 raise ValueError(
-                    "vercel_gateway_only requires model to be a "
-                    f"{VERCEL_GATEWAY_PROVIDER}/<model> selector"
+                    "vercel_gateway_only mapping requires a provider-qualified parent model"
                 )
-            selected = {price_selector(key) for key, _ in routes}
-            if price_selector(self.model or "") not in selected:
-                raise ValueError(
-                    "vercel_gateway_only mapping must restrict the parent model "
-                    f"{parent_key!r} as well as every role route"
-                )
+            parent = model_commands(parent_model)[0]
+            if parent.get("provider") == VERCEL_GATEWAY_PROVIDER:
+                if not parent.get("modelId"):
+                    raise ValueError(
+                        f"vercel_gateway_only requires model to be a "
+                        f"{VERCEL_GATEWAY_PROVIDER}/<model> selector"
+                    )
+                parent_key = f"{parent['provider']}/{parent['modelId']}"
+                selected = {price_selector(key) for key, _ in routes}
+                if price_selector(parent_model) not in selected:
+                    raise ValueError(
+                        "vercel_gateway_only mapping must restrict the parent model "
+                        f"{parent_key!r} as well as every role route"
+                    )
         else:
             if not restriction:
                 raise ValueError(
@@ -370,6 +391,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._home: tempfile.TemporaryDirectory[str] | None = None
         self._request_id = 0
         self._session_id: str | None = None
+        self._effective_model: str | None = None
+        self._effective_thinking: str | None = None
         self._loaded_commands: list[str] = []
         self._loaded_skills: list[str] = []
         self._linked_plugins: list[str] = []
@@ -386,6 +409,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._attempt_overflow = 0
         self._attempt: dict[str, Any] | None = None
         self._attempt_started_at = 0.0
+        self._v2_subject_started_at: float | None = None
+        self._v2_turn_starts = 0
         self._usage_keys_seen: set[str] = set()
         self._tools = ToolSelection(tools=(), read_for_skill=False, webfetch_via_read=False)
         self._state = AgentState.WORKING
@@ -447,8 +472,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         try:
             await self._link_plugins(binary, home)
             await self._spawn(binary, home)
-            await self._record_what_loaded()
             await self._apply_model()
+            await self._record_what_loaded()
             await self._subscribe_reviewer_events()
         except Exception:
             # A half-built session must not survive the failure. `coder_eval`
@@ -508,6 +533,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         info: dict[str, Any] = {
             **super().get_environment_info(),
             "omp_model": self.config.model,
+            "omp_effective_model": self._effective_model or "unreported",
+            "omp_effective_thinking": self._effective_thinking or "unreported",
             "omp_linked_plugins": list(self._linked_plugins),
             "omp_skills_loaded": list(self._loaded_skills),
             "omp_extension_errors": list(self._extension_errors),
@@ -718,6 +745,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
         collector = EventCollector()
         reducer = TurnReducer()
         started_at = time.monotonic()
+        v2_limits = os.environ.get("CODER_EVAL_BENCHMARK_V2") == "1"
+        if v2_limits and self._v2_subject_started_at is None:
+            self._v2_subject_started_at = started_at
         attempt = self._open_attempt(started_at)
         open_tools: dict[str, CommandTelemetry] = {}
         sequence = 0
@@ -798,7 +828,11 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
         )
 
-        deadline = None if timeout is None else time.monotonic() + timeout
+        if v2_limits and timeout is not None:
+            assert self._v2_subject_started_at is not None
+            deadline = self._v2_subject_started_at + timeout
+        else:
+            deadline = None if timeout is None else time.monotonic() + timeout
         try:
             request_id = self._next_request_id()
             await self._send({"id": request_id, "type": "prompt", "message": user_input})
@@ -822,6 +856,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         )
                     )
                 elif isinstance(action, TurnStarted):
+                    if v2_limits:
+                        self._v2_turn_starts += 1
                     current_turn_id = action.turn_id
                     emit(
                         TurnStartEvent(
@@ -921,7 +957,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
 
                 if settled:
                     break
-                if max_turns is not None and reducer.turn_count > max_turns:
+                limit_reached = (self._v2_turn_starts >= max_turns if v2_limits and max_turns is not None
+                                 else max_turns is not None and reducer.turn_count > max_turns)
+                if limit_reached:
                     max_turns_exhausted = True
                     await self._abort_and_settle(reducer, dispatch)
                     break
@@ -955,7 +993,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 # key, say). Omp still sends a terminal `agent_end`, so
                 # without this the attempt grades as a subject failure.
                 self._crash(finalize, collector, f"omp provider error: {reducer.error_message}", kind="provider_error")
-            if self.config.require_token_telemetry and not reducer.usage:
+            if self.config.require_token_telemetry and not reducer.usage and not (v2_limits and max_turns_exhausted):
                 self._crash(
                     finalize,
                     collector,
@@ -1103,9 +1141,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
     def _restriction_routes(self) -> list[tuple[str, str, list[str]]]:
         """The `(provider, model_id, upstreams)` triples this arm pins.
 
-        The list form restricts the parent only. The mapping form names both the
-        parent and the role route (the reviewer), so one private `models.yml`
-        carries every allowlist the arm's comparison depends on.
+        The list form restricts the parent only. The mapping form restricts
+        each named Gateway selector, which lets a mixed reviewer arm keep a
+        non-Gateway parent while pinning its reviewer route.
         """
         restriction = self.config.vercel_gateway_only
         if restriction is None:
@@ -1222,9 +1260,32 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
 
         state = await self._request("get_state")
+        offline_edge_hash = os.environ.get("CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256")
+        if offline_edge_hash is not None:
+            tools = state.get("dumpTools")
+            bash = [entry for entry in tools or [] if isinstance(entry, dict) and entry.get("name") == "bash"]
+            if (self._extension_errors or len(bash) != 1 or bash[0].get("description") !=
+                    "Run one offline issue-edge fixture gh command; no shell or network access."):
+                raise AgentConfigError("omp: offline issue-edge bash override is not active")
+            if not re.fullmatch(r"[0-9a-f]{64}", offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture digest is missing")
+            if not all(shutil.which(name, path="/usr/bin:/bin") for name in ("env", "python3")):
+                raise AgentConfigError("omp: offline issue-edge fixture interpreter is unavailable")
+            fixture = Path(self.working_directory or "") / ".fixture/bin/gh"
+            if (fixture.is_symlink() or not fixture.is_file() or
+                    hashlib.sha256(fixture.read_bytes()).hexdigest() != offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture executable does not match its pin")
         session_id = state.get("sessionId")
         if isinstance(session_id, str):
             self._session_id = session_id
+        model = state.get("model")
+        if isinstance(model, dict):
+            provider, model_id = model.get("provider"), model.get("id")
+            if isinstance(provider, str) and isinstance(model_id, str):
+                self._effective_model = f"{provider}/{model_id}"
+        thinking = state.get("thinkingLevel")
+        if isinstance(thinking, str):
+            self._effective_thinking = thinking
 
     async def _subscribe_reviewer_events(self) -> None:
         """Turn on child frames and record the parent's applied route.

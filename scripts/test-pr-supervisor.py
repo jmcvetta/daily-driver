@@ -268,27 +268,33 @@ class GitHubConsumerTests(unittest.TestCase):
         self.environment = {**os.environ, "PATH": str(self.base) + os.pathsep + os.environ["PATH"],
                             "SHADOW_FIXTURE": str(self.fixture)}
 
-    def prepare_watch(self):
+    def prepare_watch(self, width=40):
         self.timestamp = "2026-12-01T12:00:00Z"
+        head, base = "a" * width, "b" * width
         self.pr.update(number=7, id=723, node_id="PR_723", draft=False,
             labels=[{"name": "zeta"}, {"name": "alpha"}], requested_reviewers=[{"login": "ada"}],
             requested_teams=[{"slug": "reviewers"}], updated_at=self.timestamp, comments=0, review_comments=0)
+        self.pr["head"]["sha"] = head
         self.pr["head"]["ref"] = "task"
-        self.pr["base"]["repo"] = {"full_name": "example/project"}
+        self.pr["base"].update(sha=base, repo={"full_name": "example/project"})
         self.state["threads"] = [self.thread_page([], 0)]
-        self.ref = f"commits/{'a' * 40}"
-        self.workflow_endpoint = f"actions/runs?head_sha={'a' * 40}&per_page=100"
+        self.ref = f"commits/{head}"
+        self.workflow_endpoint = f"actions/runs?head_sha={head}&per_page=100"
         responses = self.state["responses"]
         responses["pulls/7/requested_reviewers"] = {"users": self.pr["requested_reviewers"],
                                                   "teams": self.pr["requested_teams"]}
-        responses["branches/release"]["name"] = "release"
-        responses[f"compare/{'b' * 40}...{'a' * 40}"]["base_commit"] = {"sha": "b" * 40}
+        responses["branches/release"].update(name="release", commit={"sha": base})
+        responses[f"compare/{base}...{head}"] = {
+            "merge_base_commit": {"sha": base}, "behind_by": 0, "base_commit": {"sha": base}}
         responses[f"{self.ref}/check-suites?per_page=100"] = [
-            {"total_count": 1, "check_suites": [{"id": 400, "head_sha": "a" * 40}]}]
-        self.check = {**check(), "head_sha": "a" * 40}
+            {"total_count": 1, "check_suites": [{"id": 400, "head_sha": head}]}]
+        self.check = {**check(), "head_sha": head}
         self.all_checks = f"{self.ref}/check-runs?filter=all&per_page=100"
         responses[self.all_checks] = [{"total_count": 1, "check_runs": [self.check]}]
         responses[f"{self.ref}/check-runs?per_page=100"] = [{"total_count": 1, "check_runs": [self.check]}]
+        responses[f"{self.ref}/statuses?per_page=100"] = [[]]
+        responses[self.workflow_endpoint] = [{"total_count": 0, "workflow_runs": []}]
+
 
     @staticmethod
     def thread_page(nodes, total, cursor=None):
@@ -379,29 +385,72 @@ class GitHubConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(SUPERVISOR.ObservationError, "inconsistent"):
             self.observe()
 
-    def test_currency_uses_live_tip_and_rejects_bad_evidence(self):
+    def test_currency_uses_full_sha256_ids_and_rejects_mixed_width(self):
         from unittest.mock import patch
         source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner")
-        branch = {"commit": {"sha": "d" * 40}}
-        endpoint = f"compare/{'d' * 40}...{'a' * 40}"
+        pr = copy.deepcopy(self.pr)
+        pr["head"]["sha"] = "A" * 64
+        pr["base"]["sha"] = "B" * 64
+        branch = {"commit": {"sha": "D" * 64}}
+        endpoint = f"compare/{'D' * 64}...{'A' * 64}"
         for comparison, expected in (
-            ({"merge_base_commit": {"sha": "d" * 40}, "behind_by": 0}, "current"),
-            ({"merge_base_commit": {"sha": "c" * 40}, "behind_by": 2}, "update_candidate"),
+            ({"merge_base_commit": {"sha": "D" * 64}, "behind_by": 0}, "current"),
+            ({"merge_base_commit": {"sha": "C" * 64}, "behind_by": 2}, "update_candidate"),
         ):
-            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, branch, comparison, self.pr, branch]) as api:
+            with self.subTest(comparison=comparison), patch.object(
+                    source, "api", side_effect=[pr, branch, comparison, pr, branch]) as api:
                 result = source.observe_currency()
-                self.assertEqual((result["currency"], result["base_sha"]), (expected, "d" * 40))
+                self.assertEqual((result["currency"], result["head"], result["base_sha"]),
+                                 (expected, "A" * 64, "D" * 64))
                 self.assertEqual([call.args[0] for call in api.call_args_list],
                                  ["pulls/7", "branches/release", endpoint, "pulls/7", "branches/release"])
-        for comparison in ({}, {"merge_base_commit": {"sha": "d" * 40}, "behind_by": True},
-                           {"merge_base_commit": {"sha": "c" * 40}, "behind_by": 0}):
-            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, branch, comparison]):
+        mixed = {"merge_base_commit": {"sha": "c" * 40}, "behind_by": 1}
+        with patch.object(source, "api", side_effect=[pr, branch, mixed]):
+            with self.assertRaises(SUPERVISOR.ObservationError):
+                source.observe_currency()
+        for comparison in ({}, {"merge_base_commit": {"sha": "D" * 64}, "behind_by": True},
+                           {"merge_base_commit": {"sha": "C" * 64}, "behind_by": 0}):
+            with self.subTest(invalid_comparison=comparison), patch.object(
+                    source, "api", side_effect=[pr, branch, comparison]):
                 with self.assertRaises(SUPERVISOR.ObservationError):
                     source.observe_currency()
         for invalid in ({}, {"commit": {"sha": "invalid"}}, SUPERVISOR.ObservationError("denied")):
-            with self.subTest(branch=invalid), patch.object(source, "api", side_effect=[self.pr, invalid]):
+            with self.subTest(invalid_branch=invalid), patch.object(source, "api", side_effect=[pr, invalid]):
                 with self.assertRaises(SUPERVISOR.ObservationError):
                     source.observe_currency()
+
+    def test_currency_rejects_wrong_width_and_changed_long_sha_suffix(self):
+        from unittest.mock import patch
+        source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner")
+        pr = copy.deepcopy(self.pr)
+        pr["head"]["sha"] = "a" * 64
+        pr["base"]["sha"] = "b" * 64
+        branch = {"commit": {"sha": "d" * 64}}
+        comparison = {"merge_base_commit": {"sha": "c" * 64}, "behind_by": 1}
+        changed = copy.deepcopy(pr)
+        changed["head"]["sha"] = "a" * 40 + "c" * 24
+        with patch.object(source, "api", side_effect=[pr, branch, comparison, changed]):
+            with self.assertRaisesRegex(SUPERVISOR.ObservationError, "changed"):
+                source.observe_currency()
+        pr["head"]["sha"] = "a" * 41
+        with patch.object(source, "api", side_effect=[pr]):
+            with self.assertRaises(SUPERVISOR.ObservationError):
+                source.observe_currency()
+
+    def test_sha256_strict_watch_validates_ci_on_the_full_head(self):
+        self.prepare_watch(width=64)
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        observed = json.loads(run.stdout)
+        self.assertEqual((observed["head"], observed["base_sha"], observed["ci"]),
+                         ("a" * 64, "b" * 64, "success"))
+        calls = json.loads(self.fixture.read_text())["calls"]
+        self.assertTrue(any(call[-1].endswith(f"/compare/{'b' * 64}...{'a' * 64}") for call in calls))
+
+    def test_strict_watch_rejects_mixed_width_ancestry(self):
+        self.prepare_watch(width=64)
+        self.state["responses"][f"compare/{'b' * 64}...{'a' * 64}"]["base_commit"]["sha"] = "b" * 40
+        self.assert_watch_unavailable(self.watch(), "inconsistent ancestry comparison")
 
     def test_currency_detects_movement_and_encodes_base_ref(self):
         from unittest.mock import patch

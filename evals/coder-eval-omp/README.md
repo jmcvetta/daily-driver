@@ -66,19 +66,18 @@ can reference) are symlinked from the real `~/.omp/agent/`. Nothing else is:
 `PERSONALITY.md` and `RULES.md` would load a person's own instructions into
 the bare arm. The list is `coder_eval_omp/home.py`'s `PROVIDER_FILES`.
 
-**A row may restrict the route to one upstream.** `vercel_gateway_only:
-[deepseek]` requires `model` to be a `vercel-ai-gateway/<model>` selector, and
-`home.restrict_model_upstreams` merges the allowlist into a private
-`models.yml` as `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
+**A row may restrict Gateway routes to named upstreams.** A list restricts
+`model`, which must be a `vercel-ai-gateway/<model>` selector. A mapping
+restricts each selector it names; when the parent is itself a Gateway model,
+the mapping must include it, and it can also restrict the `modelRoles.review`
+route. This supports a non-Gateway parent with an explicitly pinned Gateway
+reviewer. The mapping is materialized in the throwaway `models.yml` as
+`providers.vercel-ai-gateway.modelOverrides.<model>.compat.
 vercelGatewayRouting.only`. Omp turns that into the request's
-`providerOptions.gateway.only`, so an unavailable upstream fails instead of
-falling back. A mapping form names several selectors and restricts each of
-them — the parent and the `modelRoles.review` model — and must include the
-parent's own selector. `home.restrict_model_routes` performs the merge once,
-so a reviewer arm has one private file with both allowlists. The merge
-preserves every other provider and setting, replaces rather than unions each
-selected allowlist, drops the model's `order` preference, and replaces the
-borrowed symlink instead of writing through it.
+`providerOptions.gateway.only`, so an unavailable upstream fails rather than
+falling back. The merge preserves every other provider and setting, replaces
+rather than unions each selected allowlist, drops the model's `order`
+preference, and replaces the borrowed symlink instead of writing through it.
 Because Omp's catalog transport for these models (`anthropic-messages`) never
 serializes the routing block, a restricted model also selects
 `api: openai-completions`, the transport that applies
@@ -270,9 +269,9 @@ rate fails rather than guessing. A cache-write rate the catalog does not
 publish stays `null`.
 
 `python3 scripts/evals-fetch-prices.py` refreshes both sources, and `--check`
-reports a stale snapshot. Vercel rows for models no restricted experiment pins
-are dropped, because an unrestricted gateway model has one card per upstream
-and nothing here can choose between them.
+reports a stale snapshot. Unrestricted Vercel routes in `cohort-695.yaml`
+keep a card for each active upstream. Other unrestricted Vercel routes are
+not included.
 
 Two things must not be used as a price:
 
@@ -285,11 +284,11 @@ Two things must not be used as a price:
 - **A hand-typed row.** Hand-keying is how the baseten figure came to sit under
   a restricted DeepSeek arm in the first place.
 
-Rows are keyed by the model identifier exactly as `omp_configs/*.yml` and an
-experiment's `agent.model` spell it (`vercel-ai-gateway/zai/glm-5.3`, not a
-bare model name); a trailing `:<level>` thinking suffix is stripped before
-lookup. A model with no row prices `total_cost_usd` as `None`
-(`coder_eval`'s own "unreported", not `0.0`).
+Rows are keyed by the model identifier, without its trailing `:<level>`
+thinking suffix. For an unrestricted route the key ends with `@<upstream>` and
+the assistant message must name that upstream. A missing card or upstream
+leaves `total_cost_usd` unreported, not `0.0`; the recorder still keeps the
+behavior result.
 
 **A card prices each message, not each run.** `pricing.cost_usd` prices every
 assistant message using that message's own prompt size for a `tier` and its own

@@ -74,7 +74,7 @@ import json
 listed = []
 if os.environ.get("DD_OMP_SERVICE"):
  listed.append({"key": "keep-current-7", "owner": "fixture-owner", "cwd": os.environ["DD_OMP_SERVICE"]})
-print(json.dumps(listed))
+print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "units": listed}]}))
 `);
 	chmodSync(join(bin, "omp"), 0o755);
 	process.env.PATH = bin + delimiter + priorPath;
@@ -238,6 +238,10 @@ print(json.dumps(listed))
 		await assert.rejects(invoke("transfer"),/untagged reminder/);
 		assert.equal(timers.size,3,"an incomplete inventory cancels nothing");
 		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:unbound});
+		process.env.DD_OMP_SERVICE = worktree;
+		await assert.rejects(invoke("transfer"), /not a recorded PR actor/);
+		delete process.env.DD_OMP_SERVICE;
+		assert.equal(timers.size,2,"an unexpected service cancels nothing");
 		const otherPr = (await schedule.execute("timer",{delaySeconds:60,message:`Check ${url}0`},undefined,undefined,timerContext)).details.triggerId;
 		// A listing that fails after the fence leaves a fenced transition, which the
 		// next reconcile resumes from its saved inventory, not from live state.

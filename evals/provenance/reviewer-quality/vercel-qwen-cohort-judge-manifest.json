@@ -1,0 +1,19 @@
+{
+  "criterion_errors": 0,
+  "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+  "judge": {
+    "judge_id": "omp-gpt-6.2-sol",
+    "model_requested": "openai-codex/gpt-6.2-sol",
+    "route": "omp",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated"
+  },
+  "prompt_version": "omp-judge-v3",
+  "replicates_judged": 40,
+  "replicates_without_judge_criteria": 0,
+  "run_id": "vercel-qwen-cohort",
+  "schema_version": 1
+}

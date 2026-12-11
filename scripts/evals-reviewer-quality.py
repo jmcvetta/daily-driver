@@ -17,6 +17,9 @@ from typing import Any
 
 import yaml
 
+from evals_costs import uses_omp_subject_subscription
+from evals_reviewer_config import load_reviewer_config
+
 CASE_IDS = (
     "reviewer-quality-01-boundary",
     "reviewer-quality-02-contract",
@@ -27,6 +30,7 @@ CASE_IDS = (
     "reviewer-quality-07-delta-fixed",
     "reviewer-quality-08-delta-incomplete",
 )
+SMOKE_CASE_IDS = (CASE_IDS[0], CASE_IDS[4])
 MAX_FINDINGS_CHARS = 4_000
 CLASSIFICATION_RE = re.compile(r"^(TP:[\w-]+|FN:[\w-]+|FP:.+|DELTA:(?:clear|defects)|UNEXPECTED_VALID:.+)$")
 
@@ -258,6 +262,7 @@ def reviewer_telemetry_evidence(artifact_dir: Path, delivered_id: str | None) ->
         subagent = completed[0]
     messages = [message for message in subagent.get("messages", []) if isinstance(message, dict)]
     models = sorted({str(message.get("model")) for message in messages if isinstance(message.get("model"), str)})
+    providers = sorted({str(message.get("provider") or "unreported") for message in messages})
     peak_multipliers = [
         message.get("peak_multiplier")
         for message in messages
@@ -294,6 +299,8 @@ def reviewer_telemetry_evidence(artifact_dir: Path, delivered_id: str | None) ->
             reasoning_reported = False
     if usage is not None and not reasoning_reported:
         usage["reasoning"] = None
+    if subagent.get("message_overflow"):
+        usage = None
     return {
         "status": "verified",
         "subagent_id": subagent.get("id"),
@@ -305,6 +312,7 @@ def reviewer_telemetry_evidence(artifact_dir: Path, delivered_id: str | None) ->
         "backend_provider": subagent.get("backend_provider"),
         "backend_model": subagent.get("backend_model"),
         "harness_models": models,
+        "harness_providers": providers,
         "elapsed_ms": subagent.get("elapsed_ms"),
         "generation_ms": subagent.get("generation_ms"),
         "message_count": subagent.get("message_count"),
@@ -344,6 +352,11 @@ def verify_reviewer_telemetry(
     expected_model = normalize_model(requested)
     if not models or any(normalize_model(model) != expected_model for model in models):
         problems.append(f"harness models {models!r} != {expected_model!r}")
+    if uses_omp_subject_subscription("omp", requested):
+        expected_provider = requested.split("/", 1)[0]
+        providers = evidence.get("harness_providers")
+        if providers != [expected_provider]:
+            problems.append(f"harness providers {providers!r} != {[expected_provider]!r}")
     backend = evidence.get("backend_provider")
     if expected_upstreams:
         if backend not in expected_upstreams:
@@ -656,9 +669,10 @@ def summarize(entries: list[dict[str, Any]], cases: list[str]) -> dict[str, Any]
     ]
     correct_costed = [entry for entry in telemetry_costed if rubric_correct(entry)]
     total_cost = sum(entry["reviewer_cost_usd"] for entry in telemetry_costed) if telemetry_costed else None
-    cost_comparison_valid = bool(completed) and all(
+    cost_comparison_valid = bool(completed) and len(telemetry_costed) == len(completed)
+    usage_valid = bool(completed) and all(
         entry["reviewer_telemetry_status"] == "verified"
-        and isinstance(entry["reviewer_cost_usd"], (int, float))
+        and isinstance(entry.get("reviewer_usage"), dict)
         for entry in completed
     )
     causes: dict[tuple[str, str], dict[str, Any]] = {}
@@ -737,6 +751,7 @@ def summarize(entries: list[dict[str, Any]], cases: list[str]) -> dict[str, Any]
             "ambiguous": sum(entry["reviewer_telemetry_status"] == "ambiguous" for entry in entries),
             "attribution_mismatch": sum(entry["reviewer_telemetry_status"] == "attribution_mismatch" for entry in entries),
             "usage": usage_totals if usage_totals is not None else "unavailable",
+            "usage_valid": usage_valid,
             "cost_usd": total_cost if total_cost is not None else "unavailable",
             "peak_priced_messages": sum(
                 entry.get("reviewer_peak_priced_messages", 0)
@@ -769,30 +784,60 @@ def summarize(entries: list[dict[str, Any]], cases: list[str]) -> dict[str, Any]
     }
 
 
-def evidence_gate(analysis_valid: bool | None, cost_comparison_valid: bool) -> dict[str, Any]:
-    """The fail-closed gate over the evidence a record already carries.
-
-    A record is publishable when its attribution is complete and every
-    completed attempt can be priced. Coverage is reported separately: a
-    provider stop legitimately leaves slots refused, and that record still
-    needs to be written.
-    """
+def evidence_gate(
+    analysis_valid: bool | None,
+    cost_comparison_valid: bool,
+    *,
+    requires_usd: bool,
+    telemetry_valid: bool | None,
+    usage_valid: bool,
+) -> dict[str, Any]:
+    """Check attribution and the measurement required by the billing route."""
     reasons = []
     if analysis_valid is not True:
         reasons.append(
             "analysis_valid is not true: reviewer attribution is incomplete or mismatched"
         )
-    if cost_comparison_valid is not True:
-        reasons.append(
-            "cost_comparison_valid is not true: a completed attempt lacks verified "
-            "telemetry or a computed reviewer cost"
-        )
+    if requires_usd:
+        if cost_comparison_valid is not True:
+            reasons.append(
+                "cost_comparison_valid is not true: a completed attempt lacks verified "
+                "telemetry or a computed reviewer cost"
+            )
+    elif telemetry_valid is not True or usage_valid is not True:
+        reasons.append("reviewer telemetry or token usage is not verified")
     return {
         "valid": not reasons,
         "analysis_valid": analysis_valid,
         "cost_comparison_valid": cost_comparison_valid,
         "reasons": reasons,
     }
+
+
+def split_smoke_rows(
+    args: argparse.Namespace, cases: list[str]
+) -> list[list[str]]:
+    """Select the original passing case and the explicitly replaced case."""
+    replacement = args.replace_smoke_case
+    if not replacement:
+        return [cases] * len(args.run_dir)
+    if (len(args.run_dir) != 2 or args.repeats != 1
+            or set(cases) != set(SMOKE_CASE_IDS)
+            or args.run_dir[0].resolve() == args.run_dir[1].resolve()):
+        raise ValueError("a replacement smoke needs both smoke cases, one repeat, and two distinct run directories")
+    retained = next(case for case in SMOKE_CASE_IDS if case != replacement)
+    return [[retained], [replacement]]
+
+
+def split_smoke_judge(run_dir: Path) -> tuple:
+    """Require split evidence to use the same independent judge and frozen rubric."""
+    manifests = sorted((run_dir / "judge").glob("*/manifest.json"))
+    if len(manifests) != 1:
+        raise ValueError(f"expected exactly one independent judge manifest in {run_dir}")
+    manifest = json_file(manifests[0])
+    if not all(manifest.get(field) for field in ("judge", "prompt_version", "freeze_sha")):
+        raise ValueError(f"incomplete independent judge identity in {run_dir}")
+    return manifest["judge"], manifest["prompt_version"], manifest["freeze_sha"]
 
 
 def build(args: argparse.Namespace) -> dict[str, Any]:
@@ -802,35 +847,30 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError(f"unknown case id(s): {', '.join(unknown)}")
     if len(set(cases)) != len(cases):
         raise ValueError("case ids must be unique")
-    try:
-        import yaml
-    except ImportError as exc:
-        raise ValueError(f"PyYAML is required to read experiment YAML: {exc}") from exc
-    experiments = yaml.safe_load(args.experiment.read_text(encoding="utf-8"))
-    route_args = experiments.get("defaults", {}).get("agent", {}).get("extra_args", [])
-    if "--config" not in route_args:
-        raise ValueError("experiment does not pin a reviewer route overlay")
-    route_index = route_args.index("--config")
-    overlay_path = args.experiment.resolve().parent.parent / "fixtures" / "reviewer-quality" / "shared" / route_args[route_index + 1]
-    overlay = yaml.safe_load(overlay_path.read_text(encoding="utf-8"))
-    route_models = overlay.get("modelRoles", {})
-    requested = route_models.get("review", "unreported")
-    parent_requested = experiments.get("defaults", {}).get("agent", {}).get("model", "unreported")
-    helper_requested = route_models.get("task", "unreported")
-    restriction = experiments.get("defaults", {}).get("agent", {}).get("vercel_gateway_only")
+    config = load_reviewer_config(args.experiment)
+    experiments = config.experiment
+    agent = experiments["defaults"]["agent"]
+    requested = config.selector
+    subscription = uses_omp_subject_subscription("omp", requested)
+    parent_requested = agent.get("model", "unreported")
+    helper_requested = config.overlay["modelRoles"].get("task", "unreported")
+    restriction = agent.get("vercel_gateway_only")
     expected_upstreams: list[str] | None = None
     if isinstance(restriction, dict):
         for selector, upstreams in restriction.items():
             if selector_key(str(selector)) == selector_key(str(requested)) and isinstance(upstreams, list):
                 expected_upstreams = [str(value) for value in upstreams]
                 break
-    settings_sha = sha256_file(args.experiment)
-    overlay_sha = sha256_file(overlay_path)
     entries = []
     observed_identities: list[str] = []
     attribution_mismatches: list[dict[str, str]] = []
+    per_run_cases = split_smoke_rows(args, cases)
+    original_judge = None
+    original_revision = None
     links = []
-    for run_dir, record_path in zip(args.run_dir, args.record or [None] * len(args.run_dir)):
+    for run_dir, record_path, selected_cases in zip(
+        args.run_dir, args.record or [None] * len(args.run_dir), per_run_cases
+    ):
         run = json_file(run_dir / "run.json")
         run_id = str(run.get("run_id", run_dir.name))
         resolved_path, record = find_record(run_id, record_path, args.provenance)
@@ -844,7 +884,33 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
             "run_record_sha256": sha256_file(resolved_path) if resolved_path else "unavailable",
         })
         rows = task_rows(run)
-        for case in cases:
+        if args.replace_smoke_case:
+            revision = (record or {}).get("plugin_revision") or {}
+            commit = revision.get("commit")
+            if (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)
+                    or revision.get("dirty") is not False):
+                raise ValueError(f"split smoke requires a clean, pinned run record for {run_dir}")
+            if original_revision is not None and commit != original_revision:
+                raise ValueError("split smoke runs do not share the same frozen execution revision")
+            original_revision = commit
+            expected = cases if original_judge is None else selected_cases
+            if set(rows) != {(args.variant, case, 0) for case in expected}:
+                raise ValueError(f"unexpected case/repeat rows in split smoke run {run_dir}")
+            judge_identity = split_smoke_judge(run_dir)
+            judge, _, _ = judge_identity
+            if not isinstance(judge, dict) or judge.get("route") != "omp" or not judge.get("model_requested"):
+                raise ValueError("split smoke needs an independent Omp judge")
+            if original_judge is None:
+                # Refuse a second chance to improve an observed reviewer result.
+                slot = run_dir / args.variant / args.replace_smoke_case / "00"
+                task_file = slot / "task.json"
+                if (not task_file.is_file() or delivered_reviewer_id(task_file)
+                        or reviewer_telemetry_evidence(slot, None)["status"] != "no_reviewer"):
+                    raise ValueError("original replacement slot has reviewer evidence or no saved task result")
+            if original_judge is not None and judge_identity != original_judge:
+                raise ValueError("split smoke runs do not share the same frozen judge")
+            original_judge = judge_identity
+        for case in selected_cases:
             for repeat in range(args.repeats):
                 row = rows.get((args.variant, case, repeat))
                 artifact = run_dir / args.variant / case / f"{repeat:02d}" / "task.json"
@@ -931,7 +997,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                 cost = telemetry.get("cost_usd")
                 if not telemetry_verified or not delivery_observed:
                     reviewer_cost: float | str = "unavailable"
-                elif isinstance(cost, (int, float)) and not isinstance(cost, bool):
+                elif not subscription and isinstance(cost, (int, float)) and not isinstance(cost, bool):
                     reviewer_cost = cost
                 else:
                     reviewer_cost = "unreported"
@@ -974,6 +1040,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     "judge_freeze_sha": judge.get("freeze_sha", "unreported"),
                     "artifact_sha256": sha256_file(result_path) if result_path and result_path.is_file() else "unavailable",
                 })
+        if args.replace_smoke_case:
+            entry = entries[-1]
+            expected_verdict = "defects" if entry["case_id"] == SMOKE_CASE_IDS[0] else "clear"
+            if (entry["status"] != "completed" or entry["reviewer_telemetry_status"] != "verified"
+                    or entry["reviewer_verdict"] != expected_verdict
+                    or not rubric_correct(entry)):
+                raise ValueError(f"{run_dir}: selected smoke case did not pass")
     identity_required = sum(entry["reviewer_status"] == "completed" for entry in entries)
     attribution_valid = (
         not attribution_mismatches
@@ -1019,6 +1092,17 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         else:
             parent_cost = None
     judge_usage = (record or {}).get("judge", {}).get("usage", "unavailable") if args.run_dir else "unavailable"
+    reviewer_usage = {
+        "tokens": telemetry_summary["usage"],
+        "cost_usd": telemetry_summary["cost_usd"],
+        "source": "adapter child telemetry, priced per message from the endpoint cards",
+    }
+    if subscription:
+        reviewer_usage.update({
+            "cost_source": "subscription",
+            "subscription_allowance": "unreported",
+            "source": "adapter child telemetry; provider allowance is not measured by token counts",
+        })
     return {
         "schema_version": 1,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -1039,7 +1123,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         },
         "analysis_valid": attribution_valid,
         "cost_comparison_valid": telemetry_summary["cost_comparison_valid"],
-        "gate": evidence_gate(attribution_valid, telemetry_summary["cost_comparison_valid"]),
+        "gate": evidence_gate(
+            attribution_valid,
+            telemetry_summary["cost_comparison_valid"],
+            requires_usd=config.requires_usd,
+            telemetry_valid=telemetry_attribution_valid,
+            usage_valid=telemetry_summary["usage_valid"],
+        ),
         "coverage": {
             "planned": len(entries),
             "terminal": sum(1 for entry in entries if entry["status"] not in {"unattempted", "interrupted"}),
@@ -1060,25 +1150,23 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                 "cost_usd": parent_cost if parent_cost is not None else "unavailable",
                 "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
             },
-            "reviewer": {
-                "tokens": telemetry_summary["usage"],
-                "cost_usd": telemetry_summary["cost_usd"],
-                "source": "adapter child telemetry, priced per message from the endpoint cards",
-            },
+            "reviewer": reviewer_usage,
             "judge": {
                 "requested": (record or {}).get("judge", {}).get("model_requested", "unreported"),
                 "served": (record or {}).get("judge", {}).get("models_observed", "unreported"),
-                "tokens": judge_usage,
-                "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+                "tokens": "unavailable" if args.replace_smoke_case else judge_usage,
+                "source": ("split smoke judge usage remains in the linked original and replacement records"
+                           if args.replace_smoke_case else
+                           "the run record's judge usage; per-attempt judge usage is in its sidecar"),
             },
         },
         "settings": {
             "experiment_path": args.experiment.as_posix(),
-            "experiment_sha256": settings_sha,
-            "route_overlay_path": overlay_path.as_posix(),
-            "route_overlay_sha256": overlay_sha,
+            "experiment_sha256": config.experiment_sha256,
+            "route_overlay_path": config.overlay_path.as_posix(),
+            "route_overlay_sha256": config.overlay_sha256,
         },
-        "planned": {"cases": cases, "repeats_per_case": args.repeats, "attempts": len(cases) * args.repeats * len(args.run_dir)},
+        "planned": {"cases": cases, "repeats_per_case": args.repeats, "attempts": len(entries)},
         "coverage_complete": all(entry["status"] not in {"unattempted", "interrupted"} for entry in entries),
         "cohort_complete": all(entry["status"] not in {"unattempted", "interrupted"} and str(entry["task_status"]).upper() not in {"UNREPORTED", "PENDING", "RUNNING"} for entry in entries),
         "runs": links,
@@ -1223,6 +1311,34 @@ def _test_reviewer_telemetry() -> None:
         )
         assert wrong_effort["status"] == "attribution_mismatch"
 
+        # A subscription with token usage but no USD price is still measurable.
+        codex_frames = _telemetry_frames()
+        selector = "openai-codex/gpt-6-luna:high"
+        codex_frames[1]["payload"]["progress"].update({
+            "modelOverride": [selector],
+            "resolvedModelIdentity": "openai-codex/gpt-6-luna",
+            "resolvedThinkingLevel": "high",
+            "resolvedModel": selector,
+        })
+        message = codex_frames[2]["payload"]["event"]["message"]
+        message.update({"provider": "openai-codex", "model": "gpt-6-luna"})
+        for provider, expected_status in (
+            ("openai-codex", "verified"),
+            ("vercel-ai-gateway", "attribution_mismatch"),
+        ):
+            message["provider"] = provider
+            codex = telemetry.ReviewerTelemetry()
+            for frame in codex_frames:
+                codex.ingest(frame)
+            (sandbox / REVIEWER_TELEMETRY_FILENAME).write_text(
+                telemetry.artifact_document([codex.document(1, 0, None)], complete=True),
+                encoding="utf-8",
+            )
+            observed = reviewer_telemetry_evidence(attempt_dir, "ReviewerChild")
+            assert observed["cost_usd"] == "unreported"
+            assert observed["usage"]["output"] == 200
+            assert verify_reviewer_telemetry(observed, selector, None)["status"] == expected_status
+
         (sandbox / f"{REVIEWER_TELEMETRY_FILENAME}.pending").mkdir()
         assert reviewer_telemetry_evidence(attempt_dir, "ReviewerChild")["status"] == "guard"
         (sandbox / f"{REVIEWER_TELEMETRY_FILENAME}.pending").rmdir()
@@ -1339,6 +1455,12 @@ def _test_delivery_and_cost_summary() -> None:
     assert summary["reviewer_telemetry"]["cost_comparison_valid"] is False
     assert summary["reviewer_telemetry"]["cost_per_rubric_correct_review_usd"] == 0.5
     assert summary["latency_reviewer_seconds"]["median"] == 2.0
+    assert summary["reviewer_telemetry"]["usage_valid"] is False
+    entries[1].update(reviewer_telemetry_status="verified", reviewer_cost_usd="unreported")
+    assert summarize(entries, [entry["case_id"] for entry in entries])["reviewer_telemetry"]["usage_valid"] is False
+    entries[1]["reviewer_usage"] = entries[0]["reviewer_usage"]
+    telemetry = summarize(entries, [entry["case_id"] for entry in entries])["reviewer_telemetry"]
+    assert telemetry["usage_valid"] is True and telemetry["cost_comparison_valid"] is False
 
 
 def _test_identity_mismatch() -> None:
@@ -1353,11 +1475,17 @@ def _test_identity_mismatch() -> None:
 
 
 def _test_evidence_gate_and_error_causes() -> None:
-    assert evidence_gate(True, True)["valid"] is True
-    incomplete = evidence_gate(None, True)
+    metered = {"requires_usd": True, "telemetry_valid": True, "usage_valid": True}
+    assert evidence_gate(True, True, **metered)["valid"] is True
+    incomplete = evidence_gate(None, True, **metered)
     assert incomplete["valid"] is False and incomplete["reasons"]
-    unpriced = evidence_gate(True, False)
+    unpriced = evidence_gate(True, False, **metered)
     assert unpriced["valid"] is False
+    subscription = {**metered, "requires_usd": False}
+    valid = evidence_gate(True, False, **subscription)
+    assert valid["valid"] is True and valid["cost_comparison_valid"] is False
+    for missing in ("telemetry_valid", "usage_valid"):
+        assert evidence_gate(True, False, **{**subscription, missing: False})["valid"] is False
 
     task = {
         "error_message": "omp turn failed: bootstrap exited 1",
@@ -1440,6 +1568,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--record", type=Path, action="append", help="record path for each --run-dir, in matching order")
     p.add_argument("--repeats", type=int, required=True, help="planned repeats per case per run")
     p.add_argument("--case", action="append", help="planned case id; default is the frozen eight-case suite")
+    p.add_argument(
+        "--replace-smoke-case", choices=SMOKE_CASE_IDS,
+        help="use two --run-dir arguments: the original smoke, then the one-case replacement",
+    )
     p.add_argument("--variant", default="reviewer")
     p.add_argument("--provenance", type=Path, default=Path("evals/provenance"), help="directory containing evals-record outputs")
     p.add_argument("--output", type=Path, required=True, help="supplementary JSON output path")

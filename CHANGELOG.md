@@ -91,6 +91,39 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.89.0](https://github.com/jmcvetta/daily-driver/compare/v0.88.1...v0.89.0) (2026-12-09)
+
+
+### Features
+
+* **review:** post the delegated reviewer's own inline review ([#1298](https://github.com/jmcvetta/daily-driver/issues/1298)) ([c7a3bf4](https://github.com/jmcvetta/daily-driver/commit/c7a3bf45f55fa1fa3acf8269127c0d87720a2652))
+
+
+### Bug Fixes
+
+* **pr:** stop a detached watch when its installation is gone ([#1291](https://github.com/jmcvetta/daily-driver/issues/1291)) ([0ef0f37](https://github.com/jmcvetta/daily-driver/commit/0ef0f37dc4cea754600b31fa2450ce5591c8eacb))
+
+## [0.88.1](https://github.com/jmcvetta/daily-driver/compare/v0.88.0...v0.88.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **dignify:** simplify the bug-to-task handoff ([#1281](https://github.com/jmcvetta/daily-driver/issues/1281)) ([13e99ff](https://github.com/jmcvetta/daily-driver/commit/13e99ff457420fc750160229fcdc2fa54699b25f))
+* **watch:** observe detached Omp services ([#1279](https://github.com/jmcvetta/daily-driver/issues/1279)) ([bb14005](https://github.com/jmcvetta/daily-driver/commit/bb1400538a452677be25140e400af2241ba27c2c))
+
+## [0.88.0](https://github.com/jmcvetta/daily-driver/compare/v0.87.0...v0.88.0) (2026-12-08)
+
+
+### Features
+
+* **dignify:** add a bug-to-task shortcut ([#1275](https://github.com/jmcvetta/daily-driver/issues/1275)) ([ce7764f](https://github.com/jmcvetta/daily-driver/commit/ce7764f6cf5369a84b853bfa14022522aafcfb48))
+
+
+### Bug Fixes
+
+* **pr:** accept SHA-256 commit IDs ([#1276](https://github.com/jmcvetta/daily-driver/issues/1276)) ([e6b105a](https://github.com/jmcvetta/daily-driver/commit/e6b105a38477a2a2c023b0b2bc113fde2a255f4a))
+* **watch-continuation:** omit empty watch context on ordinary turns ([#1270](https://github.com/jmcvetta/daily-driver/issues/1270)) ([38306eb](https://github.com/jmcvetta/daily-driver/commit/38306eb3863e6fd608159d3866c74566962722f9))
+
 ## [0.87.0](https://github.com/jmcvetta/daily-driver/compare/v0.86.1...v0.87.0) (2026-12-07)
 
 

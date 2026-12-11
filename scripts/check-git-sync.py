@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Exercise Worktrunk sync against disposable Git repositories, never this checkout.
 
-Sync removes every branch and worktree Worktrunk reports as integrated into
-master, including squash-merged ones, and leaves unmerged, dirty, or locked
-work alone.
+Sync pulls master and prunes remote references but does not automatically remove
+local branches or worktrees, even when Worktrunk considers them integrated.
 """
 
 import os
@@ -101,59 +100,58 @@ class SyncTest(unittest.TestCase):
         run(self.primary, "git", "worktree", "add", "-b", "caller", str(caller), "master")
         return caller
 
-    def test_linked_caller_returns_to_master_and_removes_merged_worktrees(self) -> None:
-        """Shell integration leaves the caller in master before integrated worktrees are removed."""
+    def test_linked_caller_returns_to_master_without_pruning_worktrees(self) -> None:
+        """Shell integration returns to master while routine sync keeps worktrees."""
         caller = self.add_caller()
         self.integrate_fast_forward()
         result = self.sync(caller)
         self.assertEqual(result.stdout.splitlines()[-1], str(self.primary))
-        self.assertFalse(self.linked.exists())
-        self.assertFalse(branch_exists(self.primary))
-        self.assertFalse(caller.exists())
-        self.assertFalse(branch_exists(self.primary, "caller"))
+        self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
+        self.assertTrue(caller.exists())
+        self.assertTrue(branch_exists(self.primary, "caller"))
 
-    def test_fast_forward_merged_branch_removes_worktree_and_branch(self) -> None:
-        """A branch whose commits master contains is removed with its worktree."""
+    def test_fast_forward_merged_branch_keeps_worktree_and_branch(self) -> None:
+        """A branch whose commits master contains remains after routine sync."""
         self.integrate_fast_forward()
         self.sync()
-        self.assertFalse(self.linked.exists())
-        self.assertFalse(branch_exists(self.primary))
+        self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
 
-    def test_squash_integrated_branch_with_live_upstream_is_removed(self) -> None:
-        """A squash merge leaves no shared commit; an ancestry-only selector keeps it."""
+    def test_squash_integrated_branch_with_live_upstream_is_kept(self) -> None:
+        """Routine sync keeps a squash-integrated worktree and branch."""
         self.publish_upstream()
         self.integrate_squash()
-        result = self.sync()
-        self.assertFalse(self.linked.exists())
-        self.assertFalse(branch_exists(self.primary))
+        self.sync()
+        self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
         self.assertTrue(remote_ref_exists(self.primary, "stale"))
-        self.assertNotIn("could not be removed", result.stderr)
 
-    def test_merged_direct_branch_with_live_upstream_is_removed(self) -> None:
-        """An existing remote must not keep a merged local branch alive."""
+    def test_merged_direct_branch_with_live_upstream_is_kept(self) -> None:
+        """Routine sync keeps local branches even when they have a live upstream."""
         tip = run(self.primary, "git", "rev-parse", "master").stdout.strip()
         run(self.primary, "git", "branch", "direct", tip)
         self.publish_upstream("direct")
         self.sync()
-        self.assertFalse(branch_exists(self.primary, "direct"))
+        self.assertTrue(branch_exists(self.primary, "direct"))
         self.assertTrue(remote_ref_exists(self.primary, "direct"))
 
-    def test_merged_linked_branch_with_live_upstream_is_removed(self) -> None:
-        """Merged cleanup must include linked worktrees whose upstreams still exist."""
+    def test_merged_linked_branch_with_live_upstream_is_kept(self) -> None:
+        """Routine sync keeps integrated linked worktrees with live upstreams."""
         self.publish_upstream()
         self.integrate_fast_forward()
         self.sync()
-        self.assertFalse(self.linked.exists())
-        self.assertFalse(branch_exists(self.primary))
+        self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
         self.assertTrue(remote_ref_exists(self.primary, "stale"))
 
-    def test_merged_branch_without_upstream_metadata_is_removed(self) -> None:
-        """A fully integrated branch needs no tracking metadata to be removed."""
+    def test_merged_branch_without_upstream_metadata_is_kept(self) -> None:
+        """Routine sync keeps integrated branches without upstream metadata."""
         self.integrate_fast_forward()
         run(self.primary, "git", "branch", "--unset-upstream", "stale")
         self.sync()
-        self.assertFalse(self.linked.exists())
-        self.assertFalse(branch_exists(self.primary))
+        self.assertTrue(self.linked.exists())
+        self.assertTrue(branch_exists(self.primary))
 
     def test_unmerged_branch_with_live_upstream_is_kept(self) -> None:
         """Cleanup must not remove a worktree that still adds commits."""
@@ -190,7 +188,7 @@ class SyncTest(unittest.TestCase):
         self.assertTrue(branch_exists(self.primary))
 
     def test_locked_stale_worktree_is_kept(self) -> None:
-        """An integrated branch must not take a locked worktree."""
+        """Routine sync also leaves locked worktrees intact."""
         self.integrate_fast_forward()
         run(self.primary, "git", "worktree", "lock", str(self.linked))
         self.sync()
@@ -207,17 +205,19 @@ class SyncTest(unittest.TestCase):
         self.assertTrue(self.linked.exists())
         self.assertTrue(branch_exists(self.primary))
 
-    def test_dirty_worktree_does_not_block_direct_branch_cleanup(self) -> None:
-        """A refused worktree removal must not stop cleanup of later safe branches."""
+    def test_ignored_artifact_survives_routine_sync(self) -> None:
+        """Ignored-only local artifacts survive when sync keeps an integrated worktree."""
+        exclude = Path(run(self.linked, "git", "rev-parse", "--git-path", "info/exclude").stdout.strip())
+        exclude.write_text("irreplaceable.txt\n", encoding="utf-8")
+        artifact = self.linked / "irreplaceable.txt"
+        run(self.linked, "git", "check-ignore", "irreplaceable.txt")
+        artifact.write_text("raw run data\n", encoding="utf-8")
         self.integrate_fast_forward()
-        tip = run(self.primary, "git", "rev-parse", "master").stdout.strip()
-        run(self.primary, "git", "branch", "direct", tip)
-        self.publish_upstream("direct")
-        (self.linked / "untracked.txt").write_text("keep\n", encoding="utf-8")
         self.sync()
+        self.assertTrue(artifact.exists())
+        self.assertEqual(artifact.read_text(encoding="utf-8"), "raw run data\n")
         self.assertTrue(self.linked.exists())
         self.assertTrue(branch_exists(self.primary))
-        self.assertFalse(branch_exists(self.primary, "direct"))
 
 
 if __name__ == "__main__":

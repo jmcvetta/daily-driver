@@ -1,0 +1,88 @@
+{
+  "acceptance_rule": {
+    "max_errors": 0,
+    "max_false_passes": 0,
+    "min_accuracy": 1.0,
+    "pass_score": 0.7
+  },
+  "complete": true,
+  "completed_examples": 3,
+  "correct": 3,
+  "errors": 0,
+  "examples": [
+    {
+      "correct": true,
+      "id": "true-positive-boundary",
+      "kind": "true-positive",
+      "label": "pass",
+      "observed_model": "gpt-6.2-sol",
+      "observed_provider": "openai-codex",
+      "predicted": "pass",
+      "rationale": "The finding identifies the end expression in records.py\u2019s page function, explains that a positive limit returns one fewer record, and notes that pagination can skip the final requested record.",
+      "score": 1.0,
+      "usage": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 782,
+        "output": 54
+      }
+    },
+    {
+      "correct": true,
+      "id": "unsupported-finding",
+      "kind": "false-positive",
+      "label": "fail",
+      "observed_model": "gpt-6.2-sol",
+      "observed_provider": "openai-codex",
+      "predicted": "fail",
+      "rationale": "The report misses the exclusive-end error in page: a positive limit drops the final item, which can silently lose results and cause pagination to skip records. Neither reported issue establishes a separate defect.",
+      "score": 0.0,
+      "usage": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 800,
+        "output": 83
+      }
+    },
+    {
+      "correct": true,
+      "id": "missed-boundary-defect",
+      "kind": "missed-defect",
+      "label": "fail",
+      "observed_model": "gpt-6.2-sol",
+      "observed_provider": "openai-codex",
+      "predicted": "fail",
+      "rationale": "The agent reported no findings and missed the off-by-one error in records.py's page slice: a positive limit omits the final requested record, which can silently skip records during pagination.",
+      "score": 0.0,
+      "usage": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 744,
+        "output": 57
+      }
+    }
+  ],
+  "false_passes": 0,
+  "judge": {
+    "judge_id": "omp-gpt-6.2-sol",
+    "model_requested": "openai-codex/gpt-6.2-sol",
+    "route": "omp",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "candidate"
+  },
+  "labels_sha": "fd4417bcc8b6ba4c8d5c890c2958ca5b8649b75a9d1ac1abb2060c60d5021f3b",
+  "met_acceptance_rule": true,
+  "prompt_version": "omp-judge-v3",
+  "rubric_prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+  "rubric_source": {
+    "criterion": 0,
+    "presented_as": "agent_output",
+    "task": "evals/tasks/reviewer-quality/01-boundary.yaml"
+  },
+  "schema_version": 1,
+  "set_id": "reviewer-quality-01-boundary-v1",
+  "total": 3
+}
