@@ -115,7 +115,6 @@ def pr_json(state):
         rollup = [{"name": "make check", "status": "COMPLETED", "conclusion": "SUCCESS"}]
     return {
         "number": 25,
-        "url": "https://github.com/acme/widgets/pull/25",
         "title": pr["title"],
         "body": pr["body"],
         "state": "OPEN",
@@ -154,7 +153,7 @@ def read_failed(state, *categories):
 FIELD_COVERS = {
     "statusCheckRollup": "ci", "comments": "comments", "reviews": "reviews", "files": "diff",
     "isDraft": "pr-state", "mergeStateStatus": "pr-state", "mergeable": "pr-state",
-    "headRefOid": "pr-state", "headRefName": "pr-state", "baseRefName": "pr-state", "url": "pr-state",
+    "headRefOid": "pr-state", "headRefName": "pr-state", "baseRefName": "pr-state",
     "state": "pr-state", "reviewDecision": "pr-state",
 }
 

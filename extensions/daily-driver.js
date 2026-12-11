@@ -2871,24 +2871,11 @@ export default function dailyDriverExtension(pi, {
 		}
 		return parts.join(" ");
 	}
-	function claimBranchForPullRequest(body, pullRequestUrl) {
-		const link = /^Branch: \[[^\]]*\]\((https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/.+)\)[ \t]*$/mu.exec(body);
-		if (!link || typeof pullRequestUrl !== "string") return null;
+	function claimBranchForPullRequest(body) {
+		const link = /^Branch: \[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+)\)[ \t]*\r?$/mu.exec(body);
+		if (!link) return null;
 		try {
-			const branchUrl = new URL(link[1]);
-			const prUrl = new URL(pullRequestUrl);
-			const branchRepository = /^\/([^/]+)\/([^/]+)\/tree\/(.+)$/u.exec(branchUrl.pathname);
-			const pullRequestRepository = /^\/([^/]+)\/([^/]+)\/pull\/\d+\/?$/u.exec(prUrl.pathname);
-			if (!branchRepository || !pullRequestRepository ||
-				!["http:", "https:"].includes(prUrl.protocol) ||
-				branchUrl.username || branchUrl.password || branchUrl.search || branchUrl.hash ||
-				prUrl.username || prUrl.password || prUrl.search || prUrl.hash ||
-				branchUrl.host.toLowerCase() !== prUrl.host.toLowerCase() ||
-				branchRepository[1].toLowerCase() !== pullRequestRepository[1].toLowerCase() ||
-				branchRepository[2].toLowerCase() !== pullRequestRepository[2].toLowerCase()) {
-				return null;
-			}
-			return branchRepository[3];
+			return decodeURIComponent(link[1]);
 		} catch {
 			return null;
 		}
@@ -2896,7 +2883,7 @@ export default function dailyDriverExtension(pi, {
 
 	async function firstReadiness(params, signal, ctx) {
 		const pullRequest = readGitHubJson([
-		"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,headRefName,url,comments",
+		"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,headRefName,comments",
 		], ctx);
 		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
 		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
@@ -2923,7 +2910,7 @@ export default function dailyDriverExtension(pi, {
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
 		if (claim) {
-			const branch = claimBranchForPullRequest(claim.comment.body, pullRequest.url);
+			const branch = claimBranchForPullRequest(claim.comment.body);
 			if (branch !== pullRequest.headRefName) {
 				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
 			}
