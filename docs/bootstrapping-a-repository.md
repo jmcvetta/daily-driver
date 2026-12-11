@@ -98,7 +98,9 @@ primary worktree, pulls `master`, and prunes remote references. It then removes
 a local branch and its linked worktree only when a same-repository GitHub PR
 to `master` records the branch's exact current tip and its merge commit is
 reachable from the updated `master`. The GitHub repository comes from the
-`master` upstream. If GitHub evidence is unavailable, cleanup is skipped.
+`master` upstream. Sync examines at most the latest 1,000 merged PRs; older
+records outside that window do not authorize removal. If GitHub evidence is
+unavailable, cleanup is skipped.
 Fresh branches and branches with changed tips or no matching record remain.
 The primary, detached and locked worktrees remain, as do worktrees with
 tracked, untracked or ignored local files. Review candidates before any manual
