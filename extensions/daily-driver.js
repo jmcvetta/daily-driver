@@ -2886,7 +2886,7 @@ export default function dailyDriverExtension(pi, {
 	}
 
 	async function firstReadiness(params, signal, ctx, target) {
-		const repository = `${target.host}/${target.repository}`;
+		const repository = target.host.toLowerCase() === "github.com" ? target.repository : `${target.host}/${target.repository}`;
 		const pullRequest = readGitHubJson([
 		"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName,comments",
 		], ctx);
