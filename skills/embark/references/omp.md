@@ -158,7 +158,11 @@ Register one `daily_driver_watch` backstop with action `register`, delaySeconds
 normalized to lowercase). Supply state with workflow `embark`, host, repository,
 epic number, `nextAction` and `authorityRefs`; `holds`, `workers`, `services`,
 and `observations` may be omitted for a new registration and default to empty
-arrays. Supply branch, worktree, ownerIssue, lastReported and any recorded
+arrays. An omitted `workers` list is valid only for initial registration: an
+active-wave quiet checkpoint (`wait: {kind: "wave"}`) requires current worker
+records, and an empty worker collection can never establish quiet-wave
+eligibility, so record each active worker's issue and job before checkpointing
+a wave wait. Supply branch, worktree, ownerIssue, lastReported and any recorded
 operational facts where applicable. Record worker issue/job IDs, relevant PRs
 and exact compared values, not policy dumps or credentials. Authority
 references are not approval; holds persist until the user releases them.
