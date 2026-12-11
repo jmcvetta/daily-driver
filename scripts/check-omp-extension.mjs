@@ -5087,7 +5087,7 @@ check("session_shutdown clears the trigger map", async () => {
 // --- first readiness report -------------------------------------------------
 check("first readiness publishes once, reuses either marker, and rejects unsafe writes", async () => {
 	const sha = "a".repeat(40);
-	let prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	let prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	let prResponses = null;
 	let issueReads = 0;
 	let issueComments = [{
@@ -5095,11 +5095,19 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24)\nModel: model-x\nSession: session-x",
 	}];
 	let writeResult = { code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-1", stderr: "" };
+	let reconciliationError = null;
+	let reconciliationReads = 0;
 	const writes = [];
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
-				if (args[0] === "pr") return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
+				if (args[0] === "pr") {
+					if (args.at(-1) === "comments") {
+						reconciliationReads++;
+						if (reconciliationError) throw reconciliationError;
+					}
+					return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
+				}
 				issueReads++;
 				return JSON.stringify({ comments: issueComments });
 			},
@@ -5122,8 +5130,8 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 
 	issueComments = [];
 	prResponses = [
-		{ isDraft: true, headRefOid: sha, comments: [] },
-		{ isDraft: true, headRefOid: "c".repeat(40) },
+		{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+		{ isDraft: true, headRefOid: "c".repeat(40), headRefName: "issue-24" },
 	];
 	const changedHead = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(changedHead.isError, true);
@@ -5131,8 +5139,8 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(writes.length, 1);
 	assert.equal(issueReads, 2);
 	prResponses = [
-		{ isDraft: true, headRefOid: sha, comments: [] },
-		{ isDraft: false, headRefOid: sha },
+		{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+		{ isDraft: false, headRefOid: sha, headRefName: "issue-24" },
 	];
 	const noLongerDraft = await tool.execute("r3", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(noLongerDraft.isError, true);
@@ -5141,34 +5149,72 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(issueReads, 3);
 
 	prResponses = null;
-	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	const unavailable = await tool.execute("r4", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(unavailable.details.status, "published");
 	assert.equal(unavailable.details.timing, "Elapsed: unavailable (claim timestamp not recoverable).");
+	assert.match(writes[1][writes[1].indexOf("--body") + 1], /^# First-readiness report 🎉\n\nHead: [a-f0-9]{40}\nElapsed: unavailable \(claim timestamp not recoverable\)\.\nReady at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/mu);
 	assert.equal(writes.length, 2);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [issue-25](https://github.com/jmcvetta/daily-driver/tree/issue-25)\nModel: model-x\nSession: session-x",
+	}];
+	const mismatchedClaim = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(mismatchedClaim.isError, true);
+	assert.match(mismatchedClaim.content[0].text, /Claim branch issue-25 does not match pull request #25 head branch issue-24/u);
+	assert.equal(writes.length, 2);
+	issueComments = [];
 
 	for (const body of [
 		`# First-readiness report 🎉\n\nHead: ${sha}\n\nElapsed: 4 minutes.`,
 		"First-readiness report\n\nElapsed: 4 minutes.",
 	]) {
-		prResponse = { isDraft: true, headRefOid: "b".repeat(40), comments: [{ body }] };
-		const existing = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+		prResponse = { isDraft: true, headRefOid: "b".repeat(40), headRefName: "issue-24", comments: [{ body }] };
+		const existing = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
 		assert.equal(writes.length, 2);
-		assert.equal(issueReads, 4);
+		assert.equal(issueReads, 5);
 	}
 
-	prResponse = { isDraft: false, headRefOid: sha, comments: [] };
-	const nonDraft = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	prResponse = { isDraft: false, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	const nonDraft = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
 	assert.equal(writes.length, 2);
 
-	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
-	writeResult = { code: 1, stdout: "", stderr: "permission denied" };
-	const failed = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
-	assert.equal(failed.isError, true);
-	assert.match(failed.content[0].text, /permission denied/u);
-	assert.equal(writes.length, 3);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	for (const result of [
+		{ write: { code: 1, stdout: "", stderr: "permission denied" }, error: /permission denied/u },
+		{ write: { code: 0, stdout: "not a URL", stderr: "" }, error: /no comment URL/u },
+	]) {
+		for (const outcome of ["found", "absent", "read-error"]) {
+			writeResult = result.write;
+			prResponses = [
+				{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+				{ isDraft: true, headRefOid: sha, headRefName: "issue-24" },
+				{
+					comments: outcome === "found"
+						? [{ body: `# First-readiness report 🎉\n\nHead: ${sha}\nElapsed: 4 minutes.` }]
+						: [],
+				},
+			];
+			reconciliationError = outcome === "read-error" ? new Error("distinct reconciliation failure") : null;
+			reconciliationReads = 0;
+			const writesBefore = writes.length;
+			const resultValue = await tool.execute("r8", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+			if (outcome === "found") {
+				assert.equal(resultValue.details.status, "existing");
+				assert.equal(resultValue.details.head, sha);
+				assert.equal(resultValue.details.timing, "Elapsed: 4 minutes.");
+			} else {
+				assert.equal(resultValue.isError, true);
+				assert.match(resultValue.content[0].text, result.error);
+				assert.doesNotMatch(resultValue.content[0].text, /distinct reconciliation failure/u);
+			}
+			assert.equal(writes.length, writesBefore + 1);
+			assert.equal(reconciliationReads, 1);
+		}
+	}
 });
 
 // --- package.json omp wiring -------------------------------------------------

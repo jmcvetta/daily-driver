@@ -2873,23 +2873,23 @@ export default function dailyDriverExtension(pi, {
 	}
 	async function firstReadiness(params, signal, ctx) {
 		const pullRequest = readGitHubJson([
-			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,comments",
+			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,headRefName,comments",
 		], ctx);
 		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
 		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
 			throw new Error(`Pull request #${params.pr} did not return a valid head SHA.`);
 		}
-		const existing = (pullRequest.comments ?? []).find(comment =>
+		const matchingReport = comments => (comments ?? []).find(comment =>
 			/^# First-readiness report 🎉(?:\r?\n|$)/u.test(comment.body) ||
 			/^First-readiness report(?:\r?\n|$)/u.test(comment.body),
 		);
-		if (existing) {
-			return {
-				status: "existing",
-				head: existing.body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
-				timing: existing.body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
-			};
-		}
+		const reportResult = (status, body) => ({
+			status,
+			head: body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
+			timing: body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
+		});
+		const existing = matchingReport(pullRequest.comments);
+		if (existing) return reportResult("existing", existing.body);
 		const issue = readGitHubJson(["issue", "view", String(params.issue), "--json", "comments"], ctx);
 		const claims = (issue.comments ?? []).filter(comment =>
 			/^Branch: .*\/tree\//mu.test(comment.body) &&
@@ -2899,8 +2899,14 @@ export default function dailyDriverExtension(pi, {
 			.filter(claim => Number.isFinite(claim.timestamp))
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
+		if (claim) {
+			const branch = /^Branch: \[([^\]]+)\]\([^)]*\/tree\/[^)]*\)/mu.exec(claim.comment.body)?.[1] ?? null;
+			if (branch !== pullRequest.headRefName) {
+				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
+			}
+		}
 		const postState = readGitHubJson([
-			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid",
+			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,headRefName",
 		], ctx);
 		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
 			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
@@ -2916,6 +2922,7 @@ export default function dailyDriverExtension(pi, {
 			"",
 			`Head: ${reportHead}`,
 			elapsed,
+			...claim ? [] : [`Ready at: ${readyAtIso}`],
 			"",
 			"This report records readiness for review, not merge readiness.",
 		].join("\n");
@@ -2926,10 +2933,19 @@ export default function dailyDriverExtension(pi, {
 			signal,
 		);
 		if (result.code !== 0 || !/^https?:\/\//u.test(result.stdout.trim())) {
-			throw new Error(result.code !== 0
+			const writeError = new Error(result.code !== 0
 				? `Readiness report write failed: ${result.stderr || result.stdout || `exit ${result.code}`}`
-				: "Readiness report write returned no comment URL; the result is ambiguous.",
-			);
+				: "Readiness report write returned no comment URL; the result is ambiguous.");
+			try {
+				const comments = readGitHubJson([
+					"pr", "view", String(params.pr), "--json", "comments",
+				], ctx);
+				const reconciled = matchingReport(comments.comments);
+				if (reconciled) return reportResult("existing", reconciled.body);
+			} catch {
+				// Preserve the write failure; publication remains unconfirmed.
+			}
+			throw writeError;
 		}
 		return { status: "published", head: reportHead, timing: elapsed };
 	}
