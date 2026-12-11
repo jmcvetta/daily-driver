@@ -53,6 +53,7 @@ import { installNotificationPolicy } from "./notification-policy.mjs";
 import { installUndertakingRouting } from "./undertaking-routing.mjs";
 import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
 import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
+import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
 
 /**
@@ -3080,7 +3081,7 @@ export default function dailyDriverExtension(pi, {
 		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
 		const { host, repository, number } = record.state;
 		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
-	} });
+	}, drainPr: identity => conflictTool.drain(identity) });
 	const undertakingRouting = installUndertakingRouting(
 		pi,
 		settingsFor,
@@ -3096,7 +3097,10 @@ export default function dailyDriverExtension(pi, {
 				throw new Error(`Completion notification was not delivered: ${result.error ?? "unknown transport error"}`);
 			}
 		},
-		(ctx, issue) => watchContinuations.stopOwner(ctx, issue),
+		async (ctx, issue) => {
+			try { watchContinuations.stopOwner(ctx, issue); }
+			finally { await conflictTool.drainIssue(issue); }
+		},
 		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
 	);
 	pi.on("session_start", async (_event, ctx) => {
@@ -3257,6 +3261,11 @@ export default function dailyDriverExtension(pi, {
 		return triggerId;
 	}
 	const prSupervisor = installPrSupervisorTools(pi, {
+		currentIssue(ctx) {
+			const issue = undertakingRouting.describe(ctx).undertaking?.issue;
+			return undertakingRouting.ownsIssue(ctx, issue) ? issue : null;
+		},
+		authorizesIssue: (ctx, issue) => undertakingRouting.ownsIssue(ctx, issue),
 		inspectWatches: (ctx,identity) => watchContinuations.inspectPr(ctx,identity),
 		prTimers(ctx, identity) {
 			// Tagged reminders are this PR's; an untagged one naming the PR may be.
@@ -3303,6 +3312,17 @@ export default function dailyDriverExtension(pi, {
 		},
 	});
 	if (prSupervisor) installPrSupervisionInbox(pi, prSupervisor);
+	const conflictTool = installPrConflictTool(pi, {
+		async ownerFor(ctx, identity, signal) {
+			const session = ctx.sessionManager.getSessionId();
+			if (prSupervisor) return prSupervisor.conflictOwner(identity, ctx, signal);
+			const {active, suspended} = watchContinuations.inspectPr(ctx, identity);
+			if (suspended.length || active.length !== 1) return undefined;
+			const [{state, registrationId}] = active;
+			if (state.holds.length || !undertakingRouting.ownsIssue(ctx, state.ownerIssue)) return undefined;
+			return {session, registrationId, issue:state.ownerIssue, worktree:state.worktree, branch:state.branch};
+		},
+	});
 	let legacyWakeToken;
 	function clearLegacyRetries() {
 		legacyLifecycle++;

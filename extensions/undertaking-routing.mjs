@@ -570,5 +570,13 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 		for (const state of history(ctx.sessionManager?.getSessionId?.()).values()) release(ctx, state);
 	});
 
-	return { describe };
+	return {
+		describe,
+		/** Verify the session still owns an uncancelled task or its open PR. */
+		ownsIssue(ctx, issue) {
+			const owner = history(ctx.sessionManager.getSessionId()).get(issue);
+			return Boolean(owner && cancellable(ctx, owner) && !owner.cancelling &&
+				!owner.cancelPending && !owner.cancelled && !owner.retired);
+		},
+	};
 }

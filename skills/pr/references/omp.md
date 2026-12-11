@@ -232,6 +232,24 @@ to keep the PR draft. Completed preparation remains complete unless its
 evidence is invalidated. Reconcile earlier state with current evidence and user
 instructions; a satisfied condition no longer holds readiness.
 
+If the detached service exits 3, or managed supervision delivers
+`resolve_conflict`, reconcile the exact open PR under its existing owner and
+check controlling restrictions first. Where the operator has enabled the
+[conflict publisher](../../../docs/pr-supervision.md#opt-in-mechanical-conflict-publication),
+use `daily_driver_pr_conflict`. Preview without resolutions for Git's conflict
+stages; preview again with exactly the mechanical resolutions as
+`resolutions: [{path, text}, …]`. Inspect the complete patch, tree and parents
+before completing its `previewId`. A product decision or unclear authority
+stops the operation. A failed or unresolved delivery does not permit a
+separate push; reconcile the same ID. After success, resume the same managed
+obligation or legacy continuation and watch; review the changed content and
+check CI on the returned head. Do not restart an already running watch.
+
+Without that opt-in, the existing local route below applies only if the
+governing session independently permits Git to create the merge commit. An
+applicable selective-only or merge-creation prohibition is not a reason to
+try another executor, modify Omp settings or call the private publisher.
+
 If the detached service exits 3 for a conflict, inspect its recorded output
 and the local task worktree. For a plain mechanical conflict, finish the base
 merge locally in that worktree; do not ask the user to commit it. Start from
