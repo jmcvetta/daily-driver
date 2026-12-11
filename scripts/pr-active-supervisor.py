@@ -20,6 +20,7 @@ import sys
 import threading
 import time
 import uuid
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -491,19 +492,31 @@ class ActiveSupervisor:
             self.ledger.control(key, operation, reason, self.clock(), persist=fence)
         return self.drain_control(key, source, timeout)
 
-    def _account_update(self, key, snapshot):
+    def _account_update(self, key, snapshot, source=None):
         """Retain request evidence independently of the fenced observation writer."""
-        with self.ledger.transaction():
-            actor = self.db.execute("SELECT * FROM authorities WHERE identity=?", (key,)).fetchone()
-            if not actor["update_head"]:
-                return
-            evidence = json.loads(actor["update_evidence"] or "{}")
+        actor = self.db.execute("SELECT update_head,update_started,update_evidence FROM authorities WHERE identity=?", (key,)).fetchone()
+        if not actor["update_head"]:
+            return
+        evidence = json.loads(actor["update_evidence"] or "{}")
+        expected_commit = evidence.get("expected_commit")
+        if expected_commit:
+            settled = snapshot["head"] == expected_commit
+            if not settled and snapshot["head"] != actor["update_head"] and evidence.get("head_ref"):
+                verifier = getattr(source or self.source(key), "contains_conflict_commit", None)
+                if verifier:
+                    try:
+                        settled = verifier(evidence, snapshot["head"])
+                    except SHADOW.ObservationError:
+                        pass  # Unknown ancestry does not settle a publication.
+        else:
             settled = (snapshot["state"] != "OPEN" or snapshot["head"] != actor["update_head"]
                        or snapshot["currency"] == "current")
-            evidence.update(observed=snapshot, settled=settled)
+        evidence.update(observed=snapshot, settled=settled)
+        with self.ledger.transaction():
             self.db.execute("""UPDATE authorities SET update_evidence=?,update_head=?,update_started=?
-                WHERE identity=?""", (SHADOW.canonical(evidence),
-                None if settled else actor["update_head"], None if settled else actor["update_started"], key))
+                WHERE identity=? AND update_head=? AND update_evidence IS ?""", (SHADOW.canonical(evidence),
+                None if settled else actor["update_head"], None if settled else actor["update_started"],
+                key, actor["update_head"], actor["update_evidence"]))
 
     def _issue_update(self, key, snapshot, source, admissible):
         """Revalidate staleness, commit admission, then issue and record one request.
@@ -590,7 +603,7 @@ class ActiveSupervisor:
             except SHADOW.ObservationError as error:
                 return {"result": "unavailable", "diagnostic": str(error)}
             if retained()["update_head"]:
-                self._account_update(key, snapshot)
+                self._account_update(key, snapshot, source)
             pending = retained()
             if snapshot["state"] != "OPEN":
                 return {"result": "terminal", "state": snapshot["state"]}
@@ -622,7 +635,7 @@ class ActiveSupervisor:
                 return {"result": "changed", "head": latest["head"]}
             # As in reconcile, account at once; unavailable evidence keeps it retained.
             try:
-                self._account_update(key, source.observe_currency())
+                self._account_update(key, source.observe_currency(), source)
             except SHADOW.ObservationError:
                 pass
             return {"result": "accepted", "head": latest["head"]}
@@ -645,7 +658,8 @@ class ActiveSupervisor:
                 actor = self.db.execute("SELECT * FROM authorities WHERE identity=?", (key,)).fetchone()
                 remaining = "expected-head request accounting"
                 if actor["update_head"]:
-                    self._account_update(key, (source or self.source(key)).observe())
+                    reader = source or self.source(key)
+                    self._account_update(key, reader.observe(), reader)
                 actor = self.db.execute("SELECT * FROM authorities WHERE identity=?", (key,)).fetchone()
                 if actor["update_head"]:
                     phase, diagnostic = "pending", "expected-head request remains unresolved; observe before stop-time push"
@@ -732,11 +746,11 @@ class ActiveSupervisor:
                             or record["lease_owner"] != writer or record["lease_until"] <= self.clock()):
                         raise SHADOW.Fenced("actor was stopped, held or superseded")
                 if actor and actor["update_head"] and snapshot["state"] != "OPEN":
-                    self._account_update(key, snapshot)
+                    self._account_update(key, snapshot, source)
                 if actor and actor["state"] == "active" and snapshot["state"] == "OPEN":
                     if actor["update_head"]:
                         if actor["update_head"] != snapshot["head"] or snapshot["currency"] == "current":
-                            self._account_update(key, snapshot)
+                            self._account_update(key, snapshot, source)
                         elif self.clock() - actor["update_started"] > 120:
                             raise SHADOW.ObservationError("server update has not settled; diagnose before retry")
                     elif snapshot["currency"] == "update_candidate":
@@ -748,7 +762,7 @@ class ActiveSupervisor:
                         latest, issued = self._issue_update(key, snapshot, source, admissible)
                         if issued:
                             snapshot = source.observe_currency()
-                            self._account_update(key, snapshot)
+                            self._account_update(key, snapshot, source)
                         else:
                             snapshot = latest
                 evidence = source.observe()
@@ -1664,6 +1678,25 @@ class UpdateConflict(SHADOW.ObservationError):
 
 class GitHub(SHADOW.GitHub):
     """Extend authoritative reads with only the server update-branch mutation."""
+
+    def contains_conflict_commit(self, evidence, observed):
+        """Prove the admitted commit is an ancestor of the exact live head ref."""
+        try:
+            host, repository = evidence["head_repo"].split("/", 1)
+            ref = evidence["head_ref"]
+            ancestor = SHADOW._sha(evidence["expected_commit"])
+            observed = SHADOW._sha(observed)
+            if host != self.host or not ref.startswith("refs/heads/"):
+                raise ValueError
+            reader = SHADOW.GitHub(host, repository, self.number, self.owner)
+            route = f"branches/{quote(ref.removeprefix('refs/heads/'), safe='')}"
+            if reader.api(route)["commit"]["sha"] != observed:
+                return False
+            comparison = reader.api(f"compare/{ancestor}...{observed}")
+            return (comparison["merge_base_commit"]["sha"] == ancestor and
+                    reader.api(route)["commit"]["sha"] == observed)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            raise SHADOW.ObservationError("conflict publication ancestry unavailable") from None
 
     def update(self, head):
         """Fence server-side update-branch against a changed head."""

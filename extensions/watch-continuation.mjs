@@ -168,7 +168,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy" } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {} } = {}) {
 	const z = pi.zod;
 	let current;
 	let sessionId;
@@ -755,6 +755,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						stopped = persist(ctx, { schema: 1, key, sessionId: facts.id,
 							registrationId: suspension.registrationId, lifecycle: "stopped", tombstone: true, stopCause: CONTROL_STOP }, facts);
 					} finally { arm(ctx); }
+					if (prIdentity(key)) await drainPr(prIdentity(key).slice(3).replace("#", "/"));
 					return response(`Stopped suspended watch ${key}.`, { stopped: true, ...metadata(stopped) });
 				}
 				const existing = facts.records.get(key);
@@ -792,6 +793,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					let stopped;
 					try { stopped = persist(ctx, { ...existing, lifecycle: "stopped", pending: false, stopCause: CONTROL_STOP }, facts); }
 					finally { arm(ctx); }
+					if (prIdentity(key)) await drainPr(prIdentity(key).slice(3).replace("#", "/"));
 					return response(`Stopped watch ${key}.`, { stopped: true, ...metadata(stopped) });
 				}
 				if (params.action === "register" && existing) return response(`Watch ${key} is already ${existing.lifecycle}.`, { registered: false, existing: true, ...metadata(existing) });

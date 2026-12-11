@@ -478,9 +478,25 @@ class ActiveTests(ActiveFixture):
         self.activate()
         result = self.actor.reconcile(self.key, Source(snapshot(currency="conflict")))
         self.assertEqual(json.loads(result["delivery"]["payload"])["proposal"]["next_action"], "resolve_conflict")
-        resolved = self.actor.reconcile(self.key, Source(snapshot(head="c" * 40)))
+        epoch = result["authority"]["epoch"]
+        head = "c" * 40
+        evidence = json.dumps({"expected_head": "a" * 40, "expected_commit": head, "outcome": "admitted",
+                               "head_repo": "github.com/example/project", "head_ref": "refs/heads/task"})
+        self.actor.db.execute("UPDATE authorities SET update_head=?,update_started=?,update_evidence=? WHERE identity=?",
+                              ("a" * 40, self.now, evidence, self.key))
+        # A different observed head is not proof that a publisher's lost reply succeeded.
+        self.actor._account_update(self.key, snapshot(head="d" * 40), Source())
+        self.assertEqual(self.actor.status(self.key)["authority"]["update_head"], "a" * 40)
+        descendant = "e" * 40
+        reader = Source(snapshot(head=descendant, ci="in_flight"))
+        reader.contains_conflict_commit = lambda entry, observed: entry["expected_commit"] == head and observed == descendant
+        resolved = self.actor.reconcile(self.key, reader)
         self.assertEqual(resolved["authority"]["state"], "active")
+        self.assertEqual(resolved["authority"]["epoch"], epoch)
+        self.assertIsNone(resolved["authority"]["update_head"])
+        self.assertEqual(json.loads(resolved["context"])["session"], "owner")
         self.assertIn("conflict_resolved", json.loads(resolved["delivery"]["payload"])["proposal"]["reasons"])
+        self.assertEqual(json.loads(resolved["observed"])["ci"], "in_flight")
 
     def test_transfer_stops_old_actor_before_new_authority_is_active(self):
         sequence = []
