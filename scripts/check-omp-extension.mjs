@@ -1415,7 +1415,7 @@ check("the title reason names the call, both forms, session-title and no retry",
 
 check("the GitHub wrapper preserves the title gate for comments", async () => {
 	const s = makeSession();
-	const unnamed = namedCtx(undefined);
+	const unnamed = startupCtx(s, "session-a");
 	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, unnamed));
 	assertTitleBlocked(titleCall(s, "bash", { command: GH_COMMENT }, unnamed));
 	await s.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, unnamed);
@@ -1440,9 +1440,35 @@ check("the reviewer's own review posting is not title-gated", () => {
 
 check("the title record is session-scoped for wrapped comments", async () => {
 	const titled = makeSession();
-	await titled.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, namedCtx(undefined));
-	const other = makeSession();
-	assertTitleBlocked(titleCall(other, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, namedCtx(undefined)));
+	await titled.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, startupCtx(titled, "session-a"));
+	const otherSession = startupCtx(titled, "session-b");
+	otherSession.sessionManager.getSessionName = () => undefined;
+	assertTitleBlocked(titleCall(titled, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, otherSession));
+});
+check("ordinary title admission follows the verified current session", async () => {
+	const s = makeSession();
+	const sessionA = startupCtx(s, "session-a");
+	const sessionB = startupCtx(s, "session-b");
+	sessionB.sessionManager.getSessionName = () => undefined;
+	await s.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, sessionA);
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionA), undefined);
+	assert.equal(titleCall(s, "task", { tasks: [] }, sessionA), undefined);
+	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionB));
+	assertTitleBlocked(titleCall(s, "task", { tasks: [] }, sessionB));
+	s.fire("session_switch", {}, sessionB);
+	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionB));
+	assertTitleBlocked(titleCall(s, "task", { tasks: [] }, sessionB));
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, sessionA), undefined);
+	assert.equal(titleCall(s, "task", { tasks: [] }, sessionA), undefined);
+});
+
+check("a no-op ordinary title rename is rejected without admission", async () => {
+	const s = makeSession({ setSessionName: async () => {} });
+	const ctx = startupCtx(s, "session-a");
+	const result = await s.tools.get("daily_driver_set_session_title").execute("t", { title: ISSUE_TITLE }, undefined, undefined, ctx);
+	assert.equal(result.isError, true);
+	assert.deepEqual(result.details, { titled: null, rejected: true });
+	assertTitleBlocked(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx));
 });
 
 check("an existing issue or epic title allows wrapped comments", () => {
@@ -4690,13 +4716,15 @@ check("a non-zero exit with no message fails closed", () => {
 });
 
 // --- set_session_title ------------------------------------------------------
-check("set_session_title calls pi.setSessionName", async () => {
+check("set_session_title calls pi.setSessionName and verifies the name", async () => {
 	const s = makeSession();
 	const def = s.tools.get("daily_driver_set_session_title");
 	assert.ok(def, "daily_driver_set_session_title is registered");
-	const result = await def.execute("c1", { title: "Fix the parser" }, undefined, undefined, {});
-	assert.deepEqual(s.rec.sessionNames, ["Fix the parser"]);
-	assert.deepEqual(result.details, { titled: "Fix the parser" });
+	const ctx = startupCtx(s, "session-a");
+	const result = await def.execute("c1", { title: ISSUE_TITLE }, undefined, undefined, ctx);
+	assert.deepEqual(s.rec.sessionNames, [ISSUE_TITLE]);
+	assert.deepEqual(result.details, { titled: ISSUE_TITLE });
+	assert.equal(titleCall(s, "daily_driver_gh_write", { args: GH_COMMENT_ARGS }, ctx), undefined);
 });
 
 check("set_session_title rejects serialized JSON arguments without renaming", async () => {
@@ -4730,9 +4758,10 @@ check("set_session_title rejects serialized JSON arguments without renaming", as
 check("set_session_title keeps prose containing braces or brackets", async () => {
 	const s = makeSession();
 	const def = s.tools.get("daily_driver_set_session_title");
+	const ctx = startupCtx(s, "session-a");
 	const titles = ["{draft} Fix the parser", "[WIP] Fix the parser", "#978 Omp title {json}"];
 	for (const title of titles) {
-		const result = await def.execute("ok", { title }, undefined, undefined, {});
+		const result = await def.execute("ok", { title }, undefined, undefined, ctx);
 		assert.deepEqual(result.details, { titled: title }, title);
 	}
 	assert.deepEqual(s.rec.sessionNames, titles);
