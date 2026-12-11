@@ -2874,11 +2874,13 @@ export default function dailyDriverExtension(pi, {
 	function claimBranchForPullRequest(body) {
 		const link = /^Branch: \[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+)\)[ \t]*\r?$/mu.exec(body);
 		if (!link) return null;
+		let branch = link[1];
 		try {
-			return decodeURIComponent(link[1]);
-		} catch {
-			return null;
+			branch = decodeURIComponent(branch);
+		} catch (error) {
+			if (!(error instanceof URIError)) throw error;
 		}
+		return branch;
 	}
 
 	async function firstReadiness(params, signal, ctx) {

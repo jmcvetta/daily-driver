@@ -5227,9 +5227,37 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	const encodedMatchingBranch = await tool.execute("r-encoded-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(encodedMatchingBranch.details.status, "published");
 	assert.equal(writes.length, 7);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "50%off", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [50%off](https://github.enterprise.example/fork-owner/daily-driver/tree/50%off)\nModel: model-x\nSession: session-x",
+	}];
+	const matchingBarePercent = await tool.execute("r-bare-percent-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingBarePercent.details.status, "published");
+	assert.equal(writes.length, 8);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic%23branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic%23branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%2523branch)\nModel: model-x\nSession: session-x",
+	}];
+	const matchingEncodedLookingBranch = await tool.execute("r-encoded-looking-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingEncodedLookingBranch.details.status, "published");
+	assert.equal(writes.length, 9);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic%23branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic%23branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%23branch)\nModel: model-x\nSession: session-x",
+	}];
+	const foreignDecodedBranch = await tool.execute("r-foreign-decoded-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignDecodedBranch.isError, true);
+	assert.match(foreignDecodedBranch.content[0].text, /Claim branch topic#branch does not match pull request #25 head branch topic%23branch/u);
+	assert.equal(writes.length, 9);
 
 	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	issueComments = [];
+
 
 	for (const body of [
 		`# First-readiness report 🎉\n\nHead: ${sha}\n\nElapsed: 4 minutes.`,
@@ -5238,14 +5266,14 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		prResponse = { isDraft: true, headRefOid: "b".repeat(40), headRefName: "issue-24", comments: [{ body }] };
 		const existing = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
-		assert.equal(writes.length, 7);
-		assert.equal(issueReads, 12);
+		assert.equal(writes.length, 9);
+		assert.equal(issueReads, 15);
 	}
 
 	prResponse = { isDraft: false, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	const nonDraft = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
-	assert.equal(writes.length, 7);
+	assert.equal(writes.length, 9);
 
 	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	for (const result of [
