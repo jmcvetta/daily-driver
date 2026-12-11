@@ -57,6 +57,22 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 	}
 	const status = (identity, signal) => backend("status", [identity], undefined, signal).catch(() => undefined);
 
+	/** Bind a conflict operation to the verified live owner, never register on request. */
+	async function conflictOwner(identity, ctx, signal) {
+		if (recovery.state !== "ready") return undefined;
+		const row = await status(identity, signal);
+		if (!row || row.stopped || row.held || !["active","shadow"].includes(row.authority?.state)) return undefined;
+		const {session, worktree, branch} = JSON.parse(row.context);
+		if (ctx.sessionManager.getSessionId() !== session) return undefined;
+		if (row.authority.state === "active" && (!row.host_running || !recovery.process)) return undefined;
+		if (row.authority.state === "shadow") {
+			const watches = inspectWatches?.(ctx, identity);
+			if (!watches || watches.suspended.length || watches.active.length !== 1 || watches.active[0].state.holds.length ||
+				watches.active[0].state.worktree !== worktree || watches.active[0].state.branch !== branch) return undefined;
+		}
+		return {session, worktree, branch, route:row.authority.state, epoch:row.authority.epoch};
+	}
+
 	async function register(url, ctx, worktree, signal) {
 		if (recovery.state !== "ready") throw new Error("PR recovery requires explicit rebind before supervisor registration");
 		const {host, repository, number} = pullRequestIdentity(url);
@@ -310,7 +326,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 	});
 
 	return {
-		databasePath, initialize, recovery,
+		databasePath, initialize, recovery, conflictOwner,
 		bindLegacyAdmissionReader(reader) {
 			legacyAdmissionReader = typeof reader === "function" ? reader : undefined;
 		},

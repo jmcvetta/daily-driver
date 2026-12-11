@@ -89,6 +89,10 @@ check-scripts:
   - 'evals/fixtures/*/shared/*.sh'
 check-pr-keep-current:
   - 'scripts/test-pr-keep-current.py'
+  - 'scripts/pr_conflict_git.py'
+  - 'scripts/pr-conflict-publisher.py'
+  - 'scripts/test-pr-conflict-git.py'
+  - 'extensions/pr-conflict-tools.mjs'
   - 'scripts/pr-keep-current.sh'
   - 'scripts/pr-supervisor.py'
   - 'scripts/test-pr-supervisor.py'

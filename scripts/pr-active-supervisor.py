@@ -498,8 +498,12 @@ class ActiveSupervisor:
             if not actor["update_head"]:
                 return
             evidence = json.loads(actor["update_evidence"] or "{}")
-            settled = (snapshot["state"] != "OPEN" or snapshot["head"] != actor["update_head"]
-                       or snapshot["currency"] == "current")
+            expected_commit = evidence.get("expected_commit")
+            if expected_commit:
+                settled = snapshot["head"] == expected_commit
+            else:
+                settled = (snapshot["state"] != "OPEN" or snapshot["head"] != actor["update_head"]
+                           or snapshot["currency"] == "current")
             evidence.update(observed=snapshot, settled=settled)
             self.db.execute("""UPDATE authorities SET update_evidence=?,update_head=?,update_started=?
                 WHERE identity=?""", (SHADOW.canonical(evidence),

@@ -135,8 +135,10 @@ For an amendment, prepare the existing commit body again, preserving its
 substantive content and trailers; the tool does not accumulate duplicate
 attribution. Use native `draft.commit` with `amend: true` only when its
 documented amendment conditions hold. For an in-progress mechanical
-conflict-resolution merge, native selective commits refuse the operation: use
-the narrow plain-Git completion route in
+conflict-resolution merge, native selective commits refuse the operation. The
+opted-in conflict publisher prepares attribution from the calling owner with
+the same message preparer. Otherwise use only the independently permitted
+plain-Git completion route in
 [`pr`'s Omp reference](../../pr/references/omp.md#the-owner-continuation),
 passing the prepared message and retaining hooks and signing.
 

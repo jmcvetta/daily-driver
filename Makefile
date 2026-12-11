@@ -281,6 +281,7 @@ check-ci-select:
 # Exercise the real Omp keep-current loop against an offline GitHub client.
 check-pr-keep-current:
 	python3 scripts/test-pr-keep-current.py
+	python3 scripts/test-pr-conflict-git.py
 	python3 scripts/test-pr-supervisor.py
 	python3 scripts/test-watch-embark-observer.py
 	python3 scripts/test-pr-inbox.py

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, delimiter } from "node:path";
 import { installPrSupervisorTools } from "../extensions/pr-supervisor-tools.mjs";
 import dailyDriverExtension from "../extensions/daily-driver.js";
+import { installPrConflictTool } from "../extensions/pr-conflict-tools.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "pr-supervisor-tools-"));
 const priorPath = process.env.PATH;
@@ -100,6 +101,30 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 		assert.equal(tools.get(retired), undefined, `${retired} is retired by the one supervision operation`);
 	}
 	const supervise = tools.get("daily_driver_pr_supervise");
+	// A stop racing the final admission cannot be cleared by the caller's prior binding.
+	const conflictTools = new Map();
+	const conflictOwner = {session:"fixture-owner",worktree,branch:"task"};
+	let admitPush, permitCheck;
+	const atFence = new Promise(resolve => { permitCheck = resolve; });
+	const prConflict = installPrConflictTool({...pi,on() {},registerTool(t) {conflictTools.set(t.name,t);}}, {
+		ownerFor: async () => conflictOwner,
+		async run(request, admission) {
+			assert.equal(request.owner.session, "fixture-owner");
+			assert.ok(request.message.includes("Omp-Session: fixture-owner"));
+			assert.equal(request.resolutions, undefined);
+			permitCheck();
+			await new Promise(resolve => { admitPush = resolve; });
+			return (await admission(conflictOwner)) ? {result:{status:"published",head:"a".repeat(40)}} : {refused:"fenced"};
+		},
+	});
+	const conflict = conflictTools.get("daily_driver_pr_conflict");
+	const conflictUrl = "https://github.com/fixture/project/pull/7";
+	await assert.rejects(conflict.execute("deny", {url:conflictUrl,operation:"complete",previewId:"1".repeat(32),branch:"other"}, undefined,undefined,ctx),/Unexpected publisher parameter/);
+	const completion = assert.rejects(conflict.execute("complete", {url:conflictUrl,operation:"complete",previewId:"1".repeat(32)}, undefined,undefined,ctx),/fenced/);
+	await atFence;
+	const drained = prConflict.drain("github.com/fixture/project/7");
+	admitPush();
+	await Promise.all([drained,completion]);
 	const call = (params, context = ctx) => supervise.execute("supervise", {url, ...params}, undefined, undefined, context);
 	const backendStatus = key => JSON.parse(execFileSync("python3", [new URL("./pr-active-supervisor.py", import.meta.url).pathname,
 		"--database", process.env.DAILY_DRIVER_PR_SUPERVISOR, "status", key], {encoding:"utf8"}));
