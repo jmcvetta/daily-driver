@@ -24,7 +24,7 @@ All 40 planned tuples have terminal records: 33 delivered, telemetry-verified re
 
 ## Quality and variability
 
-- Full-review cases: 18 TP, 0 FN, 0 FP among 18 delivered positive-case reviews; precision 18/18 and recall 18/18. The planned positive denominator is 20; two `01-boundary` slots had no reviewer delivery. Severe misses: 0/18 delivered positive reviews; the two missing slots are unscored, not counted as misses.
+- Full-review cases: 18 TP, 0 FN, 0 FP among 18 delivered positive-case reviews; precision 18/18 and recall 18/18. The planned positive denominator is 20; two `01-boundary` slots had no reviewer delivery. Severe misses are unavailable: the frozen answer keys have no severity labels. The missing deliveries are not findings misses.
 - Clean cases: 0 false alarms among 9 delivered clean reviews; 10 clean attempts were planned, with one missing delivery.
 - Fixed delta: 3/3 correct among delivered `07-delta-fixed` reviews, 3/5 planned.
 - Incomplete delta: 3/3 correct among delivered `08-delta-incomplete` reviews, 3/5 planned.
