@@ -1599,7 +1599,7 @@ let stdin = "";
 if (process.env.GH_IGNORE_STDIN !== "1") {
   try { stdin = fs.readFileSync(0, "utf8"); } catch {}
 }
-fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin }));
+fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin, cwd: process.cwd() }));
 const exitCode = Number(process.env.GH_EXIT_CODE || 0);
 const viewExitCode = args[0] === "pr" && args[1] === "view"
   ? Number(process.env.GH_VIEW_EXIT_CODE || 0)
@@ -1668,11 +1668,12 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		models: { current: () => modelsCurrent() },
 		sessionManager: { getSessionId: () => sessionId },
 	};
-	const execute = async (args, reviewer) => {
+	const execute = async (args, reviewer, cwd) => {
 		ctx.model = { id: model, ...(modelProvider ? { provider: modelProvider } : {}) };
 		ctx.models = { current: () => modelsCurrent() };
 		const result = await tool.execute("gh-write", {
-			args, ...(reviewer ? { reviewerModel: reviewer.model ?? "unreported", reviewerProvider: reviewer.provider, reviewerSession: reviewer.session } : {}),
+			args, ...(cwd === undefined ? {} : { cwd }),
+			...(reviewer ? { reviewerModel: reviewer.model ?? "unreported", reviewerProvider: reviewer.provider, reviewerSession: reviewer.session } : {}),
 		}, undefined, undefined, ctx);
 		return { result, capture: JSON.parse(readFileSync(capturePath, "utf8")) };
 	};
@@ -1681,6 +1682,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const inlineBody = `issue body $(touch ${injectionPath})`;
 		const inline = await execute(["issue", "create", "--title", "title", "--body", inlineBody]);
 		assert.ok(inline.capture.body.startsWith(inlineBody));
+		assert.equal(inline.capture.cwd, root, "omitting cwd preserves the session working directory");
 		assert.ok(inline.capture.body.includes("Model: model-a\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-a"));
 		assert.equal(inline.result.details.stdout, "fake stdout\n");
 		assert.equal(inline.result.details.stderr, "fake stderr\n");
@@ -1752,6 +1754,26 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 
 		model = "model-b";
 		sessionId = "session-b";
+		const taskDirectory = join(root, "task-worktree");
+		mkdirSync(taskDirectory);
+		const taskBodyPath = join(taskDirectory, "relative-body.md");
+		writeFileSync(taskBodyPath, "Task worktree body");
+		const taskDirectoryWrite = await execute(
+			["issue", "comment", "91", "--body-file", "relative-body.md"], undefined, taskDirectory,
+		);
+		assert.equal(taskDirectoryWrite.capture.cwd, taskDirectory, "the explicit directory reaches the gh process");
+		assert.ok(taskDirectoryWrite.capture.body.startsWith("Task worktree body"),
+			"relative body files resolve from the explicit task directory");
+
+		const callCount = ghCalls().length;
+		const invalidCwd = await tool.execute("invalid-cwd", {
+			args: ["issue", "comment", "91", "--body", "must not be written"],
+			cwd: "relative-task-worktree",
+		}, undefined, undefined, ctx);
+		assert.equal(invalidCwd.isError, true);
+		assert.match(invalidCwd.content[0].text, /cwd.*absolute/u);
+		assert.equal(ghCalls().length, callCount, "a relative cwd is rejected before gh runs");
+
 		const prCreateFile = await execute(["pr", "create", "--draft", "--title", "title", "--body-file", originalFile]);
 		assert.ok(prCreateFile.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
 		const prEdit = await execute(["pr", "edit", "7", "--body", "PR description"]);

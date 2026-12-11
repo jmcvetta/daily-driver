@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 
 const FIELD_FLAGS = new Set(["-f", "-F", "--field", "--raw-field"]);
 const VALUE_FLAGS = new Set([
@@ -341,8 +341,12 @@ function runProcess(spawnProcess, args, stdin, cwd, signal) {
 /** Create an Omp GitHub writer with one version read cached per extension instance. */
 export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = readOmpVersion } = {}) {
 	let versionPromise;
-	return async function runGitHubWrite(args, stdin, ctx, signal, reviewer) {
+	return async function runGitHubWrite(args, stdin, ctx, signal, reviewer, cwdOverride) {
 		if (!isGitHubBodyWrite(args)) throw new Error("Only body-bearing `gh` writes are accepted by this tool.");
+		if (cwdOverride !== undefined && (typeof cwdOverride !== "string" || !isAbsolute(cwdOverride))) {
+			throw new Error("`cwd` must be an absolute path when provided.");
+		}
+		const cwd = cwdOverride ?? ctx?.cwd;
 		if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) {
 			throw new Error("`args` must be an array of `gh` argument strings.");
 		}
@@ -367,11 +371,11 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		let temporaryDirectory;
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
-			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory, reviewer);
+			const preparedArgs = prepareArguments(args, stdin, attribution, cwd, temporaryDirectory, reviewer);
 			// Keep the caller's stdin available to the child: gh may read it
 			// for another argument such as `-F field=@-`, even when a body
 			// source was materialized. `runProcess` handles an unread pipe.
-			return await runProcess(spawnProcess, preparedArgs, stdin, ctx?.cwd, signal);
+			return await runProcess(spawnProcess, preparedArgs, stdin, cwd, signal);
 		} finally {
 			if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
 		}

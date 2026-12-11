@@ -80,8 +80,12 @@ PR after the recovery. Do not restate the recovery procedure here.
 
 - **Checking whether a pull request already exists for the branch.**
   `gh pr view` (or `gh pr list --head <branch>`) finds it.
-- **Opening a new pull request.** `daily_driver_gh_write({ args: ["pr", "create", "--draft", "--title", <title>, "--body-file", <path>] })`, for the initial
-  state this skill requires.
+- **Opening a new pull request.** From the verified task worktree, call
+  `daily_driver_gh_write({ args: ["pr", "create", "--draft", "--title",
+  <title>, "--body-file", <absolute-path>], cwd: <absolute-task-worktree-path> })`,
+  for the initial state this skill requires. `cwd` selects both relative body
+  file resolution and the `gh` process directory; absolute body-file paths
+  remain valid and make the source explicit.
 - **Updating existing metadata.** Inspect the title and body; make no
   metadata write when both are accurate. If only the title is stale, use
   `gh pr edit <number> --title "…"`. If only the body is stale, use
