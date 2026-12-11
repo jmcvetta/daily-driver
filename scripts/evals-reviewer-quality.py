@@ -59,17 +59,15 @@ def final_response(path: Path | None) -> str | None:
     if path.name == "task.json":
         task = json.loads(text)
         iterations = task.get("iterations", [])
-        output = str(iterations[-1].get("agent_output", "")) if iterations else ""
+        if not isinstance(iterations, list) or not iterations:
+            return None
+        output = iterations[-1].get("agent_output")
+        if not isinstance(output, str):
+            return None
         marker = "[RESULT - SUCCESS] "
         if marker not in output:
             return None
-        text = output.rsplit(marker, 1)[1].strip()
-        try:
-            value = json.loads(text)
-        except json.JSONDecodeError:
-            return None
-        if not isinstance(value, dict) or not {"reviewer_reported_identity", "verdict", "findings"} <= value.keys():
-            return None
+        text = output.rsplit(marker, 1)[1]
     text = "".join(ch for ch in text if ch in "\n\t" or ord(ch) >= 32)
     return text.strip()
 
@@ -152,60 +150,81 @@ def attempt_error(task: dict[str, Any], row: dict[str, Any] | None) -> dict[str,
     return error
 
 
-def reviewer_delivery_observed(path: Path | None, final: str | None) -> bool:
-    """Require the parent's JSON to match a captured completed reviewer result."""
-    if path is None or path.name != "task.json" or not path.is_file() or final is None:
-        return False
-    try:
-        expected = json.loads(final)
-    except json.JSONDecodeError:
-        return False
+def _reviewer_results(path: Path | None) -> tuple[list[tuple[str | None, str]], bool, bool]:
+    """Return successful reviewer outputs and failed or malformed trace evidence."""
+    if path is None or path.name != "task.json" or not path.is_file():
+        return [], False, False
     task = json_file(path)
+    results: list[tuple[str | None, str]] = []
+    failed = False
+    malformed = False
     for iteration in task.get("iterations", []):
         for command in iteration.get("commands", []):
             if command.get("tool_name") not in {"Agent", "Task", "Wait", "wait", "Read"}:
                 continue
-            if str(command.get("result_status", "")).lower() not in {"ok", "success"}:
-                continue
-            result = str(command.get("result_summary") or "")
-            match = re.search(r'<task-result\b[^>]*\bagent="reviewer"[^>]*\bstatus="completed"[^>]*>.*?<output>(.*?)</output>', result, re.DOTALL)
-            if not match:
-                continue
-            output = match.group(1)
-            for index, character in enumerate(output):
-                if character != "{":
+            summary = str(command.get("result_summary") or "")
+            command_succeeded = str(command.get("result_status", "")).lower() in {"ok", "success"}
+            for match in re.finditer(r"<task-result\b([^>]*)>(.*?)</task-result\s*>", summary, re.DOTALL):
+                attributes = re.findall(r'([A-Za-z][\w-]*)="([^"]*)"', match.group(1))
+                names = [name for name, _ in attributes]
+                if len(names) != len(set(names)):
+                    malformed = True
                     continue
-                try:
-                    value, _ = json.JSONDecoder().raw_decode(output[index:])
-                except json.JSONDecodeError:
+                fields = dict(attributes)
+                if fields.get("agent") != "reviewer":
                     continue
-                if value == expected:
-                    return True
-    return False
+                if fields.get("status") != "completed" or not command_succeeded:
+                    failed = True
+                    continue
+                outputs = re.findall(r"<output(?:\s[^>]*)?>(.*?)</output\s*>", match.group(2), re.DOTALL)
+                if len(outputs) != 1:
+                    malformed = True
+                    continue
+                results.append((fields.get("id"), outputs[0]))
+    return results, failed, malformed
+
+
+def reviewer_delivery_evidence(path: Path | None, final: str | None) -> dict[str, Any]:
+    """Match one complete parent response to one successful reviewer child output."""
+    if final is None:
+        return {"status": "missing", "reviewer_id": None}
+    results, failed, malformed = _reviewer_results(path)
+    matches = {
+        (reviewer_id, output.strip())
+        for reviewer_id, output in results
+        if output.strip() == final.strip()
+    }
+    if len(matches) > 1:
+        return {"status": "ambiguous", "reviewer_id": None}
+    if matches:
+        reviewer_id = next(iter(matches))[0]
+        if not reviewer_id:
+            return {"status": "missing_child_id", "reviewer_id": None}
+        return {"status": "verified", "reviewer_id": reviewer_id}
+    if results:
+        return {"status": "mismatch", "reviewer_id": None}
+    if failed:
+        return {"status": "failed", "reviewer_id": None}
+    if malformed:
+        return {"status": "malformed_trace", "reviewer_id": None}
+    return {"status": "missing", "reviewer_id": None}
+
+
+def reviewer_delivery_observed(path: Path | None, final: str | None) -> bool:
+    """Require an exact, unique match to one completed reviewer result."""
+    return reviewer_delivery_evidence(path, final)["status"] == "verified"
 
 
 REVIEWER_TELEMETRY_FILENAME = "omp-reviewer-telemetry.json"
 
 
 def delivered_reviewer_id(path: Path | None) -> str | None:
-    """The subagent id a completed `<task-result>` delivered to the parent, if any.
-
-    The delivery text names the reviewer that produced the result, so the
-    adapter's child telemetry can be matched to that exact id rather than to
-    whichever reviewer happened to run last.
-    """
-    if path is None or path.name != "task.json" or not path.is_file():
+    """Return the sole completed reviewer-child id when the trace is unambiguous."""
+    results, _, malformed = _reviewer_results(path)
+    ids = {reviewer_id for reviewer_id, _ in results}
+    if malformed or len(ids) != 1 or None in ids:
         return None
-    task = json_file(path)
-    found: list[str] = []
-    for iteration in task.get("iterations", []):
-        for command in iteration.get("commands", []):
-            result = str(command.get("result_summary") or "")
-            for tag in re.finditer(r'<task-result\b[^>]*\bagent="reviewer"[^>]*\bstatus="completed"[^>]*>', result):
-                match = re.search(r'\bid="([^"]+)"', tag.group(0))
-                if match:
-                    found.append(match.group(1))
-    return found[-1] if found else None
+    return next(iter(ids))
 
 
 def reviewer_telemetry_evidence(artifact_dir: Path, delivered_id: str | None) -> dict[str, Any]:
@@ -394,25 +413,35 @@ def identity_mismatch(reviewer_identity: str, requested: str) -> bool:
     return provider_mismatch or effort_mismatch or normalize_model(reviewer_identity) != normalize_model(requested)
 
 
-def reviewer_result_fields(text: str | None) -> tuple[str, str]:
-    """Read explicit reported identity and verdict from the final response."""
-    if not text:
-        return "unreported", "unreported"
+def reviewer_response_format(text: str | None) -> str:
+    """Classify bare JSON conformance separately from delivery and judge evidence."""
+    if text is None or not text:
+        return "missing_response"
     try:
         value = json.loads(text)
     except json.JSONDecodeError:
-        identity_match = re.search(r'"reviewer_reported_identity"\s*:\s*"([^"]+)"', text)
-        verdict_match = re.search(r'"verdict"\s*:\s*"(clear|defects)"', text)
-        return identity_match.group(1) if identity_match else "unreported", verdict_match.group(1) if verdict_match else "unreported"
+        return "invalid_json"
     if not isinstance(value, dict):
-        return "unreported", "unreported"
-    identity = value.get("reviewer_reported_identity")
-    verdict = value.get("verdict")
-    return (
-        identity if isinstance(identity, str) and identity else "unreported",
-        verdict if isinstance(verdict, str) and verdict in {"clear", "defects"} else "unreported",
-    )
+        return "invalid_json"
+    required = {"reviewer_reported_identity", "verdict", "findings"}
+    if required - value.keys():
+        return "missing_fields"
+    if (
+        not isinstance(value["reviewer_reported_identity"], str)
+        or not value["reviewer_reported_identity"].strip()
+        or not isinstance(value["verdict"], str)
+        or value["verdict"] not in {"clear", "defects"}
+    ):
+        return "invalid_fields"
+    return "valid"
 
+
+def reviewer_result_fields(text: str | None) -> tuple[str, str]:
+    """Read trusted identity and verdict only from a conforming reviewer response."""
+    if reviewer_response_format(text) != "valid":
+        return "unreported", "unreported"
+    value = json.loads(text)
+    return value["reviewer_reported_identity"], value["verdict"]
 
 
 def task_rows(run: dict[str, Any]) -> dict[tuple[str, str, int], dict[str, Any]]:
@@ -633,6 +662,7 @@ def summarize(entries: list[dict[str, Any]], cases: list[str]) -> dict[str, Any]
             "eligible": len(eligible),
             "verified_reviewer_completions": sum(entry["reviewer_status"] == "completed" for entry in group),
             "reviewer_errors": sum(entry["reviewer_status"] in {"incomplete", "provider_error", "harness_error"} for entry in group),
+            "reviewer_format_failures": sum(entry["reviewer_status"] == "format_failure" for entry in group),
             "judge_errors": sum(entry["judge_status"] == "error" for entry in group),
             "reviewer_telemetry_verified": sum(entry["reviewer_telemetry_status"] == "verified" for entry in group),
             "missing": sum(entry["status"] == "unattempted" for entry in group),
@@ -702,6 +732,7 @@ def summarize(entries: list[dict[str, Any]], cases: list[str]) -> dict[str, Any]
         "judge_errors": sum(entry["judge_status"] == "error" for entry in entries),
         "judge_unavailable": sum(entry["judge_status"] == "unavailable" for entry in entries),
         "reviewer_delivery_unverified": sum(entry["status"] == "reviewer_unverified" for entry in entries),
+        "reviewer_format_failures": sum(entry["reviewer_status"] == "format_failure" for entry in entries),
         "unattempted": sum(entry["status"] == "unattempted" for entry in entries),
         "error_causes": sorted(
             causes.values(),
@@ -933,10 +964,14 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                 harness_error = bool(row) and not provider_error and row_status in {"ERROR", "TIMEOUT", "TIMED_OUT", "CRASHED"}
                 result_path = result_text(run_dir, args.variant, case, repeat) if row else None
                 text = final_response(result_path)
+                format_status = reviewer_response_format(text)
                 reviewer_identity, reviewer_verdict = reviewer_result_fields(text)
-                delivery_observed = reviewer_delivery_observed(artifact, text)
+                delivery = reviewer_delivery_evidence(artifact, text)
+                delivery_status = delivery["status"]
+                delivery_observed = delivery_status == "verified"
+                delivered_id = delivery["reviewer_id"] if delivery_observed else None
                 telemetry = verify_reviewer_telemetry(
-                    reviewer_telemetry_evidence(artifact.parent, delivered_reviewer_id(artifact)),
+                    reviewer_telemetry_evidence(artifact.parent, delivered_id),
                     str(requested),
                     expected_upstreams,
                 )
@@ -949,7 +984,11 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                         "expected_selector": str(requested),
                     })
                 telemetry_verified = telemetry.get("status") == "verified"
-                reviewer_completed = bool(text) and reviewer_verdict in {"clear", "defects"} and delivery_observed
+                reviewer_completed = (
+                    delivery_observed
+                    and format_status == "valid"
+                    and reviewer_verdict in {"clear", "defects"}
+                )
                 parent_reported_reviewer_identity = reviewer_identity
                 if not delivery_observed:
                     reviewer_identity = "unreported"
@@ -969,6 +1008,8 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     status = "harness_error"
                 elif text and not delivery_observed:
                     status = "reviewer_unverified"
+                elif delivery_observed and format_status != "valid":
+                    status = "reviewer_format_failure"
                 elif not reviewer_completed:
                     status = "reviewer_error"
                 elif judge["status"] == "error":
@@ -1005,16 +1046,32 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     "case_id": case, "repeat": repeat, "arm": args.arm, "variant_id": args.variant,
                     "run_id": run_id, "status": status,
                     "task_status": row.get("status", "unreported") if row else "unattempted",
-                    "reviewer_status": "completed" if reviewer_completed else ("interrupted" if interrupted else ("provider_error" if provider_error else ("harness_error" if harness_error else ("unattempted" if not row else ("delivery_unverified" if text and not delivery_observed else "incomplete"))))),
+                    "reviewer_status": (
+                        "completed" if reviewer_completed else
+                        "interrupted" if interrupted else
+                        "provider_error" if provider_error else
+                        "harness_error" if harness_error else
+                        "unattempted" if not row else
+                        "format_failure" if delivery_observed and format_status != "valid" else
+                        "delivery_unverified" if text and not delivery_observed else
+                        "incomplete"
+                    ),
                     "provider_error": provider_error,
                     "harness_error": harness_error and not interrupted,
                     "error": error,
                     "judge_status": judge["status"],
                     "judge_error": judge.get("error", "unavailable"),
                     "score": judge.get("score", "unavailable"),
-                    "reviewer_result": bounded_response(text) if delivery_observed and text is not None else "unavailable",
+                    "reviewer_result": (
+                        bounded_response(text)
+                        if delivery_observed and format_status == "valid" and text is not None
+                        else "unavailable"
+                    ),
                     "parent_final_response": bounded_response(text) if not delivery_observed and text is not None else "unavailable",
-                    "reviewer_verdict": reviewer_verdict if delivery_observed else "unreported",
+                    "reviewer_verdict": reviewer_verdict if delivery_observed and format_status == "valid" else "unreported",
+                    "reviewer_format_status": format_status,
+                    "reviewer_format_valid": format_status == "valid",
+                    "reviewer_delivery_status": delivery_status,
                     "judge_classifications": classifications,
                     "reviewer_requested": requested,
                     "reviewer_delivery_observed": delivery_observed,
@@ -1386,27 +1443,61 @@ def _test_reviewer_telemetry() -> None:
 def _test_delivery_and_cost_summary() -> None:
     with tempfile.TemporaryDirectory(prefix="reviewer-selftest-") as tmp:
         artifact = Path(tmp) / "task.json"
-        artifact.write_text(
-            json.dumps(
-                {
-                    "iterations": [
-                        {
-                            "commands": [
-                                {
-                                    "result_summary": (
-                                        '<task-result id="ReviewerChild" agent="reviewer" status="completed">'
-                                        "<output>{}</output></task-result>"
-                                    )
-                                }
-                            ]
-                        }
-                    ]
-                }
-            ),
-            encoding="utf-8",
-        )
-        assert delivered_reviewer_id(artifact) == "ReviewerChild"
 
+        def write_task(results: list[tuple[str, str, str, str]]) -> None:
+            artifact.write_text(
+                json.dumps({
+                    "iterations": [{
+                        "agent_output": "[RESULT - SUCCESS] " + results[-1][3] if results else "",
+                        "commands": [{
+                            "tool_name": "wait",
+                            "result_status": command_status,
+                            "result_summary": (
+                                f'<task-result id="{reviewer_id}" agent="reviewer" status="{result_status}">'
+                                f"<output>{output}</output></task-result>"
+                            ),
+                        } for reviewer_id, result_status, command_status, output in results],
+                    }],
+                }),
+                encoding="utf-8",
+            )
+
+        malformed_response = "```json\n{\"reviewer_reported_identity\":\"glm-5.3\",\"verdict\":\"defects\",\"findings\":[]}\n```\nprose"
+        write_task([("ReviewerChild", "completed", "success", malformed_response)])
+        assert final_response(artifact) == malformed_response
+        delivery = reviewer_delivery_evidence(artifact, malformed_response)
+        assert delivery == {"status": "verified", "reviewer_id": "ReviewerChild"}
+        assert reviewer_response_format(malformed_response) == "invalid_json"
+        assert reviewer_result_fields(malformed_response) == ("unreported", "unreported")
+        assert not reviewer_delivery_observed(artifact, malformed_response + " changed")
+
+        write_task([
+            ("ReviewerChild", "completed", "success", malformed_response),
+            ("ReviewerChild", "completed", "success", malformed_response),
+        ])
+        assert reviewer_delivery_evidence(artifact, malformed_response)["status"] == "verified"
+        write_task([
+            ("ReviewerChild", "completed", "success", malformed_response),
+            ("OtherChild", "completed", "success", malformed_response),
+        ])
+        assert reviewer_delivery_evidence(artifact, malformed_response)["status"] == "ambiguous"
+        write_task([("ReviewerChild", "completed", "error", malformed_response)])
+        assert reviewer_delivery_evidence(artifact, malformed_response)["status"] == "failed"
+
+        valid_response = json.dumps({
+            "reviewer_reported_identity": "glm-5.3",
+            "verdict": "defects",
+            "findings": [],
+        })
+        write_task([("ReviewerChild", "completed", "success", valid_response)])
+        assert reviewer_response_format(valid_response) == "valid"
+        assert reviewer_delivery_evidence(artifact, valid_response)["status"] == "verified"
+        assert reviewer_result_fields(valid_response) == ("glm-5.3", "defects")
+        assert reviewer_response_format('{"verdict":"clear","findings":[]}') == "missing_fields"
+        assert reviewer_response_format('{"reviewer_reported_identity":"glm-5.3","verdict":"clear","findings":"none"}') == "invalid_fields"
+        assert reviewer_delivery_evidence(artifact, "different response")["status"] == "mismatch"
+        artifact.write_text(json.dumps({"iterations": [{"commands": []}]}), encoding="utf-8")
+        assert reviewer_delivery_evidence(artifact, valid_response)["status"] == "missing"
     entries = [
         {
             "case_id": "reviewer-quality-01-boundary",
