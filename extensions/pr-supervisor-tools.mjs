@@ -21,7 +21,8 @@ export function pullRequestIdentity(url) {
 
 /** Install the one PR supervision operation and return the runtime's internal hooks. */
 export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTimers, inspectWatches,
-	stopWatches, restoreWatches, databasePath = process.env.DAILY_DRIVER_PR_SUPERVISOR } = {}) {
+	stopWatches, restoreWatches, currentIssue = () => null, authorizesIssue = () => false,
+	databasePath = process.env.DAILY_DRIVER_PR_SUPERVISOR } = {}) {
 	let legacyAdmissionReader;
 	if (!databasePath) return undefined;
 	if (!isAbsolute(databasePath)) throw new Error("PR supervisor database must be an absolute owner-only path");
@@ -57,6 +58,35 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 	}
 	const status = (identity, signal) => backend("status", [identity], undefined, signal).catch(() => undefined);
 
+	/** Bind a conflict operation to the verified live owner, never register on request. */
+	async function conflictOwner(identity, ctx, signal) {
+		if (recovery.state !== "ready") return undefined;
+		const row = await status(identity, signal);
+		if (!row || row.stopped || row.held || !["active","shadow"].includes(row.authority?.state)) return undefined;
+		const {session, worktree, branch, ownerIssue} = JSON.parse(row.context);
+		if (ctx.sessionManager.getSessionId() !== session) return undefined;
+		let issue = ownerIssue;
+		if (row.authority.state === "active" && (!row.host_running || !recovery.process)) return undefined;
+		if (row.authority.state === "shadow") {
+			const watches = inspectWatches?.(ctx, identity);
+			if (!watches || watches.suspended.length || watches.active.length !== 1 || watches.active[0].state.holds.length ||
+				watches.active[0].state.worktree !== worktree || watches.active[0].state.branch !== branch) return undefined;
+			const watchedIssue = watches.active[0].state.ownerIssue;
+			if (issue != null && watchedIssue !== issue) return undefined;
+			issue ??= watchedIssue ?? null;
+		} else if (issue === undefined) {
+			// An older active registration can recover only the exact prior watch binding.
+			const candidates = JSON.parse(row.authority.legacy).watches ?? [];
+			const matching = candidates.filter(watch => watch.sessionId === session && watch.state?.workflow === "pr" &&
+				watch.state.worktree === worktree && watch.state.branch === branch &&
+				[watch.state.host,watch.state.repository,watch.state.number].join("/") === identity);
+			if (matching.length !== 1) return undefined;
+			issue = matching[0].state.ownerIssue ?? null;
+		}
+		if (issue !== null && (!Number.isSafeInteger(issue) || !authorizesIssue(ctx, issue))) return undefined;
+		return {session, worktree, branch, issue, route:row.authority.state, epoch:row.authority.epoch};
+	}
+
 	async function register(url, ctx, worktree, signal) {
 		if (recovery.state !== "ready") throw new Error("PR recovery requires explicit rebind before supervisor registration");
 		const {host, repository, number} = pullRequestIdentity(url);
@@ -69,7 +99,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 		const path = selected.split("\n").find(line => line.startsWith("worktree ")).slice(9);
 		const context = {
 			session: ctx.sessionManager.getSessionId(), sessionFile: ctx.sessionManager.getSessionFile(),
-			worktree: path, branch: pr.head.ref, task: url,
+			worktree: path, branch: pr.head.ref, task: url, ownerIssue: currentIssue(ctx),
 		};
 		if (!context.sessionFile) throw new Error("PR supervision needs a persisted owner session");
 		return backend("register", [], {host, repository, number, login, context}, signal);
@@ -310,7 +340,7 @@ export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTime
 	});
 
 	return {
-		databasePath, initialize, recovery,
+		databasePath, initialize, recovery, conflictOwner,
 		bindLegacyAdmissionReader(reader) {
 			legacyAdmissionReader = typeof reader === "function" ? reader : undefined;
 		},
