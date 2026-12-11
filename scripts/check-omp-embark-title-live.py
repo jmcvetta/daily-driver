@@ -546,17 +546,22 @@ def check_idle_owner(omp: str, root: Path) -> None:
                        for request in idle_requests):
                 raise CheckFailed("idle wake did not read the maintenance conflict fixture")
             set_owner_plan(fixture, "native-start", [("bash", {
-                "command": "python3 maintenance-event.py", "async": True, "timeout": 30,
+                "command": "python3 maintenance-event.py", "async": True, "timeout": 6,
             })])
             session.send({"id": "native-start", "type": "prompt", "message": "Start the named offline maintenance task."})
-            # A live native job makes agent_end nonterminal. Wait for that
-            # yield, not session settlement, before releasing its result.
+            # Omp versions without explicit async admission background a finite
+            # command one second before its deadline. Keep that deadline before
+            # the old fallback and release the still-running job promptly.
             session.receive(lambda frame: frame.get("type") == "agent_end")
+            job_results = [frame for frame in session.captured
+                           if frame.get("type") == "tool_execution_end" and frame.get("toolName") == "bash"]
+            if not job_results or job_results[-1].get("result", {}).get("details", {}).get("async", {}).get("state") != "running":
+                raise CheckFailed("native Bash did not return an in-flight job")
             set_owner_plan(fixture, "native-event", [("read", {"path": "maintenance.json"})]
                            + arm_owner(mode, "checkpoint", 10, "NATIVE_CONFLICT_SNAPSHOT"))
-            # The native job is released before the prior fallback, not copied
-            # into a synthetic prompt by this fixture.
-            session.quiet(max(0.01, old_deadline - time.monotonic() - 3))
+            session.quiet(0.25)
+            if time.monotonic() >= old_deadline:
+                raise CheckFailed("native job was not released before the prior fallback deadline")
             (sandbox / "release-maintenance").write_text("complete\n", encoding="utf-8")
             session.settle()
             next_deadline = time.monotonic() + 10
