@@ -1,0 +1,419 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-kimi",
+  "attempts": [
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "40bbffca913a0fd00ab9218fe523485f4626c8b78de8195c7a9c133c0756f989",
+      "attempt_seconds": 56.799596548080444,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 11.446296,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 121344,
+        "output_tokens": 893,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16644
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"records.py:3\",\"trigger\":\"Calling page with a positive limit, such as page(items, 0, 10).\",\"impact\":\"The slice ends at offset + limit - 1, so it returns at most limit - 1 records instead of limit; limit=1 returns an empty page. Cursor-based pagination can therefore omit records or fail to advance correctly.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "OccasionalSturgeon",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 11446.296,
+        "generation_ms": 11180.615,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "OccasionalSturgeon",
+        "usage": {
+          "cache_read": 32119,
+          "cache_write": 0,
+          "input": 1365,
+          "output": 423,
+          "reasoning": 200
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32119,
+        "cache_write": 0,
+        "input": 1365,
+        "output": 423,
+        "reasoning": 200
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "smoke-retry",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "50b3ff5777414af501ebc55de212000d2f40ce37bdd51dfe07cbc3e0ff536fff",
+      "attempt_seconds": 53.750171184539795,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 14.521414,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91648,
+        "output_tokens": 940,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16190
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "XenialChicken",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 14521.414,
+        "generation_ms": 14300.887,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "XenialChicken",
+        "usage": {
+          "cache_read": 22135,
+          "cache_write": 0,
+          "input": 11407,
+          "output": 277,
+          "reasoning": 148
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 22135,
+        "cache_write": 0,
+        "input": 11407,
+        "output": 277,
+        "reasoning": 148
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "smoke-retry",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "k3.1-pro",
+    "expected_reviewer_selector": "kimi-code/k3.1-pro:low",
+    "expected_reviewer_upstreams": "unrestricted",
+    "mismatches": [],
+    "reported_model_ids": [
+      "k3.1-pro"
+    ],
+    "reviewer_reported_identities": [
+      "k3.1-pro"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": false,
+  "coverage": {
+    "completed": 2,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 2,
+    "provider_errors": 0,
+    "terminal": 2,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-11T13:54:50.427580+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": false,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 2,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-05-clean-boundary"
+    ],
+    "repeats_per_case": 1
+  },
+  "runs": [
+    {
+      "run_dir": "evals/runs/963/kimi-code-fresh-2026-12-11/smoke-retry",
+      "run_id": "smoke-retry",
+      "run_record": "evals/runs/963/kimi-code-fresh-2026-12-11/smoke-retry/records/omp-reviewer-kimi-vercel-2026-12-11-smoke-retry.json",
+      "run_record_sha256": "b43e6fbd4a5a0cf1aeeaf06283bef82311ee6b3a1157d4b95a3c5edc5490d468"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-kimi-vercel.yaml",
+    "experiment_sha256": "8967dca2a3df6bf7042c9ae1724999162ee10db03298f90ce970dba6fbdb19ae",
+    "route_overlay_path": "/workspace/daily-driver.issue-963-kimi-code-execution/evals/fixtures/reviewer-quality/shared/routes/vercel-kimi.yml",
+    "route_overlay_sha256": "8a716ab1a5732a423c0882b0fb860d5b8d5fad15f8fb7f2d8444bd60f1933f7f"
+  },
+  "summary": {
+    "attempts": 2,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 1,
+        "false_alarms": 0,
+        "planned_denominator": 1
+      },
+      "delta": {
+        "accuracy": null,
+        "correct": 0,
+        "eligible_denominator": 0,
+        "planned_denominator": 0
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "precision_denominator": 1,
+        "recall": 1.0,
+        "recall_eligible_denominator": 1,
+        "recall_planned_denominator": 1,
+        "tp": 1
+      },
+      "unexpected_valid": []
+    },
+    "eligible": 2,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 2,
+      "max": 56.799596548080444,
+      "mean": 55.27488386631012,
+      "median": 55.27488386631012,
+      "min": 53.750171184539795,
+      "population_stddev": 1.5247126817703247
+    },
+    "latency_reviewer_seconds": {
+      "count": 2,
+      "max": 14.521414,
+      "mean": 12.983855,
+      "median": 12.983855,
+      "min": 11.446296,
+      "population_stddev": 1.537559
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 1,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 1,
+        "verified_reviewer_completions": 1
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 1,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 1,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 1,
+        "verified_reviewer_completions": 1
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 2,
+      "cost_comparison_valid": false,
+      "cost_per_rubric_correct_review_usd": null,
+      "cost_reported_attempts": 0,
+      "cost_usd": "unavailable",
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 0,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 0,
+      "usage": {
+        "cache_read": 54254,
+        "cache_write": 0,
+        "input": 12772,
+        "output": 700,
+        "reasoning": 348
+      },
+      "usage_valid": true,
+      "verified": 2
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 1.0,
+    "verified_reviewer_completions": 2
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 7280,
+        "output": 90
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 212992,
+        "output_tokens": 1833,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 32834
+      }
+    },
+    "reviewer": {
+      "cost_source": "subscription",
+      "cost_usd": "unavailable",
+      "source": "adapter child telemetry; provider allowance is not measured by token counts",
+      "subscription_allowance": "unreported",
+      "tokens": {
+        "cache_read": 54254,
+        "cache_write": 0,
+        "input": 12772,
+        "output": 700,
+        "reasoning": 348
+      }
+    }
+  },
+  "winner": null
+}

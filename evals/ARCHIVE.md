@@ -1310,3 +1310,8 @@ shows only scored case rows: Beam's 5/5 mechanical and 3/3 routine
 entries correspond to `career-462` and `career-475`. The other four cases
 ended in turn caps and are omitted by that renderer's scored-outcome rule, so
 the row is partial evidence, not full-suite coverage.
+
+
+### Kimi Code subscription cohort (issue #963)
+
+The fresh 40-slot cohort at execution commit `5a1fd2d9fa798cd3ae8cdf0cb49bac47f997f4ca` produced 33 telemetry-verified reviews and 7 terminal no-review failures. No slots were retried or replaced. This is separate from historical Vercel Kimi evidence. See the [full cohort report](provenance/reviewer-quality/kimi-code-fresh-cohort-2026-12-11.md) and [published provenance](provenance/reviewer-quality/). The standard results index records 33/40 after independent GPT-6.2 Sol grading; do not claim 40 completed reviews.

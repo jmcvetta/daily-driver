@@ -1,7 +1,7 @@
 # The Kimi K3.1 Pro reviewer arm.
 #
-# The parent and helpers use Codex GPT-6.2 Sol; Kimi remains the sole
-# first-party Vercel reviewer route.
+# The parent and helpers use Codex GPT-6.2 Sol; Kimi uses the existing Kimi
+# Code subscription. No Vercel route or provider fallback is permitted.
 experiment_id: omp-reviewer-kimi-vercel
 description: >-
   Reviewer finding quality on eight frozen local diffs. Kimi K3.1 Pro at low
@@ -15,8 +15,6 @@ defaults:
   agent:
     type: omp
     model: openai-codex/gpt-6.2-sol:low
-    vercel_gateway_only:
-      vercel-ai-gateway/moonshotai/kimi-k3.1-pro: [moonshotai]
     record_reviewer_telemetry: true
     permission_mode: acceptEdits
     allowed_tools: [Read, Bash, Task, Write, wait]
@@ -29,7 +27,7 @@ defaults:
     - command: 'cat omp-reviewer-telemetry.json'
 variants:
   - variant_id: reviewer
-    description: Fixed Codex GPT-6.2 Sol parent and helpers; Kimi K3.1 Pro reviewer on Vercel.
+    description: Fixed Codex GPT-6.2 Sol parent and helpers; Kimi K3.1 Pro reviewer through Kimi Code.
     agent:
       plugins:
         - type: local
