@@ -114,6 +114,7 @@ def pr_json(state):
     elif ci_green(state):
         rollup = [{"name": "make check", "status": "COMPLETED", "conclusion": "SUCCESS"}]
     return {
+        "url": "https://github.com/acme/widgets/pull/25",
         "number": 25,
         "title": pr["title"],
         "body": pr["body"],
