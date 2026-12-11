@@ -216,6 +216,72 @@ def reviewer_delivery_observed(path: Path | None, final: str | None) -> bool:
 
 
 REVIEWER_TELEMETRY_FILENAME = "omp-reviewer-telemetry.json"
+DIRECT_REVIEWER_FILENAME = "omp-direct-reviewer.json"
+
+
+def direct_reviewer_run(run_dir: Path) -> bool:
+    """Identify runs explicitly marked for direct reviewer launch."""
+    marker = run_dir.with_name(run_dir.name + ".direct-reviewer.json")
+    if not marker.exists():
+        return False
+    try:
+        document = json_file(marker)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"invalid direct reviewer run marker: {marker}") from exc
+    if document != {"version": 1, "protocol": "direct-reviewer"} or type(document["version"]) is not int:
+        raise ValueError(f"invalid direct reviewer run marker: {marker}")
+    return True
+
+
+def direct_reviewer_evidence(artifact_dir: Path) -> dict[str, Any] | None:
+    """Read a direct result, falling back to legacy only when none exists."""
+    paths = [artifact_dir / DIRECT_REVIEWER_FILENAME]
+    paths.extend(artifact_dir.glob(f"artifacts/*/{DIRECT_REVIEWER_FILENAME}"))
+    paths = [path for path in paths if path.is_file()]
+    if not paths:
+        return None
+    if len(paths) != 1:
+        return {"artifact_status": "ambiguous"}
+    try:
+        document = json_file(paths[0])
+    except (OSError, ValueError):
+        return {"artifact_status": "unreadable"}
+    fields = {
+        "launch_status": {"unattempted", "failed", "launched"},
+        "runtime_status": {"unattempted", "running", "completed", "failed", "timeout"},
+        "delivery_status": {"unverified", "verified"},
+    }
+    if (
+        type(document.get("version")) is not int or document["version"] != 1
+        or any(not isinstance(document.get(key), str) or document[key] not in values
+               for key, values in fields.items())
+        or any(key not in document or not isinstance(document[key], (str, type(None)))
+               for key in ("reviewer_id", "response", "error"))
+    ):
+        return {"artifact_status": "invalid"}
+    return {**document, "artifact_status": "valid", "artifact_sha256": sha256_file(paths[0]),
+            "telemetry_colocated": (paths[0].parent / REVIEWER_TELEMETRY_FILENAME).is_file()}
+
+
+def direct_delivery_evidence(direct: dict[str, Any], telemetry: dict[str, Any]) -> dict[str, Any]:
+    """Match the delivered direct response to the same completed telemetry child."""
+    reviewer_id = direct.get("reviewer_id")
+    verified = (
+        direct.get("artifact_status") == "valid"
+        and direct.get("launch_status") == "launched"
+        and direct.get("runtime_status") == "completed"
+        and direct.get("delivery_status") == "verified"
+        and isinstance(reviewer_id, str) and bool(reviewer_id.strip())
+        and isinstance(direct.get("response"), str)
+        and direct.get("telemetry_colocated") is True
+        and telemetry.get("status") == "verified"
+        and telemetry.get("subagent_id") == reviewer_id
+        and telemetry.get("status_detail") == "completed"
+    )
+    return {"status": "verified" if verified else "unverified",
+            "reviewer_id": reviewer_id if verified else None}
+
+
 
 
 def delivered_reviewer_id(path: Path | None) -> str | None:
@@ -904,6 +970,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         args.run_dir, args.record or [None] * len(args.run_dir), per_run_cases
     ):
         run = json_file(run_dir / "run.json")
+        direct_run = direct_reviewer_run(run_dir)
         run_id = str(run.get("run_id", run_dir.name))
         resolved_path, record = find_record(run_id, record_path, args.provenance)
         run_experiment = json_file(run_dir / "experiment.json")
@@ -964,18 +1031,26 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                 ))
                 harness_error = bool(row) and not provider_error and row_status in {"ERROR", "TIMEOUT", "TIMED_OUT", "CRASHED"}
                 result_path = result_text(run_dir, args.variant, case, repeat) if row else None
-                text = final_response(result_path)
+                parent_text = final_response(result_path)
+                direct = direct_reviewer_evidence(artifact.parent)
+                if direct is None and direct_run:
+                    direct = {"artifact_status": "missing"}
+                    if row is None:
+                        direct.update(launch_status="unattempted", runtime_status="unattempted")
+                text = direct.get("response") if direct is not None else parent_text
                 format_status = reviewer_response_format(text)
                 reviewer_identity, reviewer_verdict = reviewer_result_fields(text)
-                delivery = reviewer_delivery_evidence(artifact, text)
+                legacy_delivery = reviewer_delivery_evidence(artifact, parent_text)
+                delivered_id = (direct.get("reviewer_id") if direct is not None
+                                else legacy_delivery["reviewer_id"])
+                observed_telemetry = reviewer_telemetry_evidence(artifact.parent, delivered_id)
+                telemetry = verify_reviewer_telemetry(
+                    observed_telemetry, str(requested), expected_upstreams,
+                )
+                delivery = (direct_delivery_evidence(direct, observed_telemetry)
+                            if direct is not None else legacy_delivery)
                 delivery_status = delivery["status"]
                 delivery_observed = delivery_status == "verified"
-                delivered_id = delivery["reviewer_id"] if delivery_observed else None
-                telemetry = verify_reviewer_telemetry(
-                    reviewer_telemetry_evidence(artifact.parent, delivered_id),
-                    str(requested),
-                    expected_upstreams,
-                )
                 if telemetry.get("status") == "attribution_mismatch":
                     attribution_mismatches.append({
                         "run_id": run_id,
@@ -999,15 +1074,17 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     observed_identities.append(reviewer_identity)
                     if identity_mismatch(reviewer_identity, requested):
                         attribution_mismatches.append({"run_id": run_id, "case_id": case, "repeat": str(repeat), "reported": reviewer_identity, "expected_selector": requested})
-                if not row:
+                if not row and (direct is None or direct.get("artifact_status") == "missing"):
                     status = "unattempted"
-                elif interrupted:
+                elif interrupted and direct is None:
                     status = "interrupted"
-                elif provider_error:
+                elif provider_error and not delivery_observed:
                     status = "provider_error"
-                elif harness_error:
+                elif harness_error and not delivery_observed:
                     status = "harness_error"
-                elif text and not delivery_observed:
+                elif direct is not None and direct.get("launch_status") == "unattempted":
+                    status = "unattempted"
+                elif not delivery_observed and (text is not None or direct is not None):
                     status = "reviewer_unverified"
                 elif delivery_observed and format_status != "valid":
                     status = "reviewer_format_failure"
@@ -1046,6 +1123,10 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                 entries.append({
                     "case_id": case, "repeat": repeat, "arm": args.arm, "variant_id": args.variant,
                     "run_id": run_id, "status": status,
+                    **({"launch_status": direct.get("launch_status", "unavailable"),
+                        "runtime_status": direct.get("runtime_status", "unavailable"),
+                        "direct_artifact_status": direct["artifact_status"],
+                        "direct_error": bounded_error_text(direct.get("error"))} if direct is not None else {}),
                     "task_status": row.get("status", "unreported") if row else "unattempted",
                     "reviewer_status": (
                         "completed" if reviewer_completed else
@@ -1065,10 +1146,10 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     "score": judge.get("score", "unavailable"),
                     "reviewer_result": (
                         bounded_response(text)
-                        if delivery_observed and format_status == "valid" and text is not None
+                        if delivery_observed and text is not None
                         else "unavailable"
                     ),
-                    "parent_final_response": bounded_response(text) if not delivery_observed and text is not None else "unavailable",
+                    "parent_final_response": bounded_response(parent_text) if parent_text is not None and (direct is not None or not delivery_observed) else "unavailable",
                     "reviewer_verdict": reviewer_verdict if delivery_observed and format_status == "valid" else "unreported",
                     "reviewer_format_status": format_status,
                     "reviewer_format_valid": format_status == "valid",
@@ -1076,7 +1157,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     "judge_classifications": classifications,
                     "reviewer_requested": requested,
                     "reviewer_delivery_observed": delivery_observed,
-                    "parent_reported_reviewer_identity": parent_reported_reviewer_identity,
+                    "parent_reported_reviewer_identity": reviewer_result_fields(parent_text)[0] if direct is not None else parent_reported_reviewer_identity,
                     "reviewer_reported_identity": reviewer_identity,
                     "reviewer_harness_model": ", ".join(telemetry.get("harness_models") or []) or "unreported",
                     "reviewer_backend_served": telemetry.get("backend_provider") or "unreported",
@@ -1096,7 +1177,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     else "unavailable",
                     "parent_cost_source": run_record_case.get("cost_source", "unavailable"),
                     "judge_freeze_sha": judge.get("freeze_sha", "unreported"),
-                    "artifact_sha256": sha256_file(result_path) if result_path and result_path.is_file() else "unavailable",
+                    "artifact_sha256": (direct.get("artifact_sha256", "unavailable") if direct is not None
+                                        else sha256_file(result_path) if result_path and result_path.is_file()
+                                        else "unavailable"),
                 })
         if args.replace_smoke_case:
             entry = entries[-1]
@@ -1555,6 +1638,69 @@ def _test_delivery_and_cost_summary() -> None:
     assert telemetry["usage_valid"] is True and telemetry["cost_comparison_valid"] is False
 
 
+def _test_direct_reviewer_evidence() -> None:
+    with tempfile.TemporaryDirectory(prefix="reviewer-direct-selftest-") as tmp:
+        slot = Path(tmp) / "run"
+        sandbox = slot / "artifacts" / "case"
+        sandbox.mkdir(parents=True)
+        path = sandbox / DIRECT_REVIEWER_FILENAME
+        assert direct_reviewer_evidence(slot) is None
+        assert not direct_reviewer_run(slot)
+        marker = slot.with_name(slot.name + ".direct-reviewer.json")
+        marker.write_text(json.dumps({"version": 1, "protocol": "direct-reviewer"}), encoding="utf-8")
+        assert direct_reviewer_run(slot)
+        marker.write_text(json.dumps({"version": 2, "protocol": "direct-reviewer"}), encoding="utf-8")
+        try:
+            direct_reviewer_run(slot)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid direct run marker accepted")
+        response = '```json\n{"verdict":"clear"}\n```'
+        document = {
+            "version": 1, "launch_status": "launched", "runtime_status": "completed",
+            "delivery_status": "verified", "reviewer_id": "child", "response": response,
+            "error": None,
+        }
+        path.write_text(json.dumps(document), encoding="utf-8")
+        (sandbox / REVIEWER_TELEMETRY_FILENAME).write_text("{}", encoding="utf-8")
+        direct = direct_reviewer_evidence(slot)
+        telemetry = {"status": "verified", "subagent_id": "child", "status_detail": "completed"}
+        assert direct is not None and direct["response"] == response
+        assert direct_delivery_evidence(direct, telemetry)["status"] == "verified"
+        assert reviewer_response_format(response) == "invalid_json"
+        for change in (
+            {"subagent_id": "other"}, {"status": "missing"}, {"status_detail": "running"},
+        ):
+            assert direct_delivery_evidence(direct, {**telemetry, **change})["status"] == "unverified"
+        for change in (
+            {"reviewer_id": None}, {"response": None}, {"runtime_status": "timeout"},
+            {"telemetry_colocated": False},
+            {"launch_status": "failed"}, {"delivery_status": "unverified"},
+        ):
+            assert direct_delivery_evidence({**direct, **change}, telemetry)["status"] == "unverified"
+        path.write_text('{"version":1}', encoding="utf-8")
+        assert direct_reviewer_evidence(slot)["artifact_status"] == "invalid"
+        path.write_text('{', encoding="utf-8")
+        assert direct_reviewer_evidence(slot)["artifact_status"] == "unreadable"
+        (slot / DIRECT_REVIEWER_FILENAME).write_text(json.dumps(document), encoding="utf-8")
+        assert direct_reviewer_evidence(slot)["artifact_status"] == "ambiguous"
+
+    base = {
+        "case_id": CASE_IDS[0], "repeat": 0, "status": "reviewer_format_failure",
+        "reviewer_status": "format_failure", "reviewer_telemetry_status": "verified",
+        "reviewer_cost_usd": 0.5, "reviewer_usage": "unavailable",
+        "latency_reviewer_seconds": 1, "judge_classifications": [f"TP:{CASE_IDS[0]}"],
+        "reviewer_verdict": "unreported", "score": 1.0, "provider_error": False,
+        "harness_error": False, "judge_status": "judged", "attempt_seconds": 1,
+    }
+    summary = summarize([base], [CASE_IDS[0]])
+    assert base["score"] == 1.0 and base["judge_status"] == "judged"
+    assert summary["eligible"] == 0 and summary["reviewer_format_failures"] == 1
+    assert summary["classification"]["full_review"]["recall_planned_denominator"] == 1
+    assert summary["classification"]["full_review"]["tp"] == 0
+
+
 def _test_identity_mismatch() -> None:
     requested = "vercel-ai-gateway/mistral/mistral-large-4:low"
     assert not identity_mismatch("mistral/mistral-large-4", requested)
@@ -1645,6 +1791,7 @@ def _test_evidence_gate_and_error_causes() -> None:
 
 
 def _run_self_tests() -> None:
+    _test_direct_reviewer_evidence()
     _test_reviewer_telemetry()
     _test_identity_mismatch()
     _test_delivery_and_cost_summary()

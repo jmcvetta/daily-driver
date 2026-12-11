@@ -23,6 +23,15 @@ are the source.
 
 ## Phases
 
+Reviewer-quality slots launch the configured Omp reviewer directly, with no
+parent model turn or title lookup. Each run has a sibling
+`<run-directory>.direct-reviewer.json` protocol marker. Keep this marker with
+the run: the collector uses it to identify unattempted slots and preserve the
+planned denominator. Each slot retains its launch, runtime, delivery, format,
+route and independent-judge evidence separately. A missing review is not a
+findings-quality result. A legacy parent-dispatch run cannot be resumed using
+the direct-reviewer protocol.
+
 Run from the repository root, in this order. Every attempt in a campaign runs
 serially. Use the same run parent directory for every arm and phase in a
 campaign: the runner locks that directory and refuses dispatch after provider

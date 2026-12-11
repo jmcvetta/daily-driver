@@ -219,6 +219,10 @@ Captured dispatch examples live under `fixtures/fix-daily-driver-bugs/dispatch-e
 
 ## Reviewer-child telemetry
 
+Reviewer-quality slots use Omp’s native reviewer launcher directly, not a
+parent model turn. The slot records `omp-direct-reviewer.json` alongside
+reviewer telemetry and refuses a second launch in the same sandbox.
+
 A row that measures a child reviewer sets `record_reviewer_telemetry: true`
 (default off). At startup the adapter sends `set_subagent_subscription` with
 `level: "events"` and reads `thinkingLevel` from `get_state`, which is the
@@ -246,9 +250,10 @@ message has no complete usage object, when the requested selector has no card,
 or when a peak-priced message has no timestamp. Parent usage, whole-attempt
 duration and allowance consumption are never substituted.
 
-The reviewer-quality collector matches a subagent id to the `<task-result>`
-the parent actually received, so a completed child that was not delivered
-cannot lend its usage to the parent's answer. A reported `resolvedThinkingLevel`
+The reviewer-quality collector matches the direct result’s subagent id to
+the completed child’s telemetry; historical parent-dispatch runs still match
+their captured `<task-result>`. An unverified delivery cannot lend its usage
+to another response. A reported `resolvedThinkingLevel`
 that differs from the arm's fixed suffix, a harness model that differs, or an
 upstream outside the arm's allowlist is an attribution mismatch: the evidence
 is kept, but the attempt does not enter a measured cost comparison.
