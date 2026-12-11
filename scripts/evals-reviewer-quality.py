@@ -686,6 +686,10 @@ def rubric_correct(entry: dict[str, Any]) -> bool:
     return score >= 1.0
 
 
+def interrupted_slot(interrupted: bool, direct: bool, delivery_observed: bool) -> bool:
+    return interrupted and (not direct or not delivery_observed)
+
+
 def summarize(entries: list[dict[str, Any]], cases: list[str]) -> dict[str, Any]:
     """Compute metrics from attempts with both reviewer and judge evidence."""
     classes = [entry for entry in entries if entry["status"] == "completed"]
@@ -1076,7 +1080,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                         attribution_mismatches.append({"run_id": run_id, "case_id": case, "repeat": str(repeat), "reported": reviewer_identity, "expected_selector": requested})
                 if not row and (direct is None or direct.get("artifact_status") == "missing"):
                     status = "unattempted"
-                elif interrupted and direct is None:
+                elif interrupted_slot(interrupted, direct is not None, delivery_observed):
                     status = "interrupted"
                 elif provider_error and not delivery_observed:
                     status = "provider_error"
@@ -1639,6 +1643,10 @@ def _test_delivery_and_cost_summary() -> None:
 
 
 def _test_direct_reviewer_evidence() -> None:
+    assert interrupted_slot(True, True, False)
+    assert not interrupted_slot(True, True, True)
+    assert interrupted_slot(True, False, True)
+    assert not interrupted_slot(False, True, False)
     with tempfile.TemporaryDirectory(prefix="reviewer-direct-selftest-") as tmp:
         slot = Path(tmp) / "run"
         sandbox = slot / "artifacts" / "case"
