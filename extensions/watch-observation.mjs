@@ -33,7 +33,7 @@ async function pullRequest(host, repository, number) {
 async function services(state, ctx) {
 	if (!state.services.length) return [];
 	if (!state.worktree) throw new Error("Service worktree is unavailable");
-	const result = await run("omp", ["ps", "list", "--json", "--dir", state.worktree]);
+	const result = await run("omp", ["ps", "list", "--json", "--dir", ctx.cwd]);
 	const actors = serviceInventory(result);
 	return state.services.map(key => {
 		const matches = actors.filter(actor => (actor?.key ?? actor?.name ?? actor?.unit) === key &&
