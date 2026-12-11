@@ -59,7 +59,7 @@ The comparison uses the stored Codex GPT-6.2 Sol v3 grades. All six matched arms
 
 ## Reviewer usage, latency and cost
 
-These are adapter child observations, not parent/helper usage or attempt wall time. The usage and latency counts include ten Luna attempts and one MiMo attempt with verified telemetry but no qualifying review. They exclude MiniMax's six attempts with ambiguous telemetry, none of which had a qualifying review. A missing reasoning bucket is unreported, not zero. Kimi is shown separately because of its different run and judge freeze.
+These are adapter child observations, not parent/helper usage or attempt wall time. The usage and latency counts include ten Luna attempts and one MiMo attempt with verified telemetry but no qualifying review. They exclude MiniMax's twelve attempts without a qualifying review: six with ambiguous telemetry and six with no observed reviewer. A missing reasoning bucket is unreported, not zero. Kimi is shown separately because of its different run and judge freeze.
 
 | Arm | Latency n; min / median / mean / max (s) | Input | Output | Reasoning | Cache read | Cache write |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
