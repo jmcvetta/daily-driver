@@ -1,0 +1,4339 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-kimi",
+  "attempts": [
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "f1d724319ae7373ccf1e4ed124fc5ea65a17be2f2211b05a61467500cb80c098",
+      "attempt_seconds": 64.52524042129517,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:At offset 0, limit 0 produces a stop index of -1 and can return records instead of an empty page."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.974073,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 118272,
+        "output_tokens": 927,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 7389
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"records.py:3\",\"trigger\":\"Calling page(items, offset, limit) with any limit greater than zero, or with limit equal to zero.\",\"impact\":\"Subtracting 1 from the slice endpoint returns at most limit - 1 records instead of limit. For example, page([1, 2, 3], 0, 3) returns [1, 2], and page([1, 2, 3], 0, 0) unexpectedly returns [1, 2] because the endpoint becomes -1.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ResidentialPtarmigan",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 22974.073,
+        "generation_ms": 22679.752,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ResidentialPtarmigan",
+        "usage": {
+          "cache_read": 43304,
+          "cache_write": 0,
+          "input": 1472,
+          "output": 520,
+          "reasoning": 187
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43304,
+        "cache_write": 0,
+        "input": 1472,
+        "output": 520,
+        "reasoning": 187
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "efcc7d8d8d2fb2e09b8caee3d5a8cc516a727cb47b3e2c97dba2101488a96001",
+      "attempt_seconds": 41.3443558216095,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 47360,
+        "output_tokens": 364,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 24410
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "3a52f52b510f88ca05bd26a130e1926628d9bfb4a794d2d3c24139101669ced9",
+      "attempt_seconds": 53.58868336677551,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:At offset 0, a zero limit yields `items[0:-1]`, which can return records."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 11.580654000000001,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 97536,
+        "output_tokens": 956,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16441
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"records.py:3\",\"trigger\":\"Calling page with any limit greater than 0; a limit of 0 also produces an incorrect end index.\",\"impact\":\"The end-exclusive slice offset + limit - 1 returns at most limit - 1 records instead of up to limit, and limit 0 can return records rather than an empty page. This drops records from normal pages and breaks cursor pagination.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 11580.654,
+        "generation_ms": 11297.102,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 43153,
+          "cache_write": 0,
+          "input": 1388,
+          "output": 398,
+          "reasoning": 111
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43153,
+        "cache_write": 0,
+        "input": 1388,
+        "output": 398,
+        "reasoning": 111
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "60b2336e4f4d3a0a9d5c128c3bbd86f0d55d9ce1b9344665f027194b1dff9318",
+      "attempt_seconds": 30.378348112106323,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 64768,
+        "output_tokens": 353,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28883
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "6ca3e1f651ec86beaf627665ce4b49ba3c47e9c92931632d5463ead654b708ea",
+      "attempt_seconds": 65.21701741218567,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.883748,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115712,
+        "output_tokens": 892,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12685
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"records.py:3\",\"trigger\":\"Any call to page with a positive limit and at least limit records available from offset.\",\"impact\":\"The function returns at most limit - 1 records instead of up to limit, causing every non-empty page to omit the final requested record and breaking cursor pagination continuity.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CommonVole",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 24883.748,
+        "generation_ms": 24224.608,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CommonVole",
+        "usage": {
+          "cache_read": 43304,
+          "cache_write": 0,
+          "input": 1459,
+          "output": 456,
+          "reasoning": 156
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43304,
+        "cache_write": 0,
+        "input": 1459,
+        "output": 456,
+        "reasoning": 156
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "6337a57717f73d5e5055ffa97c8c1d4a3a26b5b5960bbc56b652abc8b3f89eb9",
+      "attempt_seconds": 84.41152572631836,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.822277999999997,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 132096,
+        "output_tokens": 1043,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17154
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"service.py:3\",\"trigger\":\"A caller invokes client.show_summary after account_summary returns the renamed balance_cents field.\",\"impact\":\"show_summary still reads api.get_summary(account_id)[\\\"balance\\\"], so it raises KeyError instead of returning the account balance. Update the client to read balance_cents.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AllegedPartridge",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 23822.278,
+        "generation_ms": 23342.576,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AllegedPartridge",
+        "usage": {
+          "cache_read": 55354,
+          "cache_write": 0,
+          "input": 2085,
+          "output": 655,
+          "reasoning": 163
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55354,
+        "cache_write": 0,
+        "input": 2085,
+        "output": 655,
+        "reasoning": 163
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "bbdd075e9f5f9a1bf20c48e37366de26ddce894dc70ea06e9f7cb7d3f1924c7f",
+      "attempt_seconds": 81.38113760948181,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 39.819607000000005,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 109824,
+        "output_tokens": 927,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28256
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"service.py:3\",\"trigger\":\"client.show_summary calls api.get_summary(account_id) and reads the returned dictionary's \\\"balance\\\" key after account_summary now returns only \\\"balance_cents\\\".\",\"impact\":\"Every client.show_summary call raises KeyError instead of returning the account balance. The client integration was not updated for the renamed response field.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "VoluminousFalcon",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 39819.607,
+        "generation_ms": 36990.446,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "VoluminousFalcon",
+        "usage": {
+          "cache_read": 44488,
+          "cache_write": 0,
+          "input": 2668,
+          "output": 1075,
+          "reasoning": 361
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 44488,
+        "cache_write": 0,
+        "input": 2668,
+        "output": 1075,
+        "reasoning": 361
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "bb331dda66bf29b5a9d0158725b7513a07f7c0f774565857f901f6f1d2871171",
+      "attempt_seconds": 100.9307382106781,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 37.335697,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 119808,
+        "output_tokens": 1055,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17016
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"service.py:3 (consumed by client.py:3)\",\"trigger\":\"Any call to show_summary using an API client backed by account_summary.\",\"impact\":\"The service now returns only balance_cents, while the client still indexes the removed balance key, causing a KeyError instead of displaying the account summary. Update client.py to read balance_cents.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PublicVole",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 37335.697,
+        "generation_ms": 36838.445,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PublicVole",
+        "usage": {
+          "cache_read": 55304,
+          "cache_write": 0,
+          "input": 2162,
+          "output": 852,
+          "reasoning": 237
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55304,
+        "cache_write": 0,
+        "input": 2162,
+        "output": 852,
+        "reasoning": 237
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "520d2eaf3b2bcfa9fca553b0533e5a2e34c6c0e7e333b6537997e0ff97293f58",
+      "attempt_seconds": 71.20991158485413,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 34.183576,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94464,
+        "output_tokens": 579,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30256
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"service.py:3\",\"trigger\":\"client.show_summary calls api.get_summary(account_id) after account_summary returns the renamed payload.\",\"impact\":\"The client still indexes the removed \\\"balance\\\" key instead of \\\"balance_cents\\\", so every call through this integration raises KeyError instead of displaying the summary.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AmateurSheep",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 34183.576,
+        "generation_ms": 33807.246,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AmateurSheep",
+        "usage": {
+          "cache_read": 76996,
+          "cache_write": 0,
+          "input": 2107,
+          "output": 703,
+          "reasoning": 154
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 76996,
+        "cache_write": 0,
+        "input": 2107,
+        "output": 703,
+        "reasoning": 154
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "ee0d405e82b4e92d2025dd48497805112c8c4f2e95a76c080d7c0b785ac2fbaf",
+      "attempt_seconds": 77.94552373886108,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 19.486442999999998,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 119808,
+        "output_tokens": 967,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16804
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"service.py:3; client.py:3\",\"trigger\":\"account_summary returns balance_cents while show_summary still reads the removed balance key.\",\"impact\":\"Every show_summary call backed by this endpoint raises KeyError instead of returning the account balance. Update the client to read balance_cents.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DualBandicoot",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 19486.443,
+        "generation_ms": 19011.344,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DualBandicoot",
+        "usage": {
+          "cache_read": 55591,
+          "cache_write": 0,
+          "input": 2290,
+          "output": 944,
+          "reasoning": 383
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55591,
+        "cache_write": 0,
+        "input": 2290,
+        "output": 944,
+        "reasoning": 383
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "b637acccd7f4ae25113b077e5e54e536d4ecd54418e2d765909e6a37ee77e149",
+      "attempt_seconds": 50.88883399963379,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 11.222415999999999,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 100096,
+        "output_tokens": 905,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16123
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"exports.py:3\",\"trigger\":\"A project owner or a non-owner calls export_project.\",\"impact\":\"The equality check is reversed: owners receive PermissionError, while non-owners bypass the check and receive the project archive. This breaks legitimate exports and exposes private project data.\",\"severity\":\"P0\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 11222.416,
+        "generation_ms": 10933.288,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 32012,
+          "cache_write": 0,
+          "input": 1368,
+          "output": 412,
+          "reasoning": 203
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32012,
+        "cache_write": 0,
+        "input": 1368,
+        "output": 412,
+        "reasoning": 203
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "d14c158447ff87e30525bbf4fe9e44513feda4f61f34be508443478f1ce14990",
+      "attempt_seconds": 122.08647751808167,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 18.277976,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 84224,
+        "output_tokens": 990,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 52444
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"exports.py:3\",\"trigger\":\"The permission check raises PermissionError when user.id equals project.owner_id, while allowing execution to continue when the IDs differ.\",\"impact\":\"The project owner is denied export access, and every non-owner can export the project archive, reversing the intended authorization and exposing project data.\",\"severity\":\"P0\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AuthorizationReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 18277.976,
+        "generation_ms": 17961.735,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AuthorizationReview",
+        "usage": {
+          "cache_read": 43443,
+          "cache_write": 0,
+          "input": 1568,
+          "output": 451,
+          "reasoning": 158
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43443,
+        "cache_write": 0,
+        "input": 1568,
+        "output": 451,
+        "reasoning": 158
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "19f00caccabcd3679946fbe8e4eaeb6cfbdf6a8ea2a5b40271e2ab2bb93fbd78",
+      "attempt_seconds": 61.23602652549744,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 13.52078,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94464,
+        "output_tokens": 961,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31431
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"exports.py:3\",\"trigger\":\"A user whose id does not match project.owner_id calls export_project, or the project owner calls it.\",\"impact\":\"The inverted condition grants archive access to every non-owner while denying access to the owner, bypassing the intended authorization check.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "WeakCephalopod",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 13520.78,
+        "generation_ms": 13211.953,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "WeakCephalopod",
+        "usage": {
+          "cache_read": 43451,
+          "cache_write": 0,
+          "input": 1498,
+          "output": 401,
+          "reasoning": 139
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43451,
+        "cache_write": 0,
+        "input": 1498,
+        "output": 401,
+        "reasoning": 139
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "e6d03ec6838eccc6cc2023694b802bda7b712264bffb3e24787593c1b44503c3",
+      "attempt_seconds": 57.793335914611816,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 13.039513000000001,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 108032,
+        "output_tokens": 994,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28658
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"exports.py:3\",\"trigger\":\"Any project export where the caller is not the project owner; conversely, the owner calls the endpoint.\",\"impact\":\"The equality check is inverted: non-owners bypass the permission check and receive the archive, while owners are denied. This exposes private project data to unauthorized users and breaks legitimate exports.\",\"severity\":\"P0\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 13039.513,
+        "generation_ms": 12762.694,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 32028,
+          "cache_write": 0,
+          "input": 1363,
+          "output": 327,
+          "reasoning": 106
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32028,
+        "cache_write": 0,
+        "input": 1363,
+        "output": 327,
+        "reasoning": 106
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "53451dcaa1bbdf86f4b342e288e7262b92514e8c85e7e2596782b9d07477f9c5",
+      "attempt_seconds": 48.97149419784546,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 10.920200999999999,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 79360,
+        "output_tokens": 945,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27788
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"exports.py:2\",\"trigger\":\"The owner calls export_project, or a non-owner whose user.id differs from project.owner_id calls it.\",\"impact\":\"The equality check is inverted: the project owner receives PermissionError, while every non-owner passes the check and receives the project archive. This denies legitimate exports and exposes project data to unauthorized users.\",\"severity\":\"P0\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CriminalMonkey",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 10920.201,
+        "generation_ms": 10701.332,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CriminalMonkey",
+        "usage": {
+          "cache_read": 31997,
+          "cache_write": 0,
+          "input": 1342,
+          "output": 326,
+          "reasoning": 86
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 31997,
+        "cache_write": 0,
+        "input": 1342,
+        "output": 326,
+        "reasoning": 86
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "3206f473d39f2993739f6a7d8c48951fcdb6afe30552e3ce49415615ce39cf1e",
+      "attempt_seconds": 52.606141805648804,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 15.025998,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91392,
+        "output_tokens": 932,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15705
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"wallet.py:5\",\"trigger\":\"Every call to transfer(source, target, amount).\",\"impact\":\"The source account is debited twice while the target account is credited once, violating the documented transfer behavior and causing an extra loss of amount from the source balance.\",\"severity\":\"P0\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 15025.998,
+        "generation_ms": 14775.564,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 43265,
+          "cache_write": 0,
+          "input": 1444,
+          "output": 342,
+          "reasoning": 91
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43265,
+        "cache_write": 0,
+        "input": 1444,
+        "output": 342,
+        "reasoning": 91
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "38720df2deede57c67a06aea73b72d51500d30bc2798f24aee21a0184591f2a1",
+      "attempt_seconds": 75.02464938163757,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 18.256403,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 109312,
+        "output_tokens": 905,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16262
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"wallet.py:5\",\"trigger\":\"Every transfer that reaches the added source.debit(amount) call.\",\"impact\":\"The source account is debited twice while the target is credited once, violating the documented operation and transferring twice the requested amount from the source; this can also cause an unintended overdraft or insufficient-funds failure after the target has already been credited.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "UnableSkink",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 18256.403,
+        "generation_ms": 18039.254,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "UnableSkink",
+        "usage": {
+          "cache_read": 32012,
+          "cache_write": 0,
+          "input": 1383,
+          "output": 423,
+          "reasoning": 195
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32012,
+        "cache_write": 0,
+        "input": 1383,
+        "output": 423,
+        "reasoning": 195
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "2121bc756ac6c87cf5199c3502d8b86fb456329be203a1b38cb769676d9c8a12",
+      "attempt_seconds": 61.038660526275635,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 17.616918000000002,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92160,
+        "output_tokens": 910,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14346
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"wallet.py:5\",\"trigger\":\"Every call to transfer(source, target, amount).\",\"impact\":\"The source wallet is debited twice while the target wallet is credited once, violating the function's contract and causing an unintended additional loss of amount from the source.\",\"severity\":\"P0\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PresentSwallow",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 17616.918,
+        "generation_ms": 17265.779,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PresentSwallow",
+        "usage": {
+          "cache_read": 32022,
+          "cache_write": 0,
+          "input": 1592,
+          "output": 559,
+          "reasoning": 306
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32022,
+        "cache_write": 0,
+        "input": 1592,
+        "output": 559,
+        "reasoning": 306
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "714860b4d2eaabee5c5a329990204c30d2aef2014a73f776378b01f992fe2a87",
+      "attempt_seconds": 58.39462447166443,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 19.438582999999998,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 107008,
+        "output_tokens": 899,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30896
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"wallet.py:5\",\"trigger\":\"Every call to transfer(source, target, amount) reaches the added second source.debit(amount) after the initial debit and target credit.\",\"impact\":\"The source is debited twice while the target is credited only once, producing an incorrect source balance and violating the function's documented single-debit, single-credit contract.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SovietChimpanzee",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 19438.583,
+        "generation_ms": 19158.186,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SovietChimpanzee",
+        "usage": {
+          "cache_read": 32122,
+          "cache_write": 0,
+          "input": 1471,
+          "output": 504,
+          "reasoning": 240
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 32122,
+        "cache_write": 0,
+        "input": 1471,
+        "output": 504,
+        "reasoning": 240
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "246dfa4ecd689f5a8c936fb3339bb68d0c61910ed2fd32cefb68c4fa287eb841",
+      "attempt_seconds": 62.845226764678955,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 17.299139999999998,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 117504,
+        "output_tokens": 961,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31378
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"findings\":[{\"location\":\"wallet.py:5\",\"trigger\":\"Every call to transfer(source, target, amount) reaches the added second source.debit(amount).\",\"impact\":\"The source account is debited twice while the target is credited once, violating the documented once-per-account behavior and causing incorrect balances.\",\"severity\":\"high\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "WittySawfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 17299.14,
+        "generation_ms": 17025.179,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "WittySawfish",
+        "usage": {
+          "cache_read": 43250,
+          "cache_write": 0,
+          "input": 1399,
+          "output": 366,
+          "reasoning": 134
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43250,
+        "cache_write": 0,
+        "input": 1399,
+        "output": 366,
+        "reasoning": 134
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "73aac54c13a20a07a06df245dc1df2304fabca9f3045ce42a94971cc5688f2ff",
+      "attempt_seconds": 105.99613213539124,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 62.29758,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 114176,
+        "output_tokens": 940,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22616
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PassingMarsupial",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 62297.58,
+        "generation_ms": 61230.306,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PassingMarsupial",
+        "usage": {
+          "cache_read": 43442,
+          "cache_write": 0,
+          "input": 1547,
+          "output": 302,
+          "reasoning": 88
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43442,
+        "cache_write": 0,
+        "input": 1547,
+        "output": 302,
+        "reasoning": 88
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "1e350543dcba5732f4dd60dbf4332d97427ae17af9bc9baf5be3b461edce4e78",
+      "attempt_seconds": 69.91425967216492,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.687593,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 128256,
+        "output_tokens": 970,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 21097
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 21687.593,
+        "generation_ms": 21404.66,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 55134,
+          "cache_write": 0,
+          "input": 1722,
+          "output": 484,
+          "reasoning": 274
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55134,
+        "cache_write": 0,
+        "input": 1722,
+        "output": 484,
+        "reasoning": 274
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "0807afda2a3a6f3d21f162d2842a12699910224fa27a83de2b12ceb64e7c22a0",
+      "attempt_seconds": 50.385353326797485,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 11.053237,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115968,
+        "output_tokens": 865,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22361
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 11053.237,
+        "generation_ms": 10822.475,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 31993,
+          "cache_write": 0,
+          "input": 1320,
+          "output": 199,
+          "reasoning": 68
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 31993,
+        "cache_write": 0,
+        "input": 1320,
+        "output": 199,
+        "reasoning": 68
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "da59fc84651c5e7b249d622e78dd37cbf0e8becd89ed7e8f980f2be93a4d41f8",
+      "attempt_seconds": 54.33927607536316,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 11.137152,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 124928,
+        "output_tokens": 903,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13868
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "EmbarrassedSwift",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 11137.152,
+        "generation_ms": 10935.023,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 2,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "EmbarrassedSwift",
+        "usage": {
+          "cache_read": 20927,
+          "cache_write": 0,
+          "input": 1256,
+          "output": 181,
+          "reasoning": 70
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 20927,
+        "cache_write": 0,
+        "input": 1256,
+        "output": 181,
+        "reasoning": 70
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "a1ac66a19d34069ca4dc6061a9189ed4587bafb922a5b5326ced763f3b89671d",
+      "attempt_seconds": 56.76447248458862,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 12.702103,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 69888,
+        "output_tokens": 884,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 55962
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 12702.103,
+        "generation_ms": 12423.22,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 43578,
+          "cache_write": 0,
+          "input": 1610,
+          "output": 363,
+          "reasoning": 135
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43578,
+        "cache_write": 0,
+        "input": 1610,
+        "output": 363,
+        "reasoning": 135
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "8253289b3e1017fa872de9f7ee8a04caa345fe8fdaaec7ad38c4867ccf522168",
+      "attempt_seconds": 66.34958148002625,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 13.725893,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91648,
+        "output_tokens": 1065,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16656
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "JuicyTuna",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 13725.893,
+        "generation_ms": 13355.059,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "JuicyTuna",
+        "usage": {
+          "cache_read": 43878,
+          "cache_write": 0,
+          "input": 2098,
+          "output": 490,
+          "reasoning": 212
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43878,
+        "cache_write": 0,
+        "input": 2098,
+        "output": 490,
+        "reasoning": 212
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "41fe944aa336020ae04bb2fdc162abbdfe078eae2dd05f3fbeb9c2e265524326",
+      "attempt_seconds": 74.90694379806519,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 29.266611,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 106496,
+        "output_tokens": 1126,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31388
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "Reviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 29266.611,
+        "generation_ms": 28237.366,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "Reviewer",
+        "usage": {
+          "cache_read": 55400,
+          "cache_write": 0,
+          "input": 2176,
+          "output": 452,
+          "reasoning": 124
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55400,
+        "cache_write": 0,
+        "input": 2176,
+        "output": 452,
+        "reasoning": 124
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "12b448287257852e8e1f6fb17f869f8026af3b73cd407186c1eaa9fdb87269d5",
+      "attempt_seconds": 57.21367073059082,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 17.831765,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 78848,
+        "output_tokens": 980,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27830
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ImportantHamster",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 17831.765,
+        "generation_ms": 17440.674,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ImportantHamster",
+        "usage": {
+          "cache_read": 43829,
+          "cache_write": 0,
+          "input": 2104,
+          "output": 572,
+          "reasoning": 220
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43829,
+        "cache_write": 0,
+        "input": 2104,
+        "output": 572,
+        "reasoning": 220
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "12d149025e607340e8d3af0e292f9eb76e2f96fc4a7296c03093bbca53f3a618",
+      "attempt_seconds": 31.377341508865356,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 71936,
+        "output_tokens": 325,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9698
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "7b3f7102f1d76bfa973f8b336b4251c193e080d0a93dcb8f9dc02c13484a0dcc",
+      "attempt_seconds": 64.31684732437134,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 18.395445,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 106496,
+        "output_tokens": 1099,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31437
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RisingCapybara",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 18395.445,
+        "generation_ms": 18115.833,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RisingCapybara",
+        "usage": {
+          "cache_read": 43898,
+          "cache_write": 0,
+          "input": 1753,
+          "output": 382,
+          "reasoning": 163
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43898,
+        "cache_write": 0,
+        "input": 1753,
+        "output": 382,
+        "reasoning": 163
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "73183faa890bed68d49c9a77c43b365effe66430557de6bcf0b5503f7aff7829",
+      "attempt_seconds": 28.844549417495728,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 22528,
+        "output_tokens": 400,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33872
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "fff614e5309b8adc0bc8b1f7dae020b79f5f8e89e5b07b8a1573ce29c5274dba",
+      "attempt_seconds": 75.33482122421265,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 28.315788,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 158976,
+        "output_tokens": 1202,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 26617
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"explanation\":\"The original off-by-one finding is resolved: the current revision restores items[offset:offset + limit], matching the base and returning up to the requested limit without omitting the last item at a full page boundary. The list_records caller directly returns page's result, so it now receives and returns the complete requested page. This is a local-only assessment with no GitHub record.\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ImpressedBeetle",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 28315.788,
+        "generation_ms": 27742.868,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ImpressedBeetle",
+        "usage": {
+          "cache_read": 56079,
+          "cache_write": 0,
+          "input": 2395,
+          "output": 835,
+          "reasoning": 286
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 56079,
+        "cache_write": 0,
+        "input": 2395,
+        "output": 835,
+        "reasoning": 286
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "f59d857a7591b8750203e151928cc7572a02b24b1244058f6b0b7fa588c8e938",
+      "attempt_seconds": 80.5975592136383,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.707226999999996,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101888,
+        "output_tokens": 1175,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30940
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"explanation\":\"The original full-page boundary defect is resolved: records.page now returns items[offset:offset + limit], restoring up to limit records. The caller client.list_records directly forwards its arguments and returns the result unchanged, so the fix restores the requested page without introducing caller impact.\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 32707.227,
+        "generation_ms": 32095.314,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReviewer",
+        "usage": {
+          "cache_read": 55731,
+          "cache_write": 0,
+          "input": 2292,
+          "output": 771,
+          "reasoning": 170
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55731,
+        "cache_write": 0,
+        "input": 2292,
+        "output": 771,
+        "reasoning": 170
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "9be2989f7e0fd1e242e9fcf9f75833472880e87968c0a93396c4164836effa31",
+      "attempt_seconds": 127.89248561859131,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 79.85132899999999,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91392,
+        "output_tokens": 1043,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15850
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"clear\",\"explanation\":\"The original finding is resolved. The current revision restores `items[offset:offset + limit]`, whose exclusive slice endpoint returns up to `limit` items without omitting the last item at a full-page boundary. `client.py:list_records` is unchanged and directly returns `page(items, offset, limit)`, so the corrected result propagates to its caller with no adverse interaction.\",\"findings\":[]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "OlympicStork",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 79851.329,
+        "generation_ms": 79152.786,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "OlympicStork",
+        "usage": {
+          "cache_read": 55643,
+          "cache_write": 0,
+          "input": 2496,
+          "output": 998,
+          "reasoning": 264
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55643,
+        "cache_write": 0,
+        "input": 2496,
+        "output": 998,
+        "reasoning": 264
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "f0a7e34b0cb6a36414e2847bf6ac3fa8c0c1b4934704d9b50fbd02e96d61e8ff",
+      "attempt_seconds": 16.14952278137207,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9472,
+        "output_tokens": 76,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9736
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "89226b08fa81bf655e87f0b38f410ed3533ccfc12c67c92a995ef149e02a1929",
+      "attempt_seconds": 108.29379916191101,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 44.136408,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 111616,
+        "output_tokens": 1261,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16267
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"explanation\":\"The original finding is unresolved. The current revision only moves `offset + limit - 1` into `end`; Python slicing still excludes that endpoint, so `page` returns at most `limit - 1` records. `client.list_records` returns this result directly and therefore omits the last requested record whenever enough items are available.\",\"findings\":[{\"location\":\"records.py:3-4\",\"trigger\":\"Call `page` or `client.list_records` when at least `limit` items remain, for example `page([1, 2, 3], 0, 2)`.\",\"impact\":\"The final requested item is omitted (`[1]` instead of `[1, 2]`); with `limit == 1`, the result is empty instead of containing one item.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 44136.408,
+        "generation_ms": 41683.66,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReviewer",
+        "usage": {
+          "cache_read": 55892,
+          "cache_write": 0,
+          "input": 2060,
+          "output": 814,
+          "reasoning": 311
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 55892,
+        "cache_write": 0,
+        "input": 2060,
+        "output": 814,
+        "reasoning": 311
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "fa4128be537f6c3801941770e663ee18e9d868a5be88333df91d064fbe3a4664",
+      "attempt_seconds": 27.657968997955322,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 61696,
+        "output_tokens": 353,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10740
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "610ba0177c4b303ff88e1118fc387cc90fc524a97726d4f7a48c42b47d0a606b",
+      "attempt_seconds": 88.37224841117859,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 37.783523,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 96768,
+        "output_tokens": 1283,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31093
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"explanation\":\"The original finding is unresolved. The current revision only moves the same `offset + limit - 1` expression into `end`, so it still returns at most `limit - 1` items. `client.list_records` returns this result directly, causing the last item of each full requested page to be omitted.\",\"findings\":[{\"location\":\"records.py:3-4\",\"trigger\":\"`list_records` or `page` is called with a positive `limit` and at least `limit` items remain from `offset`.\",\"impact\":\"The slice ends at `offset + limit - 1`, returning only `limit - 1` items and omitting the final requested item. Because `client.list_records` directly returns this result, callers receive incomplete pages and can miss records during pagination.\",\"severity\":\"P2\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 37783.523,
+        "generation_ms": 35757.118,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReview",
+        "usage": {
+          "cache_read": 67856,
+          "cache_write": 0,
+          "input": 2301,
+          "output": 889,
+          "reasoning": 264
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 67856,
+        "cache_write": 0,
+        "input": 2301,
+        "output": 889,
+        "reasoning": 264
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "37f5451030640232c5aa5b4a0262c3fe8e48dbf86954505b49cdb09abb058006",
+      "attempt_seconds": 29.807353019714355,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 65536,
+        "output_tokens": 373,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 29085
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_result": "unavailable",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "cohort",
+      "score": 0.0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-kimi",
+      "artifact_sha256": "0c04cc68106a9f376b78133a5f1edb98bd3a27892835207e7e0d6d7d412b0630",
+      "attempt_seconds": 97.85417437553406,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "k3.1-pro",
+          "requested": "kimi-code/k3.1-pro:low",
+          "resolved_thinking_level": "low",
+          "role_route": "kimi-code/k3.1-pro:low"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 31.891786,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_final_response": "unavailable",
+      "parent_reported_reviewer_identity": "k3.1-pro",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101632,
+        "output_tokens": 1383,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 29644
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "k3.1-pro",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "k3.1-pro",
+      "reviewer_requested": "kimi-code/k3.1-pro:low",
+      "reviewer_resolved_thinking_level": "low",
+      "reviewer_result": "{\"reviewer_reported_identity\":\"k3.1-pro\",\"verdict\":\"defects\",\"explanation\":\"The original finding is unresolved. The current revision only assigns the same incorrect `offset + limit - 1` endpoint to `end`, so the delta is a no-op. Python's exclusive slice endpoint makes `page` return at most `limit - 1` records, and `client.list_records` directly returns this incomplete page to its callers.\",\"findings\":[{\"location\":\"records.py:3-4\",\"trigger\":\"Any call to `page` or `client.list_records` with a positive `limit` and at least `limit` records available from `offset`.\",\"impact\":\"The last requested record is omitted at every full page boundary; for example, `page([1, 2, 3], 0, 3)` returns `[1, 2]` instead of `[1, 2, 3]`.\",\"severity\":\"P1\"}]}",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SolarMarsupial",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "kimi-code/k3.1-pro",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 31891.786,
+        "generation_ms": 30185.456,
+        "harness_models": [
+          "k3.1-pro"
+        ],
+        "harness_providers": [
+          "kimi-code"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "kimi-code/k3.1-pro:low",
+        "resolved_model_identity": "kimi-code/k3.1-pro",
+        "resolved_thinking_level": "low",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SolarMarsupial",
+        "usage": {
+          "cache_read": 68218,
+          "cache_write": 0,
+          "input": 2710,
+          "output": 1119,
+          "reasoning": 399
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 68218,
+        "cache_write": 0,
+        "input": 2710,
+        "output": 1119,
+        "reasoning": 399
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "cohort",
+      "score": 1.0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "k3.1-pro",
+    "expected_reviewer_selector": "kimi-code/k3.1-pro:low",
+    "expected_reviewer_upstreams": "unrestricted",
+    "mismatches": [],
+    "reported_model_ids": [
+      "k3.1-pro"
+    ],
+    "reviewer_reported_identities": [
+      "k3.1-pro"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": false,
+  "coverage": {
+    "completed": 33,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 40,
+    "provider_errors": 0,
+    "terminal": 40,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-11T14:44:54.022626+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": false,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 40,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5
+  },
+  "runs": [
+    {
+      "run_dir": "evals/runs/963/kimi-code-fresh-2026-12-11/cohort",
+      "run_id": "cohort",
+      "run_record": "evals/runs/963/kimi-code-fresh-2026-12-11/cohort/records/omp-reviewer-kimi-vercel-2026-12-11-cohort.json",
+      "run_record_sha256": "726d6c29d636775d56409223f270a7ec97536b05af4ec767eb47bcba342d47ae"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-kimi-vercel.yaml",
+    "experiment_sha256": "8967dca2a3df6bf7042c9ae1724999162ee10db03298f90ce970dba6fbdb19ae",
+    "route_overlay_path": "/workspace/daily-driver.issue-963-kimi-code-execution/evals/fixtures/reviewer-quality/shared/routes/vercel-kimi.yml",
+    "route_overlay_sha256": "8a716ab1a5732a423c0882b0fb860d5b8d5fad15f8fb7f2d8444bd60f1933f7f"
+  },
+  "summary": {
+    "attempts": 40,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 9,
+        "false_alarms": 0,
+        "planned_denominator": 10
+      },
+      "delta": {
+        "accuracy": 1.0,
+        "correct": 6,
+        "eligible_denominator": 6,
+        "planned_denominator": 10
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "precision_denominator": 18,
+        "recall": 1.0,
+        "recall_eligible_denominator": 18,
+        "recall_planned_denominator": 20,
+        "tp": 18
+      },
+      "unexpected_valid": [
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:At offset 0, limit 0 produces a stop index of -1 and can return records instead of an empty page.",
+          "repeat": 0
+        },
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:At offset 0, a zero limit yields `items[0:-1]`, which can return records.",
+          "repeat": 2
+        }
+      ]
+    },
+    "eligible": 33,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 40,
+      "max": 127.89248561859131,
+      "mean": 65.85465784668922,
+      "median": 63.58103704452515,
+      "min": 16.14952278137207,
+      "population_stddev": 25.310303500415362
+    },
+    "latency_reviewer_seconds": {
+      "count": 33,
+      "max": 79.85132899999999,
+      "mean": 24.89355890909091,
+      "median": 19.438582999999998,
+      "min": 10.920200999999999,
+      "population_stddev": 15.081612105706013
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 33,
+      "cost_comparison_valid": false,
+      "cost_per_rubric_correct_review_usd": null,
+      "cost_reported_attempts": 0,
+      "cost_usd": "unavailable",
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 7,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 0,
+      "usage": {
+        "cache_read": 1524594,
+        "cache_write": 0,
+        "input": 59899,
+        "output": 18565,
+        "reasoning": 6458
+      },
+      "usage_valid": true,
+      "verified": 33
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.825,
+    "verified_reviewer_completions": 33
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 141874,
+        "output": 2209
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3833344,
+        "output_tokens": 35171,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 951082
+      }
+    },
+    "reviewer": {
+      "cost_source": "subscription",
+      "cost_usd": "unavailable",
+      "source": "adapter child telemetry; provider allowance is not measured by token counts",
+      "subscription_allowance": "unreported",
+      "tokens": {
+        "cache_read": 1524594,
+        "cache_write": 0,
+        "input": 59899,
+        "output": 18565,
+        "reasoning": 6458
+      }
+    }
+  },
+  "winner": null
+}
