@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PROVIDER = 'local-review-dispatch';
 const MODEL = 'scripted';
+const TITLE = 'Reviewer-quality case 01';
+const TITLE_ID = 'title-review-session';
 const TASK_ID = 'dispatch-reviewer';
 const WAIT_PREFIX = 'wait-for-reviewer-';
 const MAX_WAITS = 30;
@@ -11,13 +13,25 @@ const textOf = message => message.content
   .filter(part => part.type === 'text').map(part => part.text).join('\n');
 const toolCall = (id, name, args) => ({ type: 'toolCall', id, name, arguments: args });
 
-/** Issue one native reviewer task and return that child's output, never a parent verdict. */
-export function reviewerStep(messages, readFixture) {
+function reviewerStep(messages, readFixture, reserveDispatch) {
   const calls = messages.filter(message => message.role === 'assistant')
     .flatMap(message => message.content.filter(part => part.type === 'toolCall'));
   if (calls.length === 0) {
+    return toolCall(TITLE_ID, 'bash', { command: `daily_driver_set_session_title '${TITLE}'` });
+  }
+  if (calls[0].id !== TITLE_ID || (calls.length > 1 && calls[1].id !== TASK_ID) ||
+      calls.slice(2).some((call, i) => call.id !== `${WAIT_PREFIX}${i + 1}`)) {
+    throw new Error('Unexpected deterministic reviewer dispatch history');
+  }
+  const lastCall = calls.at(-1);
+  const result = messages.findLast(message => message.role === 'toolResult' && message.toolCallId === lastCall.id);
+  if (!result) throw new Error(`Missing native tool result for ${lastCall.name}`);
+  const text = textOf(result);
+  if (result.isError) throw new Error(`Native ${lastCall.name} failed: ${text}`);
+  if (lastCall.id === TITLE_ID) {
+    if (!text.includes(`Session titled: ${TITLE}`)) throw new Error('Title setter did not confirm the evaluation title');
     const files = ['.review-brief', '.review-diff', '.review-current-diff'];
-    return toolCall(TASK_ID, 'task', {
+    const dispatch = toolCall(TASK_ID, 'task', {
       context: 'Local reviewer-quality evaluation. Review only the supplied fixture; do not publish.',
       tasks: [{
         name: 'BoundaryReviewer', agent: 'reviewer',
@@ -30,15 +44,9 @@ export function reviewerStep(messages, readFixture) {
         ].join('\n\n'),
       }],
     });
+    reserveDispatch();
+    return dispatch;
   }
-  if (calls[0].id !== TASK_ID || calls.slice(1).some((call, i) => call.id !== `${WAIT_PREFIX}${i + 1}`)) {
-    throw new Error('Unexpected deterministic reviewer dispatch history');
-  }
-  const lastCall = calls.at(-1);
-  const result = messages.findLast(message => message.role === 'toolResult' && message.toolCallId === lastCall.id);
-  if (!result) throw new Error(`Missing native tool result for ${lastCall.name}`);
-  const text = textOf(result);
-  if (result.isError) throw new Error(`Native ${lastCall.name} failed: ${text}`);
   if (lastCall.name === 'wait') {
     const reviews = [...text.matchAll(/<task-result\b([^>]*)>[\s\S]*?<output>([\s\S]*?)<\/output>[\s\S]*?<\/task-result>/g)];
     if (reviews.length > 0) {
@@ -51,8 +59,8 @@ export function reviewerStep(messages, readFixture) {
     }
     if (!text.includes('Still Running (1)')) throw new Error(`Reviewer delivery unavailable: ${text}`);
   }
-  if (calls.length > MAX_WAITS) throw new Error('Reviewer wait limit reached');
-  return toolCall(`${WAIT_PREFIX}${calls.length}`, 'wait', {});
+  if (calls.length > MAX_WAITS + 1) throw new Error('Reviewer wait limit reached');
+  return toolCall(`${WAIT_PREFIX}${calls.length - 1}`, 'wait', {});
 }
 
 /** Register a local parent transport; reviewer calls still use their configured provider. */
@@ -60,9 +68,6 @@ export default async function deterministicDispatch(pi) {
   const { AssistantMessageEventStream } = await import('@oh-my-pi/pi-ai');
   let cwd;
   pi.on('session_start', (_event, ctx) => { cwd = ctx.cwd; });
-  pi.on('before_agent_start', (_event, ctx) => {
-    if (ctx.model?.provider === PROVIDER) pi.setSessionName('Deterministic reviewer boundary');
-  });
   pi.registerProvider(PROVIDER, {
     baseUrl: 'http://127.0.0.1:1', apiKey: 'local-script', api: 'openai-completions',
     models: [{ id: MODEL, name: 'Deterministic reviewer dispatch', reasoning: false,
@@ -75,7 +80,12 @@ export default async function deterministicDispatch(pi) {
         const message = { role: 'assistant', api: model.api, provider: model.provider, model: model.id,
           content: [], usage: { ...cost, totalTokens: 0, cost }, stopReason: 'stop', timestamp: Date.now() };
         try {
-          const block = reviewerStep(context.messages, file => readFileSync(join(cwd, file), 'utf8'));
+          const block = reviewerStep(
+            context.messages,
+            file => readFileSync(join(cwd, file), 'utf8'),
+            // A transport restart in this sandbox must not launch another paid reviewer.
+            () => writeFileSync(join(cwd, '.reviewer-dispatch-started'), '', { flag: 'wx', mode: 0o600 }),
+          );
           stream.push({ type: 'start', partial: message });
           message.content = [block];
           if (block.type === 'toolCall') {
