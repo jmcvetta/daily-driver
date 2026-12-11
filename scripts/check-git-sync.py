@@ -100,8 +100,8 @@ class SyncTest(unittest.TestCase):
         run(self.primary, "git", "worktree", "add", "-b", "caller", str(caller), "master")
         return caller
 
-    def test_linked_caller_returns_to_master_and_removes_merged_worktrees(self) -> None:
-        """Shell integration leaves the caller in master before integrated worktrees are removed."""
+    def test_linked_caller_returns_to_master_without_pruning_worktrees(self) -> None:
+        """Shell integration returns to master while routine sync keeps worktrees."""
         caller = self.add_caller()
         self.integrate_fast_forward()
         result = self.sync(caller)
