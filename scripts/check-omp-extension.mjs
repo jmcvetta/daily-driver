@@ -5116,7 +5116,7 @@ check("session_shutdown clears the trigger map", async () => {
 // --- first readiness report -------------------------------------------------
 check("first readiness publishes once, reuses either marker, and rejects unsafe writes", async () => {
 	const sha = "a".repeat(40);
-	let prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	let prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	let prResponses = null;
 	let issueReads = 0;
 	let issueComments = [{
@@ -5124,20 +5124,23 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24)\nModel: model-x\nSession: session-x",
 	}];
 	let writeResult = { code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-1", stderr: "" };
+	let reconciliationError = null;
+	let reconciliationReads = 0;
 	const writes = [];
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
-				if (args[0] === "pr" && args.at(-1) === "url") {
-					return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/25" });
+				if (args[0] === "pr") {
+					if (args.at(-1) === "comments") {
+						reconciliationReads++;
+						if (reconciliationError) throw reconciliationError;
+					}
+					return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
 				}
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
-				if (args[0] === "pr") return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
 				issueReads++;
 				return JSON.stringify({ comments: issueComments });
 			},
 			async runGitHubWrite(args) {
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
 				writes.push(args);
 				return writeResult;
 			},
@@ -5156,8 +5159,8 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 
 	issueComments = [];
 	prResponses = [
-		{ isDraft: true, headRefOid: sha, comments: [] },
-		{ isDraft: true, headRefOid: "c".repeat(40) },
+		{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+		{ isDraft: true, headRefOid: "c".repeat(40), headRefName: "issue-24" },
 	];
 	const changedHead = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(changedHead.isError, true);
@@ -5165,8 +5168,8 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(writes.length, 1);
 	assert.equal(issueReads, 2);
 	prResponses = [
-		{ isDraft: true, headRefOid: sha, comments: [] },
-		{ isDraft: false, headRefOid: sha },
+		{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+		{ isDraft: false, headRefOid: sha, headRefName: "issue-24" },
 	];
 	const noLongerDraft = await tool.execute("r3", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(noLongerDraft.isError, true);
@@ -5175,172 +5178,165 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(issueReads, 3);
 
 	prResponses = null;
-	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	const unavailable = await tool.execute("r4", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(unavailable.details.status, "published");
 	assert.equal(unavailable.details.timing, "Elapsed: unavailable (claim timestamp not recoverable).");
+	assert.match(writes[1][writes[1].indexOf("--body") + 1], /^# First-readiness report 🎉\n\nHead: [a-f0-9]{40}\nElapsed: unavailable \(claim timestamp not recoverable\)\.\nReady at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/mu);
 	assert.equal(writes.length, 2);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24-uploader-retry)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24-uploader-retry", comments: [] };
+	const decoratedLabel = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(decoratedLabel.details.status, "published");
+	assert.equal(writes.length, 3);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-25)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	const mismatchedClaim = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(mismatchedClaim.isError, true);
+	assert.match(mismatchedClaim.content[0].text, /Claim branch issue-25 does not match pull request #25 head branch issue-24/u);
+	assert.equal(writes.length, 3);
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "foo", comments: [] };
+	const foreignNestedBranch = await tool.execute("r-nested-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignNestedBranch.isError, true);
+	assert.match(foreignNestedBranch.content[0].text, /Claim branch topic\/tree\/foo does not match pull request #25 head branch foo/u);
+	assert.equal(writes.length, 3);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic/tree/foo](https://github.com/jmcvetta/daily-driver/tree/topic/tree/foo)\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", comments: [] };
+	const matchingNestedBranch = await tool.execute("r-nested-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingNestedBranch.details.status, "published");
+	assert.equal(writes.length, 4);
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", comments: [] };
+	const foreignBalancedBranch = await tool.execute("r-balanced-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignBalancedBranch.isError, true);
+	assert.match(foreignBalancedBranch.content[0].text, /Claim branch topic\(branch\) does not match pull request #25 head branch topic\(branch; refusing/u);
+	assert.equal(writes.length, 4);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch)", comments: [] };
+	const matchingBalancedBranch = await tool.execute("r-balanced-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingBalancedBranch.details.status, "published");
+	assert.equal(writes.length, 5);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic/tree/foo", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic/tree/foo](http://github.enterprise.example/fork-owner/daily-driver/tree/topic/tree/foo) \t\nModel: model-x\nSession: session-x",
+	}];
+	const matchingForkEnterprise = await tool.execute("r-fork-enterprise", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingForkEnterprise.details.status, "published");
+	assert.equal(writes.length, 6);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic#branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic#branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%23branch)\nModel: model-x\nSession: session-x",
+	}];
+	const encodedMatchingBranch = await tool.execute("r-encoded-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(encodedMatchingBranch.details.status, "published");
+	assert.equal(writes.length, 7);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "50%off", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [50%off](https://github.enterprise.example/fork-owner/daily-driver/tree/50%off)\nModel: model-x\nSession: session-x",
+	}];
+	const matchingBarePercent = await tool.execute("r-bare-percent-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingBarePercent.details.status, "published");
+	assert.equal(writes.length, 8);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic%23branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic%23branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%2523branch)\nModel: model-x\nSession: session-x",
+	}];
+	const matchingEncodedLookingBranch = await tool.execute("r-encoded-looking-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingEncodedLookingBranch.details.status, "published");
+	assert.equal(writes.length, 9);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic%23branch", comments: [] };
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic%23branch](https://github.enterprise.example/fork-owner/daily-driver/tree/topic%23branch)\nModel: model-x\nSession: session-x",
+	}];
+	const foreignDecodedBranch = await tool.execute("r-foreign-decoded-branch", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignDecodedBranch.isError, true);
+	assert.match(foreignDecodedBranch.content[0].text, /Claim branch topic#branch does not match pull request #25 head branch topic%23branch/u);
+	assert.equal(writes.length, 9);
+
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	issueComments = [];
+
 
 	for (const body of [
 		`# First-readiness report 🎉\n\nHead: ${sha}\n\nElapsed: 4 minutes.`,
 		"First-readiness report\n\nElapsed: 4 minutes.",
 	]) {
-		prResponse = { isDraft: true, headRefOid: "b".repeat(40), comments: [{ body }] };
-		const existing = await tool.execute("r5", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+		prResponse = { isDraft: true, headRefOid: "b".repeat(40), headRefName: "issue-24", comments: [{ body }] };
+		const existing = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
-		assert.equal(writes.length, 2);
-		assert.equal(issueReads, 4);
+		assert.equal(writes.length, 9);
+		assert.equal(issueReads, 15);
 	}
 
-	prResponse = { isDraft: false, headRefOid: sha, comments: [] };
-	const nonDraft = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	prResponse = { isDraft: false, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	const nonDraft = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
-	assert.equal(writes.length, 2);
+	assert.equal(writes.length, 9);
 
-	prResponse = { isDraft: true, headRefOid: sha, comments: [] };
-	writeResult = { code: 1, stdout: "", stderr: "permission denied" };
-	const failed = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
-	assert.equal(failed.isError, true);
-	assert.match(failed.content[0].text, /permission denied/u);
-	assert.equal(writes.length, 3);
-});
-
-check("overlapping first-readiness calls serialize by resolved repository and issue", async () => {
-	const sha = "d".repeat(40);
-	const url = "https://github.com/jmcvetta/daily-driver/pull/25";
-	let comments = [];
-	let commentReads = 0;
-	let writes = 0;
-	let releaseWrite;
-	const heldWrite = new Promise(resolvePromise => { releaseWrite = resolvePromise; });
-	const s = makeSession({}, {
-		firstReadinessDependencies: {
-			execFileSync(_command, args) {
-				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
-				if (args[0] === "pr") {
-					assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
-					if (args.at(-1).split(",").includes("comments")) {
-						commentReads++;
-						return JSON.stringify({ isDraft: true, headRefOid: sha, comments });
-					}
-					return JSON.stringify({ isDraft: true, headRefOid: sha });
-				}
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
-				return JSON.stringify({ comments: [] });
-			},
-			async runGitHubWrite(args) {
-				writes++;
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
-				assert.equal(args[0], "pr");
-				assert.equal(args[1], "comment");
-				return heldWrite;
-			},
-		},
-	});
-	const tool = s.tools.get("daily_driver_first_readiness");
-	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
-	await new Promise(resolvePromise => setImmediate(resolvePromise));
-	const second = tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
-	await new Promise(resolvePromise => setImmediate(resolvePromise));
-	assert.equal(writes, 1);
-	comments = [{ body: "# First-readiness report 🎉\n\nHead: " + sha }];
-	releaseWrite({ code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-2", stderr: "" });
-	const [published, existing] = await Promise.all([first, second]);
-	assert.equal(published.details.status, "published");
-	assert.equal(existing.details.status, "existing");
-	assert.equal(writes, 1);
-	assert.equal(commentReads, 2);
-});
-
-check("first-readiness queues do not serialize distinct repositories", async () => {
-	const sha = "e".repeat(40);
-	let releaseFirst;
-	const firstWrite = new Promise(resolvePromise => { releaseFirst = resolvePromise; });
-	const writes = [];
-	const s = makeSession({}, {
-		firstReadinessDependencies: {
-			execFileSync(_command, args, options) {
-				const repository = options.cwd === "/worktree/one" ? "first-owner/first-repo" : "second-owner/second-repo";
-				if (args[0] === "pr" && args.at(-1) === "url") {
-					const [owner, repo] = repository.split("/");
-					return JSON.stringify({ url: `https://github.com/${owner}/${repo}/pull/25` });
-				}
-				if (args[0] === "pr") {
-					assert.equal(args[args.indexOf("--repo") + 1], `github.com/${repository}`);
-					return JSON.stringify(args.at(-1).split(",").includes("comments")
-						? { isDraft: true, headRefOid: sha, comments: [] }
-						: { isDraft: true, headRefOid: sha });
-				}
-				assert.equal(args[args.indexOf("--repo") + 1], `github.com/${repository}`);
-				return JSON.stringify({ comments: [] });
-			},
-			async runGitHubWrite(args, _input, ctx) {
-				writes.push(args);
-				if (ctx.cwd === "/worktree/one") return firstWrite;
-				return { code: 0, stdout: "https://github.com/second-owner/second-repo/pull/25#issuecomment-3", stderr: "" };
-			},
-		},
-	});
-	const tool = s.tools.get("daily_driver_first_readiness");
-	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
-	await new Promise(resolvePromise => setImmediate(resolvePromise));
-	const second = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
-	assert.equal(second.details.status, "published");
-	assert.equal(writes.length, 2);
-	releaseFirst({ code: 0, stdout: "https://github.com/first-owner/first-repo/pull/25#issuecomment-4", stderr: "" });
-	assert.equal((await first).details.status, "published");
-});
-
-check("first-readiness queue continues after a rejected write", async () => {
-	const sha = "f".repeat(40);
-	const url = "https://github.com/jmcvetta/daily-driver/pull/25";
-	let rejectFirstWrite;
-	const heldWrite = new Promise((_resolvePromise, rejectPromise) => { rejectFirstWrite = rejectPromise; });
-	let writes = 0;
-	const s = makeSession({}, {
-		firstReadinessDependencies: {
-			execFileSync(_command, args) {
-				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
-				if (args[0] === "pr") return JSON.stringify(args.at(-1).split(",").includes("comments")
-					? { isDraft: true, headRefOid: sha, comments: [] }
-					: { isDraft: true, headRefOid: sha });
-				return JSON.stringify({ comments: [] });
-			},
-			async runGitHubWrite() {
-				writes++;
-				return writes === 1 ? heldWrite : {
-					code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-5", stderr: "",
-				};
-			},
-		},
-	});
-	const tool = s.tools.get("daily_driver_first_readiness");
-	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
-	await new Promise(resolvePromise => setImmediate(resolvePromise));
-	const second = tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
-	await new Promise(resolvePromise => setImmediate(resolvePromise));
-	rejectFirstWrite(new Error("write rejected"));
-	assert.equal((await first).isError, true);
-	assert.equal((await second).details.status, "published");
-	assert.equal(writes, 2);
-});
-
-check("first-readiness rejects mismatched PR identities without writes", async () => {
-	let writes = 0;
-	const s = makeSession({}, {
-		firstReadinessDependencies: {
-			execFileSync(_command, args) {
-				if (args[0] !== "pr" || args.at(-1) !== "url") throw new Error("unexpected read");
-				return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/26" });
-			},
-			async runGitHubWrite() { writes++; return { code: 0, stdout: "https://example.test", stderr: "" }; },
-		},
-	});
-	const tool = s.tools.get("daily_driver_first_readiness");
-	const result = await tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
-	assert.equal(result.isError, true);
-	assert.match(result.content[0].text, /expected #25/u);
-	assert.equal(writes, 0);
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
+	for (const result of [
+		{ write: { code: 1, stdout: "", stderr: "permission denied" }, error: /permission denied/u },
+		{ write: { code: 0, stdout: "not a URL", stderr: "" }, error: /no comment URL/u },
+	]) {
+		for (const outcome of ["found", "absent", "read-error"]) {
+			writeResult = result.write;
+			prResponses = [
+				{ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] },
+				{ isDraft: true, headRefOid: sha, headRefName: "issue-24" },
+				{
+					comments: outcome === "found"
+						? [{ body: `# First-readiness report 🎉\n\nHead: ${sha}\nElapsed: 4 minutes.` }]
+						: [],
+				},
+			];
+			reconciliationError = outcome === "read-error" ? new Error("distinct reconciliation failure") : null;
+			reconciliationReads = 0;
+			const writesBefore = writes.length;
+			const resultValue = await tool.execute("r8", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+			if (outcome === "found") {
+				assert.equal(resultValue.details.status, "existing");
+				assert.equal(resultValue.details.head, sha);
+				assert.equal(resultValue.details.timing, "Elapsed: 4 minutes.");
+			} else {
+				assert.equal(resultValue.isError, true);
+				assert.match(resultValue.content[0].text, result.error);
+				assert.doesNotMatch(resultValue.content[0].text, /distinct reconciliation failure/u);
+			}
+			assert.equal(writes.length, writesBefore + 1);
+			assert.equal(reconciliationReads, 1);
+		}
+	}
 });
 
 // --- package.json omp wiring -------------------------------------------------

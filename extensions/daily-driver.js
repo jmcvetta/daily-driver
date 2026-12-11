@@ -2842,7 +2842,6 @@ export default function dailyDriverExtension(pi, {
 	notificationDependencies,
 	firstReadinessDependencies = {},
 } = {}) {
-	const firstReadinessQueues = new Map();
 	const z = pi.zod;
 	const runGitHubWrite = firstReadinessDependencies.runGitHubWrite ?? createGitHubWriteRunner(githubWriteDependencies);
 	const runFirstReadinessProcess = firstReadinessDependencies.execFileSync ?? execFileSync;
@@ -2872,29 +2871,38 @@ export default function dailyDriverExtension(pi, {
 		}
 		return parts.join(" ");
 	}
-	async function firstReadiness(params, signal, ctx, target) {
-		const repository = `${target.host}/${target.repository}`;
+	function claimBranchForPullRequest(body) {
+		const link = /^Branch: \[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+)\)[ \t]*\r?$/mu.exec(body);
+		if (!link) return null;
+		let branch = link[1];
+		try {
+			branch = decodeURIComponent(branch);
+		} catch (error) {
+			if (!(error instanceof URIError)) throw error;
+		}
+		return branch;
+	}
+
+	async function firstReadiness(params, signal, ctx) {
 		const pullRequest = readGitHubJson([
-			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,comments",
+		"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,headRefName,comments",
 		], ctx);
 		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
 		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
 			throw new Error(`Pull request #${params.pr} did not return a valid head SHA.`);
 		}
-		const existing = (pullRequest.comments ?? []).find(comment =>
+		const matchingReport = comments => (comments ?? []).find(comment =>
 			/^# First-readiness report 🎉(?:\r?\n|$)/u.test(comment.body) ||
 			/^First-readiness report(?:\r?\n|$)/u.test(comment.body),
 		);
-		if (existing) {
-			return {
-				status: "existing",
-				head: existing.body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
-				timing: existing.body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
-			};
-		}
-		const issue = readGitHubJson([
-			"issue", "view", String(params.issue), "--repo", repository, "--json", "comments",
-		], ctx);
+		const reportResult = (status, body) => ({
+			status,
+			head: body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
+			timing: body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
+		});
+		const existing = matchingReport(pullRequest.comments);
+		if (existing) return reportResult("existing", existing.body);
+		const issue = readGitHubJson(["issue", "view", String(params.issue), "--json", "comments"], ctx);
 		const claims = (issue.comments ?? []).filter(comment =>
 			/^Branch: .*\/tree\//mu.test(comment.body) &&
 			/^Model: \S+/mu.test(comment.body) &&
@@ -2903,8 +2911,14 @@ export default function dailyDriverExtension(pi, {
 			.filter(claim => Number.isFinite(claim.timestamp))
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
+		if (claim) {
+			const branch = claimBranchForPullRequest(claim.comment.body);
+			if (branch !== pullRequest.headRefName) {
+				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
+			}
+		}
 		const postState = readGitHubJson([
-			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid",
+			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,headRefName",
 		], ctx);
 		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
 			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
@@ -2920,20 +2934,30 @@ export default function dailyDriverExtension(pi, {
 			"",
 			`Head: ${reportHead}`,
 			elapsed,
+			...claim ? [] : [`Ready at: ${readyAtIso}`],
 			"",
 			"This report records readiness for review, not merge readiness.",
 		].join("\n");
 		const result = await runGitHubWrite(
-			["pr", "comment", String(params.pr), "--repo", repository, "--body", body],
+			["pr", "comment", String(params.pr), "--body", body],
 			undefined,
 			ctx,
 			signal,
 		);
 		if (result.code !== 0 || !/^https?:\/\//u.test(result.stdout.trim())) {
-			throw new Error(result.code !== 0
+			const writeError = new Error(result.code !== 0
 				? `Readiness report write failed: ${result.stderr || result.stdout || `exit ${result.code}`}`
-				: "Readiness report write returned no comment URL; the result is ambiguous.",
-			);
+				: "Readiness report write returned no comment URL; the result is ambiguous.");
+			try {
+				const comments = readGitHubJson([
+					"pr", "view", String(params.pr), "--json", "comments",
+				], ctx);
+				const reconciled = matchingReport(comments.comments);
+				if (reconciled) return reportResult("existing", reconciled.body);
+			} catch {
+				// Preserve the write failure; publication remains unconfirmed.
+			}
+			throw writeError;
 		}
 		return { status: "published", head: reportHead, timing: elapsed };
 	}
@@ -3060,12 +3084,15 @@ export default function dailyDriverExtension(pi, {
 		settingsFor,
 		async (ctx, issue) => {
 			watchContinuations.stopOwnerNonPr(ctx, issue);
-			await notificationPolicy.notify(ctx, {
+			const result = await notificationPolicy.notify(ctx, {
 				reason: "work_complete",
 				key: `undertaking-${issue}-complete`,
 				message: `Undertaking #${issue} is complete.`,
 				workIdentity: `undertaking:${issue}`,
 			});
+			if (result.suppressed === "delivery-failed") {
+				throw new Error(`Completion notification was not delivered: ${result.error ?? "unknown transport error"}`);
+			}
 		},
 		(ctx, issue) => watchContinuations.stopOwner(ctx, issue),
 		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
@@ -3614,24 +3641,7 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
 			try {
-				const resolved = readGitHubJson([
-					"pr", "view", String(params.pr), "--json", "url",
-				], ctx);
-				const target = pullRequestIdentity(resolved.url);
-				if (target.number !== params.pr) {
-					throw new Error(`Pull request identity returned #${target.number}, expected #${params.pr}.`);
-				}
-				const key = JSON.stringify([target.identity, params.issue]);
-				const previous = firstReadinessQueues.get(key) ?? Promise.resolve();
-				const operation = previous.then(() => firstReadiness(params, signal, ctx, target));
-				const tail = operation.then(() => {}, () => {});
-				firstReadinessQueues.set(key, tail);
-				let result;
-				try {
-					result = await operation;
-				} finally {
-					if (firstReadinessQueues.get(key) === tail) firstReadinessQueues.delete(key);
-				}
+				const result = await firstReadiness(params, signal, ctx);
 				return {
 					content: [{ type: "text", text: `First-readiness report ${result.status}.` }],
 					details: result,
