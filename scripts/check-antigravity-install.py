@@ -49,7 +49,11 @@ OMP_AGENT_TIERS = ("complex", "frontier", "intermediate", "mechanical", "routine
 # wants a `trigger` instead, so the loader reports them as never applying.
 # The constitution reaches Antigravity through the SessionStart hook, not
 # through these files; the diagnostics are expected and admitted.
-OMP_RULE_FILES = ("rules/constitution.md", "rules/omp-runtime.md")
+OMP_RULE_FILES = (
+    "rules/constitution.md",
+    "rules/omp-runtime.md",
+    "rules/omp-background-progress.md",
+)
 
 # Contributor documentation the Antigravity loader ignores by design: plugin
 # rules load only from rules/. Measured warning; any other warned file is a
@@ -387,7 +391,7 @@ def constitution_body(plugin_root: Path) -> str:
 def finding_allowed(finding: dict) -> bool:
     """Whether one validator finding is on the explicit compatibility allowlist.
 
-    Errors: only the measured Omp model-tier agent skips and the two Omp rule
+    Errors: only the measured Omp model-tier agent skips and Omp rule
     frontmatter diagnostics. Warnings: only the measured contributor file,
     and never a skill truncation. Notes: informational, always admitted.
     Anything else is a new diagnostic and fails the check.
