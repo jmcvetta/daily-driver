@@ -572,6 +572,12 @@ def check_idle_owner(omp: str, root: Path) -> None:
             if time.monotonic() >= earliest_old_deadline:
                 raise CheckFailed("native job was not released before the prior fallback deadline")
             (sandbox / "release-maintenance").write_text("complete\n", encoding="utf-8")
+            session.receive(lambda frame: frame.get("type") == "agent_start")
+            delivery = session.receive(lambda frame: frame.get("type") in ("agent_start", "message_end"))
+            message = delivery.get("message", {})
+            if (message.get("customType") != "async-result"
+                    or "NATIVE_MAINTENANCE_RESULT" not in text_of(message.get("content"))):
+                raise CheckFailed("the next owner turn was not the native Bash completion")
             session.settle()
             next_deadline = time.monotonic() + 10
             native_requests = [request for request in fixture["requests"] if request["stage"] == "native-event"]
