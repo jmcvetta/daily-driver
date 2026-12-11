@@ -509,3 +509,5 @@ inputs or settings and are not pooled with the nine-model snapshot.
 | 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | not recorded | not recorded | 0m 23s |
 | 2026-12-07 | omp-inkling-2-small | omp | vercel-ai-gateway/thinkingmachines/inkling-2-small:high (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | not recorded | not recorded | 0m 07s |
 | 2026-12-08 | omp-gpt-6-1-terra | omp | openai-codex/gpt-6.1-terra (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 0/1 | subscription | subscription | 1m 30s |
+| 2026-12-11 | omp-reviewer-kimi-vercel | omp | openai-codex/gpt-6.2-sol:low (requested) | omp-gpt-6.2-sol (run-selected) | 2 | 2/2 | subscription | subscription | 1m 50s |
+| 2026-12-11 | omp-reviewer-kimi-vercel | omp | openai-codex/gpt-6.2-sol:low (requested) | omp-gpt-6.2-sol (run-selected) | 40 | 33/40 | subscription | subscription | 43m 54s |

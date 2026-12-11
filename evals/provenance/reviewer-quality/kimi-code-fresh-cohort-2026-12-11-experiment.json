@@ -1,0 +1,262 @@
+{
+  "experiment_id": "omp-reviewer-kimi-vercel",
+  "description": "Reviewer finding quality on eight frozen local diffs. Kimi K3.1 Pro at low effort; parent and helpers fixed to Codex GPT-6.2 Sol.",
+  "variant_ids": [
+    "reviewer"
+  ],
+  "task_summaries": [
+    {
+      "task_id": "reviewer-quality-04-integrity",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-04-integrity",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 309.9093029499054,
+          "total_tokens": 630570,
+          "iteration_count": 1,
+          "total_assistant_turns": 10,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-08-delta-incomplete",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 351.98554396629333,
+          "total_tokens": 558730,
+          "iteration_count": 1,
+          "total_assistant_turns": 9,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-03-authorization",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-03-authorization",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 340.97616815567017,
+          "total_tokens": 627415,
+          "iteration_count": 1,
+          "total_assistant_turns": 10,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-07-delta-fixed",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 328.81893825531006,
+          "total_tokens": 505167,
+          "iteration_count": 1,
+          "total_assistant_turns": 7,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-02-contract",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-02-contract",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 415.8788368701935,
+          "total_tokens": 690057,
+          "iteration_count": 1,
+          "total_assistant_turns": 11,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-05-clean-boundary",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 337.3994936943054,
+          "total_tokens": 693682,
+          "iteration_count": 1,
+          "total_assistant_turns": 11,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-06-clean-contract",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-06-clean-contract",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 294.16438484191895,
+          "total_tokens": 577028,
+          "iteration_count": 1,
+          "total_assistant_turns": 9,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    },
+    {
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_results": [
+        {
+          "variant_id": "reviewer",
+          "task_id": "reviewer-quality-01-boundary",
+          "weighted_score": 1.0,
+          "final_status": "SUCCESS",
+          "duration_seconds": 255.05364513397217,
+          "total_tokens": 536948,
+          "iteration_count": 1,
+          "total_assistant_turns": 9,
+          "reference_similarity": null,
+          "replicate_index": 0,
+          "replicate_count": 5
+        }
+      ],
+      "best_variant": "reviewer",
+      "is_tie": false,
+      "score_spread": 0.0,
+      "replicate_count": 5
+    }
+  ],
+  "variant_aggregates": {
+    "reviewer": {
+      "variant_id": "reviewer",
+      "tasks_run": 8,
+      "tasks_succeeded": 8,
+      "tasks_failed": 0,
+      "tasks_error": 0,
+      "average_score": 1.0,
+      "average_duration": 65.85465784668922,
+      "total_tokens": 4819597,
+      "replicate_count": 5,
+      "tasks_token_budget_exceeded": 0,
+      "tasks_cost_budget_exceeded": 0,
+      "pass_rate": 1.0
+    }
+  },
+  "total_duration_seconds": 2634.476352,
+  "per_replicate_scores": {
+    "reviewer": {
+      "reviewer-quality-04-integrity": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-08-delta-incomplete": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-03-authorization": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-07-delta-fixed": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-02-contract": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-05-clean-boundary": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-06-clean-contract": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "reviewer-quality-01-boundary": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

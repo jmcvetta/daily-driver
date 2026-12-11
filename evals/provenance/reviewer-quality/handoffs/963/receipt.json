@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "issue": "https://github.com/jmcvetta/daily-driver/issues/963",
+  "evidence_kind": "attested-summary-from-original-session-tool-results",
+  "execution_commit": "5a1fd2d9fa798cd3ae8cdf0cb49bac47f997f4ca",
+  "omp_version": "19.4.9",
+  "coder_eval_version": "0.11.6",
+  "typer_version": "0.24.1",
+  "experiment": "evals/experiments/omp-reviewer-kimi-vercel.yaml",
+  "overlay": "evals/fixtures/reviewer-quality/shared/routes/vercel-kimi.yml",
+  "runner_arm": "vercel-kimi",
+  "reviewer": "kimi-code/k3.1-pro:low",
+  "parent_and_helpers": "openai-codex/gpt-6.2-sol:low",
+  "judge": {
+    "id": "omp-gpt-6.2-sol",
+    "model": "openai-codex/gpt-6.2-sol",
+    "prompt_version": "omp-judge-v3",
+    "freeze_sha": "c9045b48c651ca0325618c7c4f03a4c67656cabc802c0b27e6d0b9bd762f57e9"
+  },
+  "input_sha256": {
+    "evals/experiments/omp-reviewer-kimi-vercel.yaml": "8967dca2a3df6bf7042c9ae1724999162ee10db03298f90ce970dba6fbdb19ae",
+    "evals/fixtures/reviewer-quality/shared/routes/vercel-kimi.yml": "8a716ab1a5732a423c0882b0fb860d5b8d5fad15f8fb7f2d8444bd60f1933f7f",
+    "evals/judges/omp-gpt-6.2-sol.yaml": "c6c817e87eca3b573cba5e73a71783378d9c98b7ade4100526f68120ee3ed091",
+    "evals/provenance/reviewer-quality/codex-judge-calibration-v3.json": "70770638c2654e910423c162a7a26b96c9bce0af5b5c9a3581a5552507548d26",
+    "scripts/evals-reviewer-run.py": "8752f7ae3ee5629e3be7233b13e6f5fdd9630a48aadaa28091e90c48edc72545",
+    "scripts/evals_reviewer_resume.py": "3553beab6a5ded868b9847bf63481e3c6759ce37cb9bfe26f3471e4264b71c32"
+  },
+  "smoke": {
+    "gate_passed": true,
+    "reviewer_token_usage_verified": true,
+    "attempts": [
+      {"case_id": "reviewer-quality-01-boundary", "repeat": 0, "status": "completed", "score": 1, "reviewer_verdict": "defects", "reviewer_telemetry_status": "verified", "true_positives": 1},
+      {"case_id": "reviewer-quality-05-clean-boundary", "repeat": 0, "status": "completed", "score": 1, "reviewer_verdict": "clear", "reviewer_telemetry_status": "verified", "false_alarms": 0}
+    ],
+    "source_comments": ["https://github.com/jmcvetta/daily-driver/issues/963#issuecomment-7616726051", "https://github.com/jmcvetta/daily-driver/issues/963#issuecomment-7616967110"]
+  },
+  "cohort": {
+    "variant": "reviewer",
+    "repeats": 5,
+    "max_parallel": 1,
+    "accepted_run": "08-delta-incomplete-connectivity-retry",
+    "accepted_case": "reviewer-quality-08-delta-incomplete",
+    "accepted": [
+      {"repeat": 0, "score": 1, "reviewer_seconds": 27.242010, "reviewer_messages": 5},
+      {"repeat": 1, "score": 1, "reviewer_seconds": 29.014428, "reviewer_messages": 5},
+      {"repeat": 2, "score": 1, "reviewer_seconds": 35.710331, "reviewer_messages": 5},
+      {"repeat": 3, "score": 1, "reviewer_seconds": 24.352380, "reviewer_messages": 5},
+      {"repeat": 4, "score": 1, "reviewer_seconds": 23.041192, "reviewer_messages": 6}
+    ],
+    "accepted_outcome": {"classification": "TP:still-open", "reviewer_telemetry_status": "verified", "reviewer_delivery_observed": true, "judge_criterion_errors": 0},
+    "accepted_reviewer_tokens": {"cache_read": 276495, "cache_write": 0, "input": 23163, "output": 5611, "reasoning": 1663},
+    "historical_failure_run": "08-delta-incomplete-cohort",
+    "historical_failures": [
+      {"repeat": 0, "error": "ECONNRESET", "reviewer_dispatch_observed": true},
+      {"repeat": 1, "error": "ECONNRESET", "reviewer_dispatch_observed": false},
+      {"repeat": 2, "error": "ECONNRESET", "reviewer_dispatch_observed": false},
+      {"repeat": 3, "error": "ECONNRESET", "reviewer_dispatch_observed": false},
+      {"repeat": 4, "error": "ECONNRESET", "reviewer_dispatch_observed": false}
+    ],
+    "retry_quota": {
+      "before_utc": "2026-12-11T10:49:46Z",
+      "after_utc": "2026-12-11T10:55:57Z",
+      "used_percent": {"5h": [0, 3], "monthly_total": [5.56, 5.71], "monthly_code": [5.56, 5.71]},
+      "used_percentage_points": {"5h": 3, "monthly_total": 0.15, "monthly_code": 0.15}
+    },
+    "sources": {
+      "failed_run": "https://github.com/jmcvetta/daily-driver/issues/963#issuecomment-7616967110",
+      "accepted_run": "https://github.com/jmcvetta/daily-driver/issues/963#issuecomment-7618214949",
+      "resume_scope": "https://github.com/jmcvetta/daily-driver/issues/963#issuecomment-7618382420"
+    }
+  },
+  "original_artifacts": {
+    "last_observed_location": "~/projects/daily-driver.issue-963-kimi-code-execution/evals/runs/963-kimi-code-quota/",
+    "receiving_session_access_verified": false,
+    "sha256": {
+      "01-boundary-evidence.json": "281517879158b5810b0887a6c5e416a0a17f719ad3c0792e7ad401db86479534",
+      "paired-smoke-gate.json": "b4bcb82b5a785e42d121ff648d00f07d1783c28f914c185466372eef6705919a",
+      "08-delta-incomplete-connectivity-retry-evidence.json": "46acaf6c1dd9659350d0d86d464703415810508600fd2e6ba4778e6cab1a7878",
+      "08-delta-incomplete-connectivity-retry-quota-before.json": "612cd3537d306df41c1c5512ba56f23c42f35911794aae91440e17f4493b6ab8",
+      "08-delta-incomplete-connectivity-retry-quota-after.json": "795027e2bc809bdbf375d355476c440b6e6a09cacc7ab2d4161f4e5a747d94a7",
+      "08-delta-incomplete-connectivity-retry-quota-delta.json": "463863265184ec7f22265d5f45558425f0a648355cc0248d4bac4a14ccdc327e"
+    }
+  }
+}
