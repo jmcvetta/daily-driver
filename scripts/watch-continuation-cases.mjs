@@ -1296,7 +1296,8 @@ function registerExtensionIntegrationChecks(check, makeSession, fakeModelClassSe
 			} }) },
 		});
 		const ctx = {
-			cwd: "/offline-integrated-watch", agent: { kind: "main", id: "integrated-owner" }, hasUI: true, mode: "tui",
+			cwd: "/offline-integrated-watch", agent: { kind: options.agentKind ?? "main", id: "integrated-owner" },
+			hasUI: options.hasUI ?? true, mode: "tui",
 			sessionManager: { getSessionId: () => "integrated-session", getSessionName: () => "#1065 Watch continuations", getBranch: () => session.rec.entries, getEntries: () => session.rec.entries },
 			isIdle: () => true, hasPendingMessages: () => false, waitForIdle: async () => {},
 			abort() { if (options.onAbort) options.onAbort(session.rec.entries); },
@@ -1309,6 +1310,33 @@ function registerExtensionIntegrationChecks(check, makeSession, fakeModelClassSe
 			start: () => session.fire("session_start", {}, ctx), close: () => session.fire("session_shutdown", {}, ctx),
 		};
 	}
+
+	// Test the shipped factory wiring, not a test-created imitation of its callbacks.
+	check("watch continuations: finish reports notification delivery failure after durable completion and release", async () => {
+		const s = integrated({ onNotify() { throw new Error("terminal unavailable"); } });
+		try {
+			await s.start();
+			const result = await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx);
+			assert.equal(result.isError, true);
+			assert.match(result.content.map(part => part.text).join("\n"), /completion notification was not delivered: terminal unavailable/iu);
+			assert.equal(s.rec.entries.filter(entry => entry.customType === "daily-driver-undertaking-route").at(-1).data.lifecycle, "completed");
+			assert.equal(result.details.undertaking, null);
+			assert.deepEqual(s.notifications, []);
+		} finally { await s.close(); }
+	});
+
+	check("watch continuations: finish accepts intentional child notification suppression", async () => {
+		const s = integrated({ agentKind: "subagent" });
+		try {
+			await s.start();
+			const result = await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx);
+			assert.equal(result.isError, undefined);
+			assert.match(result.content.map(part => part.text).join("\n"), /Undertaking route finished/u);
+			assert.equal(s.rec.entries.filter(entry => entry.customType === "daily-driver-undertaking-route").at(-1).data.lifecycle, "completed");
+			assert.equal(result.details.undertaking, null);
+			assert.deepEqual(s.notifications, []);
+		} finally { await s.close(); }
+	});
 
 	// Test the shipped factory wiring, not a test-created imitation of its callbacks.
 	check("watch continuations: undertaking cancellation stops only its watches before abort", async () => {
