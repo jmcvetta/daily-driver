@@ -29,6 +29,10 @@ CASE_FILES = (
 
 def dispatch(command: list[str], execution_root: Path, run_dir: Path, arm: str, phase: str) -> int:
     """Run one arm while holding the campaign lock, and persist any pushback."""
+    marker = run_dir.with_name(run_dir.name + ".direct-reviewer.json")
+    with marker.open("x", encoding="utf-8") as stream:
+        json.dump({"version": 1, "protocol": "direct-reviewer"}, stream)
+        stream.write("\n")
     env = {**os.environ, "TELEMETRY_ENABLED": "false", "CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK": "1"}
     process = subprocess.Popen(
         command, cwd=execution_root / "evals", env=env, stdout=subprocess.PIPE,
@@ -335,6 +339,13 @@ def main() -> int:
     if not all(path.is_file() for path in cases.values()):
         parser.error("materialize all eight tasks with evals-judge preflight first")
     if args.resume:
+        marker = run_dir.with_name(run_dir.name + ".direct-reviewer.json")
+        try:
+            protocol = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            parser.error(f"cannot verify the source direct-reviewer protocol: {exc}")
+        if protocol != {"version": 1, "protocol": "direct-reviewer"}:
+            parser.error("source run does not use the direct-reviewer protocol")
         try:
             plan = plan_resume(run_dir, active.experiment["experiment_id"], cases)
         except (OSError, ValueError) as exc:
