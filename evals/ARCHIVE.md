@@ -1329,3 +1329,7 @@ eligible (10 planned). Reviewer latency is 42.81 seconds median, and
 card-computed reviewer cost is $0.28475152 for the 35 attributable attempts.
 The five missing results have no reviewer cost or latency. Parent and judge
 usage remain separate from reviewer measurements.
+
+### Kimi Code subscription cohort (issue #963)
+
+The fresh 40-slot cohort at execution commit `5a1fd2d9fa798cd3ae8cdf0cb49bac47f997f4ca` produced 33 telemetry-verified reviews and 7 terminal no-review failures. No slots were retried or replaced. This is separate from historical Vercel Kimi evidence. See the [full cohort report](provenance/reviewer-quality/kimi-code-fresh-cohort-2026-12-11.md) and [published provenance](provenance/reviewer-quality/). The standard results index records 33/40 after independent GPT-6.2 Sol grading; do not claim 40 completed reviews.

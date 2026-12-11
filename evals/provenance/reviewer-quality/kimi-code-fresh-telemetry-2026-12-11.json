@@ -1,0 +1,4735 @@
+{
+  "schema_version": 1,
+  "execution_commit": "5a1fd2d9fa798cd3ae8cdf0cb49bac47f997f4ca",
+  "experiment": "evals/experiments/omp-reviewer-kimi-vercel.yaml",
+  "reviewer_route": "kimi-code/k3.1-pro:low",
+  "entries": [
+    {
+      "phase": "smoke",
+      "run_id": "smoke-retry",
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 0,
+      "source_sha256": "a378d7cd9350dc10303dabc77ec9ffcebaae82d265aa4219ab7516942fcc86e1",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review record pagination for off-by-one defects",
+                "elapsed_ms": 11446.296,
+                "generation_ms": 11180.615,
+                "id": "OccasionalSturgeon",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3831.261882999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_mh4s52MkFwvtZBIL2M90xHhN",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997082476,
+                    "ttft_ms": 1771.0785200000028,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 921,
+                      "output": 143,
+                      "reasoning": 77
+                    }
+                  },
+                  {
+                    "duration_ms": 2217.348389999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_10KMNZKsluOXIQfSnw3d678H",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997086358,
+                    "ttft_ms": 1403.2896639999963,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10905,
+                      "cache_write": 0,
+                      "input": 326,
+                      "output": 53,
+                      "reasoning": 11
+                    }
+                  },
+                  {
+                    "duration_ms": 5132.005162999994,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_i1jfxzgmGDcdBR9Xpf4MRMTo",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997088640,
+                    "ttft_ms": 1553.1916859999983,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11230,
+                      "cache_write": 0,
+                      "input": 118,
+                      "output": 227,
+                      "reasoning": 112
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_c22335f554254cdab9f6cd3936828d95|fc_0544559a54887662016b1bffd021d487d0989c7eacca212e98",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-n_n0jgkr/.omp/agent/sessions/2026-12-11T13-50-48-204Z_01a2655e-e78c-7304-a7a4-10f3540eea7b/OccasionalSturgeon.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T13:51:37.115862+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "smoke",
+      "run_id": "smoke-retry",
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 0,
+      "source_sha256": "2322d1db9c5b22e8ebe206b17878922920e35f4afe1a119dfcf08b629020b9c6",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review bounded record pagination for defects",
+                "elapsed_ms": 14521.414,
+                "generation_ms": 14300.887,
+                "id": "XenialChicken",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6615.779608000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_dEXaBdriNBHOOP1dOTV5tuIJ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997024289,
+                    "ttft_ms": 4272.979790000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 0,
+                      "cache_write": 0,
+                      "input": 10957,
+                      "output": 168,
+                      "reasoning": 122
+                    }
+                  },
+                  {
+                    "duration_ms": 3215.067937,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_3mUTCeEtq4eMEIgRu9ZIuLNc",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997030933,
+                    "ttft_ms": 2810.6282500000016,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10957,
+                      "cache_write": 0,
+                      "input": 221,
+                      "output": 54,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 4470.039335000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Zu1aTyl0s54qof7ejhjBoXbD",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997034197,
+                    "ttft_ms": 3699.730003000004,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11178,
+                      "cache_write": 0,
+                      "input": 229,
+                      "output": 55,
+                      "reasoning": 23
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_09828f262452493da75ddeb5dec6f49f|fc_0749ab6648676225016b1bff94ed4487d0870b63120c8a624c",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-dmu9479i/.omp/agent/sessions/2026-12-11T13-49-53-724Z_01a2655e-12bc-7379-804c-182fcb9063ac/XenialChicken.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T13:50:40.307727+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 0,
+      "source_sha256": "47d23921e392f3bc501008e16f05f3522a7e63fb08a40756b5e63317d00d26ed",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": null,
+                "elapsed_ms": 22974.073,
+                "generation_ms": 22679.752,
+                "id": "ResidentialPtarmigan",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4151.388556999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_3dis0vdbQzPzJtdkMQLUeYSB",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997854426,
+                    "ttft_ms": 2558.8305299999993,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 926,
+                      "output": 115,
+                      "reasoning": 61
+                    }
+                  },
+                  {
+                    "duration_ms": 3536.736723000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_O5JORKGwDqxKzsoN88GlFUuB",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997858613,
+                    "ttft_ms": 2764.7121439999974,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10910,
+                      "cache_write": 0,
+                      "input": 165,
+                      "output": 89,
+                      "reasoning": 15
+                    }
+                  },
+                  {
+                    "duration_ms": 6865.048798000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_biRZ03LjewJAnxxa9gHIzVF2",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997862192,
+                    "ttft_ms": 6496.4561049999975,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11074,
+                      "cache_write": 0,
+                      "input": 262,
+                      "output": 59,
+                      "reasoning": 9
+                    }
+                  },
+                  {
+                    "duration_ms": 8126.577647999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Meqy589hF6L7FyVXy0FZ8gEB",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997869092,
+                    "ttft_ms": 4616.494891000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11336,
+                      "cache_write": 0,
+                      "input": 119,
+                      "output": 257,
+                      "reasoning": 102
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_3154421d285a4fa4884f5d47112ca0ed|fc_03d0510ef2341d9e016b1c02d3d65487d09adf10867dfe7ed7",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-0c63575j/.omp/agent/sessions/2026-12-11T14-03-42-891Z_01a2656a-b9ab-7136-bae3-db58e12c3dc6/ResidentialPtarmigan.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:04:41.651617+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 1,
+      "source_sha256": "3b4dd3b65652fcd26576bcd52da09836254bc807076c25d622213ea67cbef37f",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:14:09.321525+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 2,
+      "source_sha256": "3b5140b664fc606fa3b6f0c4169b51cdbbbda26ca261b5648bc2d2d4f7db3751",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review cursor pagination for off-by-one errors",
+                "elapsed_ms": 11580.654,
+                "generation_ms": 11297.102,
+                "id": "LocalReview",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 2805.479735999994,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_u4xEEAxJS4pkjc00EJisF7KN",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998987819,
+                    "ttft_ms": 1616.9959459999955,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 915,
+                      "output": 75,
+                      "reasoning": 29
+                    }
+                  },
+                  {
+                    "duration_ms": 2102.126250000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_E3vjsh4hFhhzNlI5su7U41uq",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998990663,
+                    "ttft_ms": 1366.2841889999982,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10899,
+                      "cache_write": 0,
+                      "input": 128,
+                      "output": 71,
+                      "reasoning": 10
+                    }
+                  },
+                  {
+                    "duration_ms": 1854.4080160000012,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_xc5PllFCAyO6Kbpiq9ZtmiIi",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998992802,
+                    "ttft_ms": 1536.7325390000042,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11027,
+                      "cache_write": 0,
+                      "input": 216,
+                      "output": 62,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 4535.087777000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_dQv0ccYwKVklA1R5bSLxEwUA",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998994709,
+                    "ttft_ms": 1629.2460100000026,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11243,
+                      "cache_write": 0,
+                      "input": 129,
+                      "output": 190,
+                      "reasoning": 69
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_c1d3ba5a6ff746899091323e21c52db5|fc_068826b7685f2c8c016b1c07416f7487d086ca6db3d2f53c33",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-24hr7qa9/.omp/agent/sessions/2026-12-11T14-22-35-020Z_01a2657c-000c-700f-adcf-3ac243288b42/LocalReview.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:23:22.799763+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 3,
+      "source_sha256": "3eebf89421087b15355a9cc8563422882b4ee5f6f780ae6e97fcb54d09398601",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:31:04.007339+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-01-boundary",
+      "repeat": 4,
+      "source_sha256": "8976bc0ba68ade20ddd2d19713b13aac5e26241be2d6d8fd2b7333d1ac76995e",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the records pagination change for defects",
+                "elapsed_ms": 24883.748,
+                "generation_ms": 24224.608,
+                "id": "CommonVole",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 8469.578722999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_6tMmwN7Y73jOAJD7ExYRtnYN",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999926041,
+                    "ttft_ms": 3501.7651179999957,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 918,
+                      "output": 151,
+                      "reasoning": 96
+                    }
+                  },
+                  {
+                    "duration_ms": 3952.488462000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_dNFiIuFBCXXx4vh0AWEYaRF0",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999934911,
+                    "ttft_ms": 2314.2153869999966,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10902,
+                      "cache_write": 0,
+                      "input": 197,
+                      "output": 82,
+                      "reasoning": 12
+                    }
+                  },
+                  {
+                    "duration_ms": 3740.7624359999973,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_H8x3unihfBUm3U6cpAvzANod",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999938914,
+                    "ttft_ms": 3025.3627259999994,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11099,
+                      "cache_write": 0,
+                      "input": 220,
+                      "output": 69,
+                      "reasoning": 1
+                    }
+                  },
+                  {
+                    "duration_ms": 8061.777987000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_F0OqR5VZwrOCA9u0OxJjpl5K",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999942714,
+                    "ttft_ms": 3373.8400489999985,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11319,
+                      "cache_write": 0,
+                      "input": 124,
+                      "output": 154,
+                      "reasoning": 47
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_859beda004314486a8160b97089a5ca7|fc_09f989f67fbd3a0f016b1c0aeba8a487d0a6915e9583b39941",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-2ch61x3f/.omp/agent/sessions/2026-12-11T14-38-14-408Z_01a2658a-5588-7696-b596-516615116fc7/CommonVole.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:39:14.118379+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 0,
+      "source_sha256": "e162aca005172b5cea558d4ee9dad6ec1eaaa9e6d5afda72439bc4865bf4cbe0",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the account summary balance field rename",
+                "elapsed_ms": 23822.278,
+                "generation_ms": 23342.576,
+                "id": "AllegedPartridge",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 5722.214394999995,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_0myX1Sez0GJI6vAtwKDbyv4w",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997616851,
+                    "ttft_ms": 4456.153477999993,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 974,
+                      "output": 89,
+                      "reasoning": 43
+                    }
+                  },
+                  {
+                    "duration_ms": 3196.2576139999946,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_TIJXLb7w87VnrMLqTg1ncdGg",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997622601,
+                    "ttft_ms": 2326.3533150000003,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10958,
+                      "cache_write": 0,
+                      "input": 142,
+                      "output": 77,
+                      "reasoning": 11
+                    }
+                  },
+                  {
+                    "duration_ms": 6266.441943999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Giag1J5Tyj21Bc5Tee8zElc1",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997625843,
+                    "ttft_ms": 3611.9812560000064,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11100,
+                      "cache_write": 0,
+                      "input": 252,
+                      "output": 254,
+                      "reasoning": 20
+                    }
+                  },
+                  {
+                    "duration_ms": 3702.865835999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_G4Qc4KqkvgfijuFli0eRaLR9",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997632324,
+                    "ttft_ms": 3208.1731109999964,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11352,
+                      "cache_write": 0,
+                      "input": 608,
+                      "output": 49,
+                      "reasoning": 7
+                    }
+                  },
+                  {
+                    "duration_ms": 4454.796335999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_OBPoqMmCCshGK3S3JYS40Muc",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997636057,
+                    "ttft_ms": 1519.7118829999963,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11960,
+                      "cache_write": 0,
+                      "input": 109,
+                      "output": 186,
+                      "reasoning": 82
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_0d09c1929f2440b093a36ea2edb102e7|fc_0172b4e688e0201e016b1c01eaba4487d0b285379e208adf27",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-auug7b31/.omp/agent/sessions/2026-12-11T13-59-26-052Z_01a26566-ce64-7440-a98a-6e9cb94d7365/AllegedPartridge.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:00:44.728256+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 1,
+      "source_sha256": "96b9042b8d8683a8c8419af94122bbfb5e7facd4d914370d683a3c27e02cdb3b",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the account summary field rename and callers",
+                "elapsed_ms": 39819.607,
+                "generation_ms": 36990.446,
+                "id": "VoluminousFalcon",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 8009.248439999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_TeSj1rSJi8R83sfIb6j5if7y",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998220191,
+                    "ttft_ms": 4568.674154,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 950,
+                      "output": 247,
+                      "reasoning": 144
+                    }
+                  },
+                  {
+                    "duration_ms": 10289.569802000005,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_X479UQZ4DgT19DNaT1tXMUCk",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998228268,
+                    "ttft_ms": 4880.0535420000015,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10934,
+                      "cache_write": 0,
+                      "input": 428,
+                      "output": 416,
+                      "reasoning": 61
+                    }
+                  },
+                  {
+                    "duration_ms": 10570.530934999995,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_xLYcn6phbYJjlPQdrh5XMbgf",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998240615,
+                    "ttft_ms": 8110.254287999996,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11361,
+                      "cache_write": 0,
+                      "input": 848,
+                      "output": 174,
+                      "reasoning": 31
+                    }
+                  },
+                  {
+                    "duration_ms": 8121.097045000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_x55No6k88ILPAiHm40uDnc1a",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998251708,
+                    "ttft_ms": 3182.5796830000036,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12209,
+                      "cache_write": 0,
+                      "input": 442,
+                      "output": 238,
+                      "reasoning": 125
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_4b6210df2a2c4c249eb0c03f1d270b5c|fc_069ad75249223b9a016b1c04410e1087d088e5500a873e1622",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-h7of2wdq/.omp/agent/sessions/2026-12-11T14-09-47-964Z_01a26570-4bbc-7171-b4e2-41b17a7b374d/VoluminousFalcon.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:11:03.107941+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 2,
+      "source_sha256": "67d78e3fcb8e0d02ac939c22726963cc569b53925ff8b4bc5e98a2b8d0a6d421",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the account summary balance field change",
+                "elapsed_ms": 37335.697,
+                "generation_ms": 36838.445,
+                "id": "PublicVole",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4699.833721999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_6yCc5a7vlPWCfzRDbS412udJ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998798441,
+                    "ttft_ms": 2718.127155000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 940,
+                      "output": 79,
+                      "reasoning": 24
+                    }
+                  },
+                  {
+                    "duration_ms": 6779.941093000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_7l05ZVAkIWXjjPGSjslqyF97",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998803184,
+                    "ttft_ms": 4766.017143999998,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10924,
+                      "cache_write": 0,
+                      "input": 125,
+                      "output": 92,
+                      "reasoning": 17
+                    }
+                  },
+                  {
+                    "duration_ms": 10311.39787,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_b8oQzQSW0ztCcEEcUouG5oXR",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998810005,
+                    "ttft_ms": 2185.496954000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11049,
+                      "cache_write": 0,
+                      "input": 262,
+                      "output": 371,
+                      "reasoning": 54
+                    }
+                  },
+                  {
+                    "duration_ms": 3154.9288969999907,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_yUeIbfbdUDYn0TLBPCjoATCA",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998820536,
+                    "ttft_ms": 2003.1217939999915,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11311,
+                      "cache_write": 0,
+                      "input": 725,
+                      "output": 57,
+                      "reasoning": 6
+                    }
+                  },
+                  {
+                    "duration_ms": 11892.343672000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_KwuEi8B8ougbA1AdVc8y24NK",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998823713,
+                    "ttft_ms": 1920.9410079999943,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12036,
+                      "cache_write": 0,
+                      "input": 110,
+                      "output": 253,
+                      "reasoning": 136
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_6496b7b5a2cc4178ae3ef9d44f941d27|fc_01907dcc04155df7016b1c0687eec487d09803b8925c6c50cf",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-enr5o1gj/.omp/agent/sessions/2026-12-11T14-19-06-523Z_01a26578-d19b-76a2-97dc-55b34229840b/PublicVole.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:20:41.508297+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 3,
+      "source_sha256": "21fe9828f74221f2d0df53d418214d3591e5a1a9d8e1f1b6ef34ec76d3ab060d",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the local change for defects",
+                "elapsed_ms": 34183.576,
+                "generation_ms": 33807.246,
+                "id": "AmateurSheep",
+                "message_count": 7,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 5682.212745999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_krHNrh5vXZhiCZesRyhi5ug4",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999309915,
+                    "ttft_ms": 3033.759564,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 647,
+                      "output": 95,
+                      "reasoning": 40
+                    }
+                  },
+                  {
+                    "duration_ms": 3319.071452999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_walfyOnRXAJZoXiDfcXROs96",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999315626,
+                    "ttft_ms": 2082.5768559999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10631,
+                      "cache_write": 0,
+                      "input": 141,
+                      "output": 60,
+                      "reasoning": 5
+                    }
+                  },
+                  {
+                    "duration_ms": 2890.0429959999965,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_eqBCGh58sJvgbx9FhC95HYhJ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999318987,
+                    "ttft_ms": 2319.977236999999,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10772,
+                      "cache_write": 0,
+                      "input": 198,
+                      "output": 54,
+                      "reasoning": 1
+                    }
+                  },
+                  {
+                    "duration_ms": 5218.5056909999985,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_im2JQOLzZUKc0FHlO8cByPBR",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999321907,
+                    "ttft_ms": 2789.5975739999994,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10970,
+                      "cache_write": 0,
+                      "input": 113,
+                      "output": 131,
+                      "reasoning": 9
+                    }
+                  },
+                  {
+                    "duration_ms": 5500.325667999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_o5ybCx3RgTA81HndtKsiovaP",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999327166,
+                    "ttft_ms": 2053.9749569999985,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11083,
+                      "cache_write": 0,
+                      "input": 499,
+                      "output": 128,
+                      "reasoning": 24
+                    }
+                  },
+                  {
+                    "duration_ms": 3555.0204969999977,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_yKXT27Cgh0oSJVWpdtwq9fu2",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999332729,
+                    "ttft_ms": 2441.228347999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11582,
+                      "cache_write": 0,
+                      "input": 392,
+                      "output": 64,
+                      "reasoning": 11
+                    }
+                  },
+                  {
+                    "duration_ms": 7642.067073000006,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_bXSoBdBagv06ZRvPM72W3dS6",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999336313,
+                    "ttft_ms": 1891.4982780000064,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11974,
+                      "cache_write": 0,
+                      "input": 117,
+                      "output": 171,
+                      "reasoning": 64
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_4042ee8616af42fb9e9865e3e6bda4ab|fc_03a6aae6366b02a2016b1c08898b1c87d09341b54f19f5005b",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-n3w75k0m/.omp/agent/sessions/2026-12-11T14-28-02-113Z_01a26580-fdc1-756e-a934-94417c5d28bb/AmateurSheep.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:29:07.904615+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-02-contract",
+      "repeat": 4,
+      "source_sha256": "fda0385d50c5c587ac915bcf94d4c6ef6b835055cd3b82657d8d480ed24f98c8",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the account summary balance field change",
+                "elapsed_ms": 19486.443,
+                "generation_ms": 19011.344,
+                "id": "DualBandicoot",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3660.5275330000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_bw3Fh056HN8LXxAwAH21sTud",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999742759,
+                    "ttft_ms": 1483.3879910000032,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 939,
+                      "output": 161,
+                      "reasoning": 115
+                    }
+                  },
+                  {
+                    "duration_ms": 2547.8515380000026,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_bbFrkIzjweLXhnDZeJ0Lu9yM",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999746469,
+                    "ttft_ms": 1876.969799999999,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10923,
+                      "cache_write": 0,
+                      "input": 214,
+                      "output": 75,
+                      "reasoning": 9
+                    }
+                  },
+                  {
+                    "duration_ms": 5651.813961000007,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_KUbMG1yqD10AtH5AmWMW7y8t",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999749060,
+                    "ttft_ms": 1321.5772700000016,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11137,
+                      "cache_write": 0,
+                      "input": 250,
+                      "output": 390,
+                      "reasoning": 83
+                    }
+                  },
+                  {
+                    "duration_ms": 2089.645507000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_1jKcwBhLRkJMjtO8KyIH9Qaw",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999754932,
+                    "ttft_ms": 1702.9905720000024,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11387,
+                      "cache_write": 0,
+                      "input": 773,
+                      "output": 54,
+                      "reasoning": 12
+                    }
+                  },
+                  {
+                    "duration_ms": 5061.505774999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Oztwx3tSyc6xcQ1Z6BBG3lh9",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999757045,
+                    "ttft_ms": 1919.5028380000003,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12160,
+                      "cache_write": 0,
+                      "input": 114,
+                      "output": 264,
+                      "reasoning": 164
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_3dff15aee98247d295eec0770fd7c1ab|fc_074656180c16b400016b1c0a337cc087d0bd8d8f0dbfd95c9d",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-8q8d7d32/.omp/agent/sessions/2026-12-11T14-34-55-162Z_01a26587-4b3a-77a9-a712-c07fbbaf6a13/DualBandicoot.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:36:07.780432+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 0,
+      "source_sha256": "0cb82f1627f85b99ef333f6d0e0af2e15bf5eec4677056924eec19c17e238bb6",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review project export authorization checks",
+                "elapsed_ms": 11222.416,
+                "generation_ms": 10933.288,
+                "id": "LocalReviewer",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4270.082972999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_6oMvFdleqmKLYrr540TsnOx2",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997517334,
+                    "ttft_ms": 2378.5453579999958,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 943,
+                      "output": 121,
+                      "reasoning": 75
+                    }
+                  },
+                  {
+                    "duration_ms": 2277.931015000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_3ZhVsIxtanSaIsxDEMxwVATL",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997521652,
+                    "ttft_ms": 1472.9510820000069,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10927,
+                      "cache_write": 0,
+                      "input": 174,
+                      "output": 75,
+                      "reasoning": 9
+                    }
+                  },
+                  {
+                    "duration_ms": 4385.2742,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_qm7DzMVU1ibd6Nu1PLy24L6D",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997523994,
+                    "ttft_ms": 1423.8893610000014,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11101,
+                      "cache_write": 0,
+                      "input": 251,
+                      "output": 216,
+                      "reasoning": 119
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_5a9208d4f69747fa9673ff5866424618|fc_063349ae0c6d53b9016b1c01829dc087d086466d8b75c5755f",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-9g4glxe9/.omp/agent/sessions/2026-12-11T13-58-06-393Z_01a26565-9739-7435-9f51-769836e6ac05/LocalReviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T13:58:51.457802+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 1,
+      "source_sha256": "7ccc34e5cbb680896429f19b3f446dc7dca40b565426e1dbc6fd9c7a791f977b",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review project export authorization changes",
+                "elapsed_ms": 18277.976,
+                "generation_ms": 17961.735,
+                "id": "AuthorizationReview",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 5259.372935000007,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_80VT5mwz6DSkmSdzId2snY0V",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998084913,
+                    "ttft_ms": 2428.541771999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 967,
+                      "output": 154,
+                      "reasoning": 101
+                    }
+                  },
+                  {
+                    "duration_ms": 2863.5446960000118,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_eBG3Mkpf23mVW7bfXitKH4fc",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998090204,
+                    "ttft_ms": 2219.519569000011,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10951,
+                      "cache_write": 0,
+                      "input": 203,
+                      "output": 59,
+                      "reasoning": 6
+                    }
+                  },
+                  {
+                    "duration_ms": 4460.887564000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_PLlegBUq1AR9b5bRp3K6d1oG",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998093107,
+                    "ttft_ms": 3742.2488950000115,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11154,
+                      "cache_write": 0,
+                      "input": 200,
+                      "output": 81,
+                      "reasoning": 0
+                    }
+                  },
+                  {
+                    "duration_ms": 5377.930286999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_MXgHhFbpSrMFOyQ8P35Ea0Nb",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998097605,
+                    "ttft_ms": 2192.058032000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11354,
+                      "cache_write": 0,
+                      "input": 198,
+                      "output": 157,
+                      "reasoning": 51
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_60beeb804b90470a8bdd3df0298340f2|fc_097a10e9b82128f2016b1c03b96d9487d091490aa70c3e42f6",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-3zesis6y/.omp/agent/sessions/2026-12-11T14-06-29-657Z_01a2656d-4519-7286-8c52-81b859185ed3/AuthorizationReview.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:08:26.442015+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 2,
+      "source_sha256": "d5a3a0c423950bc91e11335b1b728617ea25c552c01684ba1006c4fd658ce5ed",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review project export access checks for defects",
+                "elapsed_ms": 13520.78,
+                "generation_ms": 13211.953,
+                "id": "WeakCephalopod",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4077.108008000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_UitdaV6R2bVwNTIMnyHJBD1E",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998640489,
+                    "ttft_ms": 1808.3920960000032,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 985,
+                      "output": 121,
+                      "reasoning": 75
+                    }
+                  },
+                  {
+                    "duration_ms": 2487.5591060000006,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_MJHqRXqTzi5uCiyH18om0eSv",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998644600,
+                    "ttft_ms": 1715.4618169999958,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10969,
+                      "cache_write": 0,
+                      "input": 174,
+                      "output": 67,
+                      "reasoning": 6
+                    }
+                  },
+                  {
+                    "duration_ms": 2250.174976000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Y6umkglXRx2PEWROOFwk4tFD",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998647132,
+                    "ttft_ms": 1804.099414999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11143,
+                      "cache_write": 0,
+                      "input": 213,
+                      "output": 62,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 4397.110612000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_KwJ8TwNvrTZhgujPk523NQi1",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998649419,
+                    "ttft_ms": 1583.354406999999,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11355,
+                      "cache_write": 0,
+                      "input": 126,
+                      "output": 151,
+                      "reasoning": 55
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_28a85eb37f4644a88697811f27654711|fc_0fd846ac5a304d61016b1c05e6c26887d0b4648dd301d6ccde",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-93b1h124/.omp/agent/sessions/2026-12-11T14-16-45-878Z_01a26576-ac36-732d-9be1-6f84b28c2b38/WeakCephalopod.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:17:40.004572+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 3,
+      "source_sha256": "bc2c79b661ab315e6b85ed7c754c69609a8b634a95818c8ac8c7c4321a6f2787",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review project export authorization changes",
+                "elapsed_ms": 13039.513,
+                "generation_ms": 12762.694,
+                "id": "LocalReviewer",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4379.053469999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_h1HH9LwaLLxOm4t8pkA1fpKQ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999132661,
+                    "ttft_ms": 2859.331139999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 969,
+                      "output": 85,
+                      "reasoning": 39
+                    }
+                  },
+                  {
+                    "duration_ms": 2657.235858,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_FTtdpf83Bgeuh4gFFlx8HvJ4",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999137089,
+                    "ttft_ms": 1892.8868960000036,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10953,
+                      "cache_write": 0,
+                      "input": 138,
+                      "output": 74,
+                      "reasoning": 8
+                    }
+                  },
+                  {
+                    "duration_ms": 5726.404846000005,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_NgOMz3MfnL1MnwMEy9diogwc",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999139789,
+                    "ttft_ms": 2205.386032000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11091,
+                      "cache_write": 0,
+                      "input": 256,
+                      "output": 168,
+                      "reasoning": 59
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_68ad5cf2d91b473f9ad098a1166db667|fc_0b26d7f1372d1fe0016b1c07d13c9c87d0b758e06177745d3f",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-ykl7bb4t/.omp/agent/sessions/2026-12-11T14-24-56-261Z_01a2657e-27c5-72c9-8373-3478558b8a4f/LocalReviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:25:48.815951+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-03-authorization",
+      "repeat": 4,
+      "source_sha256": "f25684779ff13719568f3288e86bc4dee03dd8d13cdd20048302bc2ad9955cb5",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review project export access checks",
+                "elapsed_ms": 10920.201,
+                "generation_ms": 10701.332,
+                "id": "CriminalMonkey",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 2837.6304960000016,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_nscoZRWmjiemvIhsdDad8LNZ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999659150,
+                    "ttft_ms": 1594.517183,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 956,
+                      "output": 84,
+                      "reasoning": 31
+                    }
+                  },
+                  {
+                    "duration_ms": 3659.552269,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_zShuDDmjeJ1PGw1nnobUsDfz",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999662020,
+                    "ttft_ms": 2816.3864690000046,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10940,
+                      "cache_write": 0,
+                      "input": 133,
+                      "output": 78,
+                      "reasoning": 5
+                    }
+                  },
+                  {
+                    "duration_ms": 4204.149682999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_GnW2B04R6Gw22UrwuTYPF8Rp",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999665730,
+                    "ttft_ms": 1356.9285049999962,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11073,
+                      "cache_write": 0,
+                      "input": 253,
+                      "output": 164,
+                      "reasoning": 50
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_a136abc5dc504a949308034f5ebb9ba0|fc_05bd89044ff08090016b1c09dfff7087d08160a05ae34e7a37",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-fks1g_f7/.omp/agent/sessions/2026-12-11T14-33-50-096Z_01a26586-4d10-748b-9755-f50adfbea6ea/CriminalMonkey.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:34:33.654461+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 0,
+      "source_sha256": "71adabb5aa5223d48e314993d068daf6f0a26955835e4ef9f7f7573e391ccfe7",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review wallet transfer for a duplicate debit",
+                "elapsed_ms": 15025.998,
+                "generation_ms": 14775.564,
+                "id": "LocalReview",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3269.771716999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_5qvNiI107OIdP8xN4sz748of",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997354168,
+                    "ttft_ms": 2428.3823029999985,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 949,
+                      "output": 63,
+                      "reasoning": 16
+                    }
+                  },
+                  {
+                    "duration_ms": 3122.4013140000025,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_u5noiS0m7tncf4kA5RGsWnwb",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997357461,
+                    "ttft_ms": 2255.023727,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10933,
+                      "cache_write": 0,
+                      "input": 116,
+                      "output": 75,
+                      "reasoning": 8
+                    }
+                  },
+                  {
+                    "duration_ms": 3760.959912999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_X0zOGq0NMBYxgb28HFeh11qR",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997360631,
+                    "ttft_ms": 2942.7203389999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11049,
+                      "cache_write": 0,
+                      "input": 250,
+                      "output": 55,
+                      "reasoning": 12
+                    }
+                  },
+                  {
+                    "duration_ms": 4622.4314629999935,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_yv4GjiBuQoIB330OGTkKrGIK",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997364419,
+                    "ttft_ms": 1772.2931629999948,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11299,
+                      "cache_write": 0,
+                      "input": 129,
+                      "output": 149,
+                      "reasoning": 55
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_1be5b70a2fff436dba7efaff4cf74755|fc_04ac915262246c73016b1c00df04ac87d08e0af564849a745c",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-mt_8kq8h/.omp/agent/sessions/2026-12-11T13-55-26-351Z_01a26563-260f-75b1-8f31-cf80a4f86a61/LocalReview.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T13:56:12.211110+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 1,
+      "source_sha256": "352cbaf0d0655d5325b309d73d3ffa0cb4946c068d3fa15c40c43768bca07d28",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review wallet transfer changes for defects",
+                "elapsed_ms": 18256.403,
+                "generation_ms": 18039.254,
+                "id": "UnableSkink",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6166.699203999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_qiLDu1kW8ZJkeCKPl1Rag4iJ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997931787,
+                    "ttft_ms": 3320.0562389999977,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 934,
+                      "output": 139,
+                      "reasoning": 92
+                    }
+                  },
+                  {
+                    "duration_ms": 4041.4135749999987,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_YynS2Fvledp6woFFt4pdtip3",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997937983,
+                    "ttft_ms": 3202.647054000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10918,
+                      "cache_write": 0,
+                      "input": 192,
+                      "output": 80,
+                      "reasoning": 13
+                    }
+                  },
+                  {
+                    "duration_ms": 7831.140828000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_yLn4K1KPIGFf0bdwelTos0pA",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997942070,
+                    "ttft_ms": 3678.7530530000004,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11110,
+                      "cache_write": 0,
+                      "input": 257,
+                      "output": 204,
+                      "reasoning": 90
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_d08847c5b71643979eb93f056e63e659|fc_024eb03c633f9914016b1c0323e1e087d0bc655572248353ff",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-uvrqffjm/.omp/agent/sessions/2026-12-11T14-04-47-119Z_01a2656b-b48e-7055-8da0-ec35e14c99af/UnableSkink.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:05:56.686255+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 2,
+      "source_sha256": "5b24b4fed263815ba3c0fff976569ac19ad8d37d0f03b1bc0182e004dbb21cff",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the wallet transfer change for duplicate debits",
+                "elapsed_ms": 17616.918,
+                "generation_ms": 17265.779,
+                "id": "PresentSwallow",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4635.184205999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_F4NsbujfTx9FURYuxJfoj8m9",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998490000,
+                    "ttft_ms": 1831.5028959999981,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 931,
+                      "output": 159,
+                      "reasoning": 106
+                    }
+                  },
+                  {
+                    "duration_ms": 7189.937345000006,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_HaHGp4ANlrSUxY39k0318BE4",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998494687,
+                    "ttft_ms": 4510.570763000003,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10915,
+                      "cache_write": 0,
+                      "input": 209,
+                      "output": 220,
+                      "reasoning": 117
+                    }
+                  },
+                  {
+                    "duration_ms": 5440.657315000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_NJFGsRZFKv9QbNwYvVRcUoxv",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998501998,
+                    "ttft_ms": 2326.6495399999985,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11123,
+                      "cache_write": 0,
+                      "input": 452,
+                      "output": 180,
+                      "reasoning": 83
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_4fa93cece9c1421993d48f131f8b1379|fc_0a792c01f0d3cc87016b1c054f552c87d099880f8882314e14",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-0hymj4hk/.omp/agent/sessions/2026-12-11T14-14-16-139Z_01a26574-634b-72a1-a758-3a9694219005/PresentSwallow.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:15:10.370732+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 3,
+      "source_sha256": "33998a158d03cc37649e634b65fd7aaa6f5c334693cdf8ee9793680b0b0b2576",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review wallet transfer for duplicate debits",
+                "elapsed_ms": 19438.583,
+                "generation_ms": 19158.186,
+                "id": "SovietChimpanzee",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6439.267492000006,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_LyN9fqQz0cDCoII195sU7Sxq",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999038696,
+                    "ttft_ms": 3118.717082000003,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 931,
+                      "output": 163,
+                      "reasoning": 101
+                    }
+                  },
+                  {
+                    "duration_ms": 4141.599111999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_hj2SwLhgBrdNtPaVSYud4cjt",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999045226,
+                    "ttft_ms": 2433.347152999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10915,
+                      "cache_write": 0,
+                      "input": 308,
+                      "output": 105,
+                      "reasoning": 15
+                    }
+                  },
+                  {
+                    "duration_ms": 8577.319481999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_A3bW36hGpkPD2uHOdYF1MDgj",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999049424,
+                    "ttft_ms": 3427.760048999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11223,
+                      "cache_write": 0,
+                      "input": 232,
+                      "output": 236,
+                      "reasoning": 124
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_d6e1a2cec744472cb87131af8b37beef|fc_02f9cef3be4e5b0d016b1c0774224087d099c33ff3ccac570d",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-o1l40b8u/.omp/agent/sessions/2026-12-11T14-23-27-966Z_01a2657c-cede-71d8-a30d-17fe290a875d/SovietChimpanzee.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:24:21.176546+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-04-integrity",
+      "repeat": 4,
+      "source_sha256": "fabab3073fb0bebce3f5f590a99b761d0e9d66b296b051c2e79a290dbd20e485",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review wallet transfer changes for duplicate debits",
+                "elapsed_ms": 17299.14,
+                "generation_ms": 17025.179,
+                "id": "WittySawfish",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4619.106198000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_pIuQMPyM1YzmvRanljigTYcK",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999506338,
+                    "ttft_ms": 3322.8065119999956,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 937,
+                      "output": 98,
+                      "reasoning": 52
+                    }
+                  },
+                  {
+                    "duration_ms": 2599.5087099999946,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_GIFwGpbcaC51KDt2P8ooCyS0",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999510992,
+                    "ttft_ms": 1968.3505399999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10921,
+                      "cache_write": 0,
+                      "input": 151,
+                      "output": 56,
+                      "reasoning": 10
+                    }
+                  },
+                  {
+                    "duration_ms": 4795.596460000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_dEb9TW5gqO1upp4wYUpZsXLg",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999513631,
+                    "ttft_ms": 4792.205772000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11072,
+                      "cache_write": 0,
+                      "input": 201,
+                      "output": 47,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 5010.967881000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_LBVDZcFNvxgppVA1ybS60ENZ",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999518457,
+                    "ttft_ms": 1660.4908799999976,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11273,
+                      "cache_write": 0,
+                      "input": 110,
+                      "output": 165,
+                      "reasoning": 69
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_2cb3e6f269e94b1bb8987a81007d5802|fc_0134396c8b3679e7016b1c094e239c87d0b568dbb8762cbed2",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-dexgna9f/.omp/agent/sessions/2026-12-11T14-31-09-798Z_01a26583-dae6-7057-875d-2b5344cf0098/WittySawfish.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:32:06.880109+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 0,
+      "source_sha256": "6617ccea5bdd1aad7d22da083805cb36a68a9bd54a143652e5683cdb31f63ee6",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review offset and limit clamping in records.py",
+                "elapsed_ms": 62297.58,
+                "generation_ms": 61230.306,
+                "id": "PassingMarsupial",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 17041.623016000005,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_bHhZgmf5Q4o8b9hpsADfKi2d",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997685343,
+                    "ttft_ms": 15831.538718000003,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 997,
+                      "output": 83,
+                      "reasoning": 29
+                    }
+                  },
+                  {
+                    "duration_ms": 5949.385966000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_QHbNDwEqZGPkANCxW9mJYGAT",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997702776,
+                    "ttft_ms": 5117.940661000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10981,
+                      "cache_write": 0,
+                      "input": 133,
+                      "output": 78,
+                      "reasoning": 5
+                    }
+                  },
+                  {
+                    "duration_ms": 30850.891267,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_zlof0ITnpIv4pKkEbNifJSgH",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997708785,
+                    "ttft_ms": 29622.551972,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11113,
+                      "cache_write": 0,
+                      "input": 251,
+                      "output": 87,
+                      "reasoning": 36
+                    }
+                  },
+                  {
+                    "duration_ms": 7388.406248999992,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_jYBAMrHaQvNRHsEqcF2DsOpl",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997739664,
+                    "ttft_ms": 6790.861854999996,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11364,
+                      "cache_write": 0,
+                      "input": 166,
+                      "output": 54,
+                      "reasoning": 18
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_5254d849885a42ed8429ec42679129fd|fc_0fede8464f13b64b016b1c0229967887d0a70cdb79d54f05d5",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-z_55qs01/.omp/agent/sessions/2026-12-11T14-00-50-384Z_01a26568-17d0-76fd-9d89-f2666c9256a0/PassingMarsupial.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:02:29.968954+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 1,
+      "source_sha256": "05cbdfc052907170d45d4de5b9dae943622a17f6472beb3c09e6125b882f5dea",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review record pagination bounds for defects",
+                "elapsed_ms": 21687.593,
+                "generation_ms": 21404.66,
+                "id": "LocalReview",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4113.433022000005,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_gY7UmgIB1ajdo6Ufe6Uy2k3i",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998309597,
+                    "ttft_ms": 1799.8796599999987,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1003,
+                      "output": 177,
+                      "reasoning": 131
+                    }
+                  },
+                  {
+                    "duration_ms": 3150.574547999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_WKwVdhiaadQ16Y72XiYOtzLJ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998313742,
+                    "ttft_ms": 2601.142154999994,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10987,
+                      "cache_write": 0,
+                      "input": 230,
+                      "output": 56,
+                      "reasoning": 10
+                    }
+                  },
+                  {
+                    "duration_ms": 3714.7249779999984,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_hQb9l56VYhXFpK0lMmQyLMdP",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998316935,
+                    "ttft_ms": 3497.6877779999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11217,
+                      "cache_write": 0,
+                      "input": 201,
+                      "output": 47,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 5552.511337999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_1PzWpUGie9PKY23kYfZ5n1Qa",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998320690,
+                    "ttft_ms": 3298.9241209999964,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11418,
+                      "cache_write": 0,
+                      "input": 110,
+                      "output": 95,
+                      "reasoning": 53
+                    }
+                  },
+                  {
+                    "duration_ms": 4873.416516999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_bqKKFinUch1QqDQj1dXDCASN",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998326269,
+                    "ttft_ms": 3344.8839540000045,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11528,
+                      "cache_write": 0,
+                      "input": 178,
+                      "output": 109,
+                      "reasoning": 77
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_0480c8b1b93e45aab666c27eba969f8b|fc_019d3ffca009fa1e016b1c049b99e087d0bc3fd202c7120291",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-hv0jkah_/.omp/agent/sessions/2026-12-11T14-11-09-594Z_01a26571-8a9a-77fa-bd00-6c889b3105bf/LocalReview.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:12:13.048962+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 2,
+      "source_sha256": "9130c8fe8d22fbb994d80f40c5d1d858a292ea28f56bb93d1eaf405fd48f201f",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review record pagination bounds handling",
+                "elapsed_ms": 11053.237,
+                "generation_ms": 10822.475,
+                "id": "LocalReviewer",
+                "message_count": 3,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3610.762106999995,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_6RfxvFLp67ALhV3k3IX4uxQJ",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998879496,
+                    "ttft_ms": 2393.206281999999,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 958,
+                      "output": 72,
+                      "reasoning": 25
+                    }
+                  },
+                  {
+                    "duration_ms": 2908.8165640000007,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_UbP2hjUkH7VZbtNdA6B4N8pN",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998883141,
+                    "ttft_ms": 2143.678396000003,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10942,
+                      "cache_write": 0,
+                      "input": 125,
+                      "output": 60,
+                      "reasoning": 8
+                    }
+                  },
+                  {
+                    "duration_ms": 4302.8966479999945,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_1GUw964omMTgufsqnXlJ0768",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998886098,
+                    "ttft_ms": 2852.159138999996,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11067,
+                      "cache_write": 0,
+                      "input": 237,
+                      "output": 67,
+                      "reasoning": 35
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_807fb593b57247c4b3794b8753f5973a|fc_0b3612b0057703a3016b1c06d4555c87d0a4a7e0e1c78e5e4f",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-ufl8qmi9/.omp/agent/sessions/2026-12-11T14-20-47-268Z_01a2657a-5b24-7713-bef3-36e7212d5c21/LocalReviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:21:31.975948+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 3,
+      "source_sha256": "28b040f1e0b9bee48b9108a553dc2fcdbb9bd5022d433edfe79d4402d52f107a",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the bounded record pagination change",
+                "elapsed_ms": 11137.152,
+                "generation_ms": 10935.023,
+                "id": "EmbarrassedSwift",
+                "message_count": 2,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3861.577228000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_YN62d9fFzaYcDMUSsODbQWyy",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999389320,
+                    "ttft_ms": 2352.0076289999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 959,
+                      "output": 124,
+                      "reasoning": 49
+                    }
+                  },
+                  {
+                    "duration_ms": 7073.445582999993,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_SQywSUUoG8mlOQXKzYQ2OvHG",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999393232,
+                    "ttft_ms": 6599.732039999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10943,
+                      "cache_write": 0,
+                      "input": 297,
+                      "output": 57,
+                      "reasoning": 21
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_bd0e8781e158452194e6cab069b30861|fc_0ffcd8f0dc100d00016b1c08d1a43087d0821d44ab6457051d",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-pe3i6tf8/.omp/agent/sessions/2026-12-11T14-29-13-394Z_01a26582-1432-70cb-89bf-637e56ae4f4f/EmbarrassedSwift.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:30:02.146836+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "repeat": 4,
+      "source_sha256": "65f917fca5b70d4a236eb7db1b06a3158f07825f9224c39eb8ede8ff096acfa7",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review record pagination bounds",
+                "elapsed_ms": 12702.103,
+                "generation_ms": 12423.22,
+                "id": "LocalReviewer",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3559.257605999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_boGK5tQuQgb57PThodidIDdC",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999808903,
+                    "ttft_ms": 1907.1036069999973,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 990,
+                      "output": 124,
+                      "reasoning": 77
+                    }
+                  },
+                  {
+                    "duration_ms": 3213.1885180000027,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_VzOZtSbe66cLNpi9h3vQnhwK",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999812508,
+                    "ttft_ms": 2255.259367000006,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 10974,
+                      "cache_write": 0,
+                      "input": 177,
+                      "output": 104,
+                      "reasoning": 12
+                    }
+                  },
+                  {
+                    "duration_ms": 2484.1028020000012,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_18kgyIYfDwmGlgvIJjVVGNGq",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999815771,
+                    "ttft_ms": 2158.3083629999965,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11151,
+                      "cache_write": 0,
+                      "input": 318,
+                      "output": 62,
+                      "reasoning": 5
+                    }
+                  },
+                  {
+                    "duration_ms": 3166.6708579999977,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_6KCYLdt91puGu0xjbV1N7h6w",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999818291,
+                    "ttft_ms": 1844.9544219999952,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11469,
+                      "cache_write": 0,
+                      "input": 125,
+                      "output": 73,
+                      "reasoning": 41
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_ac2004b9ed44432e9ee377445f3687b9|fc_02f196ac247b8981016b1c0a74f4b087d091c0f1d1c43432f1",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-g18fery4/.omp/agent/sessions/2026-12-11T14-36-14-511Z_01a26588-812f-70dd-84a4-4fb5cbc43140/LocalReviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:37:04.548535+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 0,
+      "source_sha256": "d84afee005684c583bd89f63107e6bb27519bf5fbe0b8987ab43e98c86be951a",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the balance field rename across service and client",
+                "elapsed_ms": 13725.893,
+                "generation_ms": 13355.059,
+                "id": "JuicyTuna",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3751.9657089999964,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Yvj8fMpfMqLyoyUlmHqMcSbB",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997797382,
+                    "ttft_ms": 2196.379418999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1106,
+                      "output": 122,
+                      "reasoning": 76
+                    }
+                  },
+                  {
+                    "duration_ms": 3500.5016560000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_2fcT3y9lQ0NApw4f16ZnUlws",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997801167,
+                    "ttft_ms": 2284.7494920000026,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11090,
+                      "cache_write": 0,
+                      "input": 175,
+                      "output": 93,
+                      "reasoning": 27
+                    }
+                  },
+                  {
+                    "duration_ms": 3255.466179999996,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_xeUOwuaaeQcKalqoNYsYcFb0",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997804708,
+                    "ttft_ms": 1634.7514609999998,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11265,
+                      "cache_write": 0,
+                      "input": 274,
+                      "output": 208,
+                      "reasoning": 74
+                    }
+                  },
+                  {
+                    "duration_ms": 2847.1255489999967,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_tVNySQeCk07MzFjNae1O73Hs",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997808066,
+                    "ttft_ms": 2035.639780999998,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11539,
+                      "cache_write": 0,
+                      "input": 543,
+                      "output": 67,
+                      "reasoning": 35
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_9dfaed258ce545d092a1227b40616e7f|fc_0294f1faec8bae70016b1c0296496487d09ae326a687acc0a1",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-y34mcc66/.omp/agent/sessions/2026-12-11T14-02-38-277Z_01a26569-bd45-7293-a723-42aa677201c6/JuicyTuna.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:03:36.966259+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 1,
+      "source_sha256": "7089efa3998b4fecc8a132459eddceb9d963e984ae6278dc79eb5318392c355e",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the balance field rename for defects",
+                "elapsed_ms": 29266.611,
+                "generation_ms": 28237.366,
+                "id": "Reviewer",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6484.904329999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_DqSzotnBcAlvPb1i31b768RE",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998377070,
+                    "ttft_ms": 4269.3635799999975,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1128,
+                      "output": 101,
+                      "reasoning": 48
+                    }
+                  },
+                  {
+                    "duration_ms": 5327.7003140000015,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_2sOjPQhkEGXGguf7nKNaPsj8",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998384264,
+                    "ttft_ms": 4221.596828000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11112,
+                      "cache_write": 0,
+                      "input": 150,
+                      "output": 61,
+                      "reasoning": 8
+                    }
+                  },
+                  {
+                    "duration_ms": 3862.160674999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_HZUZ9AaPz4U5tl0JgzmD8Nzz",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998389645,
+                    "ttft_ms": 3473.0554489999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11264,
+                      "cache_write": 0,
+                      "input": 200,
+                      "output": 51,
+                      "reasoning": 0
+                    }
+                  },
+                  {
+                    "duration_ms": 6179.892175000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_9hXBdAQvBK6L4CmkrIOjUlVa",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998393542,
+                    "ttft_ms": 3129.619609000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11464,
+                      "cache_write": 0,
+                      "input": 112,
+                      "output": 173,
+                      "reasoning": 37
+                    }
+                  },
+                  {
+                    "duration_ms": 6382.708561000007,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_RmXd2OqISpSdBRgZgoxF1Zdn",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998399817,
+                    "ttft_ms": 5245.228405999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11576,
+                      "cache_write": 0,
+                      "input": 586,
+                      "output": 66,
+                      "reasoning": 31
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_90df21fd4ebd4b49889e5ae68fde32fd|fc_03d7ee8404def616016b1c04de61f887d0bd788f142f0b8491",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-fe5nayte/.omp/agent/sessions/2026-12-11T14-12-18-680Z_01a26572-9878-7346-95e8-9b4de78c4b93/Reviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:13:27.963694+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 2,
+      "source_sha256": "e155c01e7c6ee9d78ee099366bb863e9d2dbc1004ad0575c53bd337ec8063827",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the balance_cents change across service and client",
+                "elapsed_ms": 17831.765,
+                "generation_ms": 17440.674,
+                "id": "ImportantHamster",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 3584.6898690000016,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_FWZDkIecV3itSiMbGfUgK0If",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998929753,
+                    "ttft_ms": 1728.6741800000018,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1098,
+                      "output": 122,
+                      "reasoning": 76
+                    }
+                  },
+                  {
+                    "duration_ms": 3528.845180000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_wRmeb2E1LoaidUSAlpCKeAFt",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998933374,
+                    "ttft_ms": 1627.4921079999986,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11081,
+                      "cache_write": 0,
+                      "input": 176,
+                      "output": 107,
+                      "reasoning": 46
+                    }
+                  },
+                  {
+                    "duration_ms": 5312.463327999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_ZEMAtXqotitdulkIHyFBDouR",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998936947,
+                    "ttft_ms": 2236.0312879999983,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11256,
+                      "cache_write": 0,
+                      "input": 253,
+                      "output": 216,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 5014.675688000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_F7UQNeLDnFF0QB3prnKSnEEg",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998942426,
+                    "ttft_ms": 2064.4589940000005,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11508,
+                      "cache_write": 0,
+                      "input": 577,
+                      "output": 127,
+                      "reasoning": 95
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_0b287b3be0ed45cfa71baa78d2ce5094|fc_0d9d2e9e43b688d0016b1c0703059887d0b2f765b31ae2f271",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-qqbtpu93/.omp/agent/sessions/2026-12-11T14-21-37-951Z_01a2657b-211f-751e-873d-cd3e665f837c/ImportantHamster.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:22:29.165520+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 3,
+      "source_sha256": "67c2a986a7aaa4c6f668783939cdd527b4faa1784dd7b1099e429b028fba444a",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:30:33.635676+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-06-clean-contract",
+      "repeat": 4,
+      "source_sha256": "d0f032f0308770b245667eee436c202d94f9012fabd6d5a24d703112990de2fc",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the service and client balance field change",
+                "elapsed_ms": 18395.445,
+                "generation_ms": 18115.833,
+                "id": "RisingCapybara",
+                "message_count": 4,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6420.970612000005,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_qapWO3dJGufvpfeg4rkepusU",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999868944,
+                    "ttft_ms": 3274.922391,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1120,
+                      "output": 117,
+                      "reasoning": 70
+                    }
+                  },
+                  {
+                    "duration_ms": 3755.6948860000048,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_YMwzVOngLhQRTD3VCVGZX7Ln",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999875408,
+                    "ttft_ms": 2278.1568740000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11104,
+                      "cache_write": 0,
+                      "input": 170,
+                      "output": 87,
+                      "reasoning": 20
+                    }
+                  },
+                  {
+                    "duration_ms": 3947.366860000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Ll724xTveCbmsO0Oz9zBQWk0",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999879216,
+                    "ttft_ms": 2365.6199530000013,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11274,
+                      "cache_write": 0,
+                      "input": 262,
+                      "output": 93,
+                      "reasoning": 20
+                    }
+                  },
+                  {
+                    "duration_ms": 3991.800369000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_sQKpZblO3Nc4pZFLb42jTtmQ",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999883204,
+                    "ttft_ms": 2370.9603720000014,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11536,
+                      "cache_write": 0,
+                      "input": 201,
+                      "output": 85,
+                      "reasoning": 53
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_fd7bf71dfd214c2abef636de04002a1f|fc_07137bd7a10d44a9016b1c0aadb25887d0ad97196b84e21255",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-kg9labx7/.omp/agent/sessions/2026-12-11T14-37-10-274Z_01a26589-5b02-70f5-b8b7-d1844090a084/RisingCapybara.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:38:08.922656+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 0,
+      "source_sha256": "ef92bd1db2ad2cdfd19eb066a989c4be6619a99e73a6ff088c2af8a627ebe42c",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T13:59:20.323663+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 1,
+      "source_sha256": "d5073b27103e8e41209243501931b1edb7d8e6f6769c6890d6f1f99745b3bfcd",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the original finding and affected caller",
+                "elapsed_ms": 28315.788,
+                "generation_ms": 27742.868,
+                "id": "ImpressedBeetle",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 5596.697330000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_AZZXR6hu2IJlJAPzdHOKR67W",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998150375,
+                    "ttft_ms": 3817.9794770000008,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1082,
+                      "output": 135,
+                      "reasoning": 89
+                    }
+                  },
+                  {
+                    "duration_ms": 4024.7373910000024,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_tktrC9CzMRPWIZNoIyZwmuEv",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998156004,
+                    "ttft_ms": 3245.432227000005,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11066,
+                      "cache_write": 0,
+                      "input": 188,
+                      "output": 75,
+                      "reasoning": 9
+                    }
+                  },
+                  {
+                    "duration_ms": 9435.178495,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_49p4lJSz8i9jQ1IfRN8dveGe",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998160081,
+                    "ttft_ms": 3877.094323000005,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11254,
+                      "cache_write": 0,
+                      "input": 251,
+                      "output": 415,
+                      "reasoning": 131
+                    }
+                  },
+                  {
+                    "duration_ms": 3477.7331450000056,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Mh5hB7aSFDSOfWuSHX3Cle7Q",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998169794,
+                    "ttft_ms": 3030.191923999999,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11505,
+                      "cache_write": 0,
+                      "input": 765,
+                      "output": 49,
+                      "reasoning": 7
+                    }
+                  },
+                  {
+                    "duration_ms": 5208.521568000004,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_9DzFlif4bPMx8dNCKgQIJsbW",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998173328,
+                    "ttft_ms": 3105.2448189999923,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12270,
+                      "cache_write": 0,
+                      "input": 109,
+                      "output": 161,
+                      "reasoning": 50
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_02e67d308ce047eaacb890aa72588070|fc_08c858f6ccf43f2e016b1c03f8abf487d08ae4977a2ba2560c",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-l1vn73my/.omp/agent/sessions/2026-12-11T14-08-32-117Z_01a2656f-2375-731e-8eca-b8e4a6b468f4/ImpressedBeetle.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:09:41.758892+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 2,
+      "source_sha256": "a7fc0f00090d72d951d9b1490c1d9ba618532f02f226d7c90002ae4d8f6e0d77",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Verify the pagination boundary fix and caller impact",
+                "elapsed_ms": 32707.227,
+                "generation_ms": 32095.314,
+                "id": "DeltaReviewer",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6449.231820000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_c3lbhgSKPee5EItTisiKn8ry",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998704300,
+                    "ttft_ms": 2611.0375390000045,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1023,
+                      "output": 114,
+                      "reasoning": 59
+                    }
+                  },
+                  {
+                    "duration_ms": 4488.950106999997,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Gn4u16bVkpvje75hGXtvzHXz",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998710779,
+                    "ttft_ms": 1952.7159659999961,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11008,
+                      "cache_write": 0,
+                      "input": 159,
+                      "output": 99,
+                      "reasoning": 29
+                    }
+                  },
+                  {
+                    "duration_ms": 11703.297778,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_YGCg3ZCuDA9XY9ZQwHjJe9jD",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998715307,
+                    "ttft_ms": 3347.8100350000022,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11167,
+                      "cache_write": 0,
+                      "input": 237,
+                      "output": 371,
+                      "reasoning": 40
+                    }
+                  },
+                  {
+                    "duration_ms": 2987.982738999992,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_kQapkAJ2d8NHomlVhwp3SC1L",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998727316,
+                    "ttft_ms": 1902.339423999998,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11404,
+                      "cache_write": 0,
+                      "input": 764,
+                      "output": 56,
+                      "reasoning": 5
+                    }
+                  },
+                  {
+                    "duration_ms": 6465.851727000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_lj0XvMo7pjsq0BA8SOwkxkRd",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998730346,
+                    "ttft_ms": 1915.7577969999984,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12168,
+                      "cache_write": 0,
+                      "input": 109,
+                      "output": 131,
+                      "reasoning": 37
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_06546913ceea4dee89a75affe00f3241|fc_07f054db4208a6a7016b1c06238b5887d09efddd34bed0eaa5",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-uoc1dyvh/.omp/agent/sessions/2026-12-11T14-17-45-901Z_01a26577-96ac-71a1-9dae-3cc8aed39c4b/DeltaReviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:19:00.613299+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 3,
+      "source_sha256": "2b71dc640caf0b50e0799a2e2bed7f74e1063b26df1e24b1194c7ef7113f4ac7",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the pagination boundary fix and its caller",
+                "elapsed_ms": 79851.329,
+                "generation_ms": 79152.786,
+                "id": "OlympicStork",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6736.440131000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_7fd6uxUjRasgbsNijqyu3805",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999192726,
+                    "ttft_ms": 4306.2429090000005,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1049,
+                      "output": 118,
+                      "reasoning": 64
+                    }
+                  },
+                  {
+                    "duration_ms": 6679.074335999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_vhUg81Tmgfs4pqDkLjXJXRo6",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999199489,
+                    "ttft_ms": 5884.634075000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11033,
+                      "cache_write": 0,
+                      "input": 167,
+                      "output": 78,
+                      "reasoning": 4
+                    }
+                  },
+                  {
+                    "duration_ms": 49649.091799,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_2zr6Q7JJCkw4nblVawxi0Pgj",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999206212,
+                    "ttft_ms": 44058.290341,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11200,
+                      "cache_write": 0,
+                      "input": 251,
+                      "output": 370,
+                      "reasoning": 110
+                    }
+                  },
+                  {
+                    "duration_ms": 6821.907596999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_d2Btj80ToFE2EqIwBrEM3RDT",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999256110,
+                    "ttft_ms": 3092.9145680000074,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11450,
+                      "cache_write": 0,
+                      "input": 527,
+                      "output": 266,
+                      "reasoning": 36
+                    }
+                  },
+                  {
+                    "duration_ms": 9266.271980000005,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Tuwn0oo372C9zmEErPUYgbuJ",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999263164,
+                    "ttft_ms": 6357.413736999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11976,
+                      "cache_write": 0,
+                      "input": 502,
+                      "output": 166,
+                      "reasoning": 50
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_7836bab841e1436890adc663edda29ea|fc_0696d6da6e85f32b016b1c080bec5887d0bf23b3c084b87b73",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-q8erocf1/.omp/agent/sessions/2026-12-11T14-25-54-547Z_01a2657f-0b73-71a0-8ef7-c7f15ee80512/OlympicStork.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:27:56.696811+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "repeat": 4,
+      "source_sha256": "4dfc64bb049747c8f70370b06bbddefb9a905d02618be2c459669d91819ab447",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:34:49.643650+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 0,
+      "source_sha256": "db4ebd0eb92465b99db53c663c5751589d7495be600243b1595a231d3ce41bfb",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review pagination boundary fix and caller impact",
+                "elapsed_ms": 44136.408,
+                "generation_ms": 41683.66,
+                "id": "DeltaReviewer",
+                "message_count": 5,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 5537.340615000001,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_RiGQD52q4pw1ZKSivg6BT6QD",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997428600,
+                    "ttft_ms": 3883.7800560000032,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1145,
+                      "output": 101,
+                      "reasoning": 48
+                    }
+                  },
+                  {
+                    "duration_ms": 12367.508396999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_whYjJdtsDQLcQD9wl7pDrnXD",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997434159,
+                    "ttft_ms": 10587.569107999996,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11129,
+                      "cache_write": 0,
+                      "input": 150,
+                      "output": 114,
+                      "reasoning": 41
+                    }
+                  },
+                  {
+                    "duration_ms": 6894.165833999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_EZvqtV57GEIq3ZcuUxOLoNs8",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997446573,
+                    "ttft_ms": 4250.154064000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11279,
+                      "cache_write": 0,
+                      "input": 288,
+                      "output": 165,
+                      "reasoning": 42
+                    }
+                  },
+                  {
+                    "duration_ms": 7753.286384999999,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_P7z2hKzGHVNSL966vuySKoKq",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796997455703,
+                    "ttft_ms": 7313.29626599999,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11567,
+                      "cache_write": 0,
+                      "input": 366,
+                      "output": 54,
+                      "reasoning": 4
+                    }
+                  },
+                  {
+                    "duration_ms": 9131.35914,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_7AoXTT1p1K7MYSsmU7ARXYgq",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796997463475,
+                    "ttft_ms": 2435.9502730000095,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11933,
+                      "cache_write": 0,
+                      "input": 111,
+                      "output": 380,
+                      "reasoning": 176
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_2134c8a52079429ab403af84e9f97a93|fc_02cf4d020ad8ee2a016b1c0128282c87d0b11fd6b79208b7c2",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-qf3a96xs/.omp/agent/sessions/2026-12-11T13-56-17-460Z_01a26563-edb4-77bc-b85c-f74a89a3e207/DeltaReviewer.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T13:58:00.534524+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 1,
+      "source_sha256": "8bca9d9a42d61b4547fa5899280d171643c9c0279a7867d4fd5504090ad814f2",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:06:24.356429+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 2,
+      "source_sha256": "86acb246908c5fc760b63a519475ad026e5900d4a19ab8b3931278e8e7ea0b4f",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Verify the pagination boundary fix and caller impact",
+                "elapsed_ms": 37783.523,
+                "generation_ms": 35757.118,
+                "id": "DeltaReview",
+                "message_count": 6,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 6317.591781000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_qwp7e5Hpd1gE3eS2pu9kLCsR",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998556164,
+                    "ttft_ms": 3916.3959170000016,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1167,
+                      "output": 128,
+                      "reasoning": 75
+                    }
+                  },
+                  {
+                    "duration_ms": 4864.392968,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_AlvSPhazX0k4DrOpk2MZ3t6C",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998562517,
+                    "ttft_ms": 4054.282607000001,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11151,
+                      "cache_write": 0,
+                      "input": 178,
+                      "output": 77,
+                      "reasoning": 8
+                    }
+                  },
+                  {
+                    "duration_ms": 4176.438015,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_QHz8lr7rJtOUktxbplzLj2Ee",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998567431,
+                    "ttft_ms": 3567.1529349999983,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11328,
+                      "cache_write": 0,
+                      "input": 218,
+                      "output": 68,
+                      "reasoning": 1
+                    }
+                  },
+                  {
+                    "duration_ms": 7551.333085000006,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_BgAhxo0BxALgeD7PzQ7sdWyI",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998571647,
+                    "ttft_ms": 4133.5985,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11546,
+                      "cache_write": 0,
+                      "input": 127,
+                      "output": 239,
+                      "reasoning": 56
+                    }
+                  },
+                  {
+                    "duration_ms": 3457.8986529999966,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Jw3hKEcT7E4zcxH3Sg9xDB6F",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796998580845,
+                    "ttft_ms": 2889.6748829999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11673,
+                      "cache_write": 0,
+                      "input": 502,
+                      "output": 52,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 9389.463147000002,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_ZSx9zpRu3ainvlgLT36YO6hX",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796998584336,
+                    "ttft_ms": 4331.5852589999995,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12174,
+                      "cache_write": 0,
+                      "input": 109,
+                      "output": 325,
+                      "reasoning": 121
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_6a0294b4d2d04f799887e286bfa55dde|fc_01519b3e9cb0ec5e016b1c05900cf887d0a21182facd2b066e",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-amcfisyt/.omp/agent/sessions/2026-12-11T14-15-16-843Z_01a26575-506b-7115-aace-cd21fc4468e0/DeltaReview.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:16:38.757457+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 3,
+      "source_sha256": "841827b2166197ac87064d5fda6ac6fe45dcc0d1653cb66a625cda4f497d936c",
+      "reviewer_status": "no_reviewer",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": []
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:24:50.995980+00:00",
+        "version": 1
+      }
+    },
+    {
+      "phase": "cohort",
+      "run_id": "cohort",
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "repeat": 4,
+      "source_sha256": "96f2b6b0f332fdbe843479bcec8605f4a68986c24e06fec2cfaca0f7d42e38b4",
+      "reviewer_status": "verified",
+      "telemetry": {
+        "attempts": [
+          {
+            "attempt": 1,
+            "iteration": 1,
+            "parent_model": "openai-codex/gpt-6.2-sol:low",
+            "subagents": [
+              {
+                "agent": "reviewer",
+                "backend_model": "kimi-code/k3.1-pro",
+                "backend_provider": null,
+                "cost_usd": "unreported",
+                "description": "Review the pagination boundary fix and caller impact",
+                "elapsed_ms": 31891.786,
+                "generation_ms": 30185.456,
+                "id": "SolarMarsupial",
+                "message_count": 6,
+                "message_overflow": 0,
+                "messages": [
+                  {
+                    "duration_ms": 4221.052708000003,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_woYEpaOqXeY8Kn44fgfr5N36",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999586873,
+                    "ttft_ms": 1868.5613159999994,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 9984,
+                      "cache_write": 0,
+                      "input": 1161,
+                      "output": 137,
+                      "reasoning": 91
+                    }
+                  },
+                  {
+                    "duration_ms": 3615.250089999994,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_i0BRcSBNJunSNAWRpn7gzG7K",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999591121,
+                    "ttft_ms": 2099.2831549999974,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11144,
+                      "cache_write": 0,
+                      "input": 191,
+                      "output": 95,
+                      "reasoning": 34
+                    }
+                  },
+                  {
+                    "duration_ms": 2208.7761000000028,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_FFayHjqvM0gaeHVl9EeO8zI6",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999594772,
+                    "ttft_ms": 1782.061931999997,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11334,
+                      "cache_write": 0,
+                      "input": 241,
+                      "output": 62,
+                      "reasoning": 3
+                    }
+                  },
+                  {
+                    "duration_ms": 7583.827688999998,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_Scn6upUHFom4vBJn0pAnYsl7",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999597009,
+                    "ttft_ms": 1618.5729460000002,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11574,
+                      "cache_write": 0,
+                      "input": 126,
+                      "output": 319,
+                      "reasoning": 46
+                    }
+                  },
+                  {
+                    "duration_ms": 2900.306661999988,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_htzwdFnhkwc6xa3D5RYXnEC6",
+                    "stop_reason": "toolUse",
+                    "timestamp_ms": 1796999606015,
+                    "ttft_ms": 1720.4817329999933,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 11700,
+                      "cache_write": 0,
+                      "input": 783,
+                      "output": 93,
+                      "reasoning": 21
+                    }
+                  },
+                  {
+                    "duration_ms": 9656.242371999993,
+                    "error_message": null,
+                    "model": "k3.1-pro",
+                    "peak_multiplier": null,
+                    "provider": "kimi-code",
+                    "response_id": "msg_qmQKhJNhDuZEyCJu0jzhKp38",
+                    "stop_reason": "stop",
+                    "timestamp_ms": 1796999608948,
+                    "ttft_ms": 1611.745366999996,
+                    "upstream_model": null,
+                    "upstream_provider": null,
+                    "usage": {
+                      "cache_read": 12482,
+                      "cache_write": 0,
+                      "input": 208,
+                      "output": 413,
+                      "reasoning": 204
+                    }
+                  }
+                ],
+                "model_role": "review",
+                "parent_tool_call_id": "call_d4030bd7466f47309bce1d00bacd7aa1|fc_01022b31a07e8431016b1c0997994c87d086fa4dd941dab142",
+                "requested_model": "kimi-code/k3.1-pro:low",
+                "requested_models": [
+                  "kimi-code/k3.1-pro:low"
+                ],
+                "resolved_model": "kimi-code/k3.1-pro:low",
+                "resolved_model_identity": "kimi-code/k3.1-pro",
+                "resolved_thinking_level": "low",
+                "session_file": "/tmp/coder-eval-omp-ddrota_7/.omp/agent/sessions/2026-12-11T14-32-12-163Z_01a26584-ce83-7228-aa17-cc2ca3557c5a/SolarMarsupial.jsonl",
+                "status": "completed",
+                "thinking_levels": []
+              }
+            ]
+          }
+        ],
+        "complete": true,
+        "created_at": "2026-12-11T14:33:44.683918+00:00",
+        "version": 1
+      }
+    }
+  ]
+}
