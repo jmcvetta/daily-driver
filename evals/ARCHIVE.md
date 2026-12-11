@@ -108,6 +108,9 @@ It is a treated-only smoke, not an ablation or an estimate of fleet reliability.
 
 ## Reviewer-quality comparison
 
+The [eight-arm offline accounting](provenance/reviewer-quality/906-cohort-accounting.md)
+reconciles the planned cohort slots and compares only eligible evidence.
+
 `tasks/reviewer-quality/` measures findings from Omp's real `reviewer` agent,
 not review dispatch or the parent model's answer. The suite is opt-in.
 It uses eight local Git fixtures, no live pull requests, and no review
