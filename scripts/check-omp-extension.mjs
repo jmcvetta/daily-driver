@@ -5192,6 +5192,24 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	const matchingNestedBranch = await tool.execute("r-nested-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(matchingNestedBranch.details.status, "published");
 	assert.equal(writes.length, 4);
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", comments: [] };
+	const foreignBalancedBranch = await tool.execute("r-balanced-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(foreignBalancedBranch.isError, true);
+	assert.match(foreignBalancedBranch.content[0].text, /Claim branch topic\(branch\) does not match pull request #25 head branch topic\(branch; refusing/u);
+	assert.equal(writes.length, 4);
+
+	issueComments = [{
+		createdAt: "2026-12-08T10:00:00Z",
+		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+	}];
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch)", comments: [] };
+	const matchingBalancedBranch = await tool.execute("r-balanced-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
+	assert.equal(matchingBalancedBranch.details.status, "published");
+	assert.equal(writes.length, 5);
 	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	issueComments = [];
 
@@ -5202,14 +5220,14 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 		prResponse = { isDraft: true, headRefOid: "b".repeat(40), headRefName: "issue-24", comments: [{ body }] };
 		const existing = await tool.execute("r6", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 		assert.equal(existing.details.status, "existing");
-		assert.equal(writes.length, 4);
-		assert.equal(issueReads, 8);
+		assert.equal(writes.length, 5);
+		assert.equal(issueReads, 10);
 	}
 
 	prResponse = { isDraft: false, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	const nonDraft = await tool.execute("r7", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(nonDraft.isError, true);
-	assert.equal(writes.length, 4);
+	assert.equal(writes.length, 5);
 
 	prResponse = { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] };
 	for (const result of [
