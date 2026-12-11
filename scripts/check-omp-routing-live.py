@@ -499,7 +499,15 @@ export default function(pi) {
                 return
             routing = run(omp, base, env, routing_observer)
             route_calls = [frame for frame in routing if frame.get("type") == "tool_execution_end"]
-            assert len(route_calls) == 5 and all(not frame.get("isError") for frame in route_calls), route_calls
+            assert len(route_calls) == 5, route_calls
+            assert all(not frame.get("isError") for frame in route_calls[:4]), route_calls[:4]
+            finish_call = route_calls[4]
+            assert finish_call.get("isError"), finish_call
+            assert finish_call["result"]["isError"], finish_call
+            finish_text = finish_call["result"]["content"][0]["text"]
+            assert "Undertaking finished, but completion callback failed" in finish_text, finish_call
+            assert "Completion notification was not delivered: Omp notification transport is unavailable" in finish_text, finish_call
+            assert finish_call["result"]["details"]["undertaking"] is None, finish_call
             assert "selectedModel" in json.dumps(route_calls[1]), route_calls[1]
             assert "ROUTE_REVIEW_OK" in json.dumps(route_calls[3]), route_calls[3]
             assert REQUESTS["reviewer"] == 1, REQUESTS
