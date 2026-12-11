@@ -94,13 +94,15 @@ enabled and no `worktrunk@worktrunk` identity enabled.
 
 To synchronize this repository from a linked worktree, install Worktrunk's
 shell integration and run `wt sync`. It switches the calling shell to the
-primary worktree, pulls `master`, and uses Worktrunk to remove every branch and
-worktree Worktrunk finds integrated into `master`, including squash-merged
-ones. Dirty or locked worktrees stay:
+primary worktree, pulls `master`, and prunes remote references. It does not
+remove local branches or worktrees: ignored files can contain local-only data
+that Git does not report as dirty. Remove integrated worktrees separately
+after checking for files you need to keep:
 
 ```sh
 wt config shell install
 wt sync
+wt step prune --dry-run
 ```
 
 ## Claude Code cloud setup script
