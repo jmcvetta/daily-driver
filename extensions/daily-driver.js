@@ -3082,9 +3082,9 @@ export default function dailyDriverExtension(pi, {
 	// dropped wholesale on shutdown.
 	const TRIGGERS = new Map();
 
-	// Whether this session titled itself on purpose: `daily_driver_set_session_title`
-	// ran. Per-session state, so it lives in the factory closure like TRIGGERS.
-	let titleSet = false;
+	// Sessions titled through `daily_driver_set_session_title` retain admission
+	// only for their own session id across switches.
+	const titledSessions = new Set();
 	let startupSessionId;
 	let startupStateLoaded = false;
 	let cachedStartupState;
@@ -3132,7 +3132,8 @@ export default function dailyDriverExtension(pi, {
 	 * session is the worse failure, so the call is allowed and the operator told.
 	 */
 	function titleGateAllows(ctx) {
-		if (titleSet) return true;
+		const sessionId = ctx?.sessionManager?.getSessionId?.();
+		if (typeof sessionId === "string" && sessionId && titledSessions.has(sessionId)) return true;
 		const sessionManager = ctx?.sessionManager;
 		if (typeof sessionManager?.getSessionName !== "function") {
 			console.error(
@@ -3693,7 +3694,18 @@ export default function dailyDriverExtension(pi, {
 					saveStartupState(ctx, { ...startup, status: "satisfied" });
 				}
 			} else {
-				titleSet = true;
+				const manager = ctx?.sessionManager;
+				const applied = manager?.getSessionName?.();
+				const sessionId = manager?.getSessionId?.();
+				if (applied === params.title) {
+					if (typeof sessionId === "string" && sessionId) titledSessions.add(sessionId);
+				} else {
+					return {
+						content: [{ type: "text", text: `Title rejected. The session name did not change to \`${params.title}\`; the session was not admitted.` }],
+						details: { titled: null, rejected: true },
+						isError: true,
+					};
+				}
 			}
 			return {
 				content: [{ type: "text", text: `Session titled: ${params.title}` }],
