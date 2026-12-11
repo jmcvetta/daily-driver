@@ -1,0 +1,114 @@
+{
+  "generatedAt": 1796999976223,
+  "reports": [
+    {
+      "provider": "kimi-code",
+      "fetchedAt": 1796999926245,
+      "limits": [
+        {
+          "id": "kimi-code:0",
+          "label": "5h limit",
+          "scope": {
+            "provider": "kimi-code",
+            "accountId": "d6*",
+            "windowId": "5h",
+            "shared": true
+          },
+          "window": {
+            "id": "5h",
+            "label": "5h limit",
+            "durationMs": 18000000,
+            "resetsAt": 1797004182763
+          },
+          "amount": {
+            "unit": "unknown",
+            "limit": 100,
+            "used": 13,
+            "remaining": 87,
+            "usedFraction": 0.13,
+            "remainingFraction": 0.87
+          },
+          "status": "ok"
+        },
+        {
+          "id": "kimi-code:1",
+          "label": "Monthly total",
+          "scope": {
+            "provider": "kimi-code",
+            "accountId": "d6*",
+            "windowId": "limit_month_total",
+            "shared": true
+          },
+          "window": {
+            "id": "limit_month_total",
+            "label": "Monthly total",
+            "resetsAt": 1799539200000
+          },
+          "amount": {
+            "unit": "percent",
+            "limit": 100,
+            "used": 6.260000000000001,
+            "remaining": 93.74,
+            "usedFraction": 0.0626,
+            "remainingFraction": 0.9373999999999999
+          },
+          "status": "ok"
+        },
+        {
+          "id": "kimi-code:2",
+          "label": "Monthly code",
+          "scope": {
+            "provider": "kimi-code",
+            "accountId": "d6*",
+            "windowId": "limit_month_code",
+            "shared": true
+          },
+          "window": {
+            "id": "limit_month_code",
+            "label": "Monthly code",
+            "resetsAt": 1799539200000
+          },
+          "amount": {
+            "unit": "percent",
+            "limit": 100,
+            "used": 6.260000000000001,
+            "remaining": 93.74,
+            "usedFraction": 0.0626,
+            "remainingFraction": 0.9373999999999999
+          },
+          "status": "ok"
+        }
+      ],
+      "metadata": {
+        "accountId": "d6*",
+        "endpoint": "https://api.kimi.com/coding/v1/usages",
+        "credentialId": 3
+      }
+    }
+  ],
+  "accountsWithoutUsage": [],
+  "disabledCredentials": [],
+  "capacity": {
+    "kimi-code": [
+      {
+        "window": "5h",
+        "durationMs": 18000000,
+        "accounts": 1,
+        "usedAccounts": 0.13,
+        "remainingAccounts": 0.87
+      },
+      {
+        "window": "Monthly total",
+        "accounts": 1,
+        "usedAccounts": 0.0626,
+        "remainingAccounts": 0.9374
+      },
+      {
+        "window": "Monthly code",
+        "accounts": 1,
+        "usedAccounts": 0.0626,
+        "remainingAccounts": 0.9374
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ implemented by the shadow consumer and are not represented as passing coverage.
 """
 from concurrent.futures import ThreadPoolExecutor
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -228,8 +229,15 @@ if args[3] == "graphql":
     raise SystemExit(0)
 assert args[3:5] == ["--method", "GET"], args
 endpoint = args[-1]
+if endpoint in state.get("errors", []):
+    print("private server response")
+    print("private process output", file=sys.stderr)
+    raise SystemExit(1)
 if endpoint.endswith("/pulls/7"):
     sequence = state["pr"]
+    value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
+elif endpoint in state.get("sequences", {}):
+    sequence = state["sequences"][endpoint]
     value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
 else:
     value = state["responses"][endpoint.split("/repos/example/project/")[1]]
@@ -259,6 +267,55 @@ class GitHubConsumerTests(unittest.TestCase):
             "pulls/7/comments?per_page=100": [[]]}}
         self.environment = {**os.environ, "PATH": str(self.base) + os.pathsep + os.environ["PATH"],
                             "SHADOW_FIXTURE": str(self.fixture)}
+
+    def prepare_watch(self, width=40):
+        self.timestamp = "2026-12-01T12:00:00Z"
+        head, base = "a" * width, "b" * width
+        self.pr.update(number=7, id=723, node_id="PR_723", draft=False,
+            labels=[{"name": "zeta"}, {"name": "alpha"}], requested_reviewers=[{"login": "ada"}],
+            requested_teams=[{"slug": "reviewers"}], updated_at=self.timestamp, comments=0, review_comments=0)
+        self.pr["head"]["sha"] = head
+        self.pr["head"]["ref"] = "task"
+        self.pr["base"].update(sha=base, repo={"full_name": "example/project"})
+        self.state["threads"] = [self.thread_page([], 0)]
+        self.ref = f"commits/{head}"
+        self.workflow_endpoint = f"actions/runs?head_sha={head}&per_page=100"
+        responses = self.state["responses"]
+        responses["pulls/7/requested_reviewers"] = {"users": self.pr["requested_reviewers"],
+                                                  "teams": self.pr["requested_teams"]}
+        responses["branches/release"].update(name="release", commit={"sha": base})
+        responses[f"compare/{base}...{head}"] = {
+            "merge_base_commit": {"sha": base}, "behind_by": 0, "base_commit": {"sha": base}}
+        responses[f"{self.ref}/check-suites?per_page=100"] = [
+            {"total_count": 1, "check_suites": [{"id": 400, "head_sha": head}]}]
+        self.check = {**check(), "head_sha": head}
+        self.all_checks = f"{self.ref}/check-runs?filter=all&per_page=100"
+        responses[self.all_checks] = [{"total_count": 1, "check_runs": [self.check]}]
+        responses[f"{self.ref}/check-runs?per_page=100"] = [{"total_count": 1, "check_runs": [self.check]}]
+        responses[f"{self.ref}/statuses?per_page=100"] = [[]]
+        responses[self.workflow_endpoint] = [{"total_count": 0, "workflow_runs": []}]
+
+
+    @staticmethod
+    def thread_page(nodes, total, cursor=None):
+        return {"data": {"repository": {"pullRequest": {"id": "PR_723", "reviewThreads": {
+            "nodes": nodes, "totalCount": total,
+            "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}}}}
+
+    def watch(self, *, database=None):
+        self.fixture.write_text(json.dumps(self.state))
+        args = [sys.executable, str(SCRIPT)]
+        if database is not None:
+            args += ["--database", str(database)]
+        return subprocess.run(args + ["watch-observe", "--host", "enterprise.example",
+            "--repository", "example/project", "--number", "7"], capture_output=True,
+            env=self.environment, text=True, timeout=20)
+
+    def assert_watch_unavailable(self, result, diagnostic):
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(diagnostic, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     def observe(self):
         self.fixture.write_text(json.dumps(self.state))
@@ -328,29 +385,72 @@ class GitHubConsumerTests(unittest.TestCase):
         with self.assertRaisesRegex(SUPERVISOR.ObservationError, "inconsistent"):
             self.observe()
 
-    def test_currency_uses_live_tip_and_rejects_bad_evidence(self):
+    def test_currency_uses_full_sha256_ids_and_rejects_mixed_width(self):
         from unittest.mock import patch
         source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner")
-        branch = {"commit": {"sha": "d" * 40}}
-        endpoint = f"compare/{'d' * 40}...{'a' * 40}"
+        pr = copy.deepcopy(self.pr)
+        pr["head"]["sha"] = "A" * 64
+        pr["base"]["sha"] = "B" * 64
+        branch = {"commit": {"sha": "D" * 64}}
+        endpoint = f"compare/{'D' * 64}...{'A' * 64}"
         for comparison, expected in (
-            ({"merge_base_commit": {"sha": "d" * 40}, "behind_by": 0}, "current"),
-            ({"merge_base_commit": {"sha": "c" * 40}, "behind_by": 2}, "update_candidate"),
+            ({"merge_base_commit": {"sha": "D" * 64}, "behind_by": 0}, "current"),
+            ({"merge_base_commit": {"sha": "C" * 64}, "behind_by": 2}, "update_candidate"),
         ):
-            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, branch, comparison, self.pr, branch]) as api:
+            with self.subTest(comparison=comparison), patch.object(
+                    source, "api", side_effect=[pr, branch, comparison, pr, branch]) as api:
                 result = source.observe_currency()
-                self.assertEqual((result["currency"], result["base_sha"]), (expected, "d" * 40))
+                self.assertEqual((result["currency"], result["head"], result["base_sha"]),
+                                 (expected, "A" * 64, "D" * 64))
                 self.assertEqual([call.args[0] for call in api.call_args_list],
                                  ["pulls/7", "branches/release", endpoint, "pulls/7", "branches/release"])
-        for comparison in ({}, {"merge_base_commit": {"sha": "d" * 40}, "behind_by": True},
-                           {"merge_base_commit": {"sha": "c" * 40}, "behind_by": 0}):
-            with self.subTest(comparison=comparison), patch.object(source, "api", side_effect=[self.pr, branch, comparison]):
+        mixed = {"merge_base_commit": {"sha": "c" * 40}, "behind_by": 1}
+        with patch.object(source, "api", side_effect=[pr, branch, mixed]):
+            with self.assertRaises(SUPERVISOR.ObservationError):
+                source.observe_currency()
+        for comparison in ({}, {"merge_base_commit": {"sha": "D" * 64}, "behind_by": True},
+                           {"merge_base_commit": {"sha": "C" * 64}, "behind_by": 0}):
+            with self.subTest(invalid_comparison=comparison), patch.object(
+                    source, "api", side_effect=[pr, branch, comparison]):
                 with self.assertRaises(SUPERVISOR.ObservationError):
                     source.observe_currency()
         for invalid in ({}, {"commit": {"sha": "invalid"}}, SUPERVISOR.ObservationError("denied")):
-            with self.subTest(branch=invalid), patch.object(source, "api", side_effect=[self.pr, invalid]):
+            with self.subTest(invalid_branch=invalid), patch.object(source, "api", side_effect=[pr, invalid]):
                 with self.assertRaises(SUPERVISOR.ObservationError):
                     source.observe_currency()
+
+    def test_currency_rejects_wrong_width_and_changed_long_sha_suffix(self):
+        from unittest.mock import patch
+        source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner")
+        pr = copy.deepcopy(self.pr)
+        pr["head"]["sha"] = "a" * 64
+        pr["base"]["sha"] = "b" * 64
+        branch = {"commit": {"sha": "d" * 64}}
+        comparison = {"merge_base_commit": {"sha": "c" * 64}, "behind_by": 1}
+        changed = copy.deepcopy(pr)
+        changed["head"]["sha"] = "a" * 40 + "c" * 24
+        with patch.object(source, "api", side_effect=[pr, branch, comparison, changed]):
+            with self.assertRaisesRegex(SUPERVISOR.ObservationError, "changed"):
+                source.observe_currency()
+        pr["head"]["sha"] = "a" * 41
+        with patch.object(source, "api", side_effect=[pr]):
+            with self.assertRaises(SUPERVISOR.ObservationError):
+                source.observe_currency()
+
+    def test_sha256_strict_watch_validates_ci_on_the_full_head(self):
+        self.prepare_watch(width=64)
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        observed = json.loads(run.stdout)
+        self.assertEqual((observed["head"], observed["base_sha"], observed["ci"]),
+                         ("a" * 64, "b" * 64, "success"))
+        calls = json.loads(self.fixture.read_text())["calls"]
+        self.assertTrue(any(call[-1].endswith(f"/compare/{'b' * 64}...{'a' * 64}") for call in calls))
+
+    def test_strict_watch_rejects_mixed_width_ancestry(self):
+        self.prepare_watch(width=64)
+        self.state["responses"][f"compare/{'b' * 64}...{'a' * 64}"]["base_commit"]["sha"] = "b" * 40
+        self.assert_watch_unavailable(self.watch(), "inconsistent ancestry comparison")
 
     def test_currency_detects_movement_and_encodes_base_ref(self):
         from unittest.mock import patch
@@ -431,6 +531,102 @@ class GitHubConsumerTests(unittest.TestCase):
             {"total_count":True,"check_runs":[check()]}]
         with self.assertRaises(SUPERVISOR.ObservationError):
             self.observe()
+
+    def test_watch_cli_reports_exact_pr_evidence_without_opening_a_ledger(self):
+        self.prepare_watch()
+        self.pr["comments"] = 1
+        comment = "private review content"
+        responses = self.state["responses"]
+        responses["issues/7/comments?per_page=100"] = [[
+            {"id": 10, "updated_at": self.timestamp, "body": comment}]]
+        responses["pulls/7/reviews?per_page=100"] = [[
+            {"id": 20, "submitted_at": self.timestamp, "state": "COMMENTED", "body": ""}]]
+        self.state["threads"] = [
+            self.thread_page([{"id": "thread_B", "isResolved": True, "isOutdated": False}], 2, "cursor"),
+            self.thread_page([{"id": "thread_A", "isResolved": False, "isOutdated": True}], 2)]
+        old_check = {**self.check, "id": 2, "conclusion": "failure"}
+        responses[self.all_checks] = [{"total_count": 2, "check_runs": [old_check]},
+                                     {"total_count": 2, "check_runs": [self.check]}]
+        responses[f"{self.ref}/statuses?per_page=100"] = [[
+            {"id": 30, "context": "external", "state": "error"}], [
+            {"id": 31, "context": "external", "state": "success"}]]
+        current = {**workflow(identifier=41, attempt=2, status="in_progress", conclusion=None),
+                   "pull_requests": [{"id": 723, "number": 7}]}
+        excluded = {**workflow(identifier=42), "pull_requests": [{"id": 930, "number": 7}]}
+        responses[self.workflow_endpoint] = [{"total_count": 2, "workflow_runs": [excluded, current]}]
+        responses["actions/runs/41/attempts/1"] = workflow(identifier=41, conclusion="failure")
+        database = self.base / "unexpected.sqlite"
+        run = self.watch(database=database)
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        self.assertFalse(database.exists())
+        self.assertNotIn(comment, run.stdout)
+        observed = json.loads(run.stdout)
+        self.assertEqual(observed, {
+            "identity": "enterprise.example/example/project/7", "head": "a" * 40,
+            "base": "release", "base_sha": "b" * 40, "state": "OPEN", "currency": "current",
+            "ancestry": {"merge_base_sha": "b" * 40, "behind_by": 0}, "ci": "in_flight",
+            "inventory": {"checks": [[1, "completed", "success"], [2, "completed", "failure"]],
+                          "statuses": [[30, "external", "error"], [31, "external", "success"]],
+                          "workflows": [[41, 1, "completed", "failure"], [41, 2, "in_progress", None]]},
+            "failures": [],
+            "metadata": {"draft": False, "labels": ["alpha", "zeta"], "reviewers": ["ada"], "teams": ["reviewers"]},
+            "feedback": [["issues/7/comments", 10, self.timestamp, None, hashlib.sha256(comment.encode()).hexdigest()],
+                         ["pulls/7/reviews", 20, self.timestamp, "COMMENTED", hashlib.sha256(b"").hexdigest()],
+                         ["threads", "thread_A", False, True], ["threads", "thread_B", True, False]]})
+
+    def test_watch_reports_current_failures_even_with_running_ci(self):
+        self.prepare_watch()
+        self.check["conclusion"] = "failure"
+        self.state["responses"][self.workflow_endpoint] = [{"total_count": 1, "workflow_runs": [
+            workflow(identifier=41, status="queued", conclusion=None)]}]
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        evidence = json.loads(run.stdout)
+        self.assertEqual(evidence["ci"], "in_flight")
+        self.assertEqual(evidence["failures"], ["run:1:0:failure"])
+
+    def test_watch_rejects_missing_metadata_and_truncated_feedback(self):
+        self.prepare_watch()
+        teams = self.pr.pop("requested_teams")
+        self.assert_watch_unavailable(self.watch(), "malformed authoritative")
+        self.pr["requested_teams"] = teams
+        requested = self.state["responses"]["pulls/7/requested_reviewers"]
+        requested["teams"] = []
+        self.assert_watch_unavailable(self.watch(), "review requests changed or are incomplete")
+        requested["teams"] = teams
+        self.pr["comments"] = 1
+        self.assert_watch_unavailable(self.watch(), "incomplete PR comment")
+        self.pr["comments"] = 0
+        self.state["threads"] = [self.thread_page([], 1)]
+        self.assert_watch_unavailable(self.watch(), "incomplete review-thread")
+
+    def test_watch_rejects_overlapping_check_pages_even_if_counts_match(self):
+        self.prepare_watch()
+        self.state["responses"][self.all_checks] = [
+            {"total_count": 2, "check_runs": [self.check]}, {"total_count": 2, "check_runs": [self.check]}]
+        self.assert_watch_unavailable(self.watch(), "duplicate GitHub inventory")
+
+    def test_watch_rejects_different_identity_or_live_base_after_inventory(self):
+        self.prepare_watch()
+        changed = copy.deepcopy(self.pr)
+        changed["id"] += 1
+        self.state["pr"] = [self.pr, changed]
+        self.assert_watch_unavailable(self.watch(), "changed during watch observation")
+        self.state["pr"] = [self.pr]
+        branch = self.state["responses"]["branches/release"]
+        self.state["sequences"] = {"/repos/example/project/branches/release": [
+            branch, {**branch, "commit": {"sha": "d" * 40}}]}
+        self.assert_watch_unavailable(self.watch(), "changed during watch observation")
+
+    def test_watch_rejects_unavailable_workflow_attempt_without_raw_diagnostics(self):
+        self.prepare_watch()
+        self.state["responses"][self.workflow_endpoint] = [
+            {"total_count": 1, "workflow_runs": [workflow(identifier=41, attempt=2)]}]
+        self.state["errors"] = ["/repos/example/project/actions/runs/41/attempts/1"]
+        run = self.watch()
+        self.assert_watch_unavailable(run, "GitHub actions read unavailable")
+        self.assertNotIn("private server response", run.stderr)
+        self.assertNotIn("private process output", run.stderr)
 
 
 if __name__ == "__main__":

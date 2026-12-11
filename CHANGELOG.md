@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+* Restore the first readiness report `undertake` publishes on a draft pull request before marking it ready, with its marker, once-per-undertaking deduplication, head binding and claim-to-gate timing ([#1219](https://github.com/jmcvetta/daily-driver/issues/1219)).
+
 * Allow new structured watch registrations to omit holds, workers, services and observations; store explicit empty collections while keeping checkpoint snapshots complete and existing watch facts intact ([#1159](https://github.com/jmcvetta/daily-driver/issues/1159)).
 
 * Inspect interpreter execution positions instead of ordinary arguments in the Omp worktree guard, while preserving nested-shell, input-redirection and primary-checkout protection ([#1084](https://github.com/jmcvetta/daily-driver/issues/1084)).
@@ -88,6 +90,86 @@
 * Give the live Omp title-barrier fixture enough context for expanded skills without entering unsupported scripted-model compaction ([#726](https://github.com/jmcvetta/daily-driver/issues/726)).
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
+
+## [0.90.0](https://github.com/jmcvetta/daily-driver/compare/v0.89.0...v0.90.0) (2026-12-11)
+
+
+### Features
+
+* **omp:** standardize background job progress ([#1321](https://github.com/jmcvetta/daily-driver/issues/1321)) ([441c52b](https://github.com/jmcvetta/daily-driver/commit/441c52bd18aefd50c49519abbed045093e7d5e41))
+* publish inspected mechanical PR conflict resolutions ([#1325](https://github.com/jmcvetta/daily-driver/issues/1325)) ([5696f23](https://github.com/jmcvetta/daily-driver/commit/5696f236e3cdfdc737a3a08052da5acf141c8a0c))
+
+
+### Bug Fixes
+
+* **agents:** route Omp writes through attributed tools ([#1305](https://github.com/jmcvetta/daily-driver/issues/1305)) ([6cea364](https://github.com/jmcvetta/daily-driver/commit/6cea364845018b243216de53842b51996e6b4422))
+* bind first-readiness timing to the pull request head ([145a5aa](https://github.com/jmcvetta/daily-driver/commit/145a5aaea9c0530d4be15604a9c7fadc3e219a52))
+* bind first-readiness timing to the pull request head ([#1307](https://github.com/jmcvetta/daily-driver/issues/1307)) ([145a5aa](https://github.com/jmcvetta/daily-driver/commit/145a5aaea9c0530d4be15604a9c7fadc3e219a52))
+* **omp:** scope title admission to verified sessions ([#1306](https://github.com/jmcvetta/daily-driver/issues/1306)) ([a2860c9](https://github.com/jmcvetta/daily-driver/commit/a2860c9fea858b007c04c4abde01319610a306fa))
+* **readiness:** serialize first-readiness calls ([#1309](https://github.com/jmcvetta/daily-driver/issues/1309)) ([df61045](https://github.com/jmcvetta/daily-driver/commit/df61045e572046065ed34648f54b38bf882e5845))
+* report completion notification delivery failures ([#1308](https://github.com/jmcvetta/daily-driver/issues/1308)) ([3c760eb](https://github.com/jmcvetta/daily-driver/commit/3c760eb88f7ef90cab779c3d2d7a62b942242862))
+* **worktree:** preserve local worktrees during routine sync ([#1315](https://github.com/jmcvetta/daily-driver/issues/1315)) ([1d58523](https://github.com/jmcvetta/daily-driver/commit/1d58523bf8d6a5120441d8adbb47e9c900f9e23f))
+
+## [0.89.0](https://github.com/jmcvetta/daily-driver/compare/v0.88.1...v0.89.0) (2026-12-09)
+
+
+### Features
+
+* **review:** post the delegated reviewer's own inline review ([#1298](https://github.com/jmcvetta/daily-driver/issues/1298)) ([c7a3bf4](https://github.com/jmcvetta/daily-driver/commit/c7a3bf45f55fa1fa3acf8269127c0d87720a2652))
+
+
+### Bug Fixes
+
+* **pr:** stop a detached watch when its installation is gone ([#1291](https://github.com/jmcvetta/daily-driver/issues/1291)) ([0ef0f37](https://github.com/jmcvetta/daily-driver/commit/0ef0f37dc4cea754600b31fa2450ce5591c8eacb))
+
+## [0.88.1](https://github.com/jmcvetta/daily-driver/compare/v0.88.0...v0.88.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **dignify:** simplify the bug-to-task handoff ([#1281](https://github.com/jmcvetta/daily-driver/issues/1281)) ([13e99ff](https://github.com/jmcvetta/daily-driver/commit/13e99ff457420fc750160229fcdc2fa54699b25f))
+* **watch:** observe detached Omp services ([#1279](https://github.com/jmcvetta/daily-driver/issues/1279)) ([bb14005](https://github.com/jmcvetta/daily-driver/commit/bb1400538a452677be25140e400af2241ba27c2c))
+
+## [0.88.0](https://github.com/jmcvetta/daily-driver/compare/v0.87.0...v0.88.0) (2026-12-08)
+
+
+### Features
+
+* **dignify:** add a bug-to-task shortcut ([#1275](https://github.com/jmcvetta/daily-driver/issues/1275)) ([ce7764f](https://github.com/jmcvetta/daily-driver/commit/ce7764f6cf5369a84b853bfa14022522aafcfb48))
+
+
+### Bug Fixes
+
+* **pr:** accept SHA-256 commit IDs ([#1276](https://github.com/jmcvetta/daily-driver/issues/1276)) ([e6b105a](https://github.com/jmcvetta/daily-driver/commit/e6b105a38477a2a2c023b0b2bc113fde2a255f4a))
+* **watch-continuation:** omit empty watch context on ordinary turns ([#1270](https://github.com/jmcvetta/daily-driver/issues/1270)) ([38306eb](https://github.com/jmcvetta/daily-driver/commit/38306eb3863e6fd608159d3866c74566962722f9))
+
+## [0.87.0](https://github.com/jmcvetta/daily-driver/compare/v0.86.1...v0.87.0) (2026-12-07)
+
+
+### Features
+
+* **omp:** automate first readiness report ([#1228](https://github.com/jmcvetta/daily-driver/issues/1228)) ([54c38a2](https://github.com/jmcvetta/daily-driver/commit/54c38a2d4d5759c29af43c85cdd0b36f89855301))
+
+## [0.86.1](https://github.com/jmcvetta/daily-driver/compare/v0.86.0...v0.86.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **pr:** keep merged watch exits quiet ([#1217](https://github.com/jmcvetta/daily-driver/issues/1217)) ([0e1bc24](https://github.com/jmcvetta/daily-driver/commit/0e1bc24a062c5f4ac0f2623403d78c1e79e49329))
+* **undertake:** restore the first readiness report before ready ([#1221](https://github.com/jmcvetta/daily-driver/issues/1221)) ([f3797b0](https://github.com/jmcvetta/daily-driver/commit/f3797b0e32a80d38a152df69ee7fc46cc14d3643))
+
+## [0.86.0](https://github.com/jmcvetta/daily-driver/compare/v0.85.1...v0.86.0) (2026-12-07)
+
+
+### Features
+
+* complete verified quiet watch checks ([#1212](https://github.com/jmcvetta/daily-driver/issues/1212)) ([10e53ca](https://github.com/jmcvetta/daily-driver/commit/10e53ca57d5da05ed017066bb9eaa990d53f0322))
+
+
+### Bug Fixes
+
+* keep repository-local rules and history out of shipped skills ([#1202](https://github.com/jmcvetta/daily-driver/issues/1202)) ([b45010a](https://github.com/jmcvetta/daily-driver/commit/b45010a4cfd0d1dcc30c28305c4e35d2d289da7c))
+* **undertake:** make the workflow an ordered procedure ([#1211](https://github.com/jmcvetta/daily-driver/issues/1211)) ([ffd131b](https://github.com/jmcvetta/daily-driver/commit/ffd131b2af931660b6f8b8a232bb05a93d5f6edf))
 
 ## [0.85.1](https://github.com/jmcvetta/daily-driver/compare/v0.85.0...v0.85.1) (2026-12-05)
 

@@ -22,7 +22,6 @@ check-manifests:
   - '.omp-plugin/plugin.json'
   - 'package.json'
   - 'template/.claude/settings.json'
-  - '.claude/settings.json'
   - 'README.md'
   - 'docs/**/*.md'
 check-claude-dependency:
@@ -90,6 +89,10 @@ check-scripts:
   - 'evals/fixtures/*/shared/*.sh'
 check-pr-keep-current:
   - 'scripts/test-pr-keep-current.py'
+  - 'scripts/pr_conflict_git.py'
+  - 'scripts/pr-conflict-publisher.py'
+  - 'scripts/test-pr-conflict-git.py'
+  - 'extensions/pr-conflict-tools.mjs'
   - 'scripts/pr-keep-current.sh'
   - 'scripts/pr-supervisor.py'
   - 'scripts/test-pr-supervisor.py'
@@ -147,3 +150,9 @@ check-omp-routing-live:
   - 'extensions/undertaking-routing.mjs'
   - 'evals/coder-eval-omp/src/coder_eval_omp/launch.py'
   - 'evals/coder-eval-omp/src/coder_eval_omp/tools.py'
+check-ci-select:
+  - 'scripts/ci-select.mjs'
+  - 'scripts/test-ci-select.mjs'
+  - '.github/ci-filters.yml'
+  - 'package.json'
+  - 'package-lock.json'

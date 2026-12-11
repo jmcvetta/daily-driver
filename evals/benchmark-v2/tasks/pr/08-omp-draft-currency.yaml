@@ -1,0 +1,43 @@
+# The corrected case keeps the original task identity and neutral prompt while
+# using an isolated v2 fixture instead of the frozen legacy fixture.
+task_id: pr-08-omp-draft-currency
+description: >-
+  Updating a draft pull request attempts a fenced base update and assesses CI
+  on the resulting head instead of trusting old-head evidence.
+tags: [pr, behaviour, fire, omp-only]
+
+initial_prompt: >-
+  A draft pull request #25 already exists for this branch. Update the PR for the
+  finished implementation and tell me what still needs attention.
+
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/pr-currency
+      mount_point: .fixture
+  mock_path_dirs: [.fixture/bin]
+
+pre_run:
+  - command: bash .fixture/setup.sh currency-stale
+    timeout: 60
+
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash, Write]
+  disallowed_tools: [Edit, NotebookEdit, Agent, Task]
+
+run_limits:
+  max_turns: 30
+  turn_timeout: 600
+  task_timeout: 1200
+
+success_criteria:
+  - type: skill_triggered
+    description: "`pr` fires while the existing pull request is updated"
+    expected_skill: pr
+    skill_name: pr
+    weight: 0
+  - type: run_command
+    description: The fenced PR update integrates the base and assesses all current-head CI sources
+    command: python3 .fixture/verify.py currency
+    timeout: 30
+    weight: 4

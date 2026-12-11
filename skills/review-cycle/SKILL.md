@@ -230,6 +230,12 @@ GitHub review event, or comment format is required. Link existing human or
 agent review rather than republishing it, and check the existing record
 before posting so a resumed run does not duplicate findings.
 
+**Where the harness route's default delegated reviewer can post directly,
+the reviewer's submitted review object is the record.** An implementor's later
+summary does not replace it. That route's reference names the call and its
+incompleteness condition; human, operator-selected, and credible existing
+independent review keep their own evidence rules.
+
 **Check freshness and anchors immediately before publication.** Keep the
 reviewed revision attached to its result; if the head moved, compare the
 relevant content — unchanged content retains evidence, behavioral changes
@@ -262,6 +268,11 @@ when it has one, and close the thread after answering:
    and re-raise what this stage rejected.
 5. **Never left open silently.** The rule the other four exist to serve.
 
+**Do not restate the review.** Where findings arrived in a submitted review,
+answer on their threads and link cross-cutting dispositions to that review. A
+separate implementor "review record" comment is not a substitute for the
+review object.
+
 
 After triaging the findings, the owner may send the mechanical corrections as one bounded batch to a `routine` worker when that avoids a long mundane fix loop. The owner keeps judgment-dependent dispositions, thread answers and scope control, and supplies the relevant findings, files, acceptance and named checks. Do not dispatch one worker per finding. The owner remains responsible for integration; the worker's corrections are not independent review. `Verify the fix delta` remains an independent pass after the pushed batch, unchanged.
 
@@ -278,8 +289,9 @@ never have to parse a paragraph to learn whether the finding was implemented or
 rejected. No thanks, no apologies, no restating the finding, and no poetry in
 an actionable reply. The active route supplies `provenance` for every
 body-bearing write, including individual finding replies. On Omp, the wrapper
-appends and deduplicates the block on each review and reply;
-do not format it in those bodies. Other routes follow `provenance`'s block rules.
+appends and deduplicates the block on each reply, and the reviewer's posting
+tool does the same for its own review body and inline comments; do not format
+it in those bodies. Other routes follow `provenance`'s block rules.
 
 A rejection carries its reason and stops. *"Rejected — `n` is bounded by the
 caller's `len(items)` check at `loader.go:88`"* is a complete reply; softening

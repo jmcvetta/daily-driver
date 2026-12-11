@@ -1310,3 +1310,26 @@ shows only scored case rows: Beam's 5/5 mechanical and 3/3 routine
 entries correspond to `career-462` and `career-475`. The other four cases
 ended in turn caps and are omitted by that renderer's scored-outcome rule, so
 the row is partial evidence, not full-suite coverage.
+
+## Vercel reviewer cohort: Inkling 2 Small
+
+The sanitized [cohort report](provenance/reviewer-quality/vercel-inkling-cohort-v3.md)
+and [attempt record](provenance/reviewer-quality/vercel-inkling-cohort-v3.json)
+preserve all 40 planned case/repeat rows from the Fireworks-only run. All 40
+tasks are terminal and independently judged; 35 have captured reviewer
+delivery and verified telemetry. Five lack a completed reviewer delivery and
+reviewer telemetry, so their judge scores are not attributable to Inkling and
+they are excluded from reviewer-quality denominators. The cohort evidence gate
+is valid for the 35 attributable results; this is not a cross-arm comparison.
+
+Among the 35 attributable reviews, full-review results are 17 TP, 0 FN and
+1 FP (precision 17/18; recall 17/17 eligible, 20 planned positive attempts).
+Clean false alarms are 0/9 eligible (10 planned); delta accuracy is 9/9
+eligible (10 planned). Reviewer latency is 42.81 seconds median, and
+card-computed reviewer cost is $0.28475152 for the 35 attributable attempts.
+The five missing results have no reviewer cost or latency. Parent and judge
+usage remain separate from reviewer measurements.
+
+### Kimi Code subscription cohort (issue #963)
+
+The fresh 40-slot cohort at execution commit `5a1fd2d9fa798cd3ae8cdf0cb49bac47f997f4ca` produced 33 telemetry-verified reviews and 7 terminal no-review failures. No slots were retried or replaced. This is separate from historical Vercel Kimi evidence. See the [full cohort report](provenance/reviewer-quality/kimi-code-fresh-cohort-2026-12-11.md) and [published provenance](provenance/reviewer-quality/). The standard results index records 33/40 after independent GPT-6.2 Sol grading; do not claim 40 completed reviews.

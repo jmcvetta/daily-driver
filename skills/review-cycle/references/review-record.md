@@ -45,6 +45,12 @@ findings in a review summary or pull-request comment; never invent an anchor.
 A clean review needs a concise durable result too. No particular account,
 GitHub review event, or comment format is required.
 
+Where the active harness route's default delegated reviewer posts the review
+itself (Omp), an implementor-authored summary is not a durable result: the
+reviewer's submitted review object and its inline comments are the record, and
+its absence is incomplete recording. Human review, operator-selected methods,
+and a credible existing independent review keep their own evidence rules.
+
 **Use native publication where available; otherwise record the returned
 result through the available GitHub route.** Link existing human or agent
 review rather than republishing it. Check the relevant existing record and

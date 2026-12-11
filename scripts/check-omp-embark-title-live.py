@@ -318,6 +318,17 @@ class OwnerModel(BaseHTTPRequestHandler):
             return
         stage = fixture["stage"]
         fixture["requests"].append({"stage": stage, "messages": messages})
+        if fixture.get("emptyRemaining", 0):
+            fixture["emptyRemaining"] -= 1
+            chunk = {"id": "empty", "object": "chat.completion.chunk", "model": MODEL,
+                     "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+            data = (f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         try:
             plan = fixture["plan"]
             if plan is None:
@@ -328,6 +339,12 @@ class OwnerModel(BaseHTTPRequestHandler):
                 name, arguments = plan[index]
                 if callable(arguments):
                     arguments = arguments(messages)
+                if stage == "idle-wake" and (
+                    name == "daily_driver_schedule"
+                    or (name == "daily_driver_watch" and arguments.get("action") == "checkpoint")
+                ):
+                    # The tool cannot arm its timer before receiving this call.
+                    fixture["idleArmedAfter"] = time.monotonic()
                 delta = {
                     "role": "assistant",
                     "tool_calls": [{
@@ -530,23 +547,37 @@ def check_idle_owner(omp: str, root: Path) -> None:
                            + arm_owner(mode, "checkpoint", 10, "IDLE_CONFLICT_SNAPSHOT"))
             session.settle()
             old_deadline = time.monotonic() + 10
+            earliest_old_deadline = fixture["idleArmedAfter"] + 10
             idle_requests = [request for request in fixture["requests"] if request["stage"] == "idle-wake"]
             if not any('"DIRTY"' in json.dumps(request["messages"]) or "DIRTY" in json.dumps(request["messages"])
                        for request in idle_requests):
                 raise CheckFailed("idle wake did not read the maintenance conflict fixture")
             set_owner_plan(fixture, "native-start", [("bash", {
-                "command": "python3 maintenance-event.py", "async": True, "timeout": 30,
+                "command": "python3 maintenance-event.py", "async": True, "timeout": 6,
             })])
+            native_frame_start = len(session.captured)
             session.send({"id": "native-start", "type": "prompt", "message": "Start the named offline maintenance task."})
-            # A live native job makes agent_end nonterminal. Wait for that
-            # yield, not session settlement, before releasing its result.
+            # Omp versions without explicit async admission background a finite
+            # command one second before its deadline. Keep that deadline before
+            # the old fallback and release the still-running job promptly.
             session.receive(lambda frame: frame.get("type") == "agent_end")
+            job_results = [frame for frame in session.captured
+                           if frame.get("type") == "tool_execution_end" and frame.get("toolName") == "bash"]
+            if not job_results or job_results[-1].get("result", {}).get("details", {}).get("async", {}).get("state") != "running":
+                raise CheckFailed("native Bash did not return an in-flight job")
             set_owner_plan(fixture, "native-event", [("read", {"path": "maintenance.json"})]
                            + arm_owner(mode, "checkpoint", 10, "NATIVE_CONFLICT_SNAPSHOT"))
-            # The native job is released before the prior fallback, not copied
-            # into a synthetic prompt by this fixture.
-            session.quiet(max(0.01, old_deadline - time.monotonic() - 3))
+            if sum(frame.get("type") == "agent_start" for frame in session.captured[native_frame_start:]) != 1:
+                raise CheckFailed("an in-flight native job started another owner turn")
+            if time.monotonic() >= earliest_old_deadline:
+                raise CheckFailed("native job was not released before the prior fallback deadline")
             (sandbox / "release-maintenance").write_text("complete\n", encoding="utf-8")
+            session.receive(lambda frame: frame.get("type") == "agent_start")
+            delivery = session.receive(lambda frame: frame.get("type") in ("agent_start", "message_end"))
+            message = delivery.get("message", {})
+            if (message.get("customType") != "async-result"
+                    or "NATIVE_MAINTENANCE_RESULT" not in text_of(message.get("content"))):
+                raise CheckFailed("the next owner turn was not the native Bash completion")
             session.settle()
             next_deadline = time.monotonic() + 10
             native_requests = [request for request in fixture["requests"] if request["stage"] == "native-event"]
@@ -594,6 +625,72 @@ def check_idle_owner(omp: str, root: Path) -> None:
     # Bytes count UTF-8 wire message text containing the legacy reference marker
     # or the fixed structured reference rule, including repeated history.
     print("Local fixed owner trace: " + json.dumps(measurements, sort_keys=True))
+
+def check_quiet_expiry(omp: str, root: Path) -> None:
+    """Exercise a real host timer against a deterministic offline observer."""
+    trace = root / "quiet-owner"
+    trace.mkdir()
+    (trace / "sandbox").mkdir()
+    home, bin_dir = trace / "home", trace / "bin"
+    bin_dir.mkdir()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), OwnerModel)
+    fixture = {"stage": "startup", "plan": None, "index": 0, "requests": [], "errors": []}
+    server.fixture = fixture
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    write_home(home, server.server_address[1])
+    snapshot = {"identity": "github.com/example/project/1065", "head": "a" * 40,
+                "base": "master", "base_sha": "b" * 40, "state": "OPEN", "currency": "current",
+                "ci": "in_flight", "failures": [], "metadata": {"draft": True}, "inventory": {}, "feedback": []}
+    python = bin_dir / "python3"
+    python.write_text("#!/bin/sh\ncase \"$2\" in watch-observe) printf '%s\\n' " +
+                      shlex.quote(json.dumps(snapshot)) + ";; *) exec " +
+                      shlex.quote(sys.executable) + " \"$@\";; esac\n", encoding="utf-8")
+    python.chmod(0o755)
+    env = {name: os.environ[name] for name in ("PATH", "TMPDIR", "LANG", "LC_ALL", "TERM") if name in os.environ}
+    env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+    env["HOME"] = str(home)
+    for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        env[name] = str(home / name.lower())
+    observer = trace / "observer.mjs"
+    observer.write_text("export default function() {}\n", encoding="utf-8")
+    session = None
+    def checkpoint(messages):
+        match = re.search(r'"receipt"\s*:\s*"([0-9a-f-]{36})"', json.dumps(messages).replace('\\"', '"'))
+        if not match:
+            raise CheckFailed("observation receipt was not returned to the owner")
+        return {"action": "checkpoint", "key": WATCH_KEY, "delaySeconds": 2,
+                "receipt": match.group(1), "wait": {"kind": "ci", "deadlines": [int(time.time() * 1000) + 60000]}}
+    try:
+        session = OwnerSession(omp, trace, env, observer)
+        set_owner_plan(fixture, "quiet", [
+            watch_call("register", 30, "INITIAL_SNAPSHOT"),
+            ("daily_driver_watch", {"action": "observe", "key": WATCH_KEY}),
+            ("daily_driver_watch", checkpoint),
+        ])
+        session.send({"id": "quiet", "type": "prompt", "message": "Reconcile the offline CI wait."})
+        session.settle()
+        requests = len(fixture["requests"])
+        session.quiet(4)
+        if len(fixture["requests"]) != requests:
+            raise CheckFailed("verified quiet expiry started a provider request")
+        _, entries = saved_owner_entries(trace)
+        records = [entry["data"] for entry in entries if entry.get("customType") == "daily-driver-watch"]
+        if not records or records[-1].get("revision", 0) < 3 or records[-1].get("lastDeliveryTime") is not None:
+            raise CheckFailed(f"quiet expiry did not persist a no-delivery revision: {records!r}; provider errors: {fixture['errors']!r}")
+        set_owner_plan(fixture, "stop", [watch_call("stop")])
+        session.send({"id": "stop", "type": "prompt", "message": "Stop the offline watch."})
+        session.settle()
+        set_owner_plan(fixture, "empty-answer", [])
+        fixture["emptyRemaining"] = 1
+        session.send({"id": "empty-answer", "type": "prompt", "message": "Answer this direct request."})
+        session.settle()
+        if len([item for item in fixture["requests"] if item["stage"] == "empty-answer"]) < 2:
+            raise CheckFailed("an empty reply on an owed answer did not follow Omp recovery")
+    finally:
+        if session is not None:
+            session.close()
+        server.shutdown()
+        server.server_close()
 
 
 def saved_owner_entries(root: Path) -> tuple[Path, list]:
@@ -1023,6 +1120,7 @@ def main() -> None:
                 if record["code"] != (17 if label.endswith("-failure") else 0):
                     raise CheckFailed(f"{label}: fake gh did not preserve its failure result", stderr)
             check_idle_owner(omp, root)
+            check_quiet_expiry(omp, root)
     finally:
         server.shutdown()
     print("check-omp-embark-title-live: title gates, structured watches, reload, and generic reminders passed")

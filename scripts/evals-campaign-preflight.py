@@ -34,6 +34,9 @@ REVIEWER_CASES = (
     "reviewer-quality-07-delta-fixed",
     "reviewer-quality-08-delta-incomplete",
 )
+GATEWAY_UPSTREAMS = {
+    "vercel-ai-gateway/thinkingmachines/inkling-2-small": "fireworks",
+}
 RETRY_FLAGS = ("enabled", "modelFallback", "usageAwareFallback", "waitForUsageReset")
 
 
@@ -138,12 +141,15 @@ def route_reasons(arms: list[dict[str, Any]]) -> list[str]:
         for model in (arm.get("parent"), arm.get("helper"), arm.get("review")):
             if not isinstance(model, str) or not model.startswith("vercel-ai-gateway/"):
                 continue
-            upstream = model.split("/", 1)[1].split("/", 1)[0]
+            selector = selector_key(model)
+            upstream = GATEWAY_UPSTREAMS.get(
+                selector, model.split("/", 1)[1].split("/", 1)[0]
+            )
             match = next(
                 (
                     value
                     for key, value in (arm.get("allowed") or {}).items()
-                    if selector_key(str(key)) == selector_key(model)
+                    if selector_key(str(key)) == selector
                 ),
                 None,
             )
@@ -393,6 +399,33 @@ def _selftest() -> None:
         }
     ]
     assert route_reasons(arms) == []
+    configured_inkling = experiment_arm(
+        ROOT / "evals" / "experiments" / "omp-reviewer-inkling-2-small-vercel.yaml"
+    )
+    assert configured_inkling["parent"] == "openai-codex/gpt-6.2-sol:low"
+    assert configured_inkling["helper"] == "openai-codex/gpt-6.2-sol:low"
+    assert configured_inkling["review"] == "vercel-ai-gateway/thinkingmachines/inkling-2-small:high"
+    assert route_reasons([configured_inkling]) == []
+    inkling = dict(
+        arms[0],
+        experiment_id="inkling",
+        parent="openai-codex/gpt-6.2-sol:low",
+        helper="openai-codex/gpt-6.2-sol:low",
+        review="vercel-ai-gateway/thinkingmachines/inkling-2-small:high",
+        allowed={
+            "vercel-ai-gateway/thinkingmachines/inkling-2-small:high": ["fireworks"]
+        },
+    )
+    assert route_reasons([inkling]) == []
+    wrong_inkling_route = dict(
+        inkling,
+        allowed={
+            "vercel-ai-gateway/thinkingmachines/inkling-2-small:high": [
+                "thinkingmachines"
+            ]
+        },
+    )
+    assert any("expected ['fireworks']" in reason for reason in route_reasons([wrong_inkling_route]))
     broken = dict(
         arms[0],
         allowed={key: list(value) for key, value in arms[0]["allowed"].items()},

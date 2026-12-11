@@ -137,11 +137,13 @@ CI wait is not a notification event.
 Only a main agent with UI in TUI or RPC mode can deliver. Children and
 headless sessions are suppressed, and the public Omp terminal notification
 transport may apply its own suppression. The policy records a deduplication
-entry on the active session branch before best-effort transport, without
+entry on the active session branch after a successful transport, without
 storing the message. It re-reads the branch and serializes requests, so a
-repeated semantic key for the same work identity and reason is not replayed,
-including after a delivery error. Delivery failure is reported, not retried
-as a fresh event.
+repeated semantic key for the same work identity and reason is not replayed
+after a successful send. A failed transport is reported and may be retried
+with the same semantic key. The undertaking finish tool reports an unexpected
+completion-notification delivery failure in its result after durable
+completion and release.
 
 ## Sensitive handoff examples
 

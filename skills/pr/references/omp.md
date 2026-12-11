@@ -136,8 +136,8 @@ The marker proves launch only, not a successful update.
 
 Read `proc://<name>` before starting. Reuse a running watch; restart an exited
 one only after inspecting and fixing its reported failure. Immediately after
-launch read it again. If it exited, report its logs and exit status. Otherwise
-write `detached` to `proc://<name>/mode` and read it back to confirm
+launch read it again. If it already exited, handle the exit as described below.
+Otherwise write `detached` to `proc://<name>/mode` and read it back to confirm
 `detached=true`. On mode failure or missing confirmation, kill the service
 and report the failure. Never claim durability without confirmation.
 
@@ -145,10 +145,20 @@ The script ticks every two minutes and requests an expected-head update only
 for proven stale ancestry, including while CI is in flight. It never judges CI,
 reviews, or readiness. Exit 0 means merged or closed; exit 3 means a conflict
 needs the owner. After resolving and pushing it, restart the watch. Thirty
-consecutive failed reads exit 2 and require investigating access before a
-restart. When the user stops maintenance, kill `proc://<name>` and do not
-restart it on a stale wake. Stop any separate CI watcher through
-`review-cycle`'s route.
+consecutive failed reads exit 2. Exit 5 means the installation that launched
+the watch was removed or superseded by a plugin upgrade: the watch did no
+currency work once its helper was gone, so restart it from the loaded plugin
+and report the interval that had no watch. When the user stops maintenance, kill
+`proc://<name>` and stop any separate CI watcher through `review-cycle`'s route.
+
+**A service exit is not a failure report by itself.** Ignore delayed exit
+events for a watch already stopped by the user; do not report or restart it.
+Otherwise use `gh pr view <exact-PR-URL> --json state` before classifying an
+exit, even if its code is nonzero. A verified merge or close needs only the
+terminal cleanup below, with no unsolicited failure or status message. Do
+not restart a terminal watch. If the PR is still open or its state cannot be
+verified, report an actual service failure with its diagnostics and any
+coverage gap. Investigate failed reads before restarting.
 
 With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first through
 `daily_driver_pr_supervise` and set
@@ -188,6 +198,16 @@ rearming on each turn, and a native service result can consume a coincident
 timer after reconciliation. `review-cycle` borrows this same `pr:` record,
 not a second review record. A standalone review owns its own record.
 
+When a complete read leaves no report or permitted action owed, call
+`daily_driver_watch({action: "observe", key})` and reconcile its exact snapshot.
+Checkpoint with its `receipt` and `wait: {kind: "ci" | "review" | "human",
+deadlines: [<UTC milliseconds>, ...]}` only while that condition remains unmet.
+Include every current CI-window deadline; CI waits require at least one. The
+receipt is single-use and bound to the watch revision and observation inputs.
+An unavailable or changed observation requires ordinary reconciliation; a
+checkpoint without a receipt clears the quiet baseline. The timer can then
+advance a verified unchanged wait without delivering an agent wake.
+
 For live cutover cancel the exact known legacy owner `triggerId` first with
 `daily_driver_cancel_schedule`; if cancellation fails, retain that owner,
 report the failure and do not register another. An unknown trigger ID is not
@@ -211,6 +231,24 @@ Store waits as conditions and the next unmet action, not permanent instructions
 to keep the PR draft. Completed preparation remains complete unless its
 evidence is invalidated. Reconcile earlier state with current evidence and user
 instructions; a satisfied condition no longer holds readiness.
+
+If the detached service exits 3, or managed supervision delivers
+`resolve_conflict`, reconcile the exact open PR under its existing owner and
+check controlling restrictions first. Where the operator has enabled the
+[conflict publisher](../../../docs/pr-supervision.md#opt-in-mechanical-conflict-publication),
+use `daily_driver_pr_conflict`. Preview without resolutions for Git's conflict
+stages; preview again with exactly the mechanical resolutions as
+`resolutions: [{path, text}, …]`. Inspect the complete patch, tree and parents
+before completing its `previewId`. A product decision or unclear authority
+stops the operation. A failed or unresolved delivery does not permit a
+separate push; reconcile the same ID. After success, resume the same managed
+obligation or legacy continuation and watch; review the changed content and
+check CI on the returned head. Do not restart an already running watch.
+
+Without that opt-in, the existing local route below applies only if the
+governing session independently permits Git to create the merge commit. An
+applicable selective-only or merge-creation prohibition is not a reason to
+try another executor, modify Omp settings or call the private publisher.
 
 If the detached service exits 3 for a conflict, inspect its recorded output
 and the local task worktree. For a plain mechanical conflict, finish the base
@@ -331,9 +369,10 @@ Check user interruptions before catch-up: answer a direct question from known
 evidence before tools, and obey a stop through the workflow's stop procedure.
 A stale wake after a user stop does no work.
 
-Before resuming PR work, read `proc://keep-current-<number>` and inspect
-failures, then run the `Base currency checkpoint`. Assess current-head CI
-through `review-cycle`'s three-source read and renewable bounded wait. Reuse
+Before resuming PR work, read `proc://keep-current-<number>` and reconcile
+any service exit as described above. For ongoing PR work, run the `Base
+currency checkpoint` and assess current-head CI through `review-cycle`'s
+three-source read and renewable bounded wait. Reuse
 these results in the ready gate in the same turn; do not start another
 catch-up look merely because the next action is marking ready.
 
@@ -350,6 +389,6 @@ Known-running CI retains the structured owner continuation or supervised wait;
 a detached service alone is not an owner continuation. Checkpoint only after
 actual reconciliation, not merely because a turn occurred.
 
-For an undertaking, continue its review and ready gate through
+For an undertaking, continue its review, ready gate, and milestone through
 [`undertake`'s route](../../undertake/references/omp.md). A direct PR has no
-undertaking claim.
+undertaking claim or first readiness report to publish.

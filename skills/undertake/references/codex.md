@@ -94,6 +94,9 @@ The pull request
 | `The gate` | Read the review threads | `review-cycle`'s `references/codex.md` owns them |
 | `The gate` | Read review evidence | Use `review-cycle`'s review and thread routes as needed; compare reviewed content with the current head |
 | `The gate` | Read the Blockers section | `gh pr view <number> --json body`, where `pr-body`'s Blockers section sits |
+| `The milestone` | Read the draft state and report head | `gh pr view <number> --json isDraft,headRefOid` |
+| `The milestone` | Read the existing comments | `gh pr view <number> --json comments` |
+| `The milestone` | Post the report | `gh pr comment <number> --body-file <path>` |
 | `Ready for review` | Take it out of draft | `gh pr ready <number>` |
 | `Ready for review` | Report the result | For ordinary undertaking, report the task, linked PR, ready outcome and material limitations once. In merge mode report completion only after observed merge |
 | `Ready for review` | Relay a child result | When child output reaches only its orchestrator, the orchestrator must visibly relay the report once to the user |
@@ -130,6 +133,50 @@ Codex uses one branch identity for the local task and remote push branch. The
 Claude primary-held designation exception does not apply to this route.
 
 
+
+
+The milestone
+============
+
+[`the-milestone.md`](the-milestone.md) owns what the report says and when it is
+owed; these are the calls that read the readiness state, find the claim's
+timestamp, and post it. They are `gh` throughout, as everywhere on this harness.
+
+**The report is posted while the pull request is still a draft.** Read the
+state and head with:
+
+    gh pr view <number> --json isDraft,headRefOid
+
+`isDraft` must be true, and `headRefOid` is the SHA the report binds to. The
+gate already establishes branch currency, current-head CI, review completion,
+resolved threads and absence of human blockers. `mergeable` and
+`mergeStateStatus` are not readiness prerequisites here: draft states can mask
+the underlying result, and a post-ready `CLEAN` read would put the report after
+the transition it must precede.
+
+**The start is the claim comment's `createdAt`.** `gh issue view <issue>
+--json comments` is the read `Read the issue and its edges` already makes —
+`comments` is in its field list — and the claim carries the branch link and the
+`Model:` and `Session:` lines, where a historical lowercase `session:` is the
+same field. Take its `createdAt`; where more than one comment carries that
+shape, the earliest is the start. A resumed session finds it with the same
+read. An issue with no recoverable claim leaves the timing unavailable, per
+`the-milestone.md`.
+
+**Post the report before marking ready.** Read the existing comments with
+`gh pr view <number> --json comments` and look for the fixed
+`# First-readiness report 🎉` or historical unheaded marker. If none exists and
+the gate holds, write the report as a pull-request comment:
+
+    gh pr comment <number> --body-file <path>
+
+Only after that write succeeds, run `gh pr ready <number>`. A failed report
+write leaves the PR draft. A failed ready write preserves the report; on retry,
+revalidate the current gate and do not duplicate or rewrite the existing report.
+
+**The provenance** is `provenance`'s block, read the way its
+[`references/codex.md`](../../provenance/references/codex.md) names: it follows
+`The session` above.
 
 
 The cadence

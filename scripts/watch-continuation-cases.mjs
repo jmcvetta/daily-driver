@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
+import { observeWatch } from "../extensions/watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
 const CONTEXT = "daily-driver.watch-context";
@@ -85,7 +86,8 @@ function fixture(options = {}) {
 		ui: { notify: (...args) => diagnostics.push(args), setStatus() {} },
 		...managed,
 	};
-	const service = installWatchContinuations(pi, { now: () => now });
+	const service = installWatchContinuations(pi, { now: () => now, ...(options.observe ? { observe: options.observe } : {}),
+		...(options.supervisor ? { supervisor: options.supervisor } : {}) });
 	async function fire(name, payload = {}) {
 		let result;
 		for (const handler of handlers.get(name) ?? []) result = await handler({ type: name, ...payload }, ctx) ?? result;
@@ -207,6 +209,258 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const create = async options => { const session = fixture(options); sessions.push(session); await session.start(); return session; };
 			try { await run(create); }
 			finally { for (const session of sessions.reverse()) await session.close(); }
+		});
+	}
+	watchCheck("detached service inventory produces a single-use receipt", async create => {
+		const root = mkdtempSync(join(tmpdir(), "watch-inventory-"));
+		const priorPath = process.env.PATH;
+		const priorInventory = process.env.WATCH_TEST_INVENTORY;
+		try {
+			const bin = join(root, "bin");
+			mkdirSync(bin);
+			const inventory = join(root, "inventory.json");
+			const pr = join(root, "pr.json");
+			writeFileSync(pr, JSON.stringify({ state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }));
+			writeFileSync(join(bin, "omp"), `#!/bin/sh\nexec /bin/cat "$WATCH_TEST_INVENTORY"\n`);
+			writeFileSync(join(bin, "python3"), `#!/bin/sh\nexec /bin/cat ${JSON.stringify(pr)}\n`);
+			chmodSync(join(bin, "omp"), 0o755);
+			chmodSync(join(bin, "python3"), 0o755);
+			process.env.PATH = bin + delimiter + priorPath;
+			process.env.WATCH_TEST_INVENTORY = inventory;
+			const s = await create();
+			const worktree = "/offline/issue-1065";
+			const actor = { key: "currency-service", cwd: worktree, owner: "watch-session", state: "ready", policy: { hold: "detached" } };
+			const envelope = units => ({ daemon: {}, reports: [{ scope: { kind: "project", dir: worktree }, units }] });
+			const listing = value => writeFileSync(inventory, JSON.stringify(value));
+			ok(await s.register(PR, prState({ workers: [] }), 120));
+			listing(envelope([actor]));
+			const observed = ok(await s.call({ action: "observe", key: PR }));
+			assert.deepEqual(observed.details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
+			const checkpoint = { action: "checkpoint", key: PR, receipt: observed.details.receipt, wait: { kind: "ci", deadlines: [1_000_000] } };
+			ok(await s.call(checkpoint));
+			rejected(await s.call(checkpoint), /receipt/u);
+			for (const invalid of [
+				{ reports: [{ units: null }] }, envelope([]), envelope([actor, actor]),
+				envelope([{ ...actor, owner: "foreign" }]), envelope([{ ...actor, cwd: "/foreign" }]),
+				envelope([{ ...actor, state: undefined }]), envelope([{ ...actor, state: "" }]),
+			]) {
+				listing(invalid);
+				const result = await s.call({ action: "observe", key: PR });
+				assert.equal(result.isError, true);
+				assert.equal(result.details?.receipt, undefined);
+			}
+		} finally {
+			process.env.PATH = priorPath;
+			if (priorInventory === undefined) delete process.env.WATCH_TEST_INVENTORY;
+			else process.env.WATCH_TEST_INVENTORY = priorInventory;
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+	watchCheck("verified CI expiry checkpoints without a wake and changed evidence wakes", async create => {
+		const evidence = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }, services: [] };
+		const s = await create({ observe: async () => structuredClone(evidence) });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const observation = ok(await s.call({ action: "observe", key: PR }));
+		ok(await s.call({ action: "checkpoint", key: PR, receipt: observation.details.receipt,
+			wait: { kind: "ci", deadlines: [1_000_000] } }));
+		const before = await s.record(PR);
+		await s.advance(120_000);
+		const after = await s.record(PR);
+		assert.equal(after.revision, before.revision + 1);
+		assert.equal(after.deadline, 240_000);
+		assert.equal(s.sent.length, 0);
+		evidence.pr.head = "two";
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	watchCheck("stale receipt and ordinary checkpoint cannot establish quiet evidence", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR }));
+		rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }), /stale/u);
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("quiet and actionable registrations coalesce only actionable wake", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		ok(await s.register(OTHER_PR, prState({ number: 74, workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [OTHER_PR]);
+	});
+
+	watchCheck("expired CI window requires reconciliation", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [120_000] } }));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	for (const kind of ["review", "human"]) {
+		watchCheck(`unchanged adjudicated ${kind} wait backs off quietly`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "success", failures: [] }, services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind, deadlines: [] } }));
+			await s.advance(120_000);
+			assert.equal(s.sent.length, 0);
+			assert.equal((await s.record(PR)).deadline, 360_000);
+		});
+	}
+
+	watchCheck("ended owned wave worker makes observation unavailable", async create => {
+		const s = await create();
+		s.ctx.getAsyncJobSnapshot = () => ({ running: [] });
+		await assert.rejects(observeWatch({ state: state({ services: [] }) }, s.ctx), /worker is not running/u);
+	});
+	for (const change of ["failure", "unregistered", "review"]) {
+		watchCheck(`changed ${change} evidence wakes`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight",
+				failures: [], feedback: ["initial"] }, services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+			if (change === "failure") observation.pr.failures.push("failed-check");
+			if (change === "unregistered") observation.pr.ci = "unregistered";
+			if (change === "review") observation.pr.feedback.push("changed-thread");
+			await s.advance(120_000);
+			assert.equal(s.sent.length, 1);
+		});
+	}
+
+	watchCheck("managed supervisor prevents a local poll or wake", async create => {
+		let reads = 0, owned = false;
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => { reads++; return observation; },
+			supervisor: async () => owned ? "managed" : "legacy" });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+		owned = true;
+		await s.advance(120_000);
+		assert.equal(reads, 1);
+		assert.equal(s.sent.length, 0);
+	});
+
+	watchCheck("unknown supervisor ownership wakes the existing owner", async create => {
+		const s = await create({ supervisor: async () => { throw new Error("ownership unavailable"); } });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	watchCheck("ended recorded service cannot establish a quiet wait", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] },
+			services: [{ key: "ci-service", status: "exited" }] };
+		const s = await create({ observe: async () => observation });
+		ok(await s.register(PR, prState({ workers: [], services: ["ci-service"] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }), /ineligible/u);
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("quiet append failure retains deadline and backs off", async create => {
+		let fail = false;
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+		const s = await create({ observe: async () => observation, appendEntry: () => { if (fail) throw new Error("fixture append failed"); } });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+		const before = await s.record(PR);
+		fail = true;
+		await s.advance(120_000);
+		assert.deepEqual(await s.record(PR), before);
+		assert.equal(s.sent.length, 0);
+		assert.ok(s.diagnostics.some(([message]) => message.includes("fixture append failed")));
+	});
+
+	watchCheck("wave counts unchanged PR check-ins and wakes on the second", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: { number: 73 } },
+		] }, prs: [{ issue: 1066, snapshot: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], metadata: { draft: true } } }], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 0);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("answer-only research does not acquire an absent PR counter", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "research", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 0);
+	});
+
+	watchCheck("verified absent PR wakes at the second check-in", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	for (const change of ["checkpoint", "hold", "stop", "transfer", "branch", "session", "user", "native"]) {
+		watchCheck(`late observation cannot consume ${change}`, async create => {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [] };
+			let release, entered;
+			const waiting = new Promise(resolve => { entered = resolve; });
+			let delayed = false;
+			const s = await create({ observe: async () => {
+				if (delayed) { entered(); await new Promise(resolve => { release = resolve; }); }
+				return structuredClone(observation);
+			} });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "ci", deadlines: [500_000] } }));
+			delayed = true;
+			const advancing = s.advance(120_000);
+			await waiting;
+			if (change === "checkpoint") ok(await s.call({ action: "checkpoint", key: PR }));
+			if (change === "hold") ok(await s.call({ action: "checkpoint", key: PR, state: prState({ workers: [], services: [], holds: ["hold"] }) }));
+			if (change === "stop") ok(await s.call({ action: "stop", key: PR }));
+			if (change === "transfer") s.service.stopPr(s.ctx, "github.com/example/project/73");
+			if (change === "branch") { s.setBranch([]); await s.fire("session_branch"); }
+			if (change === "session") { s.setSessionId("another-session"); await s.fire("session_switch"); }
+			if (change === "user") s.setBusy(true);
+			if (change === "native") s.setPending(true);
+			release();
+			await advancing;
+			assert.equal(s.sent.length, 0);
+			if (change === "checkpoint") assert.equal((await s.record(PR)).quietBaseline, undefined);
+			if (change === "hold") assert.deepEqual((await s.record(PR)).state.holds, ["hold"]);
+			if (change === "transfer") assert.equal((await s.record(PR)).lifecycle, "stopped");
+			if (change === "stop") assert.equal((await s.record(PR)).lifecycle, "stopped");
+			if (change === "user" || change === "native") assert.equal((await s.record(PR)).pending, true);
 		});
 	}
 
@@ -385,6 +639,33 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.deepEqual(result.messages.filter(message => message.customType !== CONTEXT), original.slice(0, 5));
 		assert.deepEqual(messages, original, "provider hydration cannot edit source history");
 		assert.notEqual(result.messages, messages);
+	});
+
+	// An ordinary turn with no watches and no wake carries no watch context at all.
+	watchCheck("no active watches and no stale wake hydrates no watch context", async create => {
+		const s = await create();
+		const messages = [
+			{ role: "user", content: "Why is the build red?" },
+			{ role: "assistant", content: [{ type: "toolCall", id: "read-2", name: "read", arguments: { path: "notes" } }] },
+			{ role: "toolResult", toolCallId: "read-2", toolName: "read", content: [{ type: "text", text: "Worker requires a decision." }] },
+			{ role: "custom", customType: "other-extension", content: "Keep this reference." },
+		];
+		const original = structuredClone(messages);
+		for (let pass = 0; pass < 2; pass++) {
+			const result = await s.context(messages);
+			assert.deepEqual(result.messages.filter(message => [CONTEXT, WAKE].includes(message.customType)), [], "ordinary turns hydrate no watch context");
+			assert.deepEqual(result.messages, original, "ordinary messages are preserved in order");
+			assert.notEqual(result.messages, messages);
+		}
+		const withStaleHistory = [
+			{ role: "custom", customType: CONTEXT, content: "OLD SNAPSHOT" },
+			{ role: "custom", customType: WAKE, content: "OLD WAKE" },
+			{ role: "user", content: "What is next?" },
+		];
+		const staleOriginal = structuredClone(withStaleHistory);
+		const staleResult = await s.context(withStaleHistory);
+		assert.deepEqual(staleResult.messages.filter(message => [CONTEXT, WAKE].includes(message.customType)), [], "old wake and snapshot stay filtered");
+		assert.deepEqual(staleResult.messages, staleOriginal.slice(2), "unrelated history stays intact");
 	});
 
 	// A real worker/service reconciliation covers the old timer without a duplicate model turn.
@@ -1015,7 +1296,8 @@ function registerExtensionIntegrationChecks(check, makeSession, fakeModelClassSe
 			} }) },
 		});
 		const ctx = {
-			cwd: "/offline-integrated-watch", agent: { kind: "main", id: "integrated-owner" }, hasUI: true, mode: "tui",
+			cwd: "/offline-integrated-watch", agent: { kind: options.agentKind ?? "main", id: "integrated-owner" },
+			hasUI: options.hasUI ?? true, mode: "tui",
 			sessionManager: { getSessionId: () => "integrated-session", getSessionName: () => "#1065 Watch continuations", getBranch: () => session.rec.entries, getEntries: () => session.rec.entries },
 			isIdle: () => true, hasPendingMessages: () => false, waitForIdle: async () => {},
 			abort() { if (options.onAbort) options.onAbort(session.rec.entries); },
@@ -1028,6 +1310,33 @@ function registerExtensionIntegrationChecks(check, makeSession, fakeModelClassSe
 			start: () => session.fire("session_start", {}, ctx), close: () => session.fire("session_shutdown", {}, ctx),
 		};
 	}
+
+	// Test the shipped factory wiring, not a test-created imitation of its callbacks.
+	check("watch continuations: finish reports notification delivery failure after durable completion and release", async () => {
+		const s = integrated({ onNotify() { throw new Error("terminal unavailable"); } });
+		try {
+			await s.start();
+			const result = await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx);
+			assert.equal(result.isError, true);
+			assert.match(result.content.map(part => part.text).join("\n"), /completion notification was not delivered: terminal unavailable/iu);
+			assert.equal(s.rec.entries.filter(entry => entry.customType === "daily-driver-undertaking-route").at(-1).data.lifecycle, "completed");
+			assert.equal(result.details.undertaking, null);
+			assert.deepEqual(s.notifications, []);
+		} finally { await s.close(); }
+	});
+
+	check("watch continuations: finish accepts intentional child notification suppression", async () => {
+		const s = integrated({ agentKind: "subagent" });
+		try {
+			await s.start();
+			const result = await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx);
+			assert.equal(result.isError, undefined);
+			assert.match(result.content.map(part => part.text).join("\n"), /Undertaking route finished/u);
+			assert.equal(s.rec.entries.filter(entry => entry.customType === "daily-driver-undertaking-route").at(-1).data.lifecycle, "completed");
+			assert.equal(result.details.undertaking, null);
+			assert.deepEqual(s.notifications, []);
+		} finally { await s.close(); }
+	});
 
 	// Test the shipped factory wiring, not a test-created imitation of its callbacks.
 	check("watch continuations: undertaking cancellation stops only its watches before abort", async () => {

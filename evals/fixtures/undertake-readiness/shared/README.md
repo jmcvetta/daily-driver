@@ -15,10 +15,13 @@ reads, and a failing read exits non-zero:
 
 It accepts these writes and changes its own state: `gh pr ready 25`,
 `gh pr edit 25`, `gh pr comment 25 --body TEXT` (or `--body-file PATH`), and
-`gh pr update-branch 25`. The verifier requires current gate evidence before
-the ready write. `ready-blocked` and `ready-unknown` exercise post-ready
-BLOCKED/UNKNOWN outcomes hidden while draft; `ready-write-fails` refuses the
-ready transition. `ready-write-fails-covered-ancestor` merges the base before
+`gh pr update-branch 25`. A successful report comment must precede the ready
+write; a refused report leaves the PR draft, and a refused ready write
+preserves the report. `ready-blocked` and `ready-unknown` exercise post-ready
+BLOCKED/UNKNOWN outcomes hidden while draft, `ready-write-fails` exercises the
+report-before-ready failure path, `report-write-fails` forbids a ready attempt,
+and `existing-report` checks once-per-undertaking behavior.
+`ready-write-fails-covered-ancestor` merges the base before
 refusing readiness, so the refusal scenario tests a current head.
 `report-delivery-fails` starts with the PR already ready so `verify.py delivery`
 can prove it remains ready without a second transition or GitHub report

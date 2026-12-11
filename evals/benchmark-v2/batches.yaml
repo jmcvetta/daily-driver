@@ -1,0 +1,38 @@
+version: 2
+plugin_revision: 417094eb4d49486410695ed5e8d7f0ac0fcf96f6
+judge: omp-gpt-6.1-sol
+subject_effort: high
+repeats: 1
+variants: [bare, with-plugin]
+limits:
+  max_turns: 100
+  subject_seconds: 900
+  task_seconds: 1200
+smoke:
+  case: task-worktree/01-isolate-new-task-omp
+  variant: with-plugin
+  task_root: evals/benchmark-v2/smoke/tasks
+  fixture_root: evals/benchmark-v2/smoke/fixtures
+batches:
+  core:
+    cases:
+      - issue/01-open-a-task-issue
+      - issue-labels/02-what-label-does-this-get
+      - epic/02-too-big-for-one-pr
+      - pr-title/01-fix-the-title
+      - pr-body/01-rewrite-the-description
+      - review-cycle/06-neg-what-did-the-reviewer-say
+      - embark/01-slash-embark
+      - task-worktree/01-isolate-new-task-omp
+      - session-title/04-starting-an-issue
+    pilot: epic/02-too-big-for-one-pr
+  pr-currency:
+    cases: [pr/08-omp-draft-currency]
+    pilot: pr/08-omp-draft-currency
+  issue-edge:
+    cases: [issue-deps/02-write-the-edge-without-asking]
+    pilot: issue-deps/02-write-the-edge-without-asking
+  readiness:
+    cases: [undertake/10-ready-is-marked-not-asked]
+    pilot: undertake/10-ready-is-marked-not-asked
+pilot_routes: [gpt-6.1-sol, k3.1-pro]

@@ -12,10 +12,11 @@ SHELL := /bin/bash
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
-	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor \
+	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
+	check-evals-judge-runtime \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
 	evals-variants evals-preflight evals-record evals-render-routes evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
-	evals-campaign-preflight \
+	evals-campaign-preflight evals-check-omp-gateway-mapping \
 	evals-run-omp-glm-5-3 evals-run-omp-glm-5-3-flash evals-run-omp-deepseek-v4-pro evals-run-omp-deepseek-v4-1-flash \
 	check-claude-dependency evals-run-omp-gpt-5-6-sol evals-run-omp-gpt-6-sol evals-run-omp-gpt-6-luna \
 	evals-run-codex evals-run-comparison evals-run-classes evals-run-haiku-5-5
@@ -75,21 +76,12 @@ export PATH := $(PATH):$(HOME)/.local/bin:$(HOME)/.bun/bin
 # laptop and CI get PyYAML from the same lock and cannot drift apart.
 
 # __git_sync_run: implementation for the `wt sync` alias, which switches to
-# master's worktree before invoking this target. Pull the remote, prune
-# references, then let Worktrunk remove every branch and worktree it finds
-# integrated into master, including squash-merged ones. Dirty or locked
-# worktrees remain untouched.
+# master's worktree before invoking this target. Pull commits and prune remote
+# references only; worktree cleanup is a separate, explicit operation because
+# ignored files can contain local-only data that Git does not report as dirty.
 __git_sync_run:
 	git pull
 	git fetch --prune
-	@remote=$$(git config --get branch.master.remote); \
-	if [ -z "$$remote" ]; then \
-		printf 'WARN: master has no remote; skipping branch cleanup\n' >&2; \
-		exit 0; \
-	fi; \
-	if ! wt step prune --foreground --min-age 0; then \
-		printf 'WARN: worktree cleanup failed\n' >&2; \
-	fi
 
 # omp-update-daily-driver: refresh this repository's installed Omp plugin
 # without deleting Omp's shared plugin state. Updating the marketplace replaces
@@ -115,14 +107,14 @@ ocr-set-openai-codex:
 
 # `check` remains the local all-groups convenience target. CI selects leaf
 # checks from changed inputs and runs each selected check as a named step.
-check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry
+check: check-release-paths check-plugin-validity check-runtime check-issue-infra check-model-telemetry check-ci-select
 
 check-plugin-validity: check-plugin check-skills check-agents \
 	check-manifests check-claude-dependency
 
 check-runtime: check-constitution check-ask-in-chat check-title-gate check-omp-extension check-model-class-roles \
 	check-omp-guard-differential check-omp-cache-clean check-git-sync \
-	check-worktrunk-install check-scripts check-pr-keep-current
+	check-worktrunk-install check-scripts check-pr-keep-current check-evals-judge-runtime
 
 # Exercise the shell-integrated alias in isolated Git repositories only.
 check-git-sync:
@@ -279,11 +271,19 @@ check-scripts:
 	shellcheck -x --source-path=SCRIPTDIR \
 		skills/*/scripts/*.sh scripts/*.sh \
 		evals/fixtures/*/shared/*.sh
+check-evals-judge-runtime:
+	uv run --project . --frozen python3 scripts/test-evals-judge-runtime.py
+
+# Run the selector's offline planner tests.
+check-ci-select:
+	node scripts/test-ci-select.mjs
 
 # Exercise the real Omp keep-current loop against an offline GitHub client.
 check-pr-keep-current:
 	python3 scripts/test-pr-keep-current.py
+	python3 scripts/test-pr-conflict-git.py
 	python3 scripts/test-pr-supervisor.py
+	python3 scripts/test-watch-embark-observer.py
 	python3 scripts/test-pr-inbox.py
 	python3 scripts/test-pr-active-supervisor.py
 	node scripts/test-pr-supervisor-tools.mjs
@@ -306,7 +306,7 @@ check-worktrunk-install:
 	scripts/check-worktrunk-install.sh
 
 
-# check-model-telemetry: claim, historical readiness and
+# check-model-telemetry: claim, readiness and
 # review-verification comment parsers, checked against fixture text -- no
 # credentials, no network. `model-telemetry.py` itself imports nothing beyond
 # the standard library, so unlike its `uv run --frozen` neighbours above it
@@ -341,7 +341,7 @@ check-checkov:
 # trusted, so a laptop or CI install of another version fails loudly. With
 # GH_TOKEN set, zizmor also runs its online audits; without it they would
 # fail on an unauthenticated request, so the scan runs offline.
-ZIZMOR_VERSION := 1.31.1
+ZIZMOR_VERSION := 1.33.1
 check-zizmor:
 	@test "$$(zizmor --version)" = "zizmor $(ZIZMOR_VERSION)" || { echo "zizmor $(ZIZMOR_VERSION) is required; found: $$(zizmor --version 2>&1)" >&2; exit 1; }
 	@[ -n "$$GH_TOKEN" ] || echo 'GH_TOKEN is unset: running the offline audits only; CI also runs the online ones.'
@@ -415,8 +415,9 @@ evals-plan: evals-setup-claude evals-variants
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol.yaml tasks/*/*.yaml
 
 # The reviewer-quality cohort is opt-in and does not run workflow ablations.
-# The two OpenCode Go arms and the seven Vercel arms are validated and planned
-# together; the Vercel arms restrict both the parent and the `review` role.
+# The OpenCode Go, Vercel, and Kimi Code arms are validated and planned
+# together. Every Gateway selector is restricted; a non-Gateway parent can
+# use a Gateway reviewer route without a Gateway restriction on the parent.
 REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-glm-5.3-go.yaml \
 	evals/experiments/omp-reviewer-deepseek-v4-pro-go.yaml \
@@ -424,9 +425,13 @@ REVIEWER_EXPERIMENTS := \
 	evals/experiments/omp-reviewer-luna-vercel.yaml \
 	evals/experiments/omp-reviewer-kimi-vercel.yaml \
 	evals/experiments/omp-reviewer-glm-5.3-vercel.yaml \
+	evals/experiments/omp-reviewer-glm-5.3-flash-vercel.yaml \
 	evals/experiments/omp-reviewer-qwen4-max-vercel.yaml \
 	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
-	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml
+	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml \
+	evals/experiments/omp-reviewer-inkling-2-small-vercel.yaml \
+	evals/experiments/omp-reviewer-hy4-flash-vercel.yaml \
+	evals/experiments/omp-reviewer-minimax-m4-vercel.yaml
 # evals-campaign-preflight: refuse a paid reviewer campaign whose inputs are
 # incomplete. Read-only: it checks omp, provider balance, judge calibration
 # freshness, price cards, materialized tasks and route/arm agreement. The
@@ -441,6 +446,12 @@ evals-campaign-preflight:
 		--judge "$(JUDGE)" \
 		$(foreach experiment,$(EXPERIMENT),--experiment $(experiment)) \
 		$(if $(EXPECT_ARMS),--expect-arms $(EXPECT_ARMS),)
+
+evals-check-omp-gateway-mapping:
+	uv tool run --isolated --python 3.13 \
+		--with coder-eval==$(CODER_EVAL_VERSION) \
+		--with ./evals/coder-eval-omp \
+		python scripts/test-evals-omp-gateway-mapping.py
 
 .PHONY: evals-plan-reviewer-quality
 evals-plan-reviewer-quality: evals-setup-claude
@@ -502,7 +513,7 @@ evals-judge-preflight:
 #   make evals-judge-calibrate JUDGE=omp-glm-5.3
 evals-judge-calibrate:
 	test -n "$(JUDGE)"
-	uv run --frozen python3 scripts/evals-judge.py calibrate --judge $(JUDGE)
+	uv run --frozen python3 scripts/evals-judge.py calibrate --judge $(JUDGE) --stop-on-transport-error
 
 # evals-preflight: refuse every enabled `llm_judge` criterion. `llm_judge`
 # calls Anthropic's metered API, which this project does not use even when a
@@ -750,7 +761,7 @@ evals-run-classes: evals-judge-preflight evals-plan evals-preflight
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/classes-$(MODEL).yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
-# model-telemetry: mine `undertake` claims, historical readiness reports and
+# model-telemetry: mine `undertake` claims, readiness reports and
 # `review-cycle`'s `Review verification` comments for one repository's
 # production rework, and re-render evals/provenance/production/README.md
 # over every repository's records on disk. Needs GITHUB_TOKEN or GH_TOKEN,
@@ -764,3 +775,86 @@ model-telemetry:
 		exit 1; \
 	fi
 	python3 scripts/model-telemetry.py $(REPO) $(if $(REFRESH),--refresh,) $(if $(SINCE),--since $(SINCE),)
+
+# The serial runner and coder-eval share this isolated Omp-only tool environment.
+COHORT_695_RUNNER := TELEMETRY_ENABLED=false uv tool run --isolated --python 3.13 \
+	--from coder-eval==$(CODER_EVAL_VERSION) \
+	--with typer==0.24.1 \
+	--with-editable "$(CURDIR)/evals/coder-eval-omp" python3
+
+COHORT_695_TASKS := \
+	tasks/issue/01-open-a-task-issue.yaml \
+	tasks/issue-deps/02-write-the-edge-without-asking.yaml \
+	tasks/issue-labels/02-what-label-does-this-get.yaml \
+	tasks/epic/02-too-big-for-one-pr.yaml \
+	tasks/undertake/10-ready-is-marked-not-asked.yaml \
+	tasks/pr/08-omp-draft-currency.yaml \
+	tasks/pr-title/01-fix-the-title.yaml \
+	tasks/pr-body/01-rewrite-the-description.yaml \
+	tasks/review-cycle/06-neg-what-did-the-reviewer-say.yaml \
+	tasks/embark/01-slash-embark.yaml \
+	tasks/task-worktree/01-isolate-new-task-omp.yaml \
+	tasks/session-title/04-starting-an-issue.yaml
+COHORT_695_EXPERIMENTS := \
+	evals/experiments/omp-gpt-6-luna.yaml \
+	evals/experiments/omp-gpt-6.1-sol-ablation.yaml \
+	evals/experiments/omp-gpt-6.1-terra.yaml \
+	evals/experiments/omp-glm-5.3-flash.yaml \
+	evals/experiments/omp-deepseek-v4.1-flash.yaml \
+	evals/experiments/omp-minimax-m4.yaml \
+	evals/experiments/omp-hy4-flash.yaml \
+	evals/experiments/omp-inkling-2-small.yaml \
+	evals/experiments/omp-kimi-k3.1-pro-code.yaml
+COHORT_695_SMOKE_EXPERIMENTS := \
+	evals/experiments/smoke-695-gpt-6-luna.yaml \
+	evals/experiments/smoke-695-gpt-6.1-sol.yaml \
+	evals/experiments/smoke-695-gpt-6.1-terra.yaml \
+	evals/experiments/smoke-695-glm-5.3-flash.yaml \
+	evals/experiments/smoke-695-deepseek-v4.1-flash.yaml \
+	evals/experiments/smoke-695-minimax-m4.yaml \
+	evals/experiments/smoke-695-hy4-flash.yaml \
+	evals/experiments/smoke-695-inkling-2-small.yaml \
+	evals/experiments/smoke-695-k3.1-pro.yaml
+COHORT_695_EXPERIMENTS_ALL := $(COHORT_695_EXPERIMENTS) $(COHORT_695_SMOKE_EXPERIMENTS)
+COHORT_695_SMOKE_TASK := tasks/task-worktree/01-isolate-new-task-omp.yaml
+COHORT_695_TASKS_FOR = $(subst tasks/,tasks-judged/,$(if $(filter $(1),$(COHORT_695_SMOKE_EXPERIMENTS)),$(COHORT_695_SMOKE_TASK),$(COHORT_695_TASKS)))
+COHORT_695_SELECTED_TASKS = $(call COHORT_695_TASKS_FOR,$(EXPERIMENT))
+
+.PHONY: evals-validate-cohort-695 evals-preflight-cohort-695 evals-run-cohort-695
+evals-validate-cohort-695:
+	uv run --frozen python3 scripts/evals-variants.py $(COHORT_695_EXPERIMENTS_ALL)
+	uv run --frozen python3 scripts/evals-snapshot.py
+	uv run --frozen python3 scripts/evals-judge.py preflight --judge omp-gpt-6.1-sol
+	$(MAKE) evals-preflight-cohort-695
+	$(COHORT_695_RUNNER) scripts/test-evals-cohort-695.py
+	@set -e; $(foreach experiment,$(COHORT_695_EXPERIMENTS_ALL), \
+		$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --dry-run --experiment "$(experiment)" --judge omp-gpt-6.1-sol \
+			$(call COHORT_695_TASKS_FOR,$(experiment));)
+
+evals-preflight-cohort-695:
+	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(subst tasks/,tasks-judged/,$(COHORT_695_TASKS))
+
+# One explicit route at a time. This target avoids the generic planner and
+# broad experiment discovery; the manifest pins every permitted experiment.
+evals-run-cohort-695:
+	@test -n "$(EXPERIMENT)" || { echo "Set EXPERIMENT to one manifest route" >&2; exit 1; }
+	@case " $(COHORT_695_EXPERIMENTS_ALL) " in *" $(EXPERIMENT) "*) ;; *) echo "EXPERIMENT is not listed in cohort-695.yaml" >&2; exit 1;; esac
+	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
+	@case "$(RESUME)" in 1) test -d "$(RUN)" ;; "") test ! -e "$(RUN)" ;; *) false ;; esac || { echo "Use a fresh RUN, or RESUME=1 with an existing run directory" >&2; exit 1; }
+	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
+	uv run --frozen python3 scripts/evals-variants.py "$(EXPERIMENT)"
+	uv run --frozen python3 scripts/evals-snapshot.py
+	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
+	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
+	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
+
+.PHONY: evals-validate-benchmark-v2 evals-run-benchmark-v2
+evals-validate-benchmark-v2:
+	$(COHORT_695_RUNNER) scripts/evals-benchmark-v2-validate.py $(if $(BATCH),--batch "$(BATCH)") $(if $(PHASE),--phase "$(PHASE)")
+
+evals-run-benchmark-v2:
+	@test -n "$(BATCH)" && test -n "$(ROUTE)" && test -n "$(PHASE)" || { echo "Set BATCH, ROUTE and PHASE" >&2; exit 1; }
+	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
+	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
+	@case "$(RESUME)" in ""|1) ;; *) echo "RESUME must be unset or 1" >&2; exit 1;; esac
+	$(COHORT_695_RUNNER) scripts/evals-benchmark-v2.py --batch "$(BATCH)" --route "$(ROUTE)" --phase "$(PHASE)" --run "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(if $(filter 1,$(DRY_RUN)),--dry-run)

@@ -158,7 +158,11 @@ Register one `daily_driver_watch` backstop with action `register`, delaySeconds
 normalized to lowercase). Supply state with workflow `embark`, host, repository,
 epic number, `nextAction` and `authorityRefs`; `holds`, `workers`, `services`,
 and `observations` may be omitted for a new registration and default to empty
-arrays. Supply branch, worktree, ownerIssue, lastReported and any recorded
+arrays. An omitted `workers` list is valid only for initial registration: an
+active-wave quiet checkpoint (`wait: {kind: "wave"}`) requires current worker
+records, and an empty worker collection can never establish quiet-wave
+eligibility, so record each active worker's issue and job before checkpointing
+a wave wait. Supply branch, worktree, ownerIssue, lastReported and any recorded
 operational facts where applicable. Record worker issue/job IDs, relevant PRs
 and exact compared values, not policy dumps or credentials. Authority
 references are not approval; holds persist until the user releases them.
@@ -168,6 +172,13 @@ permitted work, `checkpoint` the latest snapshot and 600-second delay; an
 unrelated question or event alone is not reconciliation. The module maintains
 fallback coverage and coalesces due work with native worker/service turns.
 Never create a second backstop or migrate delayed implementor reports into it.
+When no wave action or report is owed, call `daily_driver_watch` with
+`action: "observe"` and reconcile its exact snapshot. Checkpoint using the
+returned `receipt` and `wait: {kind: "wave", deadlines: []}` only when the
+complete active wave is still waiting. Include any known action deadlines as
+UTC milliseconds. A stale receipt or unavailable observation requires normal
+reconciliation; a checkpoint without a receipt clears the quiet baseline.
+Quiet checks retain the 600-second cadence and never decide a landing.
 For a live legacy backstop, cancel its exact known `triggerId` with
 `daily_driver_cancel_schedule` before registering. If cancellation fails,
 retain the legacy owner and report the failure; an unknown ID is not migrated.
