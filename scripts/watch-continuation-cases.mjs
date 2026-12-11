@@ -215,13 +215,14 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		const root = mkdtempSync(join(tmpdir(), "watch-inventory-"));
 		const priorPath = process.env.PATH;
 		const priorInventory = process.env.WATCH_TEST_INVENTORY;
+		const priorProject = process.env.WATCH_TEST_PROJECT;
 		try {
 			const bin = join(root, "bin");
 			mkdirSync(bin);
 			const inventory = join(root, "inventory.json");
 			const pr = join(root, "pr.json");
 			writeFileSync(pr, JSON.stringify({ state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }));
-			writeFileSync(join(bin, "omp"), `#!/bin/sh\nexec /bin/cat "$WATCH_TEST_INVENTORY"\n`);
+			writeFileSync(join(bin, "omp"), `#!/bin/sh\nif [ "$5" = "$WATCH_TEST_PROJECT" ]; then exec /bin/cat "$WATCH_TEST_INVENTORY"; fi\nprintf '%s\n' '{"reports":[]}'\n`);
 			writeFileSync(join(bin, "python3"), `#!/bin/sh\nexec /bin/cat ${JSON.stringify(pr)}\n`);
 			chmodSync(join(bin, "omp"), 0o755);
 			chmodSync(join(bin, "python3"), 0o755);
@@ -229,8 +230,9 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			process.env.WATCH_TEST_INVENTORY = inventory;
 			const s = await create();
 			const worktree = "/offline/issue-1065";
+			process.env.WATCH_TEST_PROJECT = s.ctx.cwd;
 			const actor = { key: "currency-service", cwd: worktree, owner: "watch-session", state: "ready", policy: { hold: "detached" } };
-			const envelope = units => ({ daemon: {}, reports: [{ scope: { kind: "project", dir: worktree }, units }] });
+			const envelope = units => ({ daemon: {}, reports: [{ scope: { kind: "project", dir: process.env.WATCH_TEST_PROJECT }, units }] });
 			const listing = value => writeFileSync(inventory, JSON.stringify(value));
 			ok(await s.register(PR, prState({ workers: [] }), 120));
 			listing(envelope([actor]));
@@ -239,6 +241,19 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const checkpoint = { action: "checkpoint", key: PR, receipt: observed.details.receipt, wait: { kind: "ci", deadlines: [1_000_000] } };
 			ok(await s.call(checkpoint));
 			rejected(await s.call(checkpoint), /receipt/u);
+			for (const status of ["exited", "failed"]) {
+			 listing(envelope([{ ...actor, state: status }]));
+			 const unhealthy = ok(await s.call({ action: "observe", key: PR }));
+			 assert.deepEqual(unhealthy.details.snapshot.services, [{ key: "currency-service", status }]);
+			 rejected(await s.call({ ...checkpoint, receipt: unhealthy.details.receipt }), /ineligible/u);
+			}
+			const sameProject = await create();
+			sameProject.ctx.cwd = worktree;
+			process.env.WATCH_TEST_PROJECT = worktree;
+			listing(envelope([actor]));
+			ok(await sameProject.register(PR, prState({ workers: [] }), 120));
+			assert.deepEqual(ok(await sameProject.call({ action: "observe", key: PR })).details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
+			process.env.WATCH_TEST_PROJECT = s.ctx.cwd;
 			for (const invalid of [
 				{ reports: [{ units: null }] }, envelope([]), envelope([actor, actor]),
 				envelope([{ ...actor, owner: "foreign" }]), envelope([{ ...actor, cwd: "/foreign" }]),
@@ -251,8 +266,8 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			}
 		} finally {
 			process.env.PATH = priorPath;
-			if (priorInventory === undefined) delete process.env.WATCH_TEST_INVENTORY;
-			else process.env.WATCH_TEST_INVENTORY = priorInventory;
+			if (priorInventory === undefined) delete process.env.WATCH_TEST_INVENTORY; else process.env.WATCH_TEST_INVENTORY = priorInventory;
+			if (priorProject === undefined) delete process.env.WATCH_TEST_PROJECT; else process.env.WATCH_TEST_PROJECT = priorProject;
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
