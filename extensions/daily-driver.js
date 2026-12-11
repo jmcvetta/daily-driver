@@ -2900,7 +2900,7 @@ export default function dailyDriverExtension(pi, {
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
 		if (claim) {
-			const branch = /^Branch: \[([^\]]+)\]\([^)]*\/tree\/[^)]*\)/mu.exec(claim.comment.body)?.[1] ?? null;
+			const branch = /^Branch: \[[^\]]*\]\([^)]*\/tree\/([^)]+)\)/mu.exec(claim.comment.body)?.[1] ?? null;
 			if (branch !== pullRequest.headRefName) {
 				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
 			}
