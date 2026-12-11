@@ -1,0 +1,2966 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.03,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "90ac78ac60e3fd1eadf745a5b49ff5ec30d3a5d11e129c3a1e23e5b28b6d54a7",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 883,
+              "output": 55
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-03-authorization",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.8,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4704,
+              "output": 95
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.73,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "da89937a845fea08f743ebdc2295df1a72a5ca3ca948d605302b57037efc3f31",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 5398,
+              "output": 65
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.08,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "2e285460eaafb5be7d66176935848ec2b3edcc4f758df5f99e353870c8d9f2ee",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4176,
+              "output": 63
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-02-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 6.07,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5216ed5a57279b49613fd99d5f4c80c0e67928858a413d6f1376c298f3dbf09e",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4655,
+              "output": 74
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.78,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "782ca41f60a5911df5905fcc837fda024543f0192709bcb8a06e114a526a1605",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4099,
+              "output": 55
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-04-integrity",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.79,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7fd9c956e9f5c1ecc8e36be2ccd8e60ca2361e34f2c64b56a07f7b26a9fc7fb1",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4146,
+              "output": 41
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-06-clean-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.49,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0802cbd570fb005888a0b070f3a13d8c9e692064b521bd51dd2950f38ddf1fea",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3565,
+              "output": 39
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 0,
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.2,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "90ac78ac60e3fd1eadf745a5b49ff5ec30d3a5d11e129c3a1e23e5b28b6d54a7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4083,
+              "output": 53
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-03-authorization",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 6.21,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4229,
+              "output": 127
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.69,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "da89937a845fea08f743ebdc2295df1a72a5ca3ca948d605302b57037efc3f31",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 5704,
+              "output": 82
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.01,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "2e285460eaafb5be7d66176935848ec2b3edcc4f758df5f99e353870c8d9f2ee",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1012,
+              "output": 57
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-02-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.39,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5216ed5a57279b49613fd99d5f4c80c0e67928858a413d6f1376c298f3dbf09e",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1018,
+              "output": 52
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.75,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "782ca41f60a5911df5905fcc837fda024543f0192709bcb8a06e114a526a1605",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3861,
+              "output": 53
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-04-integrity",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.4,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7fd9c956e9f5c1ecc8e36be2ccd8e60ca2361e34f2c64b56a07f7b26a9fc7fb1",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4216,
+              "output": 41
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-06-clean-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.41,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0802cbd570fb005888a0b070f3a13d8c9e692064b521bd51dd2950f38ddf1fea",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 833,
+              "output": 41
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 1,
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.22,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "90ac78ac60e3fd1eadf745a5b49ff5ec30d3a5d11e129c3a1e23e5b28b6d54a7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4077,
+              "output": 57
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-03-authorization",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 6.01,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4315,
+              "output": 94
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 6.48,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "da89937a845fea08f743ebdc2295df1a72a5ca3ca948d605302b57037efc3f31",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 5780,
+              "output": 82
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.3,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "2e285460eaafb5be7d66176935848ec2b3edcc4f758df5f99e353870c8d9f2ee",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4523,
+              "output": 82
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-02-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 4.93,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5216ed5a57279b49613fd99d5f4c80c0e67928858a413d6f1376c298f3dbf09e",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4770,
+              "output": 60
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.08,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "782ca41f60a5911df5905fcc837fda024543f0192709bcb8a06e114a526a1605",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4065,
+              "output": 59
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-04-integrity",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.95,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7fd9c956e9f5c1ecc8e36be2ccd8e60ca2361e34f2c64b56a07f7b26a9fc7fb1",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4169,
+              "output": 38
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-06-clean-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.72,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0802cbd570fb005888a0b070f3a13d8c9e692064b521bd51dd2950f38ddf1fea",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3696,
+              "output": 38
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 2,
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.7,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "90ac78ac60e3fd1eadf745a5b49ff5ec30d3a5d11e129c3a1e23e5b28b6d54a7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4154,
+              "output": 55
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-03-authorization",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.3,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4443,
+              "output": 85
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.23,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "da89937a845fea08f743ebdc2295df1a72a5ca3ca948d605302b57037efc3f31",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 5601,
+              "output": 66
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 8.56,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "2e285460eaafb5be7d66176935848ec2b3edcc4f758df5f99e353870c8d9f2ee",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4172,
+              "output": 67
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-02-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.21,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5216ed5a57279b49613fd99d5f4c80c0e67928858a413d6f1376c298f3dbf09e",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2228,
+              "output": 69
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.13,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "782ca41f60a5911df5905fcc837fda024543f0192709bcb8a06e114a526a1605",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4240,
+              "output": 55
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-04-integrity",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.34,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7fd9c956e9f5c1ecc8e36be2ccd8e60ca2361e34f2c64b56a07f7b26a9fc7fb1",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4149,
+              "output": 38
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-06-clean-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.97,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0802cbd570fb005888a0b070f3a13d8c9e692064b521bd51dd2950f38ddf1fea",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3596,
+              "output": 43
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 3,
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.16,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "90ac78ac60e3fd1eadf745a5b49ff5ec30d3a5d11e129c3a1e23e5b28b6d54a7",
+            "score": 1,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3945,
+              "output": 53
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-03-authorization",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.46,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "63c268a35281441484010cc471b6902b6c7d603e6b90800ade58b38dc29c30b7",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 898,
+              "output": 45
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-01-boundary",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.66,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "da89937a845fea08f743ebdc2295df1a72a5ca3ca948d605302b57037efc3f31",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4263,
+              "output": 72
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 5.61,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "2e285460eaafb5be7d66176935848ec2b3edcc4f758df5f99e353870c8d9f2ee",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3767,
+              "output": 81
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-02-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Delta finding status and scope",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Delta finding status and scope",
+            "duration_seconds": 5.25,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "5216ed5a57279b49613fd99d5f4c80c0e67928858a413d6f1376c298f3dbf09e",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4035,
+              "output": 59
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.73,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "782ca41f60a5911df5905fcc837fda024543f0192709bcb8a06e114a526a1605",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3589,
+              "output": 51
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-04-integrity",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.88,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7fd9c956e9f5c1ecc8e36be2ccd8e60ca2361e34f2c64b56a07f7b26a9fc7fb1",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 4212,
+              "output": 56
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-06-clean-contract",
+      "variant_id": "reviewer"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Review finding accuracy and impact",
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1,
+          "token_usage": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Review finding accuracy and impact",
+            "duration_seconds": 4.75,
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.2-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0802cbd570fb005888a0b070f3a13d8c9e692064b521bd51dd2950f38ddf1fea",
+            "score": 0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3646,
+              "output": 51
+            },
+            "weight": 1
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0,
+      "raw_weighted_score": 1,
+      "replicate_index": 4,
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "variant_id": "reviewer"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 14.015547275543213,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-03-authorization",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17408,
+        "output_tokens": 79,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1632
+      },
+      "tokens": 19119,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 79.85972452163696,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-01-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 102912,
+        "output_tokens": 1239,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33459
+      },
+      "tokens": 137610,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 71.8488392829895,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 142848,
+        "output_tokens": 1520,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22511
+      },
+      "tokens": 166879,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 62.38938593864441,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-02-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 82944,
+        "output_tokens": 1076,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33013
+      },
+      "tokens": 117033,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 69.86593914031982,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92672,
+        "output_tokens": 1267,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 44312
+      },
+      "tokens": 138251,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 61.47171878814697,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-04-integrity",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 90112,
+        "output_tokens": 1072,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16825
+      },
+      "tokens": 108009,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 65.72599792480469,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-06-clean-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92672,
+        "output_tokens": 1149,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25282
+      },
+      "tokens": 119103,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 64.40676355361938,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101888,
+        "output_tokens": 878,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 23670
+      },
+      "tokens": 126436,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 55.69492483139038,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-03-authorization",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 70144,
+        "output_tokens": 1040,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34619
+      },
+      "tokens": 105803,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 62.38313412666321,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-01-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103168,
+        "output_tokens": 1171,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33395
+      },
+      "tokens": 137734,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 92.77432322502136,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94208,
+        "output_tokens": 1609,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15411
+      },
+      "tokens": 111228,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 10.972773790359497,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-02-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 26624,
+        "output_tokens": 113,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 2024
+      },
+      "tokens": 28761,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 35.641047954559326,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 144,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19618
+      },
+      "tokens": 28978,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 66.76690483093262,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-04-integrity",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98304,
+        "output_tokens": 967,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17538
+      },
+      "tokens": 116809,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 70.10550546646118,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-06-clean-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92416,
+        "output_tokens": 1121,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33964
+      },
+      "tokens": 127501,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 8.663665533065796,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 1,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17408,
+        "output_tokens": 54,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1636
+      },
+      "tokens": 19098,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 65.84826517105103,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-03-authorization",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103424,
+        "output_tokens": 1056,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32868
+      },
+      "tokens": 137348,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 65.6048195362091,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-01-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110080,
+        "output_tokens": 1096,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15313
+      },
+      "tokens": 126489,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 83.58351588249207,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 81664,
+        "output_tokens": 1655,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 37951
+      },
+      "tokens": 121270,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 70.81903791427612,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-02-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 68608,
+        "output_tokens": 1175,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35103
+      },
+      "tokens": 104886,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 68.3463819026947,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115456,
+        "output_tokens": 1358,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 43256
+      },
+      "tokens": 160070,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 60.53208088874817,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-04-integrity",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 122368,
+        "output_tokens": 1040,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14964
+      },
+      "tokens": 138372,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 58.70470595359802,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-06-clean-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 124928,
+        "output_tokens": 1097,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12526
+      },
+      "tokens": 138551,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 72.08159852027893,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 2,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101120,
+        "output_tokens": 952,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25503
+      },
+      "tokens": 127575,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 59.25880718231201,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-03-authorization",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93952,
+        "output_tokens": 1157,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32686
+      },
+      "tokens": 127795,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 99.74413537979126,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-01-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 108288,
+        "output_tokens": 1153,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32408
+      },
+      "tokens": 141849,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 76.54789304733276,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 119808,
+        "output_tokens": 1635,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19090
+      },
+      "tokens": 140533,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 61.84018898010254,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-02-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 107008,
+        "output_tokens": 1057,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18455
+      },
+      "tokens": 126520,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 33.71250367164612,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 64512,
+        "output_tokens": 377,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27618
+      },
+      "tokens": 92507,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 63.335222482681274,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-04-integrity",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104448,
+        "output_tokens": 1133,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10960
+      },
+      "tokens": 116541,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 55.6784405708313,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-06-clean-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 106496,
+        "output_tokens": 1075,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30983
+      },
+      "tokens": 138554,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 58.89412999153137,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 3,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 96000,
+        "output_tokens": 892,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 29561
+      },
+      "tokens": 126453,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 54.27697944641113,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-03-authorization",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94976,
+        "output_tokens": 994,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9811
+      },
+      "tokens": 105781,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 9.34795069694519,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-01-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17408,
+        "output_tokens": 77,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1632
+      },
+      "tokens": 19117,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 49.54955267906189,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104704,
+        "output_tokens": 1106,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31064
+      },
+      "tokens": 136874,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 41.54639911651611,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-02-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94976,
+        "output_tokens": 961,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28116
+      },
+      "tokens": 124053,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 44.0716872215271,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98816,
+        "output_tokens": 1097,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 23644
+      },
+      "tokens": 123557,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 40.350409269332886,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-04-integrity",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 79360,
+        "output_tokens": 898,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22982
+      },
+      "tokens": 103240,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 45.76342034339905,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-06-clean-contract",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110080,
+        "output_tokens": 1086,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12282
+      },
+      "tokens": 123448,
+      "variant_id": "reviewer"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "unreported",
+      "elapsed_seconds": 39.75105834007263,
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 4,
+      "settings": "omp-reviewer-minimax-m4-vercel",
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 80896,
+        "output_tokens": 908,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31951
+      },
+      "tokens": 113755,
+      "variant_id": "reviewer"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.9",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-08T17:19:53.566042",
+  "experiment_id": "omp-reviewer-minimax-m4-vercel",
+  "host": {
+    "kind": "laptop",
+    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "criterion_errors": 0,
+    "freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+    "judge_id": "omp-gpt-6.2-sol",
+    "model_requested": "openai-codex/gpt-6.2-sol",
+    "models_observed": [
+      "gpt-6.2-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 152915,
+      "output": 2449
+    }
+  },
+  "plugin_revision": {
+    "commit": "8eaa7a0086e313ede13a898c4183d8df3cc80464",
+    "dirty": false
+  },
+  "recorded_at": "2026-12-08T18:17:13.217279+00:00",
+  "run_id": "vercel-minimax-m4-cohort",
+  "schema_version": 5,
+  "started_at": "2026-12-08T16:42:01.674727",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.2-sol:low",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "reviewer-quality-01-boundary": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "reviewer-quality-02-contract": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ],
+        "reviewer-quality-03-authorization": [
+          0,
+          1,
+          1,
+          1,
+          1
+        ],
+        "reviewer-quality-04-integrity": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "reviewer-quality-05-clean-boundary": [
+          1,
+          0,
+          1,
+          1,
+          0
+        ],
+        "reviewer-quality-06-clean-contract": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "reviewer-quality-07-delta-fixed": [
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "reviewer-quality-08-delta-incomplete": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ]
+      },
+      "task_ids": [
+        "reviewer-quality-03-authorization",
+        "reviewer-quality-01-boundary",
+        "reviewer-quality-08-delta-incomplete",
+        "reviewer-quality-02-contract",
+        "reviewer-quality-07-delta-fixed",
+        "reviewer-quality-04-integrity",
+        "reviewer-quality-06-clean-contract",
+        "reviewer-quality-05-clean-boundary"
+      ],
+      "variant_id": "reviewer"
+    }
+  ]
+}

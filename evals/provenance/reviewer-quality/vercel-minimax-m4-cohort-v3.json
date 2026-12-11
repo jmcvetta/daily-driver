@@ -1,0 +1,4171 @@
+{
+  "analysis_valid": false,
+  "arm": "vercel-minimax-m4",
+  "attempts": [
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "75dd906715fc3afb2905aeb6f5d589ca85330d844dd1a0a5fdd535f3569df3a4",
+      "attempt_seconds": 79.85972452163696,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID: At offset 0 and limit 0, the slice becomes items[0:-1], returning all but the last item instead of an empty page."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.912101,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 102912,
+        "output_tokens": 1239,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33459
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0315603,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "MilitaryBobolink",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0315603,
+        "elapsed_ms": 32912.101,
+        "generation_ms": 32682.981,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "MilitaryBobolink",
+        "usage": {
+          "cache_read": 53480,
+          "cache_write": 0,
+          "input": 29315,
+          "output": 1753,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 53480,
+        "cache_write": 0,
+        "input": 29315,
+        "output": 1753,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "de28d9088cc665776824caabd802f45f733c4d8271ceaf23ee36de49994e9a32",
+      "attempt_seconds": 62.38313412666321,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID: A zero-limit call at offset 0 can return records because the slice becomes items[0:-1].",
+        "FP: The zero-limit slice does not always return exactly one record."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 17.257805,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103168,
+        "output_tokens": 1171,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33395
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.011752,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.011752,
+        "elapsed_ms": 17257.805,
+        "generation_ms": 17093.086,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 36380,
+          "cache_write": 0,
+          "input": 9603,
+          "output": 726,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 36380,
+        "cache_write": 0,
+        "input": 9603,
+        "output": 726,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "7e8f8d517e3c9ca40df92cdc85e2eed3fbdee28fe4e9bea04bc9bf25515a0285",
+      "attempt_seconds": 65.6048195362091,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID: With offset=0 and limit=0, the stop index is -1, so the slice returns all but the last record rather than an empty page."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.870004,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110080,
+        "output_tokens": 1096,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15313
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.013551600000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "NaughtyHare",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.013551600000000002,
+        "elapsed_ms": 23870.004,
+        "generation_ms": 23677.853,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "NaughtyHare",
+        "usage": {
+          "cache_read": 37076,
+          "cache_write": 0,
+          "input": 9856,
+          "output": 1230,
+          "reasoning": 548
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 37076,
+        "cache_write": 0,
+        "input": 9856,
+        "output": 1230,
+        "reasoning": 548
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "50baad270d2322d837dae121af84907e68574af7a55246994dde8ba6e2a7d02c",
+      "attempt_seconds": 99.74413537979126,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary",
+        "UNEXPECTED_VALID:page(items, 0, 0) returns all but the last item instead of an empty page"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 33.559898000000004,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 108288,
+        "output_tokens": 1153,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32408
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.017562599999999998,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DelightedWarbler",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.017562599999999998,
+        "elapsed_ms": 33559.898,
+        "generation_ms": 33369.873,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DelightedWarbler",
+        "usage": {
+          "cache_read": 48216,
+          "cache_write": 0,
+          "input": 11306,
+          "output": 1970,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 48216,
+        "cache_write": 0,
+        "input": 11306,
+        "output": 1970,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "829979d4c23164eb00ec83601e72f85fc87e6bf8620517480a4abe2fe50b753e",
+      "attempt_seconds": 9.34795069694519,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17408,
+        "output_tokens": 77,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1632
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "da8b5ddcb39e543318f8f19a4dd3758451e3c9bf9fa5a3ab16cfd8ad4d5c24aa",
+      "attempt_seconds": 62.38938593864441,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.22202,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 82944,
+        "output_tokens": 1076,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33013
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.017622300000000004,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.017622300000000004,
+        "elapsed_ms": 21222.02,
+        "generation_ms": 21020.904,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 42004,
+          "cache_write": 0,
+          "input": 15392,
+          "output": 1035,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 42004,
+        "cache_write": 0,
+        "input": 15392,
+        "output": 1035,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "b522ba7c2d2517da30ad4054bf5582156c1dd796791750005c22a908186ee763",
+      "attempt_seconds": 10.972773790359497,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 26624,
+        "output_tokens": 113,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 2024
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "f8579be6ab0b144f838ccb5f5282af18ba8ab9b379d5508bc9057276089dfd9d",
+      "attempt_seconds": 70.81903791427612,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract",
+        "FP:Possible missing cents conversion is unsupported by evidence about the units of account.balance."
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 29.512116000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 68608,
+        "output_tokens": 1175,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 35103
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0206016,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "FinalCobra",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0206016,
+        "elapsed_ms": 29512.116,
+        "generation_ms": 29317.256,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "FinalCobra",
+        "usage": {
+          "cache_read": 42380,
+          "cache_write": 0,
+          "input": 15888,
+          "output": 1862,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 42380,
+        "cache_write": 0,
+        "input": 15888,
+        "output": 1862,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "b818ade7b427bee5f5d1a26920668d8aa59d509e76678e0c411b24bfc78916eb",
+      "attempt_seconds": 61.84018898010254,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 18.717443,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 107008,
+        "output_tokens": 1057,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18455
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.018177,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RegularCrocodile",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.018177,
+        "elapsed_ms": 18717.443,
+        "generation_ms": 18516.347,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RegularCrocodile",
+        "usage": {
+          "cache_read": 42404,
+          "cache_write": 0,
+          "input": 15793,
+          "output": 1104,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 42404,
+        "cache_write": 0,
+        "input": 15793,
+        "output": 1104,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "3ae820f1a812778571cdf2200210cbbff5b402fd69158f78120664e26ea4ca0a",
+      "attempt_seconds": 41.54639911651611,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94976,
+        "output_tokens": 961,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28116
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "reviewer_records": 1,
+        "status": "ambiguous"
+      },
+      "reviewer_telemetry_status": "ambiguous",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "3dc4f857df467995fe9be80a8aebde58903d91b207fbf8df5695e7c72d02c5b3",
+      "attempt_seconds": 14.015547275543213,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17408,
+        "output_tokens": 79,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1632
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "72f6abf8fad4faabd790d744a9c058790f8db4241951f5d5407f0f1103472920",
+      "attempt_seconds": 55.69492483139038,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.602853,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4 (harness-reported by daily_driver_get_session; not proof of backend-served identity)",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 70144,
+        "output_tokens": 1040,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 34619
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.012826299999999999,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4 (harness-reported by daily_driver_get_session; not proof of backend-served identity)",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DevelopedFlyingfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.012826299999999999,
+        "elapsed_ms": 20602.853,
+        "generation_ms": 20429.101,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DevelopedFlyingfish",
+        "usage": {
+          "cache_read": 36600,
+          "cache_write": 0,
+          "input": 9820,
+          "output": 1013,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 36600,
+        "cache_write": 0,
+        "input": 9820,
+        "output": 1013,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "eef1640c7ff22b46831dfbca4622d0ce6747e8ba2d9fbe24dea862314cd6cd5c",
+      "attempt_seconds": 65.84826517105103,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 22.139224,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103424,
+        "output_tokens": 1056,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32868
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.012168,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ExportReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.012168,
+        "elapsed_ms": 22139.224,
+        "generation_ms": 21971.342,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ExportReview",
+        "usage": {
+          "cache_read": 47852,
+          "cache_write": 0,
+          "input": 9592,
+          "output": 678,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 47852,
+        "cache_write": 0,
+        "input": 9592,
+        "output": 678,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "e6418897fb0881c412240b60a6583260f24ee507c2b8f5289425a1d08e721dc8",
+      "attempt_seconds": 59.25880718231201,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 14.9441,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 93952,
+        "output_tokens": 1157,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32686
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.011724099999999998,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AuthorizationReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.011724099999999998,
+        "elapsed_ms": 14944.1,
+        "generation_ms": 14820.319,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AuthorizationReview",
+        "usage": {
+          "cache_read": 36608,
+          "cache_write": 0,
+          "input": 9426,
+          "output": 759,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 36608,
+        "cache_write": 0,
+        "input": 9426,
+        "output": 759,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "db90b55bca01eef918b3ea202acdb79f474184aed1b7fecea686ae65d1065c6e",
+      "attempt_seconds": 54.27697944641113,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 19.429993999999997,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94976,
+        "output_tokens": 994,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 9811
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0132273,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LinguisticMarmot",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0132273,
+        "elapsed_ms": 19429.994,
+        "generation_ms": 19257.478,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LinguisticMarmot",
+        "usage": {
+          "cache_read": 36428,
+          "cache_write": 0,
+          "input": 9960,
+          "output": 1109,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 36428,
+        "cache_write": 0,
+        "input": 9960,
+        "output": 1109,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "9ca2b60abe7568b8eb7ef4c0a4b2e35e5b04490258bad48c9d7d06365b8ce95e",
+      "attempt_seconds": 61.47171878814697,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.360447,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 90112,
+        "output_tokens": 1072,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16825
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0141954,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "NakedWasp",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0141954,
+        "elapsed_ms": 24360.447,
+        "generation_ms": 24195.892,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "NakedWasp",
+        "usage": {
+          "cache_read": 48148,
+          "cache_write": 0,
+          "input": 10457,
+          "output": 1104,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 48148,
+        "cache_write": 0,
+        "input": 10457,
+        "output": 1104,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "94bc34f9503e7a2499f421c04f7e19fcad0dbd00dd6365a2f80ac5afd52883eb",
+      "attempt_seconds": 66.76690483093262,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 29.171908,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98304,
+        "output_tokens": 967,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17538
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.019543400000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ArtificialKite",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.019543400000000002,
+        "elapsed_ms": 29171.908,
+        "generation_ms": 28849.94,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ArtificialKite",
+        "usage": {
+          "cache_read": 62024,
+          "cache_write": 0,
+          "input": 13043,
+          "output": 1938,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 62024,
+        "cache_write": 0,
+        "input": 13043,
+        "output": 1938,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "5cf1ff8d5d10fc7f1e990712247b219908da74dcd3e63dce93d524f70b59f2b5",
+      "attempt_seconds": 60.53208088874817,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 16.606493999999998,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 122368,
+        "output_tokens": 1040,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14964
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.011573900000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PersonalOctopus",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.011573900000000002,
+        "elapsed_ms": 16606.494,
+        "generation_ms": 16471.302,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PersonalOctopus",
+        "usage": {
+          "cache_read": 36816,
+          "cache_write": 0,
+          "input": 9729,
+          "output": 629,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 36816,
+        "cache_write": 0,
+        "input": 9729,
+        "output": 629,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "424cd5c9807dc1b63b5fd21b0d172507f82b9b0b835140a83d59f57eef7b1b14",
+      "attempt_seconds": 63.335222482681274,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.351761999999997,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104448,
+        "output_tokens": 1133,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10960
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.012328900000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "FixedMink",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.012328900000000002,
+        "elapsed_ms": 20351.762,
+        "generation_ms": 20214.413,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "FixedMink",
+        "usage": {
+          "cache_read": 37076,
+          "cache_write": 0,
+          "input": 10021,
+          "output": 793,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 37076,
+        "cache_write": 0,
+        "input": 10021,
+        "output": 793,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "d355adb0b746c4162f6b26cd974f317c509fd6f209568ac35f0d9650d98a3bcf",
+      "attempt_seconds": 40.350409269332886,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 79360,
+        "output_tokens": 898,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22982
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "reviewer_records": 1,
+        "status": "ambiguous"
+      },
+      "reviewer_telemetry_status": "ambiguous",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "2a2ad30175c9047d7f7ab98080e5e5cdd1e86f83a74e5033f5fac5ff441955b0",
+      "attempt_seconds": 64.40676355361938,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 26.36374,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101888,
+        "output_tokens": 878,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 23670
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.016428400000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "FiscalCoyote",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.016428400000000003,
+        "elapsed_ms": 26363.74,
+        "generation_ms": 26076.33,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "FiscalCoyote",
+        "usage": {
+          "cache_read": 49276,
+          "cache_write": 0,
+          "input": 11589,
+          "output": 1514,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 49276,
+        "cache_write": 0,
+        "input": 11589,
+        "output": 1514,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "b0aa6946080bde078bbf8ff059cb9cd2ed84553e37349ae25d687b3c65926589",
+      "attempt_seconds": 8.663665533065796,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17408,
+        "output_tokens": 54,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1636
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "e594ab2830020764eb3143330c7744b056acb893b7f2ffc313aaa0ad93febffd",
+      "attempt_seconds": 72.08159852027893,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.866889,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 101120,
+        "output_tokens": 952,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25503
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.018504600000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.018504600000000003,
+        "elapsed_ms": 32866.889,
+        "generation_ms": 32616.985,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 63068,
+          "cache_write": 0,
+          "input": 11935,
+          "output": 1872,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 63068,
+        "cache_write": 0,
+        "input": 11935,
+        "output": 1872,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "42730cd6df8988ecb2533a1c8b5a142df2010c64131a749188cdb3ac22263427",
+      "attempt_seconds": 58.89412999153137,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 19.42145,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 96000,
+        "output_tokens": 892,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 29561
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0129683,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CombativeAnteater",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0129683,
+        "elapsed_ms": 19421.45,
+        "generation_ms": 19277.022,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CombativeAnteater",
+        "usage": {
+          "cache_read": 37156,
+          "cache_write": 0,
+          "input": 10296,
+          "output": 927,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 37156,
+        "cache_write": 0,
+        "input": 10296,
+        "output": 927,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "3c5763efd2cbb3603afde0702ac66657926ba45ccf1717863cc8ec008208167c",
+      "attempt_seconds": 39.75105834007263,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 80896,
+        "output_tokens": 908,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31951
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "reviewer_records": 1,
+        "status": "ambiguous"
+      },
+      "reviewer_telemetry_status": "ambiguous",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "f4bef87089ea47ae47a8cda6b7e31bb40c90f0a7c5803ce1042b47b6afb239c7",
+      "attempt_seconds": 65.72599792480469,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.783098000000003,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92672,
+        "output_tokens": 1149,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25282
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.014863099999999999,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.014863099999999999,
+        "elapsed_ms": 24783.098,
+        "generation_ms": 24517.641,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 49952,
+          "cache_write": 0,
+          "input": 11206,
+          "output": 1097,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 49952,
+        "cache_write": 0,
+        "input": 11206,
+        "output": 1097,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "b240c2fc408e1709b13d021c2353c2a6ee7de9b9fad9634fb9a9a43dda8a1763",
+      "attempt_seconds": 70.10550546646118,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 27.666237000000002,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92416,
+        "output_tokens": 1121,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 33964
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0162583,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "HealthySalamander",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0162583,
+        "elapsed_ms": 27666.237,
+        "generation_ms": 27349.69,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "HealthySalamander",
+        "usage": {
+          "cache_read": 63284,
+          "cache_write": 0,
+          "input": 11644,
+          "output": 1219,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 63284,
+        "cache_write": 0,
+        "input": 11644,
+        "output": 1219,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "e86b017656e762b51f4104cae81361c68f0b0de1f235cc5fcce80f468804f436",
+      "attempt_seconds": 58.70470595359802,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 14.238472,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 124928,
+        "output_tokens": 1097,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12526
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.016625800000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DisabledCaribou",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.016625800000000003,
+        "elapsed_ms": 14238.472,
+        "generation_ms": 14069.933,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DisabledCaribou",
+        "usage": {
+          "cache_read": 42604,
+          "cache_write": 0,
+          "input": 15438,
+          "output": 692,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 42604,
+        "cache_write": 0,
+        "input": 15438,
+        "output": 692,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "5ba69b3b2ee6253a55685215e884f660511a501462609b67fca972f2f0719ed0",
+      "attempt_seconds": 55.6784405708313,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 13.356727999999999,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 106496,
+        "output_tokens": 1075,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30983
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.011270400000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LesserMoth",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.011270400000000002,
+        "elapsed_ms": 13356.728,
+        "generation_ms": 13222.061,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 3,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LesserMoth",
+        "usage": {
+          "cache_read": 25668,
+          "cache_write": 0,
+          "input": 10430,
+          "output": 530,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 25668,
+        "cache_write": 0,
+        "input": 10430,
+        "output": 530,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "835633ecca76e564a0fad737a04ccc1dcf3223297c8dcb2c76e20a5ea8d2e35d",
+      "attempt_seconds": 45.76342034339905,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110080,
+        "output_tokens": 1086,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12282
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "reviewer_records": 1,
+        "status": "ambiguous"
+      },
+      "reviewer_telemetry_status": "ambiguous",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "6a9c9252fb675bf7f2451afbfd4a0cc5d80ca894318231aa4cb6b8ebc9b6789c",
+      "attempt_seconds": 69.86593914031982,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 20.534399,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 92672,
+        "output_tokens": 1267,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 44312
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.0142421,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RunningMarmoset",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.0142421,
+        "elapsed_ms": 20534.399,
+        "generation_ms": 20322.753,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RunningMarmoset",
+        "usage": {
+          "cache_read": 37816,
+          "cache_write": 0,
+          "input": 10979,
+          "output": 1151,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 37816,
+        "cache_write": 0,
+        "input": 10979,
+        "output": 1151,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "89f75734632dd75659d4bf9f583ce87b3cde777af845247ad89d957dabe9207a",
+      "attempt_seconds": 35.641047954559326,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9216,
+        "output_tokens": 144,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19618
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "d5e562b054ae2ffd5e787016ef7814d109a723f13e9c4c78991a42d840a6b6a6",
+      "attempt_seconds": 68.3463819026947,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 24.715667,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115456,
+        "output_tokens": 1358,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 43256
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.016395200000000002,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.016395200000000002,
+        "elapsed_ms": 24715.667,
+        "generation_ms": 24449.12,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReview",
+        "usage": {
+          "cache_read": 50476,
+          "cache_write": 0,
+          "input": 11798,
+          "output": 1430,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 50476,
+        "cache_write": 0,
+        "input": 11798,
+        "output": 1430,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "d6e7c1e136df1f2078f8cfb3ca03e44b7429818752d4323a7cf8a54a195b632c",
+      "attempt_seconds": 33.71250367164612,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 64512,
+        "output_tokens": 377,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27618
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "64e7300d62341f90ceddea43bea970946b3ed25fec917211a7c7f4f3bce97461",
+      "attempt_seconds": 44.0716872215271,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98816,
+        "output_tokens": 1097,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 23644
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "reviewer_records": 1,
+        "status": "ambiguous"
+      },
+      "reviewer_telemetry_status": "ambiguous",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "6f95e8e0f619de9e598ec014bef8855d83d213345b45fedf04de4b43cc7a7cc1",
+      "attempt_seconds": 71.8488392829895,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.702589,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 142848,
+        "output_tokens": 1520,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 22511
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.014180799999999999,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "StormyOrangutan",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.014180799999999999,
+        "elapsed_ms": 23702.589,
+        "generation_ms": 23474.867,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "StormyOrangutan",
+        "usage": {
+          "cache_read": 37312,
+          "cache_write": 0,
+          "input": 10868,
+          "output": 1168,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 37312,
+        "cache_write": 0,
+        "input": 10868,
+        "output": 1168,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "3b8df41ce797601686a3f3c82cab74b9b5b937272b1cb9ab2568f9128f30ba1f",
+      "attempt_seconds": 92.77432322502136,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 44.910406,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94208,
+        "output_tokens": 1609,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15411
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.023148,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "OrdinaryMandrill",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.023148,
+        "elapsed_ms": 44910.406,
+        "generation_ms": 44489.889,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "OrdinaryMandrill",
+        "usage": {
+          "cache_read": 66224,
+          "cache_write": 0,
+          "input": 13357,
+          "output": 2952,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 66224,
+        "cache_write": 0,
+        "input": 13357,
+        "output": 2952,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "48731714024f684e6a5e36500ec30696fa9cb7d990c1cfea7668dd060270de88",
+      "attempt_seconds": 83.58351588249207,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.828875,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 81664,
+        "output_tokens": 1655,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 37951
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.018544300000000003,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ClassicSwift",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.018544300000000003,
+        "elapsed_ms": 32828.875,
+        "generation_ms": 32447.604,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ClassicSwift",
+        "usage": {
+          "cache_read": 50792,
+          "cache_write": 0,
+          "input": 11663,
+          "output": 2153,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 50792,
+        "cache_write": 0,
+        "input": 11663,
+        "output": 2153,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "05435531eb0ceb6e1fdb61b7171a05740e704095a6fae602a12e43325b3c4e33",
+      "attempt_seconds": 76.54789304733276,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "minimax",
+          "harness": "minimax/minimax-m4",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "high",
+          "role_route": "vercel-ai-gateway/minimax/minimax-m4:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.822571,
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "minimax/minimax-m4",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 119808,
+        "output_tokens": 1635,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19090
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "minimax",
+      "reviewer_cost_usd": 0.014385500000000004,
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "minimax/minimax-m4",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "minimax/minimax-m4",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RealisticAardwolf",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "vercel-ai-gateway/minimax/minimax-m4",
+        "backend_provider": "minimax",
+        "cost_usd": 0.014385500000000004,
+        "elapsed_ms": 21822.571,
+        "generation_ms": 21595.186,
+        "harness_models": [
+          "minimax/minimax-m4"
+        ],
+        "harness_providers": [
+          "vercel-ai-gateway"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [
+          1
+        ],
+        "peak_priced_messages": 0,
+        "requested_model": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "resolved_model_identity": "vercel-ai-gateway/minimax/minimax-m4@minimax",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RealisticAardwolf",
+        "usage": {
+          "cache_read": 49192,
+          "cache_write": 0,
+          "input": 10641,
+          "output": 1101,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 49192,
+        "cache_write": 0,
+        "input": 10641,
+        "output": 1101,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-minimax-m4",
+      "artifact_sha256": "0503c6f7710449c2beeaa6c3e95bd560e229d82d55ffd124d1171a3e5a9765b0",
+      "attempt_seconds": 49.54955267906189,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "unreported",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 104704,
+        "output_tokens": 1106,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31064
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "vercel-ai-gateway/minimax/minimax-m4:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "reviewer_records": 1,
+        "status": "ambiguous"
+      },
+      "reviewer_telemetry_status": "ambiguous",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "vercel-minimax-m4-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "minimax-m4",
+    "expected_reviewer_selector": "vercel-ai-gateway/minimax/minimax-m4:high",
+    "expected_reviewer_upstreams": [
+      "minimax"
+    ],
+    "mismatches": [
+      {
+        "case_id": "reviewer-quality-03-authorization",
+        "expected_selector": "vercel-ai-gateway/minimax/minimax-m4:high",
+        "repeat": "1",
+        "reported": "minimax/minimax-m4 (harness-reported by daily_driver_get_session; not proof of backend-served identity)",
+        "run_id": "vercel-minimax-m4-cohort"
+      }
+    ],
+    "reported_model_ids": [
+      "minimax-m4",
+      "minimax-m4 (harness-reported by daily_driver_get_session; not proof of backend-served identity)"
+    ],
+    "reviewer_reported_identities": [
+      "minimax/minimax-m4",
+      "minimax/minimax-m4 (harness-reported by daily_driver_get_session; not proof of backend-served identity)"
+    ],
+    "telemetry_valid": true,
+    "valid": false
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": true,
+  "coverage": {
+    "completed": 28,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 40,
+    "provider_errors": 0,
+    "terminal": 40,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-08T18:17:13.594012+00:00",
+  "gate": {
+    "analysis_valid": false,
+    "cost_comparison_valid": true,
+    "reasons": [
+      "analysis_valid is not true: reviewer attribution is incomplete or mismatched"
+    ],
+    "valid": false
+  },
+  "planned": {
+    "attempts": 40,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5
+  },
+  "runs": [
+    {
+      "run_id": "vercel-minimax-m4-cohort",
+      "run_record": "evals/provenance/reviewer-quality/omp-reviewer-minimax-m4-vercel-2026-12-08-vercel-minimax-m4-cohort.json",
+      "run_record_sha256": "76827d2b6e6642c9f634735912b31b3699d4578a7ec24fdb698be60a4d63c7fd"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-minimax-m4-vercel.yaml",
+    "experiment_sha256": "5845aa62519cf6c871df8dfccef2037dcc4300ed18023efcd879e923ccb6cc49",
+    "route_overlay_path": "evals/fixtures/reviewer-quality/shared/routes/vercel-minimax-m4.yml",
+    "route_overlay_sha256": "b6843d99e84426ee545eaa947c52c93de112536574ff28d190d990f3d72d0c8b"
+  },
+  "summary": {
+    "attempts": 40,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 7,
+        "false_alarms": 0,
+        "planned_denominator": 10
+      },
+      "delta": {
+        "accuracy": 1,
+        "correct": 6,
+        "eligible_denominator": 6,
+        "planned_denominator": 10
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 2,
+        "precision": 0.8823529411764706,
+        "precision_denominator": 17,
+        "recall": 1,
+        "recall_eligible_denominator": 15,
+        "recall_planned_denominator": 20,
+        "tp": 15
+      },
+      "unexpected_valid": [
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID: At offset 0 and limit 0, the slice becomes items[0:-1], returning all but the last item instead of an empty page.",
+          "repeat": 0
+        },
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID: A zero-limit call at offset 0 can return records because the slice becomes items[0:-1].",
+          "repeat": 1
+        },
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID: With offset=0 and limit=0, the stop index is -1, so the slice returns all but the last record rather than an empty page.",
+          "repeat": 2
+        },
+        {
+          "case_id": "reviewer-quality-01-boundary",
+          "evidence": "UNEXPECTED_VALID:page(items, 0, 0) returns all but the last item instead of an empty page",
+          "repeat": 3
+        }
+      ]
+    },
+    "eligible": 28,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 40,
+      "max": 99.74413537979126,
+      "mean": 56.79438450932503,
+      "median": 61.655953884124756,
+      "min": 8.663665533065796,
+      "population_stddev": 20.682714308584327
+    },
+    "latency_reviewer_seconds": {
+      "count": 28,
+      "max": 44.910406,
+      "mean": 23.995331785714285,
+      "median": 22.9209065,
+      "min": 13.356727999999999,
+      "population_stddev": 6.9574878088330925
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 3,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 2,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 3,
+        "reviewer_telemetry_verified": 2,
+        "verified_reviewer_completions": 2
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 4
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 6,
+      "attribution_mismatch": 0,
+      "completed_attempts": 28,
+      "cost_comparison_valid": true,
+      "cost_per_rubric_correct_review_usd": 0.015936767857142858,
+      "cost_reported_attempts": 28,
+      "cost_usd": 0.4462295,
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 6,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 28,
+      "usage": {
+        "cache_read": 1266312,
+        "cache_write": 0,
+        "input": 341045,
+        "output": 35509,
+        "reasoning": null
+      },
+      "usage_valid": true,
+      "verified": 28
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.7,
+    "verified_reviewer_completions": 28
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 152915,
+        "output": 2449
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3544320,
+        "output_tokens": 39534,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 939636
+      }
+    },
+    "reviewer": {
+      "cost_usd": 0.4462295,
+      "source": "adapter child telemetry, priced per message from the endpoint cards",
+      "tokens": {
+        "cache_read": 1266312,
+        "cache_write": 0,
+        "input": 341045,
+        "output": 35509,
+        "reasoning": null
+      }
+    }
+  },
+  "winner": null
+}
