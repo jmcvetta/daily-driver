@@ -3561,6 +3561,7 @@ export default function dailyDriverExtension(pi, {
 		parameters: z.object({
 			args: z.array(z.string()).min(1).describe("Arguments passed to `gh`, excluding the `gh` executable"),
 			stdin: z.string().optional().describe("Optional standard input, used when a supported body source is `-`"),
+			cwd: z.string().optional().describe("Absolute working directory for body-file resolution and the `gh` process"),
 			reviewerModel: z.string().optional().describe("Observed reviewer model, or unreported when unknown"),
 			reviewerProvider: z.string().optional().describe("Observed reviewer provider, when known"),
 			reviewerSession: z.string().optional().describe("Observed reviewer session, when known"),
@@ -3576,7 +3577,7 @@ export default function dailyDriverExtension(pi, {
 				const reviewer = params.reviewerModel === undefined ? undefined : {
 					model: params.reviewerModel, provider: params.reviewerProvider, session: params.reviewerSession,
 				};
-				const result = await runGitHubWrite(params.args, params.stdin, ctx, signal, reviewer);
+				const result = await runGitHubWrite(params.args, params.stdin, ctx, signal, reviewer, params.cwd);
 				let supervisionError;
 				let registration;
 				if (result.code === 0 && prSupervisor) {
