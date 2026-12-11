@@ -169,6 +169,31 @@ def render(arms: dict[str, dict[str, Any]]) -> str:
                 measurable="yes" if measurable(arm["document"]) else "no",
             )
         )
+    direct_slots = [
+        (label, entry)
+        for stem, label in ARMS
+        for arm in [arms.get(stem, {})]
+        if arm.get("status") == "present"
+        for entry in arm["document"].get("attempts", [])
+        if "launch_status" in entry
+    ]
+    if direct_slots:
+        lines += [
+            "",
+            "| Arm | Case | Repeat | Launch | Runtime | Format | Delivery | Judge |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for label, entry in direct_slots:
+            lines.append(
+                "| {} | {} | {} | {} | {} | {} | {} | {} |".format(
+                    label, entry["case_id"], entry["repeat"],
+                    entry.get("launch_status", "unreported"),
+                    entry.get("runtime_status", "unreported"),
+                    entry.get("reviewer_format_status", "unreported"),
+                    entry.get("reviewer_delivery_status", "unreported"),
+                    entry.get("judge_status", "unreported"),
+                )
+            )
     reference = arms.get(REFERENCE, {})
     complete = (
         reference.get("status") == "present"
@@ -320,6 +345,14 @@ def _run_self_tests() -> None:
     blocked = render(partial)
     assert "The comparison is not rendered" in blocked
     assert "Case-clustered difference" not in blocked
+    first = partial[REFERENCE]["document"]["attempts"][0]
+    first.update(
+        launch_status="launched", runtime_status="failed",
+        reviewer_format_status="missing_response",
+        reviewer_delivery_status="unverified", judge_status="unavailable",
+    )
+    rendered = render(partial)
+    assert "reviewer-quality-01-boundary | 0 | launched | failed | missing_response | unverified | unavailable" in rendered
 
 
 def main(argv: list[str] | None = None) -> int:
