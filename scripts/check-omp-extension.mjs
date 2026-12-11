@@ -5099,11 +5099,16 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
+				if (args[0] === "pr" && args.at(-1) === "url") {
+					return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/25" });
+				}
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
 				if (args[0] === "pr") return JSON.stringify(prResponses ? prResponses.shift() : prResponse);
 				issueReads++;
 				return JSON.stringify({ comments: issueComments });
 			},
 			async runGitHubWrite(args) {
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
 				writes.push(args);
 				return writeResult;
 			},
@@ -5169,6 +5174,144 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(failed.isError, true);
 	assert.match(failed.content[0].text, /permission denied/u);
 	assert.equal(writes.length, 3);
+});
+
+check("overlapping first-readiness calls serialize by resolved repository and issue", async () => {
+	const sha = "d".repeat(40);
+	const url = "https://github.com/jmcvetta/daily-driver/pull/25";
+	let comments = [];
+	let commentReads = 0;
+	let writes = 0;
+	let releaseWrite;
+	const heldWrite = new Promise(resolvePromise => { releaseWrite = resolvePromise; });
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
+				if (args[0] === "pr") {
+					assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+					if (args.at(-1).split(",").includes("comments")) {
+						commentReads++;
+						return JSON.stringify({ isDraft: true, headRefOid: sha, comments });
+					}
+					return JSON.stringify({ isDraft: true, headRefOid: sha });
+				}
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite(args) {
+				writes++;
+				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[0], "pr");
+				assert.equal(args[1], "comment");
+				return heldWrite;
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const second = tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	assert.equal(writes, 1);
+	comments = [{ body: "# First-readiness report 🎉\n\nHead: " + sha }];
+	releaseWrite({ code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-2", stderr: "" });
+	const [published, existing] = await Promise.all([first, second]);
+	assert.equal(published.details.status, "published");
+	assert.equal(existing.details.status, "existing");
+	assert.equal(writes, 1);
+	assert.equal(commentReads, 2);
+});
+
+check("first-readiness queues do not serialize distinct repositories", async () => {
+	const sha = "e".repeat(40);
+	let releaseFirst;
+	const firstWrite = new Promise(resolvePromise => { releaseFirst = resolvePromise; });
+	const writes = [];
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args, options) {
+				const repository = options.cwd === "/worktree/one" ? "first-owner/first-repo" : "second-owner/second-repo";
+				if (args[0] === "pr" && args.at(-1) === "url") {
+					const [owner, repo] = repository.split("/");
+					return JSON.stringify({ url: `https://github.com/${owner}/${repo}/pull/25` });
+				}
+				if (args[0] === "pr") {
+					assert.equal(args[args.indexOf("--repo") + 1], `github.com/${repository}`);
+					return JSON.stringify(args.at(-1).split(",").includes("comments")
+						? { isDraft: true, headRefOid: sha, comments: [] }
+						: { isDraft: true, headRefOid: sha });
+				}
+				assert.equal(args[args.indexOf("--repo") + 1], `github.com/${repository}`);
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite(args, _input, ctx) {
+				writes.push(args);
+				if (ctx.cwd === "/worktree/one") return firstWrite;
+				return { code: 0, stdout: "https://github.com/second-owner/second-repo/pull/25#issuecomment-3", stderr: "" };
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const second = await tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
+	assert.equal(second.details.status, "published");
+	assert.equal(writes.length, 2);
+	releaseFirst({ code: 0, stdout: "https://github.com/first-owner/first-repo/pull/25#issuecomment-4", stderr: "" });
+	assert.equal((await first).details.status, "published");
+});
+
+check("first-readiness queue continues after a rejected write", async () => {
+	const sha = "f".repeat(40);
+	const url = "https://github.com/jmcvetta/daily-driver/pull/25";
+	let rejectFirstWrite;
+	const heldWrite = new Promise((_resolvePromise, rejectPromise) => { rejectFirstWrite = rejectPromise; });
+	let writes = 0;
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
+				if (args[0] === "pr") return JSON.stringify(args.at(-1).split(",").includes("comments")
+					? { isDraft: true, headRefOid: sha, comments: [] }
+					: { isDraft: true, headRefOid: sha });
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite() {
+				writes++;
+				return writes === 1 ? heldWrite : {
+					code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-5", stderr: "",
+				};
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const first = tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const second = tool.execute("r2", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/two" });
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	rejectFirstWrite(new Error("write rejected"));
+	assert.equal((await first).isError, true);
+	assert.equal((await second).details.status, "published");
+	assert.equal(writes, 2);
+});
+
+check("first-readiness rejects mismatched PR identities without writes", async () => {
+	let writes = 0;
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				if (args[0] !== "pr" || args.at(-1) !== "url") throw new Error("unexpected read");
+				return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/26" });
+			},
+			async runGitHubWrite() { writes++; return { code: 0, stdout: "https://example.test", stderr: "" }; },
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const result = await tool.execute("r1", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/one" });
+	assert.equal(result.isError, true);
+	assert.match(result.content[0].text, /expected #25/u);
+	assert.equal(writes, 0);
 });
 
 // --- package.json omp wiring -------------------------------------------------

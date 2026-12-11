@@ -2842,6 +2842,7 @@ export default function dailyDriverExtension(pi, {
 	notificationDependencies,
 	firstReadinessDependencies = {},
 } = {}) {
+	const firstReadinessQueues = new Map();
 	const z = pi.zod;
 	const runGitHubWrite = firstReadinessDependencies.runGitHubWrite ?? createGitHubWriteRunner(githubWriteDependencies);
 	const runFirstReadinessProcess = firstReadinessDependencies.execFileSync ?? execFileSync;
@@ -2871,9 +2872,10 @@ export default function dailyDriverExtension(pi, {
 		}
 		return parts.join(" ");
 	}
-	async function firstReadiness(params, signal, ctx) {
+	async function firstReadiness(params, signal, ctx, target) {
+		const repository = `${target.host}/${target.repository}`;
 		const pullRequest = readGitHubJson([
-			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid,comments",
+			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,comments",
 		], ctx);
 		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
 		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
@@ -2890,7 +2892,9 @@ export default function dailyDriverExtension(pi, {
 				timing: existing.body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
 			};
 		}
-		const issue = readGitHubJson(["issue", "view", String(params.issue), "--json", "comments"], ctx);
+		const issue = readGitHubJson([
+			"issue", "view", String(params.issue), "--repo", repository, "--json", "comments",
+		], ctx);
 		const claims = (issue.comments ?? []).filter(comment =>
 			/^Branch: .*\/tree\//mu.test(comment.body) &&
 			/^Model: \S+/mu.test(comment.body) &&
@@ -2900,7 +2904,7 @@ export default function dailyDriverExtension(pi, {
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
 		const postState = readGitHubJson([
-			"pr", "view", String(params.pr), "--json", "isDraft,headRefOid",
+			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid",
 		], ctx);
 		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
 			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
@@ -2920,7 +2924,7 @@ export default function dailyDriverExtension(pi, {
 			"This report records readiness for review, not merge readiness.",
 		].join("\n");
 		const result = await runGitHubWrite(
-			["pr", "comment", String(params.pr), "--body", body],
+			["pr", "comment", String(params.pr), "--repo", repository, "--body", body],
 			undefined,
 			ctx,
 			signal,
@@ -3609,7 +3613,24 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
 			try {
-				const result = await firstReadiness(params, signal, ctx);
+				const resolved = readGitHubJson([
+					"pr", "view", String(params.pr), "--json", "url",
+				], ctx);
+				const target = pullRequestIdentity(resolved.url);
+				if (target.number !== params.pr) {
+					throw new Error(`Pull request identity returned #${target.number}, expected #${params.pr}.`);
+				}
+				const key = JSON.stringify([target.identity, params.issue]);
+				const previous = firstReadinessQueues.get(key) ?? Promise.resolve();
+				const operation = previous.then(() => firstReadiness(params, signal, ctx, target));
+				const tail = operation.then(() => {}, () => {});
+				firstReadinessQueues.set(key, tail);
+				let result;
+				try {
+					result = await operation;
+				} finally {
+					if (firstReadinessQueues.get(key) === tail) firstReadinessQueues.delete(key);
+				}
 				return {
 					content: [{ type: "text", text: `First-readiness report ${result.status}.` }],
 					details: result,
