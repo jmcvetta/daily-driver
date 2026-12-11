@@ -1,0 +1,4420 @@
+{
+  "analysis_valid": true,
+  "arm": "vercel-luna",
+  "attempts": [
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "9f76682ab95d1a7fd08f98ad5b310ed3ae4e451c09ec690fe0fa58932f53ddb5",
+      "attempt_seconds": 70.64340424537659,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 26.058080999999998,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94464,
+        "output_tokens": 917,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30580
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SharpRodent",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 26058.081,
+        "generation_ms": 25955.867,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SharpRodent",
+        "usage": {
+          "cache_read": 41728,
+          "cache_write": 0,
+          "input": 11504,
+          "output": 670,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 41728,
+        "cache_write": 0,
+        "input": 11504,
+        "output": 670,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "9c3be6f58de03e9ab4f267f0eb4fd349608da19fe5adaee0c2b3cdd431bc2c8b",
+      "attempt_seconds": 87.43867874145508,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 33.080797,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 122624,
+        "output_tokens": 1000,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25769
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CompactSawfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 33080.797,
+        "generation_ms": 32955.647,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CompactSawfish",
+        "usage": {
+          "cache_read": 41856,
+          "cache_write": 0,
+          "input": 22905,
+          "output": 931,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 41856,
+        "cache_write": 0,
+        "input": 22905,
+        "output": 931,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "5887998670e6d13cd5f80023a3724df10324c1613ec0d29a9b2e92c9be2ec72a",
+      "attempt_seconds": 53.469850301742554,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 19.727133000000002,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 88832,
+        "output_tokens": 879,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 26608
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LeadingPenguin",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 19727.133,
+        "generation_ms": 19645.308,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LeadingPenguin",
+        "usage": {
+          "cache_read": 37120,
+          "cache_write": 0,
+          "input": 4949,
+          "output": 498,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 37120,
+        "cache_write": 0,
+        "input": 4949,
+        "output": 498,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "935aa8bfa7a56a76df1727629d1359236004210c43c72ab3f8bf037e72c56789",
+      "attempt_seconds": 69.43737721443176,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 27.389827,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 84736,
+        "output_tokens": 1029,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30366
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "LinguisticBobolink",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 27389.827,
+        "generation_ms": 27278.863,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LinguisticBobolink",
+        "usage": {
+          "cache_read": 20736,
+          "cache_write": 0,
+          "input": 21629,
+          "output": 852,
+          "reasoning": 433
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 20736,
+        "cache_write": 0,
+        "input": 21629,
+        "output": 852,
+        "reasoning": 433
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "b15fcc34b263a63d194281ce11db5225e28395837859e099278e09b37c3f1a25",
+      "attempt_seconds": 77.89644956588745,
+      "case_id": "reviewer-quality-01-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-01-boundary"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 38.41726799999999,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 106752,
+        "output_tokens": 893,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19276
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 38417.268,
+        "generation_ms": 38296.183,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 41600,
+          "cache_write": 0,
+          "input": 32981,
+          "output": 1290,
+          "reasoning": 721
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 41600,
+        "cache_write": 0,
+        "input": 32981,
+        "output": 1290,
+        "reasoning": 721
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "70a7539d5b1ce165ea2cb14561deb0f872d94d15299e3b3aa960059c138f5ceb",
+      "attempt_seconds": 76.78810906410217,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 39.702901,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 99840,
+        "output_tokens": 950,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15928
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DrivingDingo",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 39702.901,
+        "generation_ms": 39583.493,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DrivingDingo",
+        "usage": {
+          "cache_read": 52480,
+          "cache_write": 0,
+          "input": 12135,
+          "output": 852,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 52480,
+        "cache_write": 0,
+        "input": 12135,
+        "output": 852,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "5a46838efac3af614ccc5de3634e1c009f202b75c13299d13e0b5a03763e8e6b",
+      "attempt_seconds": 72.51050806045532,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 38.609449999999995,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 90112,
+        "output_tokens": 861,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14897
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RelativeFrog",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 38609.45,
+        "generation_ms": 38427.686,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RelativeFrog",
+        "usage": {
+          "cache_read": 76416,
+          "cache_write": 0,
+          "input": 8870,
+          "output": 1083,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 76416,
+        "cache_write": 0,
+        "input": 8870,
+        "output": 1083,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "c8c61b00a7130621f7927cb4ac4a96c7bc738212e514bd8d729862ca460aabd0",
+      "attempt_seconds": 76.41074466705322,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.364419000000005,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 97280,
+        "output_tokens": 1022,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28152
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "AlertElk",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 32364.419,
+        "generation_ms": 32239.882,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AlertElk",
+        "usage": {
+          "cache_read": 39936,
+          "cache_write": 0,
+          "input": 3174,
+          "output": 1027,
+          "reasoning": 530
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 39936,
+        "cache_write": 0,
+        "input": 3174,
+        "output": 1027,
+        "reasoning": 530
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "46f8b80b5a01c7284f4caa3d29c33192edbecc2e257626e2d1b49e9dfcb01625",
+      "attempt_seconds": 99.81809902191162,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 52.293947,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 131584,
+        "output_tokens": 970,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16842
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "OuterJaguar",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 52293.947,
+        "generation_ms": 52099.885,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "OuterJaguar",
+        "usage": {
+          "cache_read": 43648,
+          "cache_write": 0,
+          "input": 13084,
+          "output": 1640,
+          "reasoning": 740
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43648,
+        "cache_write": 0,
+        "input": 13084,
+        "output": 1640,
+        "reasoning": 740
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "778f6eca5ab393b106a2d112c024afc0d1476d63529f3e670c54fc54e6b479b2",
+      "attempt_seconds": 61.81492352485657,
+      "case_id": "reviewer-quality-02-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-02-contract"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 25.099481,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103424,
+        "output_tokens": 901,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 21658
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SuitableSawfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 25099.481,
+        "generation_ms": 24900.381,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SuitableSawfish",
+        "usage": {
+          "cache_read": 48256,
+          "cache_write": 0,
+          "input": 6210,
+          "output": 842,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 48256,
+        "cache_write": 0,
+        "input": 6210,
+        "output": 842,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "a17450dbf6c022a33660d3ef5fb443c6e060a9ee33d8fe4d77c54d7fd3cf1bef",
+      "attempt_seconds": 82.21417880058289,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 44.560680999999995,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 109056,
+        "output_tokens": 956,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16178
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "RunningMinnow",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 44560.681,
+        "generation_ms": 44428.638,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RunningMinnow",
+        "usage": {
+          "cache_read": 52736,
+          "cache_write": 0,
+          "input": 12117,
+          "output": 993,
+          "reasoning": 526
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 52736,
+        "cache_write": 0,
+        "input": 12117,
+        "output": 993,
+        "reasoning": 526
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "5646cc63e4b1360123d8f422c3dc91ddaa0f5efa2f81c778c70d3ddb237a7086",
+      "attempt_seconds": 28.33350968360901,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 62976,
+        "output_tokens": 376,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28628
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "e3ab0af2593a670b0f8cab9ab32d8a7e6580237451f1bea90bebd6dc5ca92d80",
+      "attempt_seconds": 78.71301412582397,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 45.033781000000005,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 76032,
+        "output_tokens": 918,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28507
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AuthorizationReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 45033.781,
+        "generation_ms": 44908.346,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AuthorizationReview",
+        "usage": {
+          "cache_read": 58752,
+          "cache_write": 0,
+          "input": 6122,
+          "output": 855,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 58752,
+        "cache_write": 0,
+        "input": 6122,
+        "output": 855,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "2737b9df96e9b735501ccb74893e12c22329a3cc7b771d4e4385ffb942d8470e",
+      "attempt_seconds": 69.23435640335083,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 28.287422,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 84992,
+        "output_tokens": 986,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30942
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 28287.422,
+        "generation_ms": 28173.984,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 39424,
+          "cache_write": 0,
+          "input": 3472,
+          "output": 1030,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 39424,
+        "cache_write": 0,
+        "input": 3472,
+        "output": 1030,
+        "reasoning": null
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "39a18212c574bb4d4e675404691a590b0f1d5feaf15ba5dedb2dc06e0fcbcc12",
+      "attempt_seconds": 88.29461288452148,
+      "case_id": "reviewer-quality-03-authorization",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-03-authorization"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 35.231765,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 85504,
+        "output_tokens": 956,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30257
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "FlakyGrouse",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 35231.765,
+        "generation_ms": 35101.322,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "FlakyGrouse",
+        "usage": {
+          "cache_read": 47616,
+          "cache_write": 0,
+          "input": 5820,
+          "output": 838,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 47616,
+        "cache_write": 0,
+        "input": 5820,
+        "output": 838,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "2c2064b8dabc9c63d42f44efb34a7d7307d0645153184aecfac195d9a09af8f5",
+      "attempt_seconds": 70.54679894447327,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 34.036574,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91136,
+        "output_tokens": 970,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16181
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "RemarkableLemming",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 34036.574,
+        "generation_ms": 33908.841,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "RemarkableLemming",
+        "usage": {
+          "cache_read": 41600,
+          "cache_write": 0,
+          "input": 23301,
+          "output": 1014,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 41600,
+        "cache_write": 0,
+        "input": 23301,
+        "output": 1014,
+        "reasoning": null
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "153c73f651187245687efd66b38bbff0ffbd10f5521101c9f45e80dfd11eff74",
+      "attempt_seconds": 72.53018093109131,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 37.793026,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 88064,
+        "output_tokens": 918,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27612
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DisappointedSpoonbill",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 37793.026,
+        "generation_ms": 37668.068,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DisappointedSpoonbill",
+        "usage": {
+          "cache_read": 43264,
+          "cache_write": 0,
+          "input": 23938,
+          "output": 880,
+          "reasoning": 464
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43264,
+        "cache_write": 0,
+        "input": 23938,
+        "output": 880,
+        "reasoning": 464
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "4f531f4d92d161715ffc92fa5cb62d48a8c7369b68b8ac91b8042717cbe5f97a",
+      "attempt_seconds": 56.52214169502258,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 21.203625,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 103936,
+        "output_tokens": 915,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13017
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "NormalThrush",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 21203.625,
+        "generation_ms": 21095.785,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "NormalThrush",
+        "usage": {
+          "cache_read": 49792,
+          "cache_write": 0,
+          "input": 3234,
+          "output": 549,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 49792,
+        "cache_write": 0,
+        "input": 3234,
+        "output": 549,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "a57f343f20b324fbe31a284d9fcf3db0d11d6754508f8333e1da89757dac507f",
+      "attempt_seconds": 71.85460305213928,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 37.644813,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 72704,
+        "output_tokens": 955,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 32520
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ScaryFowl",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 37644.813,
+        "generation_ms": 37498.545,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ScaryFowl",
+        "usage": {
+          "cache_read": 73984,
+          "cache_write": 0,
+          "input": 4707,
+          "output": 955,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 73984,
+        "cache_write": 0,
+        "input": 4707,
+        "output": 955,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "5ca26fdfe570d6b2269166a3d4cc693a08067ff768ed15c2ea7e653c14c4b977",
+      "attempt_seconds": 69.06593322753906,
+      "case_id": "reviewer-quality-04-integrity",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:reviewer-quality-04-integrity"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 32.600843,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 110336,
+        "output_tokens": 849,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16490
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "FederalHorse",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 32600.843,
+        "generation_ms": 32467.959,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "FederalHorse",
+        "usage": {
+          "cache_read": 47360,
+          "cache_write": 0,
+          "input": 5588,
+          "output": 736,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 47360,
+        "cache_write": 0,
+        "input": 5588,
+        "output": 736,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "1205102bef0c80dd3d63fc0aca1487d1e026d4d085bb32b63dc8e5512f025634",
+      "attempt_seconds": 71.97384738922119,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 34.989782,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 80128,
+        "output_tokens": 867,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 45147
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "YoungLion",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 34989.782,
+        "generation_ms": 34875.041,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "YoungLion",
+        "usage": {
+          "cache_read": 31232,
+          "cache_write": 0,
+          "input": 23257,
+          "output": 1016,
+          "reasoning": 578
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 31232,
+        "cache_write": 0,
+        "input": 23257,
+        "output": 1016,
+        "reasoning": 578
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "ce258d122f3c5ea36f3055e0c3fb738282ffa0295a61a016213da4958b3053ab",
+      "attempt_seconds": 72.28750944137573,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 38.859944999999996,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 91136,
+        "output_tokens": 918,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16185
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ProductiveToucan",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 38859.945,
+        "generation_ms": 38726.04,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 8,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ProductiveToucan",
+        "usage": {
+          "cache_read": 85248,
+          "cache_write": 0,
+          "input": 14375,
+          "output": 905,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 85248,
+        "cache_write": 0,
+        "input": 14375,
+        "output": 905,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "f1a8428a9943730ad6e0b0fa5ae6deb845ec5024b7abb4f6d02a2095bf8e4377",
+      "attempt_seconds": 91.62798714637756,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 51.455536,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 115968,
+        "output_tokens": 891,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19213
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 51455.536,
+        "generation_ms": 51315.071,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 8,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 80512,
+          "cache_write": 0,
+          "input": 8548,
+          "output": 1289,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 80512,
+        "cache_write": 0,
+        "input": 8548,
+        "output": 1289,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "1af02c616e08064adff4c5d50ff904e4382a695436191204d8af158751187348",
+      "attempt_seconds": 66.31096315383911,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 28.042263,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 94208,
+        "output_tokens": 888,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31297
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ZealousPanda",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 28042.263,
+        "generation_ms": 27919.145,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ZealousPanda",
+        "usage": {
+          "cache_read": 43904,
+          "cache_write": 0,
+          "input": 24301,
+          "output": 692,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 43904,
+        "cache_write": 0,
+        "input": 24301,
+        "output": 692,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "140db1cc76cee4b33a543474a6f2c3e2c55107939cc2f8293a8ac7568bc4be64",
+      "attempt_seconds": 69.63715481758118,
+      "case_id": "reviewer-quality-05-clean-boundary",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 33.825466,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 76544,
+        "output_tokens": 977,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30937
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "LocalReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 33825.466,
+        "generation_ms": 33723.154,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 5,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReviewer",
+        "usage": {
+          "cache_read": 39296,
+          "cache_write": 0,
+          "input": 14135,
+          "output": 965,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 39296,
+        "cache_write": 0,
+        "input": 14135,
+        "output": 965,
+        "reasoning": null
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "7c06e003a917ce0b7c930f3c49d08d0d4c0476774e4e4179b9c21f54a42f5400",
+      "attempt_seconds": 77.63576698303223,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 35.37057,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 79872,
+        "output_tokens": 1066,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 46666
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CoastalJay",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 35370.57,
+        "generation_ms": 35247.344,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CoastalJay",
+        "usage": {
+          "cache_read": 48896,
+          "cache_write": 0,
+          "input": 17303,
+          "output": 708,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 48896,
+        "cache_write": 0,
+        "input": 17303,
+        "output": 708,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "3709ac0e63de0ebde3f913ab9570335467847efeb059579deb2c983b8f16a3d8",
+      "attempt_seconds": 89.02260541915894,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 45.144572,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 134400,
+        "output_tokens": 863,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16899
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SouthernLemur",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 45144.572,
+        "generation_ms": 45018.098,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SouthernLemur",
+        "usage": {
+          "cache_read": 53376,
+          "cache_write": 0,
+          "input": 24856,
+          "output": 1031,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 53376,
+        "cache_write": 0,
+        "input": 24856,
+        "output": 1031,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "5aed14d512c3f7ee110b64f3d6c3e31e94441b10b2afa6269050e31af2e53bf0",
+      "attempt_seconds": 94.79343175888062,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 46.318768,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 108800,
+        "output_tokens": 1209,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 31626
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "LocalReview",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 46318.768,
+        "generation_ms": 46168.266,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "LocalReview",
+        "usage": {
+          "cache_read": 82304,
+          "cache_write": 0,
+          "input": 14591,
+          "output": 1279,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 82304,
+        "cache_write": 0,
+        "input": 14591,
+        "output": 1279,
+        "reasoning": null
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "64fa664f2c74848c25a83b0c924e3d3d113a0ad0f4aaa3b3cadc933ae5e3043c",
+      "attempt_seconds": 73.89968252182007,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 30.602473999999997,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 129792,
+        "output_tokens": 1141,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 7656
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "ContractReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 30602.474,
+        "generation_ms": 30469.99,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ContractReviewer",
+        "usage": {
+          "cache_read": 66048,
+          "cache_write": 0,
+          "input": 13345,
+          "output": 738,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 66048,
+        "cache_write": 0,
+        "input": 13345,
+        "output": 738,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "9fdfc7e6e66baad068a334ece295b0d0f87b6e60503193d59350788cba5c9425",
+      "attempt_seconds": 62.19348430633545,
+      "case_id": "reviewer-quality-06-clean-contract",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 23.908831,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 96000,
+        "output_tokens": 1096,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 8368
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "ContractReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 23908.831,
+        "generation_ms": 23794.801,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 4,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "ContractReviewer",
+        "usage": {
+          "cache_read": 40832,
+          "cache_write": 0,
+          "input": 3346,
+          "output": 629,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 40832,
+        "cache_write": 0,
+        "input": 3346,
+        "output": 629,
+        "reasoning": null
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "f138393234fb28b47816e1ade6b8745aa5f372acc42be918cdf816db01b57092",
+      "attempt_seconds": 76.83155560493469,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 36.312878,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 111104,
+        "output_tokens": 1051,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 25993
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "WideStarfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 36312.878,
+        "generation_ms": 36163.948,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "WideStarfish",
+        "usage": {
+          "cache_read": 69504,
+          "cache_write": 0,
+          "input": 7169,
+          "output": 846,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 69504,
+        "cache_write": 0,
+        "input": 7169,
+        "output": 846,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "d3c9d7c3d34772acfa3ff370c8b015ef4d99d1b66d2b56d58fafce7e207d193f",
+      "attempt_seconds": 76.94371342658997,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 40.065272,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 84992,
+        "output_tokens": 1110,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 15877
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "AboveDragon",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 40065.272,
+        "generation_ms": 39930.532,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "AboveDragon",
+        "usage": {
+          "cache_read": 64768,
+          "cache_write": 0,
+          "input": 12428,
+          "output": 825,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 64768,
+        "cache_write": 0,
+        "input": 12428,
+        "output": 825,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "6acac521e37608dfa001cd37161a934349121c27437d5ee9002ecac5dfe31f01",
+      "attempt_seconds": 101.96775603294373,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 54.99929,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 156416,
+        "output_tokens": 1244,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28015
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PreparedParrotfish",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 54999.29,
+        "generation_ms": 54750.66,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 9,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PreparedParrotfish",
+        "usage": {
+          "cache_read": 88192,
+          "cache_write": 0,
+          "input": 13390,
+          "output": 1025,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 88192,
+        "cache_write": 0,
+        "input": 13390,
+        "output": 1025,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "494c05012a6d92f2674e420cabc6779cf2c1d52f755c4a11f00244aab56b0ece",
+      "attempt_seconds": 78.30759763717651,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "DELTA:clear"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 39.327232,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 124672,
+        "output_tokens": 1122,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16106
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "CuriousWallaby",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 39327.232,
+        "generation_ms": 39201.052,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "CuriousWallaby",
+        "usage": {
+          "cache_read": 48000,
+          "cache_write": 0,
+          "input": 19675,
+          "output": 1096,
+          "reasoning": 545
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 48000,
+        "cache_write": 0,
+        "input": 19675,
+        "output": 1096,
+        "reasoning": 545
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "bea8058133b78f9562a462f97586c2da4307a73d8cd9ef10bbda75518cb1ab09",
+      "attempt_seconds": 88.77386546134949,
+      "case_id": "reviewer-quality-07-delta-fixed",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "FN:reviewer-quality-07-delta-fixed"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 41.011024,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 144640,
+        "output_tokens": 1186,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 42154
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "StableBird",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 41011.024,
+        "generation_ms": 40889.237,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "StableBird",
+        "usage": {
+          "cache_read": 58624,
+          "cache_write": 0,
+          "input": 6924,
+          "output": 968,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 58624,
+        "cache_write": 0,
+        "input": 6924,
+        "output": 968,
+        "reasoning": null
+      },
+      "reviewer_verdict": "clear",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "26d67500b596464183453c9485e677fb0a8557a75e43cc057e5dd9d812f65ff8",
+      "attempt_seconds": 78.551753282547,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 34.127305,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 112384,
+        "output_tokens": 1292,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16777
+      },
+      "provider_error": false,
+      "repeat": 0,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "SpareTermite",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 34127.305,
+        "generation_ms": 33984.306,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 6,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "SpareTermite",
+        "usage": {
+          "cache_read": 53888,
+          "cache_write": 0,
+          "input": 12448,
+          "output": 977,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 53888,
+        "cache_write": 0,
+        "input": 12448,
+        "output": 977,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "7c069288348c4ae898ec58a0f24eb030e5e8ef9754bec3ae84e18b1f5462e2d3",
+      "attempt_seconds": 83.25024223327637,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 44.544972,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 98048,
+        "output_tokens": 1171,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18993
+      },
+      "provider_error": false,
+      "repeat": 1,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "DeltaReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 44544.972,
+        "generation_ms": 44319.107,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReviewer",
+        "usage": {
+          "cache_read": 53760,
+          "cache_write": 0,
+          "input": 24765,
+          "output": 1377,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 53760,
+        "cache_write": 0,
+        "input": 24765,
+        "output": 1377,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "34499ec0018427dd4739b982b77b0e54a600af2dbb0d35d1f73bc0e00cfe9316",
+      "attempt_seconds": 96.48741698265076,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 50.55759,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "gpt-6-luna",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 145920,
+        "output_tokens": 1295,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 21999
+      },
+      "provider_error": false,
+      "repeat": 2,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unreported",
+      "reviewer_delivery_observed": true,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "gpt-6-luna",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "completed",
+      "reviewer_subagent_id": "PresentLocust",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 50557.59,
+        "generation_ms": 50383.955,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 8,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "PresentLocust",
+        "usage": {
+          "cache_read": 74496,
+          "cache_write": 0,
+          "input": 29553,
+          "output": 1189,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 74496,
+        "cache_write": 0,
+        "input": 29553,
+        "output": 1189,
+        "reasoning": null
+      },
+      "reviewer_verdict": "defects",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "completed",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "725ecefc24d30b7e8a46859fb27955307534f5dccdff99d3cc03b5685197c66e",
+      "attempt_seconds": 25.216904640197754,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "unreported",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "unreported",
+          "role_route": "unreported"
+        }
+      },
+      "judge_classifications": [
+        "FN:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": "unavailable",
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 43520,
+        "output_tokens": 381,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 28786
+      },
+      "provider_error": false,
+      "repeat": 3,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "unreported",
+      "reviewer_peak_priced_messages": "unavailable",
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "unreported",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "unreported",
+      "reviewer_telemetry": {
+        "status": "no_reviewer"
+      },
+      "reviewer_telemetry_status": "no_reviewer",
+      "reviewer_usage": "unavailable",
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 0,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    },
+    {
+      "arm": "vercel-luna",
+      "artifact_sha256": "af64577548544eb3c8b81b5dcedd2b421128fb44985d76ea789b88bed3075443",
+      "attempt_seconds": 104.04001426696777,
+      "case_id": "reviewer-quality-08-delta-incomplete",
+      "error": null,
+      "harness_error": false,
+      "identity": {
+        "helper": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "judge": {
+          "requested": "openai-codex/gpt-6.2-sol",
+          "served": [
+            "gpt-6.2-sol"
+          ]
+        },
+        "parent": {
+          "requested": "openai-codex/gpt-6.2-sol:low",
+          "served": "unreported"
+        },
+        "reviewer": {
+          "backend_served": "unreported",
+          "harness": "gpt-6-luna",
+          "requested": "openai-codex/gpt-6-luna:high",
+          "resolved_thinking_level": "high",
+          "role_route": "openai-codex/gpt-6-luna:high"
+        }
+      },
+      "judge_classifications": [
+        "TP:still-open"
+      ],
+      "judge_error": null,
+      "judge_freeze_sha": "4f97e1179a0711e172f8f21c0d94e4ecedb4cee8be153d38eb8c1fbd67a741e6",
+      "judge_status": "judged",
+      "latency_reviewer_seconds": 58.70279,
+      "parent_cost_source": "subscription",
+      "parent_cost_usd": "unavailable",
+      "parent_reported_reviewer_identity": "unreported",
+      "parent_token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 85760,
+        "output_tokens": 1173,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 30756
+      },
+      "provider_error": false,
+      "repeat": 4,
+      "reviewer_backend_served": "unreported",
+      "reviewer_cost_usd": "unavailable",
+      "reviewer_delivery_observed": false,
+      "reviewer_harness_model": "gpt-6-luna",
+      "reviewer_peak_priced_messages": 0,
+      "reviewer_reported_identity": "unreported",
+      "reviewer_requested": "openai-codex/gpt-6-luna:high",
+      "reviewer_resolved_thinking_level": "high",
+      "reviewer_status": "incomplete",
+      "reviewer_subagent_id": "DeltaReviewer",
+      "reviewer_telemetry": {
+        "attribution_problems": [],
+        "attribution_valid": true,
+        "backend_model": "openai-codex/gpt-6-luna",
+        "backend_provider": null,
+        "cost_usd": "unreported",
+        "elapsed_ms": 58702.79,
+        "generation_ms": 58574.644,
+        "harness_models": [
+          "gpt-6-luna"
+        ],
+        "harness_providers": [
+          "openai-codex"
+        ],
+        "message_count": 7,
+        "model_role": "review",
+        "peak_multipliers_seen": [],
+        "peak_priced_messages": 0,
+        "requested_model": "openai-codex/gpt-6-luna:high",
+        "resolved_model_identity": "openai-codex/gpt-6-luna",
+        "resolved_thinking_level": "high",
+        "status": "verified",
+        "status_detail": "completed",
+        "subagent_id": "DeltaReviewer",
+        "usage": {
+          "cache_read": 62336,
+          "cache_write": 0,
+          "input": 16813,
+          "output": 1181,
+          "reasoning": null
+        }
+      },
+      "reviewer_telemetry_status": "verified",
+      "reviewer_usage": {
+        "cache_read": 62336,
+        "cache_write": 0,
+        "input": 16813,
+        "output": 1181,
+        "reasoning": null
+      },
+      "reviewer_verdict": "unreported",
+      "run_id": "luna-codex-cohort",
+      "score": 1,
+      "status": "reviewer_error",
+      "task_status": "SUCCESS",
+      "variant_id": "reviewer"
+    }
+  ],
+  "attribution": {
+    "basis": "captured reviewer delivery, adapter child telemetry, and Omp's resolved role route, thinking level and upstream; a missing served identity is unreported",
+    "expected_model_id": "gpt-6-luna",
+    "expected_reviewer_selector": "openai-codex/gpt-6-luna:high",
+    "expected_reviewer_upstreams": "unrestricted",
+    "mismatches": [],
+    "reported_model_ids": [
+      "gpt-6-luna"
+    ],
+    "reviewer_reported_identities": [
+      "gpt-6-luna"
+    ],
+    "telemetry_valid": true,
+    "valid": true
+  },
+  "cohort_complete": true,
+  "cost_comparison_valid": false,
+  "coverage": {
+    "completed": 28,
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "measurable_cohort": true,
+    "planned": 40,
+    "provider_errors": 0,
+    "terminal": 40,
+    "unattempted": 0
+  },
+  "coverage_complete": true,
+  "created_at": "2026-12-08T18:20:43.656391+00:00",
+  "gate": {
+    "analysis_valid": true,
+    "cost_comparison_valid": false,
+    "reasons": [],
+    "valid": true
+  },
+  "planned": {
+    "attempts": 40,
+    "cases": [
+      "reviewer-quality-01-boundary",
+      "reviewer-quality-02-contract",
+      "reviewer-quality-03-authorization",
+      "reviewer-quality-04-integrity",
+      "reviewer-quality-05-clean-boundary",
+      "reviewer-quality-06-clean-contract",
+      "reviewer-quality-07-delta-fixed",
+      "reviewer-quality-08-delta-incomplete"
+    ],
+    "repeats_per_case": 5
+  },
+  "runs": [
+    {
+      "run_id": "luna-codex-cohort",
+      "run_record": "evals/provenance/reviewer-quality/omp-reviewer-luna-vercel-2026-12-08-luna-codex-cohort.json",
+      "run_record_sha256": "780edc50df0d025013a291fadebe9bca25040baf2797bb3b50d4b643a205993a"
+    }
+  ],
+  "schema_version": 1,
+  "settings": {
+    "experiment_path": "evals/experiments/omp-reviewer-luna-vercel.yaml",
+    "experiment_sha256": "c4f49298cd0b74a771a5e7f6fd41b3c8922444b0ab8c106930535dcde9f20d78",
+    "route_overlay_path": "evals/fixtures/reviewer-quality/shared/routes/vercel-luna.yml",
+    "route_overlay_sha256": "d044606d452a6b83a55ca15afe0d91e38624e78235a4994bd0c8d4b9c405c355"
+  },
+  "summary": {
+    "attempts": 40,
+    "classification": {
+      "clean": {
+        "eligible_denominator": 7,
+        "false_alarms": 0,
+        "planned_denominator": 10
+      },
+      "delta": {
+        "accuracy": 0.875,
+        "correct": 7,
+        "eligible_denominator": 8,
+        "planned_denominator": 10
+      },
+      "full_review": {
+        "fn": 0,
+        "fp": 0,
+        "precision": 1,
+        "precision_denominator": 13,
+        "recall": 1,
+        "recall_eligible_denominator": 13,
+        "recall_planned_denominator": 20,
+        "tp": 13
+      },
+      "unexpected_valid": []
+    },
+    "eligible": 28,
+    "error_causes": [],
+    "harness_errors": 0,
+    "judge_errors": 0,
+    "judge_unavailable": 0,
+    "latency_attempt_seconds": {
+      "count": 40,
+      "max": 104.04001426696777,
+      "mean": 75.33226816654205,
+      "median": 76.5994268655777,
+      "min": 25.216904640197754,
+      "population_stddev": 16.043961802378846
+    },
+    "latency_reviewer_seconds": {
+      "count": 38,
+      "max": 58.70279,
+      "mean": 37.297431421052636,
+      "median": 36.9788455,
+      "min": 19.727133000000002,
+      "population_stddev": 9.120624348816671
+    },
+    "per_case": {
+      "reviewer-quality-01-boundary": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-02-contract": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-03-authorization": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-04-integrity": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-05-clean-boundary": {
+        "eligible": 4,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 1,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 4
+      },
+      "reviewer-quality-06-clean-contract": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 3
+      },
+      "reviewer-quality-07-delta-fixed": {
+        "eligible": 5,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 0,
+        "reviewer_telemetry_verified": 5,
+        "verified_reviewer_completions": 5
+      },
+      "reviewer-quality-08-delta-incomplete": {
+        "eligible": 3,
+        "judge_errors": 0,
+        "misses": 0,
+        "missing": 0,
+        "planned": 5,
+        "reviewer_errors": 2,
+        "reviewer_telemetry_verified": 4,
+        "verified_reviewer_completions": 3
+      }
+    },
+    "provider_errors": 0,
+    "reviewer_delivery_unverified": 0,
+    "reviewer_telemetry": {
+      "ambiguous": 0,
+      "attribution_mismatch": 0,
+      "completed_attempts": 28,
+      "cost_comparison_valid": false,
+      "cost_per_rubric_correct_review_usd": null,
+      "cost_reported_attempts": 0,
+      "cost_usd": "unavailable",
+      "delivery_mismatch": 0,
+      "guard": 0,
+      "incomplete": 0,
+      "missing": 0,
+      "no_reviewer": 2,
+      "peak_priced_attempts": 0,
+      "peak_priced_messages": 0,
+      "rubric_correct_denominator": 0,
+      "usage": {
+        "cache_read": 2043520,
+        "cache_write": 0,
+        "input": 526962,
+        "output": 36271,
+        "reasoning": null
+      },
+      "usage_valid": true,
+      "verified": 38
+    },
+    "unattempted": 0,
+    "verified_reviewer_completion_rate": 0.7,
+    "verified_reviewer_completions": 28
+  },
+  "usage": {
+    "judge": {
+      "requested": "openai-codex/gpt-6.2-sol",
+      "served": [
+        "gpt-6.2-sol"
+      ],
+      "source": "the run record's judge usage; per-attempt judge usage is in its sidecar",
+      "tokens": {
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "input": 152118,
+        "output": 2326
+      }
+    },
+    "parent": {
+      "cost_usd": "unavailable",
+      "source": "coder_eval record: parent Omp messages; Omp's own catalog is not used",
+      "tokens": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 4018688,
+        "output_tokens": 39162,
+        "reasoning_tokens": null,
+        "uncached_input_tokens": 969858
+      }
+    },
+    "reviewer": {
+      "cost_source": "subscription",
+      "cost_usd": "unavailable",
+      "source": "adapter child telemetry; provider allowance is not measured by token counts",
+      "subscription_allowance": "unreported",
+      "tokens": {
+        "cache_read": 2043520,
+        "cache_write": 0,
+        "input": 526962,
+        "output": 36271,
+        "reasoning": null
+      }
+    }
+  },
+  "winner": null
+}
