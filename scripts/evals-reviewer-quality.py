@@ -431,6 +431,7 @@ def reviewer_response_format(text: str | None) -> str:
         or not value["reviewer_reported_identity"].strip()
         or not isinstance(value["verdict"], str)
         or value["verdict"] not in {"clear", "defects"}
+        or not isinstance(value["findings"], list)
     ):
         return "invalid_fields"
     return "valid"
