@@ -1,0 +1,3476 @@
+{
+  "run_id": "cohort",
+  "start_time": "2026-12-11T13:55:19.836993",
+  "end_time": "2026-12-11T14:39:14.313345",
+  "total_duration_seconds": 2634.476352,
+  "tasks_run": 40,
+  "tasks_succeeded": 40,
+  "tasks_failed": 0,
+  "tasks_error": 0,
+  "tasks_token_budget_exceeded": 0,
+  "tasks_cost_budget_exceeded": 0,
+  "skipped_tasks": [],
+  "max_parallel": 1,
+  "task_results": [
+    {
+      "task_id": "reviewer-quality-04-integrity",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 52.606141805648804,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/04-integrity.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 43.42461980999997,
+          "command_count": 12,
+          "assistant_turn_count": 8,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 15705,
+      "output_tokens": 932,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 91392,
+      "total_tokens": 108029,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 8,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 108.29379916191101,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/08-delta-incomplete.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 99.99744311199993,
+          "command_count": 13,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 16267,
+      "output_tokens": 1261,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 111616,
+      "total_tokens": 129144,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-03-authorization",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 50.88883399963379,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/03-authorization.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 41.43119853999997,
+          "command_count": 12,
+          "assistant_turn_count": 9,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 16123,
+      "output_tokens": 905,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 100096,
+      "total_tokens": 117124,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 9,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 28.844549417495728,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/07-delta-fixed.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 20.443649977000405,
+          "command_count": 10,
+          "assistant_turn_count": 5,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 33872,
+      "output_tokens": 400,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22528,
+      "total_tokens": 56800,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 10,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 5,
+      "visible_turns": 10,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-02-contract",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 84.41152572631836,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/02-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 74.59296282000014,
+          "command_count": 13,
+          "assistant_turn_count": 12,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 17154,
+      "output_tokens": 1043,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 132096,
+      "total_tokens": 150293,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 12,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 105.99613213539124,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/05-clean-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 96.27387058099976,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 22616,
+      "output_tokens": 940,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 114176,
+      "total_tokens": 137732,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 66.34958148002625,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/06-clean-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 54.93783335399985,
+          "command_count": 12,
+          "assistant_turn_count": 8,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 16656,
+      "output_tokens": 1065,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 91648,
+      "total_tokens": 109369,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 8,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-01-boundary",
+      "replicate_index": 0,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 64.52524042129517,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/01-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 55.43668223300028,
+          "command_count": 12,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 7389,
+      "output_tokens": 927,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 118272,
+      "total_tokens": 126588,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-04-integrity",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 75.02464938163757,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/04-integrity.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 66.50462830800006,
+          "command_count": 12,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 16262,
+      "output_tokens": 905,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 109312,
+      "total_tokens": 126479,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 27.657968997955322,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/08-delta-incomplete.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 18.66932457699977,
+          "command_count": 10,
+          "assistant_turn_count": 6,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 10740,
+      "output_tokens": 353,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 61696,
+      "total_tokens": 72789,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 10,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 6,
+      "visible_turns": 10,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-03-authorization",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 122.08647751808167,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/03-authorization.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 113.90122913000005,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 52444,
+      "output_tokens": 990,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 84224,
+      "total_tokens": 137658,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 75.33482122421265,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/07-delta-fixed.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 66.27034492400026,
+          "command_count": 16,
+          "assistant_turn_count": 9,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 26617,
+      "output_tokens": 1202,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 158976,
+      "total_tokens": 186795,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 16,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 9,
+      "visible_turns": 16,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-02-contract",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 81.38113760948181,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/02-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 71.67095268399999,
+          "command_count": 12,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 28256,
+      "output_tokens": 927,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 109824,
+      "total_tokens": 139007,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 69.91425967216492,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/05-clean-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 57.95774239299999,
+          "command_count": 13,
+          "assistant_turn_count": 12,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 21097,
+      "output_tokens": 970,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 128256,
+      "total_tokens": 150323,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 12,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 74.90694379806519,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/06-clean-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 65.93385304000003,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 31388,
+      "output_tokens": 1126,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 106496,
+      "total_tokens": 139010,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-01-boundary",
+      "replicate_index": 1,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 41.3443558216095,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/01-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 30.992896784000095,
+          "command_count": 9,
+          "assistant_turn_count": 6,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 24410,
+      "output_tokens": 364,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 47360,
+      "total_tokens": 72134,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 9,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 6,
+      "visible_turns": 9,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-04-integrity",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 61.038660526275635,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/04-integrity.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 50.73128238700019,
+          "command_count": 11,
+          "assistant_turn_count": 9,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 14346,
+      "output_tokens": 910,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 92160,
+      "total_tokens": 107416,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 11,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 9,
+      "visible_turns": 11,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 88.37224841117859,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/08-delta-incomplete.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 77.85194733399976,
+          "command_count": 13,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 31093,
+      "output_tokens": 1283,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 96768,
+      "total_tokens": 129144,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-03-authorization",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 61.23602652549744,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/03-authorization.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 50.2456917669997,
+          "command_count": 12,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 31431,
+      "output_tokens": 961,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 94464,
+      "total_tokens": 126856,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 80.5975592136383,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/07-delta-fixed.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 70.69147689899955,
+          "command_count": 15,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 30940,
+      "output_tokens": 1175,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 101888,
+      "total_tokens": 134003,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 15,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 15,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-02-contract",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 100.9307382106781,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/02-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 91.60855793700011,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 17016,
+      "output_tokens": 1055,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 119808,
+      "total_tokens": 137879,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 50.385353326797485,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/05-clean-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 41.106536280999535,
+          "command_count": 12,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 22361,
+      "output_tokens": 865,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 115968,
+      "total_tokens": 139194,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 57.21367073059082,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/06-clean-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 47.42564184100047,
+          "command_count": 10,
+          "assistant_turn_count": 9,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 27830,
+      "output_tokens": 980,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 78848,
+      "total_tokens": 107658,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 10,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 9,
+      "visible_turns": 10,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-01-boundary",
+      "replicate_index": 2,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 53.58868336677551,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/01-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 43.43262256299931,
+          "command_count": 13,
+          "assistant_turn_count": 9,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 16441,
+      "output_tokens": 956,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 97536,
+      "total_tokens": 114933,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 9,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-04-integrity",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 58.39462447166443,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/04-integrity.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 50.201591883999754,
+          "command_count": 12,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 30896,
+      "output_tokens": 899,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 107008,
+      "total_tokens": 138803,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 29.807353019714355,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/08-delta-incomplete.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 21.09210149699993,
+          "command_count": 10,
+          "assistant_turn_count": 8,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 29085,
+      "output_tokens": 373,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 65536,
+      "total_tokens": 94994,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 10,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 8,
+      "visible_turns": 10,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-03-authorization",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 57.793335914611816,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/03-authorization.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 49.82891896599995,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 28658,
+      "output_tokens": 994,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 108032,
+      "total_tokens": 137684,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 127.89248561859131,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/07-delta-fixed.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 119.57039989999976,
+          "command_count": 13,
+          "assistant_turn_count": 8,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 15850,
+      "output_tokens": 1043,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 91392,
+      "total_tokens": 108285,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 8,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-02-contract",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 71.20991158485413,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/02-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 62.49724438700014,
+          "command_count": 12,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 30256,
+      "output_tokens": 579,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 94464,
+      "total_tokens": 125299,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 54.33927607536316,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/05-clean-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 45.45713543199963,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 13868,
+      "output_tokens": 903,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 124928,
+      "total_tokens": 139699,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 31.377341508865356,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/06-clean-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 20.089404629000455,
+          "command_count": 9,
+          "assistant_turn_count": 7,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 9698,
+      "output_tokens": 325,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 71936,
+      "total_tokens": 81959,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 9,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 7,
+      "visible_turns": 9,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-01-boundary",
+      "replicate_index": 3,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 30.378348112106323,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/01-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 21.7643391900001,
+          "command_count": 9,
+          "assistant_turn_count": 8,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 28883,
+      "output_tokens": 353,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 64768,
+      "total_tokens": 94004,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 9,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 8,
+      "visible_turns": 9,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-04-integrity",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 62.845226764678955,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/04-integrity.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 52.561835489999794,
+          "command_count": 13,
+          "assistant_turn_count": 12,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 31378,
+      "output_tokens": 961,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 117504,
+      "total_tokens": 149843,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 12,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-08-delta-incomplete",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 97.85417437553406,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/08-delta-incomplete.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 89.99088005200065,
+          "command_count": 15,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 29644,
+      "output_tokens": 1383,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 101632,
+      "total_tokens": 132659,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 15,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 15,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-03-authorization",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 48.97149419784546,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/03-authorization.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 40.38888308700007,
+          "command_count": 12,
+          "assistant_turn_count": 8,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 27788,
+      "output_tokens": 945,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 79360,
+      "total_tokens": 108093,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 8,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-07-delta-fixed",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 16.14952278137207,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/07-delta-fixed.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 8.428019100999336,
+          "command_count": 1,
+          "assistant_turn_count": 2,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 9736,
+      "output_tokens": 76,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 9472,
+      "total_tokens": 19284,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 1,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 2,
+      "visible_turns": 1,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-02-contract",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 77.94552373886108,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/02-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 70.0185271979999,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 16804,
+      "output_tokens": 967,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 119808,
+      "total_tokens": 137579,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-05-clean-boundary",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 56.76447248458862,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/05-clean-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 46.578935697000816,
+          "command_count": 12,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 55962,
+      "output_tokens": 884,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 69888,
+      "total_tokens": 126734,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-06-clean-contract",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 64.31684732437134,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/06-clean-contract.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 55.07796301400049,
+          "command_count": 13,
+          "assistant_turn_count": 11,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 31437,
+      "output_tokens": 1099,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 106496,
+      "total_tokens": 139032,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 13,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 11,
+      "visible_turns": 13,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    },
+    {
+      "task_id": "reviewer-quality-01-boundary",
+      "replicate_index": 4,
+      "status": "SUCCESS",
+      "weighted_score": 1.0,
+      "duration": 65.21701741218567,
+      "iteration_count": 1,
+      "tags": [
+        "omp-only",
+        "reviewer-quality"
+      ],
+      "task_path": "tasks-judged/reviewer-quality/01-boundary.yaml",
+      "iterations": [
+        {
+          "iteration": 1,
+          "duration_seconds": 56.563822486999925,
+          "command_count": 12,
+          "assistant_turn_count": 10,
+          "crashed": false,
+          "crash_reason": null
+        }
+      ],
+      "model_used": "openai-codex/gpt-6.2-sol:low",
+      "reference_similarity": null,
+      "input_tokens": 12685,
+      "output_tokens": 892,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 115712,
+      "total_tokens": 129289,
+      "total_cost_usd": null,
+      "agent_cost_usd": null,
+      "cost_complete": false,
+      "judge_cost_usd": null,
+      "simulator_cost_usd": null,
+      "error_message": null,
+      "error_category": null,
+      "expected_commands": null,
+      "actual_commands": 12,
+      "commands_efficiency": null,
+      "agent_config": {
+        "type": "omp",
+        "model": "openai-codex/gpt-6.2-sol:low",
+        "permission_mode": "acceptEdits",
+        "allowed_tools": [
+          "Read",
+          "Bash",
+          "Task",
+          "Write",
+          "wait"
+        ],
+        "disallowed_tools": null,
+        "plugins": [
+          {
+            "type": "local",
+            "path": ".."
+          }
+        ],
+        "system_prompt": null,
+        "system_prompt_file": null,
+        "ignore_patterns": [],
+        "binary": "omp",
+        "inherit_omp_home": true,
+        "require_token_telemetry": true,
+        "settle_on_async_handoff": false,
+        "record_task_dispatches": true,
+        "record_reviewer_telemetry": true,
+        "vercel_gateway_only": null,
+        "extra_args": [
+          "--config",
+          "routes/vercel-kimi.yml"
+        ]
+      },
+      "sdk_options": null,
+      "installed_tools": null,
+      "max_turns_exhausted": false,
+      "expected_turns_overage": null,
+      "total_turns": 10,
+      "visible_turns": 12,
+      "expected_turns": null,
+      "has_final_reply": false,
+      "stopped_early": false,
+      "early_stop_reason": null,
+      "turns_remaining_at_stop": null,
+      "gate_threshold": null,
+      "variant_id": "reviewer"
+    }
+  ],
+  "framework_version": "0.11.6",
+  "environment_info": {
+    "git_commit": "unknown",
+    "skills_git_commit": "unknown",
+    "cli_version": "unknown",
+    "tool_plugins": {},
+    "coder_eval": "0.11.6",
+    "claude_code_cli": "2.1.329 (Claude Code)",
+    "uv": "uv 0.13.9 (x86_64-unknown-linux-gnu)",
+    "anthropic": "1.17.0",
+    "openai": "Not Installed",
+    "pydantic": "2.14.4"
+  },
+  "pass_rate": 1.0,
+  "error_share": 0.0,
+  "tasks_cost_incomplete": 40,
+  "cost_complete": false,
+  "agent_cost_usd": null,
+  "eval_overhead_cost_usd": null,
+  "total_cost_usd": null
+}

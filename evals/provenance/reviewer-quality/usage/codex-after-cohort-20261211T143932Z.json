@@ -1,0 +1,75 @@
+{
+  "generatedAt": 1796999979235,
+  "reports": [
+    {
+      "provider": "openai-codex",
+      "fetchedAt": 1796999751330,
+      "limits": [
+        {
+          "id": "openai-codex:primary",
+          "label": "7 days",
+          "scope": {
+            "provider": "openai-codex",
+            "windowId": "7d",
+            "shared": true
+          },
+          "window": {
+            "id": "7d",
+            "label": "7 days",
+            "durationMs": 604800000,
+            "resetsAt": 1797584813000
+          },
+          "amount": {
+            "used": 18,
+            "limit": 100,
+            "remaining": 82,
+            "usedFraction": 0.18,
+            "remainingFraction": 0.8200000000000001,
+            "unit": "percent"
+          },
+          "status": "ok"
+        }
+      ],
+      "resetCredits": {
+        "availableCount": 1,
+        "credits": [
+          {
+            "grantedAt": "2026-11-26T06:15:09.486094Z",
+            "expiresAt": "2026-12-26T06:15:09.486094Z",
+            "status": "available"
+          }
+        ]
+      },
+      "metadata": {
+        "planType": "prolite",
+        "allowed": true,
+        "limitReached": false,
+        "email": "ja*",
+        "accountId": "04*",
+        "meterStates": {
+          "chat": {
+            "allowed": true,
+            "limitReached": false
+          }
+        },
+        "orgId": "04*",
+        "orgName": "pr*",
+        "credentialId": 1
+      }
+    }
+  ],
+  "accountsWithoutUsage": [],
+  "disabledCredentials": [],
+  "capacity": {
+    "openai-codex": [
+      {
+        "window": "7d",
+        "durationMs": 604800000,
+        "meter": "chat",
+        "accounts": 1,
+        "usedAccounts": 0.18,
+        "remainingAccounts": 0.8200000000000001
+      }
+    ]
+  }
+}
