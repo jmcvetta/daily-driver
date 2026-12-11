@@ -1,0 +1,33 @@
+experiment_id: omp-reviewer-glm-5-3-flash-deterministic-vercel
+description: >-
+  GLM Flash boundary diagnostic through the native Omp reviewer subagent.
+  The local scripted parent cannot substitute an answer or skip dispatch.
+  Not a matched measurement for the model-driven reviewer cohort.
+defaults:
+  repeats: 1
+  run_limits:
+    max_turns: 34
+    turn_timeout: 900
+    task_timeout: 900
+  agent:
+    type: omp
+    model: local-review-dispatch/scripted
+    vercel_gateway_only:
+      vercel-ai-gateway/zai/glm-5.3-flash: [zai]
+    record_reviewer_telemetry: true
+    record_task_dispatches: true
+    permission_mode: acceptEdits
+    allowed_tools: [Read, Bash, Task, wait]
+    settle_on_async_handoff: false
+    extra_args: [--config, routes/vercel-glm-flash.yml, --extension, routes/deterministic-dispatch.mjs]
+  post_run:
+    - command: 'cat omp-task-dispatches.json'
+    - command: 'cat omp-protocol-observations.json'
+    - command: 'cat omp-reviewer-telemetry.json'
+variants:
+  - variant_id: reviewer
+    description: Scripted dispatch; real GLM Flash reviewer and existing route overlay.
+    agent:
+      plugins:
+        - type: local
+          path: ".."

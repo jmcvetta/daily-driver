@@ -230,6 +230,7 @@ def main() -> int:
             "vercel-kimi",
             "vercel-glm",
             "vercel-glm-flash",
+            "vercel-glm-flash-deterministic",
             "vercel-qwen",
             "vercel-mimo",
             "vercel-mistral",
@@ -257,6 +258,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.smoke_case and args.phase != "smoke":
         parser.error("--smoke-case requires --phase smoke")
+    if args.arm == "vercel-glm-flash-deterministic" and args.smoke_case != "01-boundary":
+        parser.error("deterministic GLM Flash is a single 01-boundary diagnostic, not a cohort arm")
     if args.resume and args.phase != "cohort":
         parser.error("--resume applies to cohorts only")
     if args.plan_only and not args.resume:
@@ -282,6 +285,7 @@ def main() -> int:
         "vercel-kimi": "omp-reviewer-kimi-vercel.yaml",
         "vercel-glm": "omp-reviewer-glm-5.3-vercel.yaml",
         "vercel-glm-flash": "omp-reviewer-glm-5.3-flash-vercel.yaml",
+        "vercel-glm-flash-deterministic": "omp-reviewer-glm-5-3-flash-deterministic-vercel.yaml",
         "vercel-qwen": "omp-reviewer-qwen4-max-vercel.yaml",
         "vercel-mimo": "omp-reviewer-mimo-v2.6-pro-vercel.yaml",
         "vercel-mistral": "omp-reviewer-mistral-large-4-vercel.yaml",

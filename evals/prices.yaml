@@ -21,6 +21,10 @@
 #     read_on: <YYYY-MM-DD>
 
 models:
+  local-review-dispatch/scripted:
+    unpriced_reason: Local deterministic tool orchestration makes no parent inference requests.
+    source: https://omp.sh/docs/extension-authoring
+    read_on: 2026-12-11
   # The OpenCode Go reviewer arms are subscription-billed. Their token counts
   # are recorded; their cash cost is unavailable, never zero.
   opencode-go/glm-5.3:

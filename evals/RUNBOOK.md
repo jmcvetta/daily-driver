@@ -93,6 +93,19 @@ attempt from each run, rejects a different execution revision or judge freeze,
 and leaves both source records intact. Use the cohort runner's normal smoke
 gate; a failing replacement does not open the cohort or authorize another run.
 
+### Diagnose a missing reviewer dispatch
+
+For GLM Flash's `01-boundary` case, use `--arm vercel-glm-flash-deterministic
+--phase smoke --smoke-case 01-boundary` with a fresh run directory. The local
+parent transport calls Omp's native `task` and `wait`; it cannot supply its
+own review. The reviewer still uses the GLM Flash Z.ai-only route. Grade a
+delivered response with the same independent judge. A missing or failed
+delivery is a setup failure, not a reviewer miss.
+
+This run changes the parent mechanism. Record it separately; do not pair it
+with a model-driven smoke, use it as a cohort gate, or pool it into the
+matched comparison.
+
 ## Terminal states and the only permitted action
 
 The collector writes the status and the cause; the runbook says what may
