@@ -221,7 +221,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			mkdirSync(bin);
 			const inventory = join(root, "inventory.json");
 			const pr = join(root, "pr.json");
-			writeFileSync(pr, JSON.stringify({ state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }));
+			writeFileSync(pr, JSON.stringify({ identity: "offline", head: "one", base: "main", base_sha: "base", state: "OPEN", currency: "current", ancestry: {}, ci: "in_flight", inventory: {}, failures: [], metadata: {}, feedback: [] }));
 			writeFileSync(join(bin, "omp"), `#!/bin/sh\nif [ "$5" = "$WATCH_TEST_PROJECT" ]; then exec /bin/cat "$WATCH_TEST_INVENTORY"; fi\nprintf '%s\n' '{"reports":[]}'\n`);
 			writeFileSync(join(bin, "python3"), `#!/bin/sh\nexec /bin/cat ${JSON.stringify(pr)}\n`);
 			chmodSync(join(bin, "omp"), 0o755);
@@ -263,6 +263,25 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 				const result = await s.call({ action: "observe", key: PR });
 				assert.equal(result.isError, true);
 				assert.equal(result.details?.receipt, undefined);
+			}
+			writeFileSync(join(bin, "omp"), "#!/bin/sh\necho synthetic-secret; echo synthetic-secret >&2; exit 7\n");
+			const failedInventory = await s.call({ action: "observe", key: PR });
+			rejected(failedInventory, /Omp service inventory invocation: command failed/u);
+			assert.equal(failedInventory.details.receipt, undefined);
+			assert.doesNotMatch(JSON.stringify(failedInventory), /synthetic-secret/u);
+			const withoutServices = await create();
+			ok(await withoutServices.register(PR, prState({ workers: [], services: [] }), 120));
+			for (const [script, expected] of [
+				["echo not-json", /PR snapshot invocation: malformed response/u],
+				["echo '{}'", /PR snapshot invocation: malformed response/u],
+				["echo synthetic-secret; echo synthetic-secret >&2; exit 7", /PR snapshot invocation: command failed/u],
+				["echo '{\"protocol\":\"daily-driver-pr-watch-error-v1\",\"reason\":\"evidence changed\"}'; exit 2", /PR snapshot invocation: evidence changed/u],
+			]) {
+				writeFileSync(join(bin, "python3"), "#!/bin/sh\n" + script + "\n");
+				const result = await withoutServices.call({ action: "observe", key: PR });
+				rejected(result, expected);
+				assert.equal(result.details.receipt, undefined);
+				assert.doesNotMatch(JSON.stringify(result), /synthetic-secret/u);
 			}
 		} finally {
 			process.env.PATH = priorPath;
