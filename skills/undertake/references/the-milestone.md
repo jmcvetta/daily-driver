@@ -2,7 +2,7 @@
 
 The first readiness report records the first time an undertaking passes the
 ready-for-review gate. Publish it as one comment on the pull request after
-every condition in [`the-gate.md`](the-gate.md) holds on the current head,
+every condition in [`readiness-gate.md`](readiness-gate.md) holds on the current head,
 while the pull request is still a draft, and before `Ready for review` marks it
 ready. The active harness reference names the calls that read the claim's
 timestamp, find an existing report and post it.
