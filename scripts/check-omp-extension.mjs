@@ -1599,7 +1599,7 @@ let stdin = "";
 if (process.env.GH_IGNORE_STDIN !== "1") {
   try { stdin = fs.readFileSync(0, "utf8"); } catch {}
 }
-fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin }));
+fs.writeFileSync(process.env.GH_CAPTURE_PATH, JSON.stringify({ args, body, payload, temporaryPath, stdin, cwd: process.cwd() }));
 const exitCode = Number(process.env.GH_EXIT_CODE || 0);
 const viewExitCode = args[0] === "pr" && args[1] === "view"
   ? Number(process.env.GH_VIEW_EXIT_CODE || 0)
@@ -1668,11 +1668,12 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		models: { current: () => modelsCurrent() },
 		sessionManager: { getSessionId: () => sessionId },
 	};
-	const execute = async (args, reviewer) => {
+	const execute = async (args, reviewer, cwd) => {
 		ctx.model = { id: model, ...(modelProvider ? { provider: modelProvider } : {}) };
 		ctx.models = { current: () => modelsCurrent() };
 		const result = await tool.execute("gh-write", {
-			args, ...(reviewer ? { reviewerModel: reviewer.model ?? "unreported", reviewerProvider: reviewer.provider, reviewerSession: reviewer.session } : {}),
+			args, ...(cwd === undefined ? {} : { cwd }),
+			...(reviewer ? { reviewerModel: reviewer.model ?? "unreported", reviewerProvider: reviewer.provider, reviewerSession: reviewer.session } : {}),
 		}, undefined, undefined, ctx);
 		return { result, capture: JSON.parse(readFileSync(capturePath, "utf8")) };
 	};
@@ -1681,6 +1682,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		const inlineBody = `issue body $(touch ${injectionPath})`;
 		const inline = await execute(["issue", "create", "--title", "title", "--body", inlineBody]);
 		assert.ok(inline.capture.body.startsWith(inlineBody));
+		assert.equal(inline.capture.cwd, root, "omitting cwd preserves the session working directory");
 		assert.ok(inline.capture.body.includes("Model: model-a\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-a"));
 		assert.equal(inline.result.details.stdout, "fake stdout\n");
 		assert.equal(inline.result.details.stderr, "fake stderr\n");
@@ -1752,6 +1754,26 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 
 		model = "model-b";
 		sessionId = "session-b";
+		const taskDirectory = join(root, "task-worktree");
+		mkdirSync(taskDirectory);
+		const taskBodyPath = join(taskDirectory, "relative-body.md");
+		writeFileSync(taskBodyPath, "Task worktree body");
+		const taskDirectoryWrite = await execute(
+			["issue", "comment", "91", "--body-file", "relative-body.md"], undefined, taskDirectory,
+		);
+		assert.equal(taskDirectoryWrite.capture.cwd, taskDirectory, "the explicit directory reaches the gh process");
+		assert.ok(taskDirectoryWrite.capture.body.startsWith("Task worktree body"),
+			"relative body files resolve from the explicit task directory");
+
+		const callCount = ghCalls().length;
+		const invalidCwd = await tool.execute("invalid-cwd", {
+			args: ["issue", "comment", "91", "--body", "must not be written"],
+			cwd: "relative-task-worktree",
+		}, undefined, undefined, ctx);
+		assert.equal(invalidCwd.isError, true);
+		assert.match(invalidCwd.content[0].text, /cwd.*absolute/u);
+		assert.equal(ghCalls().length, callCount, "a relative cwd is rejected before gh runs");
+
 		const prCreateFile = await execute(["pr", "create", "--draft", "--title", "title", "--body-file", originalFile]);
 		assert.ok(prCreateFile.capture.body.includes("Model: model-b\nProvider: provider-a\nHarness: Omp 19.4.2\nSession: session-b"));
 		const prEdit = await execute(["pr", "edit", "7", "--body", "PR description"]);
@@ -5133,7 +5155,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 				if (args[0] === "pr" && args.at(-1) === "url") {
 					return JSON.stringify({ url: "https://github.com/jmcvetta/daily-driver/pull/25" });
 				}
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
 				if (args[0] === "pr") {
 					if (args.at(-1) === "comments") {
 						reconciliationReads++;
@@ -5145,7 +5167,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 				return JSON.stringify({ comments: issueComments });
 			},
 			async runGitHubWrite(args) {
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
 				writes.push(args);
 				return writeResult;
 			},
@@ -5356,7 +5378,7 @@ check("overlapping first-readiness calls serialize by resolved repository and is
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
 				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
 				if (args[0] === "pr") {
 					if (args.at(-1).split(",").includes("comments")) {
 						commentReads++;
@@ -5368,7 +5390,7 @@ check("overlapping first-readiness calls serialize by resolved repository and is
 			},
 			async runGitHubWrite(args) {
 				writes++;
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
 				assert.equal(args[1], "comment");
 				return heldWrite;
 			},
@@ -5402,7 +5424,7 @@ check("first-readiness queues do not serialize distinct repositories", async () 
 					const [owner, repo] = repository.split("/");
 					return JSON.stringify({ url: `https://github.com/${owner}/${repo}/pull/25` });
 				}
-				assert.equal(args[args.indexOf("--repo") + 1], `github.com/${repository}`);
+				assert.equal(args[args.indexOf("--repo") + 1], repository);
 				if (args[0] === "pr") return JSON.stringify(args.at(-1).split(",").includes("comments")
 					? { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] }
 					: { isDraft: true, headRefOid: sha, headRefName: "issue-24" });
@@ -5410,7 +5432,7 @@ check("first-readiness queues do not serialize distinct repositories", async () 
 			},
 			async runGitHubWrite(args, _input, ctx) {
 				writes.push(args);
-				assert.equal(args[args.indexOf("--repo") + 1], `github.com/${ctx.cwd === "/worktree/one" ? "first-owner/first-repo" : "second-owner/second-repo"}`);
+				assert.equal(args[args.indexOf("--repo") + 1], ctx.cwd === "/worktree/one" ? "first-owner/first-repo" : "second-owner/second-repo");
 				if (ctx.cwd === "/worktree/one") return firstWrite;
 				return { code: 0, stdout: "https://github.com/second-owner/second-repo/pull/25#issuecomment-3", stderr: "" };
 			},
@@ -5436,7 +5458,7 @@ check("first-readiness queue continues after a rejected write", async () => {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
 				if (args[0] === "pr" && args.at(-1) === "url") return JSON.stringify({ url });
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
 				if (args[0] === "pr") return JSON.stringify(args.at(-1).split(",").includes("comments")
 					? { isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] }
 					: { isDraft: true, headRefOid: sha, headRefName: "issue-24" });
@@ -5444,7 +5466,7 @@ check("first-readiness queue continues after a rejected write", async () => {
 			},
 			async runGitHubWrite(args) {
 				writes++;
-				assert.equal(args[args.indexOf("--repo") + 1], "github.com/jmcvetta/daily-driver");
+				assert.equal(args[args.indexOf("--repo") + 1], "jmcvetta/daily-driver");
 				return writes === 1 ? heldWrite : {
 					code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-5", stderr: "",
 				};
@@ -5462,8 +5484,7 @@ check("first-readiness queue continues after a rejected write", async () => {
 	assert.equal(writes, 2);
 });
 
-check("first-readiness rejects mismatched PR identities without writes", async () => {
-	let writes = 0;
+check("first-readiness rejects mismatched PR identities without writes", async () => { let writes = 0;
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
 			execFileSync(_command, args) {
@@ -5478,6 +5499,39 @@ check("first-readiness rejects mismatched PR identities without writes", async (
 	assert.equal(result.isError, true);
 	assert.match(result.content[0].text, /expected #25/u);
 	assert.equal(writes, 0);
+	const host = "github.enterprise.example/owner/repo";
+	const sha = "9".repeat(40);
+	const repositoryArguments = [];
+	let pullRequestReads = 0;
+	const enterpriseSession = makeSession({}, {
+		firstReadinessDependencies: {
+			execFileSync(_command, args) {
+				const repository = args[args.indexOf("--repo") + 1];
+				if (args.includes("--repo")) repositoryArguments.push(repository);
+				if (args.includes("--repo")) assert.equal(repository, host);
+				if (args[0] === "pr" && args.at(-1) === "url") {
+					return JSON.stringify({ url: "https://github.enterprise.example/owner/repo/pull/25" });
+				}
+				if (args[0] === "pr") {
+					pullRequestReads++;
+					if (pullRequestReads === 1) return JSON.stringify({ isDraft: true, headRefOid: sha, headRefName: "issue-24", comments: [] });
+					if (pullRequestReads === 2) return JSON.stringify({ isDraft: true, headRefOid: sha, headRefName: "issue-24" });
+					return JSON.stringify({ comments: [] });
+				}
+				return JSON.stringify({ comments: [] });
+			},
+			async runGitHubWrite(args) {
+				const repository = args[args.indexOf("--repo") + 1];
+				if (args.includes("--repo")) repositoryArguments.push(repository);
+				if (args.includes("--repo")) assert.equal(repository, host);
+				return { code: 1, stdout: "", stderr: "permission denied" };
+			},
+		},
+	});
+	const enterpriseResult = await enterpriseSession.tools.get("daily_driver_first_readiness").execute("r-enterprise", { issue: 24, pr: 25 }, undefined, undefined, { cwd: "/worktree/enterprise" });
+	assert.equal(enterpriseResult.isError, true);
+	assert.match(enterpriseResult.content[0].text, /permission denied/u);
+	assert.deepEqual(repositoryArguments, Array(5).fill(host));
 });
 
 // --- package.json omp wiring -------------------------------------------------

@@ -1,16 +1,57 @@
 ---
 name: dignify
 description: >-
-  Use for `/dignify` to accept a named GitHub bug report as work to do and
-  turn it into an assignable task without starting implementation.
+  Use for `/dignify` to prepare named GitHub bug reports for handoff, alone or
+  in parallel, without starting implementation.
 ---
 
-# Dignify a bug
+# Dignify bug reports
 
-Prepare the named GitHub bug report for handoff using the
+For one named report, prepare it for handoff using the
 [`task` body contract](../issue-body/SKILL.md). Only after the task readiness
-test passes, publish the revised body on the same issue and replace its
-`bug` label with `task`.
+test passes, publish the revised body on the same issue and replace its `bug`
+label with `task`.
 
 If a gap prevents readiness, report it and leave the issue unchanged. Do not
 assign, dispatch, or implement the task.
+
+Batches
+=======
+
+For a prompt naming multiple reports, normalize repeated references to the
+same issue before doing any work. Read each distinct report and check for
+overlap with the other reports and existing canonical work. Group reports
+describing the same defect under one canonical task: reuse an existing
+canonical ready task when it covers the requested work; otherwise designate
+one report as the canonical candidate and leave its duplicates unchanged.
+Report each duplicate and the canonical issue reference.
+
+After this preflight, delegate one worker per distinct bug. Each worker owns
+only its assigned report's readiness assessment and any in-place body and
+label write; it returns the issue reference and either the confirmed ready
+task, the duplicate target, or the exact readiness or write gap. Workers do
+not create tasks, assign or dispatch work, implement fixes, or create the
+epic.
+
+If workers find overlapping defects after launch, pause all affected writes.
+The orchestrator resolves the overlap first, names one canonical task and
+writer, and leaves duplicate reports unchanged. Do not let competing reports
+both become tasks. Resume unaffected workers and retain successful independent
+conversions.
+
+The orchestrator waits for every worker to settle. If any distinct report
+remains unresolved, unready, or failed to convert, report each result and do
+not create an epic; keep successful in-place conversions. Reuse a canonical
+ready task in the batch rather than creating a replacement. Once every
+distinct bug has a ready handoff, apply [`epic`](../epic/SKILL.md)'s sizing,
+plan-agreement, issue reuse, and body rules. Search for a matching epic before
+creating one. Create or reuse an epic only when at least two independently
+deliverable ready tasks remain after deduplication. The child issues already
+exist: do not create replacements. After the plan is agreed, use
+[`issue-deps`](../issue-deps/SKILL.md) to attach and verify each child and
+reconcile its `story` marker. Preserve unrelated existing parent edges and
+report conflicts; do not silently reparent a child. Do not invent blocker
+edges or list child membership in the epic body.
+
+If deduplication leaves fewer than two independently deliverable ready tasks,
+create no epic. Report the ready task or tasks and any duplicate references.
