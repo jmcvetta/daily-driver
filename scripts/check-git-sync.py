@@ -58,19 +58,41 @@ class SyncTest(unittest.TestCase):
         system = self.root / "system.toml"
         system.touch()
         self.records = self.root / "merged.json"
+        self.requests_file = self.root / "requests.json"
         self.write_records()
         self.executable(
             self.bin_dir / "gh",
-            '#!/bin/sh\n'
-            '[ "$GH_HOST" = github.com ] && '
-            '[ "$*" = "pr list --repo example/repo --state merged --base master --limit 1000 '
-            '--json headRefName,headRefOid,isCrossRepository,mergeCommit,baseRefName,mergedAt" ] || exit 2\n'
-            '[ "$GH_FIXTURE_FAIL" != 1 ] || { echo "private lookup error" >&2; exit 1; }\n'
-            'cat "$GH_FIXTURE"\n',
+            '#!/usr/bin/env python3\n'
+            'import json, os, sys\n'
+            'if os.environ.get("GH_HOST") != "github.com" or sys.argv[1:3] != ["api", "graphql"]: exit(2)\n'
+            'args = sys.argv[3:]\n'
+            'variables = {}\n'
+            'while args:\n'
+            '  flag, value, *args = args\n'
+            '  if flag != "-f" or "=" not in value: exit(2)\n'
+            '  key, item = value.split("=", 1); variables[key] = item\n'
+            'history = json.load(open(os.environ["GH_REQUESTS"]))\n'
+            'history.append({"query": variables.get("query"), "variables": {k: v for k, v in variables.items() if k != "query"}})\n'
+            'json.dump(history, open(os.environ["GH_REQUESTS"], "w"))\n'
+            'fixture = json.load(open(os.environ["GH_FIXTURE"]))\n'
+            'index = len(history) - 1\n'
+            'if os.environ.get("GH_FIXTURE_FAIL") == "1": print("private lookup error", file=sys.stderr); exit(1)\n'
+            'responses = fixture.get("responses", [])\n'
+            'scenario = responses[index] if index < len(responses) else {}\n'
+            'if scenario.get("transport_failure"): print("private fixture failure", file=sys.stderr); exit(1)\n'
+            'if "payload" in scenario: print(json.dumps(scenario["payload"])); exit(0)\n'
+            'aliases = {}\n'
+            'for alias in __import__("re").findall(r"(b[0-9]+): pullRequests", variables["query"]):\n'
+            '  page = scenario.get("pages", {}).get(alias, {})\n'
+            '  branch = variables.get("branch" + alias[1:])\n'
+            '  nodes = page.get("nodes", [r for r in fixture.get("records", []) if not isinstance(r, dict) or r.get("headRefName") == branch])\n'
+            '  aliases[alias] = {"nodes": nodes, "pageInfo": {"hasNextPage": page.get("hasNextPage", False), "endCursor": page.get("endCursor")}}\n'
+            'json.dump({"data": {"repository": aliases}}, sys.stdout)\n',
         )
+        self.requests_file.write_text("[]", encoding="utf-8")
         self.env = dict(FIXTURE_ENV, PATH=f"{self.bin_dir}{os.pathsep}{FIXTURE_ENV['PATH']}",
                         WORKTRUNK_CONFIG_PATH=str(config), WORKTRUNK_SYSTEM_CONFIG_PATH=str(system),
-                        GH_HOST="example.invalid", GH_FIXTURE=str(self.records))
+                        GH_HOST="github.com", GH_FIXTURE=str(self.records), GH_REQUESTS=str(self.requests_file))
 
         run(self.root, "git", "init", "--template=", "--bare", "--initial-branch=master", str(self.remote))
         run(self.root, "git", "init", "--template=", "--initial-branch=master", str(self.primary))
@@ -134,7 +156,18 @@ class SyncTest(unittest.TestCase):
         self.write_records(self.merge_record(branch, **overrides))
 
     def write_records(self, *records: object) -> None:
-        self.records.write_text(json.dumps(records), encoding="utf-8")
+        self.records.write_text(json.dumps({"records": records, "responses": []}), encoding="utf-8")
+        self.requests_file.write_text("[]", encoding="utf-8")
+
+    def write_responses(self, *responses: object) -> None:
+        self.records.write_text(json.dumps({"records": [], "responses": responses}), encoding="utf-8")
+        self.requests_file.write_text("[]", encoding="utf-8")
+
+    def requests(self) -> list[dict[str, object]]:
+        return json.loads(self.requests_file.read_text(encoding="utf-8"))
+
+    def page(self, **aliases: object) -> dict[str, object]:
+        return {"pages": aliases}
 
     def add_caller(self) -> Path:
         caller = self.root / "caller worktree"
@@ -240,7 +273,6 @@ class SyncTest(unittest.TestCase):
     def test_expected_old_tip_keeps_branch_advanced_at_deletion(self) -> None:
         self.fast_forward()
         self.record_merge()
-        run(self.primary, "git", "worktree", "remove", "--", str(self.linked))
         before = oid(self.primary, "refs/heads/stale")
         after = oid(self.primary, "refs/heads/stale^")
         self.assertNotEqual(before, after)
@@ -256,7 +288,138 @@ class SyncTest(unittest.TestCase):
         self.env.update(REAL_GIT=shutil.which("git"), NEW_TIP=after)
         result = self.sync()
         self.assertEqual(oid(self.primary, "refs/heads/stale"), after)
+        self.assertFalse(self.linked.exists())
         self.assertIn("could not remove branch stale", result.stderr)
+        self.assertIn("git sync: cleanup: branches removed: 0; worktrees removed: 1; candidates kept: 1", result.stdout)
+
+    def test_cleanup_reports_no_eligible_branches_without_a_lookup(self) -> None:
+        run(self.primary, "git", "worktree", "remove", "--", str(self.linked))
+        run(self.primary, "git", "branch", "-D", "stale")
+        result = self.cleanup(self.primary)
+        self.assertEqual(result.stdout.strip(), "git sync: cleanup: no eligible local branches")
+        self.assertEqual(self.requests(), [])
+
+    def test_cleanup_reports_checked_branches_without_proof(self) -> None:
+        result = self.cleanup(self.primary)
+        self.assertEqual(result.stdout.strip(),
+                         "git sync: cleanup: no usable merge proof; branches removed: 0; worktrees removed: 0")
+        self.assertEqual(len(self.requests()), 1)
+
+    def test_cleanup_reports_protected_candidate(self) -> None:
+        self.fast_forward()
+        self.record_merge()
+        (self.linked / "user-data.txt").write_text("keep\n", encoding="utf-8")
+        result = self.cleanup(self.primary)
+        self.assertEqual(result.stdout.strip(),
+                         "git sync: cleanup: branches removed: 0; worktrees removed: 0; candidates kept: 1")
+        self.assert_stale_kept()
+
+    def test_cleanup_reports_successful_removal_counts(self) -> None:
+        self.fast_forward()
+        self.record_merge()
+        result = self.cleanup(self.primary)
+        self.assertEqual(result.stdout.strip(),
+                         "git sync: cleanup: branches removed: 1; worktrees removed: 1; candidates kept: 0")
+        self.assert_stale_removed()
+
+    def test_branch_lookup_is_batched_and_pages_only_unresolved_aliases(self) -> None:
+        self.fast_forward()
+        for branch in ("a-wrong", "b-proof", "c-empty"):
+            run(self.primary, "git", "branch", branch, "master")
+        a_tip = oid(self.primary, "refs/heads/a-wrong")
+        b_record = self.merge_record("b-proof", headRefOid=oid(self.primary, "master"))
+        a_record = self.merge_record("a-wrong", headRefOid=a_tip)
+        wrong_tip = "0" * 40 if a_tip != "0" * 40 else "1" * 40
+        wrong = {**a_record, "headRefOid": wrong_tip}
+        self.write_responses(
+            self.page(b0={"nodes": [wrong], "hasNextPage": True, "endCursor": "cursor-a"},
+                      b1={"nodes": [b_record], "hasNextPage": False, "endCursor": None},
+                      b2={"nodes": [], "hasNextPage": False, "endCursor": None}),
+            self.page(b0={"nodes": [a_record], "hasNextPage": False, "endCursor": None}),
+        )
+        self.cleanup(self.primary)
+        requests = self.requests()
+        self.assertEqual(len(requests), 2)
+        first = requests[0]["variables"]
+        second = requests[1]["variables"]
+        self.assertEqual([first[f"branch{i}"] for i in range(3)], ["a-wrong", "b-proof", "c-empty"])
+        self.assertEqual(second["branch0"], "a-wrong")
+        self.assertEqual(second["cursor0"], "cursor-a")
+        self.assertNotIn("branch1", second)
+        self.assertNotIn("branch2", second)
+        self.assertNotIn("cursor1", second)
+        self.assertIn("b0: pullRequests", requests[0]["query"])
+        self.assertIn("headRefName: $branch0", requests[0]["query"])
+
+    def test_twenty_one_refs_use_two_fixed_size_batches(self) -> None:
+        run(self.primary, "git", "worktree", "remove", "--", str(self.linked))
+        run(self.primary, "git", "branch", "-D", "stale")
+        branches = [f"branch-{index:02d}" for index in range(20)] + ["feature/slash"]
+        for branch in branches:
+            run(self.primary, "git", "branch", branch, "master")
+        self.cleanup(self.primary)
+        requests = self.requests()
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(len([key for key in requests[0]["variables"] if key.startswith("branch")]), 20)
+        self.assertEqual(len([key for key in requests[1]["variables"] if key.startswith("branch")]), 1)
+        all_values = [value for request in requests for value in request["variables"].values()]
+        self.assertIn("feature/slash", all_values)
+        self.assertNotIn("--paginate", requests[0]["query"])
+
+    def test_page_limit_reports_incomplete_without_an_eleventh_request(self) -> None:
+        self.write_responses(*[
+            self.page(b0={"nodes": [], "hasNextPage": True, "endCursor": f"cursor-{index}"})
+            for index in range(10)
+        ])
+        result = self.cleanup(self.primary)
+        self.assertEqual(len(self.requests()), 10)
+        self.assertEqual(result.stdout.strip(),
+                         "git sync: cleanup: no usable merge proof; branches removed: 0; "
+                         "worktrees removed: 0; lookup incomplete")
+        self.assert_stale_kept()
+
+    def test_unrepresentable_branch_name_makes_lookup_incomplete(self) -> None:
+        run(self.primary, "git", "worktree", "remove", "--", str(self.linked))
+        run(self.primary, "git", "branch", "-D", "stale")
+        raw_ref = b"refs/heads/invalid-\xff"
+        tip = oid(self.primary, "refs/heads/master").encode("ascii")
+        subprocess.run([b"git", b"update-ref", raw_ref, tip], cwd=self.primary, env=FIXTURE_ENV, check=True)
+        result = self.cleanup(self.primary)
+        self.assertEqual(self.requests(), [])
+        self.assertEqual(result.stdout.strip(),
+                         "git sync: cleanup: no usable merge proof; branches removed: 0; "
+                         "worktrees removed: 0; lookup incomplete")
+        self.assertEqual(subprocess.run([b"git", b"show-ref", b"--verify", raw_ref],
+                                        cwd=self.primary, env=FIXTURE_ENV,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode, 0)
+
+    def test_graphql_partial_errors_fail_closed_and_sanitize_output(self) -> None:
+        self.fast_forward()
+        valid = self.merge_record()
+        response = {"data": {"repository": {"b0": {"nodes": [valid], "pageInfo": {"hasNextPage": False, "endCursor": None}}}},
+                    "errors": [{"message": "private detail"}]}
+        self.write_responses({"payload": response})
+        result = self.cleanup(self.primary)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr.count("cleanup skipped"), 1)
+        self.assertNotIn("private detail", result.stderr)
+        self.assert_stale_kept()
+        self.assertEqual(len(self.requests()), 1)
+
+    def test_missing_and_repeated_cursors_fail_without_followup_request(self) -> None:
+        for cursor in (None, "repeat"):
+            with self.subTest(cursor=cursor):
+                self.fast_forward()
+                self.write_responses(
+                    self.page(b0={"nodes": [], "hasNextPage": True, "endCursor": cursor}),
+                    self.page(b0={"nodes": [], "hasNextPage": True, "endCursor": "repeat"}),
+                )
+                result = self.cleanup(self.primary)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(result.stderr.count("cleanup skipped"), 1)
+                self.assertEqual(len(self.requests()), 1 if cursor is None else 2)
+                self.assert_stale_kept()
+                self.write_records()
 
     def test_wrong_base_and_fork_are_not_proof(self) -> None:
         self.fast_forward()

@@ -81,6 +81,7 @@ dispatch inspects the effective agent configuration and actual route before
 selecting a compatible implementer. Keep concrete selectors in these YAML
 files unchanged.
 
-Rename custom `modelRoles` keys and `dailyDriver.modelClassRoutes` class keys
-from `implementation`, `integration`, and `reasoning` to `routine`,
-`intermediate`, and `complex`, respectively. The old keys are not aliases.
+Rename custom `modelRoles` keys from `implementation`, `integration`, and
+`reasoning` to `routine`, `intermediate`, and `complex`, respectively. The old
+keys are not aliases. For live undertaking model selection and precedence, see
+[Omp task roles and worktrees](../docs/harness-integration.md#omp-task-roles-and-worktrees).
