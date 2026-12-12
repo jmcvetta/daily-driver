@@ -95,7 +95,8 @@ def main():
             if git("rev-parse", "--verify", "refs/heads/" + name).decode().strip() == tip:
                 deleted = command("git", "update-ref", "-d", "refs/heads/" + name, tip)
                 if deleted.returncode:
-                    print(f"git sync: could not remove branch {name}: {deleted.stderr.decode(errors="replace").strip()}", file=sys.stderr)
+                    detail = deleted.stderr.decode(errors="replace").strip()
+                    print(f"git sync: could not remove branch {name}: {detail}", file=sys.stderr)
     except (OSError, RuntimeError, ValueError, UnicodeError, json.JSONDecodeError) as error:
         print(f"git sync: cleanup skipped: {error}", file=sys.stderr)
 
