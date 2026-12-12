@@ -488,12 +488,28 @@ function normalizeEditPath(path) {
 function textualEditPaths(input) {
 	if (typeof input !== "string") return [];
 	const lines = input.replace(/^\uFEFF/u, "").split(/\r?\n/u);
-	// Legacy-looking lines in an active find or replacement are content.
-	const first = lines[0] === "@@:begin" ? 1 : 0;
-	if (/^@@:open .+$/u.test(lines[first] ?? "")) {
+	// Omp skips blank preamble rows, optionally including a begin marker.
+	// In this mode legacy-looking find and replacement rows are content.
+	let first = 0;
+	while (first < lines.length && !lines[first].trim()) first++;
+	if (lines[first] === "@@:begin") {
+		first++;
+		while (first < lines.length && !lines[first].trim()) first++;
+	}
+	if (/^@@:open /u.test(lines[first] ?? "")) {
 		return lines.flatMap((line) => {
-			const header = /^@@:open (.+)$/u.exec(line);
-			return header ? [header[1]] : [];
+			const header = /^@@:open (.*)$/u.exec(line);
+			if (!header) return [];
+			const raw = header[1].trim();
+			if (raw.startsWith('"')) {
+				try {
+					const path = JSON.parse(raw);
+					return typeof path === "string" && path.length > 0 ? [path] : [];
+				} catch {
+					return [];
+				}
+			}
+			return raw && !/(?:^|\s)all$/iu.test(raw) ? [raw] : [];
 		});
 	}
 	const paths = [];

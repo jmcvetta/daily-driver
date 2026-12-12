@@ -2200,6 +2200,28 @@ new
 	assert.equal(guardDecision("edit", { input: String.raw`\@@:open ${allowed}` }, undefined)?.block, true);
 });
 
+check("active edit follows Omp preamble and JSON path normalization", () => {
+	const allowed = resolve(worktrees.task, "file with spaces.txt");
+	const blocked = resolve(worktrees.primary, "file with spaces.txt");
+	const operation = (path) => `@@:open ${path}\n@@:find\nold\n@@:rep\nnew\n`;
+	const input = `\n  \n@@:begin\n\n${operation(allowed)}${operation(JSON.stringify(blocked))}@@:end`;
+	const decision = guardDecision("edit", { input }, worktrees.task);
+	assert.equal(decision?.block, true);
+	assert.ok(decision.reason.includes(`Supplied target: ${blocked}`));
+	assert.ok(decision.reason.includes(`Resolved target: ${blocked}`));
+	const padded = guardDecision("edit", { input: operation(` ${blocked}  `) }, worktrees.task);
+	assert.equal(padded?.block, true);
+	assert.ok(padded.reason.includes(`Resolved target: ${blocked}`));
+});
+
+check("legacy payload content cannot conceal its primary target", () => {
+	const blocked = resolve(worktrees.primary, "tracked.txt");
+	const allowed = resolve(worktrees.task, "tracked.txt");
+	const input = `*** Begin Patch\n*** Update File: ${blocked}\n@@\n-old\n+@@:open ${allowed}\n*** End Patch\n`;
+	const decision = guardDecision("edit", { input }, worktrees.task);
+	assert.equal(decision?.block, true);
+	assert.ok(decision.reason.includes(`Supplied target: ${blocked}`));
+});
 check("unparsed edit target identifies cwd fallback without inventing a file", () => {
 	const decision = guardDecision("edit", { input: "unrecognized edit payload" }, worktrees.primary);
 	assert.equal(decision.block, true);
