@@ -14,9 +14,9 @@ current step. In the same turn:
    required non-secret setup, decisions, authority limits, work state and
    proof. A checksum does not replace a required source. Keep credentials and
    private instructions private. If required evidence is unavailable, still
-   stop; name the missing item, blocked action and smallest safe recovery in
-   the handoff. Do not replay work on resume without revalidating evidence and
-   authority.
+   stop; include the missing item, blocked action and smallest safe recovery
+   in the final output for the orchestrator's task handoff. Do not post a
+   separate issue handoff or report.
 4. End the turn. The orchestrator writes the handoff; open no PR, mark none
    ready, and send no separate report.
 
