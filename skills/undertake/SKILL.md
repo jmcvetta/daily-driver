@@ -93,7 +93,7 @@ Use `review-cycle` for independent verification of each applicable fix batch.
 
 ## The gate
 
-Read [`the-gate.md`](references/the-gate.md) before marking ready, returning a
+Read [`readiness-gate.md`](references/readiness-gate.md) before marking ready, returning a
 PR from draft after a later round, or applying `Review evidence`. Apply its
 reads in order and mark ready when they hold.
 
