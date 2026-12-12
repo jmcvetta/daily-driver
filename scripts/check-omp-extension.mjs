@@ -2157,6 +2157,49 @@ check("multi-file edit reports the first disallowed target, not an allowed targe
 	assert.match(decision.reason, new RegExp(`Resolved target: ${blocked}`));
 });
 
+check("active edit headers classify every exact worktree target", () => {
+	const allowed = resolve(worktrees.task, "file with spaces.txt");
+	const blocked = resolve(worktrees.primary, "file with spaces.txt");
+	const operation = (path) => `@@:open ${path}
+@@:find
+old
+@@:rep
+new
+`;
+	assert.equal(guardDecision("edit", { input: operation(allowed) }, worktrees.primary), undefined);
+	const primary = guardDecision("edit", { input: operation(blocked) }, worktrees.task);
+	assert.equal(primary?.block, true);
+	assert.ok(primary.reason.includes(`Supplied target: ${blocked}`));
+	assert.ok(primary.reason.includes(`Resolved target: ${blocked}`));
+	const mixed = guardDecision("edit", { input: `@@:begin
+${operation(allowed)}${operation(blocked)}@@:end` }, worktrees.task);
+	assert.equal(mixed?.block, true);
+	assert.ok(mixed.reason.includes(`Supplied target: ${blocked}`));
+	assert.ok(mixed.reason.includes(`Resolved target: ${blocked}`));
+});
+
+check("active edit content cannot supply escaped or legacy targets", () => {
+	const allowed = resolve(worktrees.task, "tracked.txt");
+	const blocked = resolve(worktrees.primary, "tracked.txt");
+	const input = String.raw`@@:open ${allowed}
+@@:find
+\@@:open ${blocked}
+` +
+		`\\@@:open ${blocked}
+*** Update File: ${blocked}
+@@:rep
+new
+`;
+	assert.equal(guardDecision("edit", { input }, worktrees.primary), undefined);
+	const structured = guardDecision("edit", { path: blocked, input }, worktrees.task);
+	assert.equal(structured?.block, true);
+	assert.ok(structured.reason.includes(`Supplied target: ${blocked}`));
+	const escapedOnly = guardDecision("edit", { input: String.raw`\@@:open ${allowed}` }, worktrees.primary);
+	assert.equal(escapedOnly?.block, true);
+	assert.match(escapedOnly.reason, /no file target was parsed; used tool cwd fallback/u);
+	assert.equal(guardDecision("edit", { input: String.raw`\@@:open ${allowed}` }, undefined)?.block, true);
+});
+
 check("unparsed edit target identifies cwd fallback without inventing a file", () => {
 	const decision = guardDecision("edit", { input: "unrecognized edit payload" }, worktrees.primary);
 	assert.equal(decision.block, true);

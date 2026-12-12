@@ -484,12 +484,21 @@ function normalizeEditPath(path) {
 		: trimmed;
 }
 
-/** Paths encoded inside hashline, apply-patch, or sloppy edit payloads. */
+/** Paths encoded inside active Omp or legacy textual edit payloads. */
 function textualEditPaths(input) {
 	if (typeof input !== "string") return [];
+	const lines = input.replace(/^\uFEFF/u, "").split(/\r?\n/u);
+	// Legacy-looking lines in an active find or replacement are content.
+	const first = lines[0] === "@@:begin" ? 1 : 0;
+	if (/^@@:open .+$/u.test(lines[first] ?? "")) {
+		return lines.flatMap((line) => {
+			const header = /^@@:open (.+)$/u.exec(line);
+			return header ? [header[1]] : [];
+		});
+	}
 	const paths = [];
 	let hashlineSection = false;
-	for (const rawLine of input.replace(/^\uFEFF/u, "").split(/\r?\n/u)) {
+	for (const rawLine of lines) {
 		const hashline = /^\[(.+)#[0-9a-f]{4}\]$/iu.exec(rawLine);
 		if (hashline) {
 			paths.push(normalizeEditPath(hashline[1]));
