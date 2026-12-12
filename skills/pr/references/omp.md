@@ -199,7 +199,10 @@ not policy dumps, private source quotes or credentials.
 
 Use `get` for the latest state. After relevant current reads or permitted work,
 `checkpoint` the updated state and effective delay; an unrelated question or
-event alone is not reconciliation. Registration maintains the fallback without
+event alone is not reconciliation. Omit `state` to retain the recorded snapshot.
+When replacing it, supply the complete snapshot, including `holds`, `workers`,
+`services` and `observations`, and preserve all recorded facts. Registration
+defaults do not apply to checkpoint replacements. Registration maintains the fallback without
 rearming on each turn, and a native service result can consume a coincident
 timer after reconciliation. `review-cycle` borrows this same `pr:` record,
 not a second review record. A standalone review owns its own record.
@@ -329,6 +332,47 @@ route: report that restriction rather than bypassing it. Do not use a
 squash, rebase, force push, broad staging, or skip hooks. A failed hook or
 unexpected conflict is not success; preserve the resulting state and apply
 the existing conflict and escalation rules.
+
+### GitHub transport recovery
+
+When the worktree is safe but local creation of a reconciliation merge commit is
+not permitted or available, an owner may use GitHub as the merge executor only
+when the governing session independently permits updating the PR's actual head
+repository and publishing and deleting temporary refs there. This is a remote
+merge, not a workaround for a prohibition on server-side merges, branch
+publication, or deletion. Do not use it for conflicts or to avoid the
+maintenance-only ancestry checks above.
+
+Pin the verified local and remote task tips. In the actual PR head repository,
+choose unique temporary branch names and confirm neither exists; never replace
+an existing ref. Push the pinned local task tip to a temporary transport branch
+and create a separate temporary base branch at the pinned remote task tip.
+Call GitHub's merge-branch API (`POST /repos/{owner}/{repo}/merges`) with
+the temporary base branch name as `base` and the transport branch name as
+`head`, merging the transport branch into the temporary base branch. Do not call the API against the actual PR branch. A missing
+permission, a failed API response, or an unavailable API route is not evidence
+that a local merge is allowed: leave the PR and local task history unchanged
+and report the exact gap.
+
+Fetch the resulting temporary base branch and require its tip to equal the
+API's returned merge SHA. Verify the candidate has exactly two parents in
+order, remote task tip first and local task tip second, and that its tree equals
+the tree from the successful preflight
+`git merge-tree --write-tree <pinned-remote-sha> <pinned-local-sha>`.
+Any changed input, unexpected parent, tree mismatch, conflict, or uncertain
+response stops publication; do not substitute a new merge or resolve anything.
+
+Apply the existing pre-push PR-content comparison and draft rule to that
+candidate. Revalidate the real PR head and task branch against the pinned
+inputs, then publish the candidate to the actual task branch with an ordinary
+non-force push. If the branch moved, keep the temporary refs and repeat only
+after the bounded fresh-evidence checks above; never retry a stale candidate.
+Fast-forward the local task branch only from the verified published result,
+after confirming the worktree and index remain safe. Delete each temporary ref
+only after verifying both original tips are reachable from the published task
+branch and the ref still points to the exact SHA this recovery created. If any
+check or deletion is uncertain, preserve the refs and report them for recovery;
+never delete another writer's ref.
 
 Before each push, compare the current published PR content against the
 content the local head would publish, using the actual PR base and freshly

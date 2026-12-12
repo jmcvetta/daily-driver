@@ -16,7 +16,7 @@ performed from outside.
 Each harness stores and loads its own installation. Install the plugin in the
 environment where you use that harness:
 
-**Omp**
+### Omp
 
 ```sh
 omp plugin marketplace add jmcvetta/daily-driver
@@ -25,13 +25,13 @@ omp plugin install daily-driver@daily-driver
 
 Run `omp plugin list` to confirm installation.
 
-**Claude Code**
+### Claude Code
 
 ```sh
 claude plugin marketplace add jmcvetta/daily-driver
 claude plugin install daily-driver@daily-driver
 ```
-**Codex**
+### Codex
 
 ```sh
 codex plugin marketplace add jmcvetta/daily-driver
@@ -43,7 +43,7 @@ Run `codex plugin list` to confirm installation. Codex writes registration to
 See [Codex setup](#codex-has-no-stanza-at-all) for the tested configuration
 limits.
 
-**Antigravity CLI**
+### Antigravity CLI
 
 ```sh
 agy plugin install https://github.com/jmcvetta/daily-driver
@@ -99,9 +99,12 @@ a local branch and its linked worktree only when a same-repository GitHub PR
 to `master` records the branch's exact current tip and its merge commit is
 reachable from both updated local and upstream `master`. The branch's latest
 reflog entry must match its current tip and predate the merge. The GitHub
-repository comes from the `master` upstream. Sync examines at most the latest
-1,000 merged PRs. Missing merge or reflog evidence can leave merged work for
-manual cleanup. Fresh branches and branches with changed tips remain.
+repository comes from the `master` upstream. Sync queries merged PRs only for eligible local branch names, in batches. It
+fetches further pages only while a branch has no qualifying proof, with a
+bounded page limit. The one-line cleanup result reports branches and linked
+worktrees removed, candidates kept, and any incomplete lookup. Missing merge or
+reflog evidence can leave merged work for manual cleanup. Fresh branches and
+branches with changed tips remain.
 
 The primary, detached, locked and prunable worktrees remain, as do worktrees
 with an active Git operation or tracked, untracked or ignored changes,
