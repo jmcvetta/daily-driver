@@ -197,7 +197,10 @@ not policy dumps, private source quotes or credentials.
 
 Use `get` for the latest state. After relevant current reads or permitted work,
 `checkpoint` the updated state and effective delay; an unrelated question or
-event alone is not reconciliation. Registration maintains the fallback without
+event alone is not reconciliation. Omit `state` to retain the recorded snapshot.
+When replacing it, supply the complete snapshot, including `holds`, `workers`,
+`services` and `observations`, and preserve all recorded facts. Registration
+defaults do not apply to checkpoint replacements. Registration maintains the fallback without
 rearming on each turn, and a native service result can consume a coincident
 timer after reconciliation. `review-cycle` borrows this same `pr:` record,
 not a second review record. A standalone review owns its own record.
