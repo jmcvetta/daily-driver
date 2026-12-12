@@ -16,7 +16,7 @@ performed from outside.
 Each harness stores and loads its own installation. Install the plugin in the
 environment where you use that harness:
 
-**Omp**
+### Omp
 
 ```sh
 omp plugin marketplace add jmcvetta/daily-driver
@@ -25,13 +25,13 @@ omp plugin install daily-driver@daily-driver
 
 Run `omp plugin list` to confirm installation.
 
-**Claude Code**
+### Claude Code
 
 ```sh
 claude plugin marketplace add jmcvetta/daily-driver
 claude plugin install daily-driver@daily-driver
 ```
-**Codex**
+### Codex
 
 ```sh
 codex plugin marketplace add jmcvetta/daily-driver
@@ -43,7 +43,7 @@ Run `codex plugin list` to confirm installation. Codex writes registration to
 See [Codex setup](#codex-has-no-stanza-at-all) for the tested configuration
 limits.
 
-**Antigravity CLI**
+### Antigravity CLI
 
 ```sh
 agy plugin install https://github.com/jmcvetta/daily-driver
