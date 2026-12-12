@@ -52,8 +52,8 @@ The exact calls and per-skill differences live in the active harness's reference
 ### Antigravity conversion and limits
 
 `agy plugin install` converts the Claude plugin rather than consuming a native
-manifest. The isolated-HOME conversion check expects 21 skills, SessionStart
-and `ask_question` PreTool hooks, and zero custom agents. The validator-report
+manifest. The isolated-HOME conversion check expects every skill in the shared
+tree, `SessionStart` and `ask_question` PreTool hooks, and zero custom agents. The validator-report
 check allows only known Omp-only agent and rule diagnostics,
 contributor/other-harness file warnings and informational notes; a new
 diagnostic, Antigravity-owned error or skill-truncation warning fails it.
