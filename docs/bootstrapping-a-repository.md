@@ -97,14 +97,16 @@ shell integration and run `wt sync`. It switches the calling shell to the
 primary worktree, pulls `master`, and prunes remote references. It then removes
 a local branch and its linked worktree only when a same-repository GitHub PR
 to `master` records the branch's exact current tip and its merge commit is
-reachable from the updated `master`. The GitHub repository comes from the
-`master` upstream. Sync examines at most the latest 1,000 merged PRs; older
-records outside that window do not authorize removal. If GitHub evidence is
-unavailable, cleanup is skipped.
-Fresh branches and branches with changed tips or no matching record remain.
-The primary, detached and locked worktrees remain, as do worktrees with
-tracked, untracked or ignored local files. Review candidates before any manual
-cleanup:
+reachable from both updated local and upstream `master`. The branch's latest
+reflog entry must match its current tip and predate the merge. The GitHub
+repository comes from the `master` upstream. Sync examines at most the latest
+1,000 merged PRs. Missing merge or reflog evidence can leave merged work for
+manual cleanup. Fresh branches and branches with changed tips remain.
+
+The primary, detached, locked and prunable worktrees remain, as do worktrees
+with an active Git operation or tracked, untracked or ignored changes,
+including submodule changes. Avoid running sync alongside other commands that
+change worktrees or branches. Review candidates before any manual cleanup:
 
 ```sh
 wt config shell install
