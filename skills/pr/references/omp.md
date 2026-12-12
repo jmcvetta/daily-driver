@@ -132,10 +132,12 @@ The watch is a detached Omp service
 Start the loaded plugin's `scripts/pr-keep-current.sh` after PR creation or
 update. Resolve its absolute path from the loaded `skills/pr/SKILL.md` path,
 not from an unrelated target repository. Use Bash service mode with `name`
-`keep-current-<number>` and `cwd` set to the task checkout of the repository
-that owns the PR. The command is
-`printf 'keep-current-started\n'; exec bash <absolute-script-path> <number>`
-and `ready` is `{"log": "keep-current-started"}`. Omit `async` and `timeout`.
+`keep-current-<number>`. The command is
+`cd <shell-quoted-absolute-task-worktree-path> && printf 'keep-current-started\n'; exec bash <absolute-script-path> <number>`
+and `ready` is `{"log": "keep-current-started"}`. Use a literal path in the
+leading `cd`, not a variable, subshell, or later shell-internal directory
+change: Omp records that leading directory as the native service directory.
+Do not pass a `cwd` parameter. Omit `async` and `timeout`.
 The marker proves launch only, not a successful update.
 
 Read `proc://<name>` before starting. Reuse a running watch; restart an exited
@@ -165,8 +167,8 @@ verified, report an actual service failure with its diagnostics and any
 coverage gap. Investigate failed reads before restarting.
 
 With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first through
-`daily_driver_pr_supervise` and set
-the service `cwd` to its registered task worktree. The script then binds the
+`daily_driver_pr_supervise` and use the same leading `cd` command form with
+its registered task worktree as the literal path. The script then binds the
 record's current shadow authority epoch and sends every update through the
 supervisor store. An accepted, failed or interrupted request is retained
 across restart and is never sent again until a changed head, current ancestry
