@@ -99,9 +99,12 @@ a local branch and its linked worktree only when a same-repository GitHub PR
 to `master` records the branch's exact current tip and its merge commit is
 reachable from both updated local and upstream `master`. The branch's latest
 reflog entry must match its current tip and predate the merge. The GitHub
-repository comes from the `master` upstream. Sync examines at most the latest
-1,000 merged PRs. Missing merge or reflog evidence can leave merged work for
-manual cleanup. Fresh branches and branches with changed tips remain.
+repository comes from the `master` upstream. Sync queries merged PRs only for eligible local branch names, in batches. It
+fetches further pages only while a branch has no qualifying proof, with a
+bounded page limit. The one-line cleanup result reports branches and linked
+worktrees removed, candidates kept, and any incomplete lookup. Missing merge or
+reflog evidence can leave merged work for manual cleanup. Fresh branches and
+branches with changed tips remain.
 
 The primary, detached, locked and prunable worktrees remain, as do worktrees
 with an active Git operation or tracked, untracked or ignored changes,
