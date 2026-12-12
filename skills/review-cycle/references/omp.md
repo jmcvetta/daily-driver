@@ -158,12 +158,14 @@ Unknown IDs are not silently migrated; unrelated reminders are untouched.
 Capture the head SHA, a unique window identifier, and a UTC deadline fifteen
 minutes ahead. Start a service without `async` or the Bash `timeout` parameter,
 which service mode rejects:
+Use a leading `cd "<task-worktree>" &&` with the absolute task-worktree
+path shell-quoted in the command; this hoists the service into that directory.
+
 
 ```text
 {
-  "command": "printf 'ci-watch-started sha=<sha> window=<window> deadline=<utc>\\n'; exec timeout --signal=TERM --kill-after=5s <remaining>s gh pr checks --watch <pr> --repo <owner>/<repo>",
+  "command": "cd \"<task-worktree>\" && printf 'ci-watch-started sha=<sha> window=<window> deadline=<utc>\\n'; exec timeout --signal=TERM --kill-after=5s <remaining>s gh pr checks --watch <pr> --repo <owner>/<repo>",
   "name": "ci-<pr>-<short-sha>-<window>",
-  "cwd": "<task-worktree>",
   "ready": {"log": "ci-watch-started"}
 }
 ```
@@ -216,9 +218,8 @@ within the same window:
 
 ```text
 {
-  "command": "printf 'run-watch-started sha=<sha> window=<window> deadline=<utc> run=<run-id> attempt=<n>\\n'; exec timeout --signal=TERM --kill-after=5s <remaining>s gh run watch <run-id> --repo <owner>/<repo>",
+  "command": "cd \"<task-worktree>\" && printf 'run-watch-started sha=<sha> window=<window> deadline=<utc> run=<run-id> attempt=<n>\\n'; exec timeout --signal=TERM --kill-after=5s <remaining>s gh run watch <run-id> --repo <owner>/<repo>",
   "name": "ci-<pr>-<short-sha>-<window>-run-<run-id>-<attempt>",
-  "cwd": "<task-worktree>",
   "ready": {"log": "run-watch-started"}
 }
 ```
