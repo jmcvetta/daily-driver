@@ -311,17 +311,65 @@ class GitHubConsumerTests(unittest.TestCase):
             "--repository", "example/project", "--number", "7"], capture_output=True,
             env=self.environment, text=True, timeout=20)
 
-    def assert_watch_unavailable(self, result, diagnostic):
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertIn(diagnostic, result.stderr)
-        self.assertNotIn("Traceback", result.stderr)
+    def assert_watch_unavailable(self, result, reason):
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(json.loads(result.stdout), {
+            "protocol": "daily-driver-pr-watch-error-v1", "reason": reason})
+        self.assertEqual(result.stderr, "")
 
     def observe(self):
         self.fixture.write_text(json.dumps(self.state))
         from unittest.mock import patch
         with patch.dict(os.environ, self.environment, clear=True):
             return SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "owner", "session-a").observe()
+
+    def test_watch_adapter_invokes_real_helper_against_offline_github(self):
+        self.prepare_watch()
+        self.fixture.write_text(json.dumps(self.state))
+        adapter = (ROOT / "extensions/watch-continuation.mjs").as_uri()
+        program = """import { installWatchContinuations } from %s;
+const entries = [], handlers = {}, tools = {};
+const schema = () => ({describe(){return this}, optional(){return this}, int(){return this}, min(){return this}, max(){return this}});
+const pi = {zod: {object: schema, string: schema, number: schema, array: schema},
+  on(n, f) { handlers[n] = f }, registerTool(t) { tools[t.name] = t },
+  appendEntry(customType, data) { entries.push({type:'custom', customType, data}) },
+  setTimeout() { return 1 }, clearTimer() {}};
+const ctx = {cwd:'/offline', agent:{kind:'main'}, isIdle:()=>true, hasPendingMessages:()=>false,
+  sessionManager:{getSessionId:()=> 'offline-session', getBranch:()=>entries, getEntries:()=>entries},
+  ui:{notify(){},setStatus(){}}, setTimeout:pi.setTimeout, clearTimer:pi.clearTimer};
+installWatchContinuations(pi);
+await handlers.session_start({}, ctx);
+const call = p => tools.daily_driver_watch.execute('id', p, undefined, undefined, ctx);
+const key = 'pr:enterprise.example/example/project#7';
+const state = {workflow:'pr', host:'enterprise.example', repository:'example/project', number:7,
+  branch:'task', worktree:'/offline', nextAction:'Reconcile', authorityRefs:['offline'],
+  workers:[], services:[], observations:[], holds:[]};
+let r = await call({action:'register', key, state, delaySeconds:120});
+if (r.isError) throw Error(r.details.error);
+r = await call({action:'observe', key});
+if (r.isError) { console.error(r.details.error); process.exitCode=1; }
+else {
+  const receipt = r.details.receipt;
+  const snapshot = r.details.snapshot;
+  const checkpoint = {action:'checkpoint', key, receipt, wait:{kind:'review',deadlines:[]}};
+  const first = await call(checkpoint), second = await call(checkpoint);
+  if (first.isError || !second.isError) throw Error('receipt single-use contract failed');
+  console.log(JSON.stringify(snapshot));
+}
+""" % json.dumps(adapter)
+        def run():
+            return subprocess.run(["node", "--input-type=module", "-e", program],
+                                  capture_output=True, text=True, env=self.environment, timeout=20)
+        result = run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["pr"]["head"], "a" * 40)
+        self.state["errors"] = ["/repos/example/project/pulls/7"]
+        self.fixture.write_text(json.dumps(self.state))
+        result = run()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("PR snapshot invocation: evidence unavailable", result.stderr)
+        self.assertNotIn("private", result.stderr)
+        self.assertEqual(result.stdout, "")
 
     def test_paginated_sources_and_actual_base_are_consumed_read_only(self):
         self.state["responses"][f"commits/{'a' * 40}/check-runs?per_page=100"] = [
@@ -450,7 +498,7 @@ class GitHubConsumerTests(unittest.TestCase):
     def test_strict_watch_rejects_mixed_width_ancestry(self):
         self.prepare_watch(width=64)
         self.state["responses"][f"compare/{'b' * 64}...{'a' * 64}"]["base_commit"]["sha"] = "b" * 40
-        self.assert_watch_unavailable(self.watch(), "inconsistent ancestry comparison")
+        self.assert_watch_unavailable(self.watch(), "evidence changed")
 
     def test_currency_detects_movement_and_encodes_base_ref(self):
         from unittest.mock import patch
@@ -588,35 +636,35 @@ class GitHubConsumerTests(unittest.TestCase):
     def test_watch_rejects_missing_metadata_and_truncated_feedback(self):
         self.prepare_watch()
         teams = self.pr.pop("requested_teams")
-        self.assert_watch_unavailable(self.watch(), "malformed authoritative")
+        self.assert_watch_unavailable(self.watch(), "invalid evidence")
         self.pr["requested_teams"] = teams
         requested = self.state["responses"]["pulls/7/requested_reviewers"]
         requested["teams"] = []
-        self.assert_watch_unavailable(self.watch(), "review requests changed or are incomplete")
+        self.assert_watch_unavailable(self.watch(), "evidence changed")
         requested["teams"] = teams
         self.pr["comments"] = 1
-        self.assert_watch_unavailable(self.watch(), "incomplete PR comment")
+        self.assert_watch_unavailable(self.watch(), "evidence unavailable")
         self.pr["comments"] = 0
         self.state["threads"] = [self.thread_page([], 1)]
-        self.assert_watch_unavailable(self.watch(), "incomplete review-thread")
+        self.assert_watch_unavailable(self.watch(), "evidence unavailable")
 
     def test_watch_rejects_overlapping_check_pages_even_if_counts_match(self):
         self.prepare_watch()
         self.state["responses"][self.all_checks] = [
             {"total_count": 2, "check_runs": [self.check]}, {"total_count": 2, "check_runs": [self.check]}]
-        self.assert_watch_unavailable(self.watch(), "duplicate GitHub inventory")
+        self.assert_watch_unavailable(self.watch(), "invalid evidence")
 
     def test_watch_rejects_different_identity_or_live_base_after_inventory(self):
         self.prepare_watch()
         changed = copy.deepcopy(self.pr)
         changed["id"] += 1
         self.state["pr"] = [self.pr, changed]
-        self.assert_watch_unavailable(self.watch(), "changed during watch observation")
+        self.assert_watch_unavailable(self.watch(), "evidence changed")
         self.state["pr"] = [self.pr]
         branch = self.state["responses"]["branches/release"]
         self.state["sequences"] = {"/repos/example/project/branches/release": [
             branch, {**branch, "commit": {"sha": "d" * 40}}]}
-        self.assert_watch_unavailable(self.watch(), "changed during watch observation")
+        self.assert_watch_unavailable(self.watch(), "evidence changed")
 
     def test_watch_rejects_unavailable_workflow_attempt_without_raw_diagnostics(self):
         self.prepare_watch()
@@ -624,7 +672,7 @@ class GitHubConsumerTests(unittest.TestCase):
             {"total_count": 1, "workflow_runs": [workflow(identifier=41, attempt=2)]}]
         self.state["errors"] = ["/repos/example/project/actions/runs/41/attempts/1"]
         run = self.watch()
-        self.assert_watch_unavailable(run, "GitHub actions read unavailable")
+        self.assert_watch_unavailable(run, "evidence unavailable")
         self.assertNotIn("private server response", run.stderr)
         self.assertNotIn("private process output", run.stderr)
 

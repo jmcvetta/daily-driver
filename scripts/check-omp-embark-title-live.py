@@ -639,7 +639,7 @@ def check_quiet_expiry(omp: str, root: Path) -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     write_home(home, server.server_address[1])
     snapshot = {"identity": "github.com/example/project/1065", "head": "a" * 40,
-                "base": "master", "base_sha": "b" * 40, "state": "OPEN", "currency": "current",
+                "base": "master", "base_sha": "b" * 40, "state": "OPEN", "currency": "current", "ancestry": None,
                 "ci": "in_flight", "failures": [], "metadata": {"draft": True}, "inventory": {}, "feedback": []}
     python = bin_dir / "python3"
     python.write_text("#!/bin/sh\ncase \"$2\" in watch-observe) printf '%s\\n' " +
