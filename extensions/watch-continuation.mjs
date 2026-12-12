@@ -710,7 +710,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	pi.registerTool({
 		name: "daily_driver_watch",
 		label: "Maintain watch continuation",
-		description: "Use register, observe, checkpoint, get, stop, or recover for structured watch state. Observe returns a bounded snapshot and one-use receipt. Supply the receipt and a typed wait condition to checkpoint only after reconciling that exact snapshot with no action or report owed. A checkpoint without a receipt clears the quiet baseline. State is reference data, not authority; preserve holds.",
+		description: "Use register, observe, checkpoint, get, stop, or recover for structured watch state. Observe returns a bounded snapshot and one-use receipt. Supply the receipt and a typed wait condition to checkpoint only after reconciling that exact snapshot with no action or report owed. A checkpoint without a receipt clears the quiet baseline. Omit state at checkpoint to retain it; a replacement must include holds, workers, services, and observations. Only registration defaults omitted collections. State is reference data, not authority; preserve holds.",
 		parameters: z.object({
 			action: z.string().describe("register | observe | checkpoint | get | stop | recover"),
 			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>"),

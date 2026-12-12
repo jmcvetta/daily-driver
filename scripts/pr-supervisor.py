@@ -758,7 +758,15 @@ def main():
             source = GitHub(args.host, args.repository, args.number, "")
             print(canonical(source.observe(watch=True)))
         except (ObservationError, ValueError) as error:
-            parser.exit(1, f"watch observation unavailable: {error}\n")
+            message = str(error)
+            if "changed" in message or "inconsistent" in message:
+                reason = "evidence changed"
+            elif "invalid" in message or "malformed" in message:
+                reason = "invalid evidence"
+            else:
+                reason = "evidence unavailable"
+            print(canonical({"protocol": "daily-driver-pr-watch-error-v1", "reason": reason}))
+            parser.exit(2)
         return
     if args.database is None:
         parser.error("--database is required for ledger commands")
