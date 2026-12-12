@@ -13,9 +13,9 @@ description: >-
 
 The type is a claim about what merging does to the people who use the thing.
 It is read by a machine that reads nothing else: release-please turns `feat`
-into a minor version, a breaking change into a major one, and everything else
-into a patch or nothing. So the type is decided from the change's **effect**,
-never from what the diff looks like or how the work felt.
+into a minor version, a breaking change into a major version, and everything
+else into a patch or nothing. So the type is decided from the change's
+effect, never from what the diff looks like or how the work felt.
 
 Misreading the effect goes both ways. An over-typed change cuts a version one
 size too large or files a bug fix nobody's bug belongs under; an under-typed
@@ -35,11 +35,11 @@ publishes, a session loading a plugin. **In a plugin whose product is prose,
 prose is code.** What an agent reads and acts on — skills, agents, rules and
 hooks — goes to the tests below exactly as code would, and a change that
 changes agent behavior is never `docs` however much it reads as writing. A
-typo or a rewording there that changes nothing still is. Elsewhere — a
-README, a `docs/` tree and their kind — prose is documentation.
+typo or a rewording there that changes nothing still is. Elsewhere — a README,
+a `docs/` tree and their kind — prose is documentation.
 The consumer list has a boundary: **ships versus verifies**. What the
-repository uses to verify itself — tests, checks, fixtures, eval tooling,
-and the dev dependencies of any of them — is seen by the people working on the
+repository uses to verify itself — tests, checks, fixtures, eval tooling, and
+the dev dependencies of any of them — is seen by the people working on the
 repository, not by a consumer of its shipped product. A change whose whole
 effect is there changes nothing anyone observes, and test 3 below types it
 `test` (or `build`/`ci`) before the consumer question is asked.
@@ -54,18 +54,19 @@ the project, not its shipped product. A change whose only effect is such
 administration is `chore`, even when it changes a live setting. When a change
 also affects the shipped product, type it from that shipped effect.
 
+
 The tests
 =========
 
 One case skips them. A **wholesale undo** of a change already merged is a
-`revert`, whatever the undone change was typed — patch, with its own
-changelog section. Where the undone change had already been released, gate 1
-below applies on top of it: `revert!:`, with the footer, because taking back
-what a consumer may already be using breaks them. A *partial* undo is not a
-revert; it is an ordinary change, and the gates type it.
+`revert`, whatever the undone change was typed — patch, with its own changelog
+section. Where the undone change had already been released, gate 1 below
+applies on top of it: `revert!:`, with the footer, because taking back what a
+consumer may already be using breaks them. A *partial* undo is not a revert;
+it is an ordinary change, and the gates type it.
 
-Otherwise the first three are gates: where one fires it settles the type,
-and nothing below it runs.
+Otherwise the first three are gates: where one fires it settles the type, and
+nothing below it runs.
 
 1. **Does it break anyone?** A caller, a configuration, or a workflow that
    worked before the merge and does not after it. Then the type it would
@@ -76,11 +77,10 @@ and nothing below it runs.
 
 2. **Does the behaviour change — what the thing returns, what it decides,
    what it does as a side effect?** If none of those move, the change is one
-   of the silent types: `refactor` for code restructured to do the same
-   thing, `perf` for the same thing done faster, `chore` for housekeeping,
-   `style` for formatting, and `docs`, `test`, `build`, `ci`. A routine
-   dependency batch uses the repository's convention, commonly
-   `build(deps): …`;
+   of the silent types: `refactor` for code restructured to do the same thing,
+   `perf` for the same thing done faster, `chore` for housekeeping, `style`
+   for formatting, and `docs`, `test`, `build`, `ci`. A routine dependency
+   batch uses the repository's convention, commonly `build(deps): …`;
    an update that patches a qualifying vulnerability in the shipped product
    is the `fix` exception described in *Dependency security fixes*. Speed,
    formatting and internal shape are not behaviour here — that is what lets
@@ -90,24 +90,24 @@ and nothing below it runs.
    still gets a section there, as the table below shows.
 
 3. **Does anything the repository ships change?** Where the change's whole
-   effect is on the repository's own verification — the tests, check
-   scripts, fixtures, eval cases and their tooling (judges, runners, model
-   routes, result reporting), or the dev dependencies of any of them — no
-   consumer observes anything, and the type is `test`: `build` where the
-   change is to the packaging or build tooling itself, `ci` where it is a
-   workflow's definition. A new capability in verification tooling is not a
-   new capability in the shipped product, and a broken check is not a defect
-   in it. Titling either `feat` or `fix` cuts a release for a change nobody
-   consuming the repository can observe. The gate fires on the *whole effect*: a
-   `fix` to shipped code with its tests alongside changes what the thing
+   effect is on the repository's own verification — the tests, check scripts,
+   fixtures, eval cases and their tooling (judges, runners, model routes,
+   result reporting), or the dev dependencies of any of them — no consumer
+   observes anything, and the type is `test`: `build` where the change is to
+   the packaging or build tooling itself, `ci` where it is a workflow's
+   definition. A new capability in verification tooling is not a new
+   capability in the shipped product, and a broken check is not a defect in
+   it. Titling either `feat` or `fix` cuts a release for a change nobody
+   consuming the repository can observe. The gate fires on the *whole effect*:
+   a `fix` to shipped code with its tests alongside changes what the thing
    does, and test 4 below types it, tests and all.
 
    Where the change's only effect is administering the repository itself,
-   such as changing an existing GitHub repository setting and refreshing
-   its state snapshot, it is `chore`, not `feat` or `fix`. Use a meaningful
-   scope such as `chore(infra): …`. This is a consumer boundary, not a path
-   rule. Infrastructure that provides behavior to the product's users is
-   shipped behavior and continues to gate 4.
+   such as changing an existing GitHub repository setting and refreshing its
+   state snapshot, it is `chore`, not `feat` or `fix`. Use a meaningful scope
+   such as `chore(infra): …`. This is a consumer boundary, not a path rule.
+   Infrastructure that provides behavior to the product's users is shipped
+   behavior and continues to gate 4.
 
 Past these gates, the shipped product's behaviour changes, and the only
 question left is `fix` or `feat`. One test settles it:
@@ -127,9 +127,9 @@ question left is `fix` or `feat`. One test settles it:
 The trap sits between the two: **a capability that was specified but never
 once worked has not regressed.** A document that names a behavior no run ever
 performed reads like a promise broken, but nothing is restored when it starts
-working; something arrives for the first time. Ask what a consumer
-*observed*, never what a document promised. Where even that cannot settle
-it, prefer `feat`.
+working; something arrives for the first time. Ask what a consumer observed,
+never what a document promised. Where even that cannot settle it, prefer
+`feat`.
 
 A check on the answer: write the changelog line. *"Bug Fixes: reviewers no
 longer apply one repository's rules in every repository"* reads true;
@@ -153,36 +153,14 @@ What does not decide it
   the doing, none of them of the effect.
 
 
-What ends the question
-======================
-
-An explicitly user-set type decides the title: it is not changed back. Establish
-that the user set it from evidence such as the user's statement, a title-change
-event attributed to the user, or a discussion or handoff that records the
-user's decision. An inherited title, unknown author, or session boundary alone
-does not establish user intent.
-
-Where evidence shows an agent wrote the type and the tests select another,
-correct the agent-authored title through the normal `pr-title` path. Where no
-user-set decision is known, classify the title from the tests; do not treat an
-inherited type as protected by default. If available attribution and handoff
-evidence still leave genuine human intent unclear, ask before changing it.
-When a known user-set type disagrees with the tests, report the mismatch and
-ask; do not edit that type while waiting.
-
-This protects known user decisions without turning every title that survives
-a session boundary into one. The title this session wrote itself may be
-corrected if the tests show it was wrong; a title known to be user-set may not.
-
-
 One type for the whole pull request
 ===================================
 
 A squash merge makes the title the one commit the base branch receives, so
-the type describes everything merged. Where a pull request carries more than one kind
-of change, the highest-impact one decides: breaking over `feat`, `feat` over
-`fix`, `fix` over the silent types. A `feat` that includes a refactor is a
-`feat`.
+the type describes everything merged. Where a pull request carries more than
+one kind of change, the highest-impact one decides: breaking over `feat`,
+`feat` over `fix`, `fix` over the silent types. A `feat` that includes a
+refactor is a `feat`.
 
 `revert` takes no part in that ranking, because it describes a whole pull
 request or none of it. An undo carrying unrelated work alongside it — like
@@ -216,11 +194,13 @@ subject, repository path exclusions and other pending commits still affect
 the actual release; read *Projected Releases* when available and do not
 promise a patch release from the title alone.
 
-When the patched version lies outside the existing major-version constraint,
-the vulnerability remains unresolved. Report the constraint and do not claim
-the batch fixed it or cross an unattended dependency-upgrade boundary.
-
-
+When a patched version lies outside the existing major-version constraint,
+report whether the delivered diff includes that patched version and the
+compatibility changes it requires. The vulnerability remains unresolved
+unless the dependency graph in the diff resolves the patched version and the
+required production audit and CI pass. A planned, proposed, or unverified
+major upgrade is not a fix. Do not claim a vulnerability is resolved from the
+constraint change, advisory link, or intended upgrade alone.
 
 
 What the type releases
@@ -235,21 +215,21 @@ What the type releases
 | `revert` | patch | yes, under *Reverts* |
 | `docs` `style` `chore` `refactor` `test` `build` `ci` | patch | hidden |
 
-Below `1.0.0` a repository can set release-please's `bump-minor-pre-major`,
-under which a breaking change bumps the minor and only an explicit
-`Release-As` reaches `1.0.0`. Whether a given repository sets it is in its
-`release-please-config.json`, and for the pull request at hand the *Projected
-Releases* comment is the answer. The rest of the table is unaffected.
+Below `1.0.0` a repository can set `bump-minor-pre-major`, under which a
+breaking change bumps the minor and only an explicit `Release-As` reaches
+`1.0.0`. Whether a given repository sets it is in `release-please-config.json`,
+and for the pull request at hand the *Projected Releases* comment is the
+answer. The rest of the table is unaffected.
 
 The list is release-please's. A title check, where the repository runs one,
-rejects a type outside it (`wip`, `hotfix`); a miscased one (`Feat:`) is
-worse — it passes the changelog and bumps a patch. `feature` is accepted as a
-synonym for `feat`; write `feat`.
+rejects a type outside it (`wip`, `hotfix`); a miscased one (`Feat:`) is worse
+— it passes the changelog and bumps a patch. `feature` is accepted as a synonym
+for `feat`; write `feat`.
 
 What a given title will actually cut is not worth reasoning out. Where a
-*Projected Releases* check comments on the pull request, that comment is the
-test: read it against what
-the change warrants, and treat a bug fix that projects a minor version, or a
-new capability that projects a patch, as a title to correct — unless the type
-is the user's, where *What ends the question* applies instead. Where the check
-does not run, the table above is the best available answer.
+*Projected Releases* check comments on the pull request, that is the test:
+read it against what the change warrants, and treat a bug fix that projects a
+minor version, or a new capability that projects a patch, as a title to
+correct — unless the type is the user's, where *What ends the question*
+applies instead. Where the check does not run, the table above is the best
+available answer.
