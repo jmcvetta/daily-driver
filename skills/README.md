@@ -43,9 +43,9 @@ limits; a shared skill does not imply identical capabilities on every harness.
 | ----- | -------------- |
 | [pr](pr/SKILL.md) | Open or update a PR; read its policy for PR operations and CI-enforcement changes, not before each local check. |
 | [pr-title](pr-title/SKILL.md) | Write or revise a Conventional Commits PR title. |
-| [conventional-commits-type](conventional-commits-type/SKILL.md) | Choose the change type from its effect, including the resulting release significance. |
+| [conventional-commits-type](conventional-commits-type/SKILL.md) | Choose the type from its effect, including the resulting release significance. |
 | [pr-body](pr-body/SKILL.md) | Write a PR description with linked issues, a summary and relevant detail. |
-| [review-cycle](review-cycle/SKILL.md) | Review a pull request, address the findings, verify corrections and resolve review threads. |
+| [review-cycle](review-cycle/SKILL.md) | Review a pull request, address the findings, verify corrections and resolve threads. |
 | [deps](deps/SKILL.md) | Upgrade dependencies in bulk or resolve open Dependabot pull requests. |
 
 ## Write and communicate
