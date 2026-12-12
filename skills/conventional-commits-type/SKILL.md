@@ -153,6 +153,28 @@ What does not decide it
   the doing, none of them of the effect.
 
 
+What ends the question
+======================
+
+An explicitly user-set type decides the title: it is not changed back. Establish
+that the user set it from evidence such as the user's statement, a title-change
+event attributed to the user, or a discussion or handoff that records the
+user's decision. An inherited title, unknown author, or session boundary alone
+does not establish user intent.
+
+Where evidence shows an agent wrote the type and the tests select another,
+correct the agent-authored title through the normal `pr-title` path. Where no
+user-set decision is known, classify the title from the tests; do not treat an
+inherited type as protected by default. If available attribution and handoff
+evidence still leave genuine human intent unclear, ask before changing it.
+When a known user-set type disagrees with the tests, report the mismatch and
+ask; do not edit that type while waiting.
+
+This protects known user decisions without turning every title that survives
+a session boundary into one. The title this session wrote itself may be
+corrected if the tests show it was wrong; a title known to be user-set may not.
+
+
 One type for the whole pull request
 ===================================
 
