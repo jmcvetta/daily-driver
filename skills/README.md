@@ -32,6 +32,7 @@ limits; a shared skill does not imply identical capabilities on every harness.
 | ----- | -------------- |
 | [issue](issue/SKILL.md) | Open or update GitHub issues; pause before third-party creation without a named, approved destination. |
 | [dignify](dignify/SKILL.md) | Use `/dignify 1273` to prepare one bug report, or name a batch to prepare distinct reports in parallel and group ready tasks under an epic. |
+| [proletarianize](proletarianize/SKILL.md) | Use `/proletarianize 1363` to make one task routine-ready, propose an approved split, or report why it remains unchanged. |
 | [issue-body](issue-body/SKILL.md) | Write an issue body with the scope, evidence and completion conditions required by its kind. |
 | [issue-labels](issue-labels/SKILL.md) | Classify issues and determine which kinds are eligible for agent work. |
 | [issue-deps](issue-deps/SKILL.md) | Record or inspect blocked-by, parent/sub-issue and PR-closes relationships. |
@@ -44,7 +45,7 @@ limits; a shared skill does not imply identical capabilities on every harness.
 | [pr-title](pr-title/SKILL.md) | Write or revise a Conventional Commits PR title. |
 | [conventional-commits-type](conventional-commits-type/SKILL.md) | Choose the change type from its effect, including the resulting release significance. |
 | [pr-body](pr-body/SKILL.md) | Write a PR description with linked issues, a summary and relevant detail. |
-| [review-cycle](review-cycle/SKILL.md) | Review a PR, address findings, verify corrections and resolve review threads. |
+| [review-cycle](review-cycle/SKILL.md) | Review a pull request, address the findings, verify corrections and resolve review threads. |
 | [deps](deps/SKILL.md) | Upgrade dependencies in bulk or resolve open Dependabot pull requests. |
 
 ## Write and communicate
