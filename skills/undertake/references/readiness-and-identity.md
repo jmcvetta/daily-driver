@@ -15,6 +15,17 @@ exact merged SHA. Missing, ambiguous, inaccessible, unmerged or mismatched
 evidence routes to `epic`. Preserve existing record-bound and path-and-SHA
 contracts; a parent publication record is optional for new direct bindings.
 
+## Recovery evidence
+
+Before acting on a stop handoff, apply `stand-down`'s `Check recovery evidence`.
+Confirm that required records are retrievable from a clean checkout or by an
+independent reader with its existing access, and that they are pinned to exact
+revisions or stable record identifiers. Revalidate original authority and
+limits; a summary or digest does not replace a required source. If a required
+record is missing, incomplete or inaccessible, do not repeat dependent work.
+Report the gap, the blocked action and the smallest safe recovery step, then
+proceed only with independent authorized work.
+
 ## Model class
 
 A task carries a model class; research and bug stories, issues with a class

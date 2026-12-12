@@ -13,8 +13,8 @@ Reached from `Watch the wave`, and it returns there.
 - **Steer a running session**: interrupt it first, then send the correction.
   A message to a session mid-turn queues behind whatever that turn is doing,
   which is usually the thing being corrected.
-- **A session is addressed by the address the muster roll records** beside
-  its link; the harness's reference file says what that address is. Reachability
+- **A session is addressed by the address the muster roll records** beside its
+  link; the harness's reference file says what that address is. Reachability
   is read from the send: a send that errors is the signal.
 - **A session whose send errors is not thereby stopped.** Read its session
   first. Reopen only one reported archived, failed or not found. A running or
@@ -41,6 +41,16 @@ Reached from `Watch the wave`, and it returns there.
   remains live; it preserves the original authority and narrower limits. A wake
   alone is not resumption. An unchanged external prerequisite is not a reason
   to reopen a session.
+- **Validate recovery evidence before dispatch**: apply `stand-down`'s `Check
+  recovery evidence` to the task's durable handoff. Confirm required non-secret
+  setup, decisions, original authority and limits, work state, and check
+  evidence are retrievable at exact revisions or stable record identifiers by
+  a clean checkout or independent reader with its existing access. A digest or
+  agent summary does not replace a required source. Keep credentials and
+  private instructions out of the handoff. If required evidence is missing or
+  inaccessible, do not dispatch work that depends on it: preserve the gap,
+  name the blocked action and smallest safe recovery step, and dispatch only
+  independent work within the original authority.
 - **A fallback implementor is recovered the same way, through the messaging it
   asks for help with.** A correction goes to the subagent's identifier. After
   the harness confirms that it ended, recover an implementor whose open draft
@@ -61,8 +71,7 @@ Reached from `Watch the wave`, and it returns there.
   a record pointing at an archived session — and the next watcher follows it.
 - **A session that stopped to ask is answered here when its question is
   visible** — in its report, on its pull request, or on its task issue — by
-  sending the answer to
-  the address the roll records; that is the case `Watch the wave` already sends
-  through. If unreadable everywhere, name the story, session and pull request
-  where one exists, and hand the question to the user without guessing.
-
+  sending the answer to the address the roll records; that is the case
+  `Watch the wave` already sends through. If unreadable everywhere, name the
+  story, session and pull request where one exists, and hand the question to
+  the user without guessing.

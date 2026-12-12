@@ -9,7 +9,15 @@ current step. In the same turn:
 1. End the watches described under `The stop`.
 2. Commit and push work in progress to the existing task branch under
    `stand-down`'s `Secure the work`; push even when nothing is new.
-3. End the turn. The orchestrator writes the handoff; open no PR, mark none
+3. Secure portable recovery evidence using `stand-down`'s `Check recovery
+   evidence`: record exact, accessible revisions or durable references for
+   required non-secret setup, decisions, authority limits, work state and
+   proof. A checksum does not replace a required source. Keep credentials and
+   private instructions private. If required evidence is unavailable, still
+   stop; name the missing item, blocked action and smallest safe recovery in
+   the handoff. Do not replay work on resume without revalidating evidence and
+   authority.
+4. End the turn. The orchestrator writes the handoff; open no PR, mark none
    ready, and send no separate report.
 
 ## The stop
@@ -21,16 +29,27 @@ that no branch was established and stop. Otherwise:
    the active harness route.
 2. Secure the work through `stand-down`'s `Secure the work`: commit and push
    work in progress on the existing branch, including a push when unchanged.
-3. Read issue comments and post one concise `Handoff — undertaking stopped
+3. Apply `stand-down`'s `Check recovery evidence` to the records needed by a
+   receiver to continue safely. Link exact revisions or stable records, not
+   mutable branch names alone; verify that a clean checkout or independent
+   reader with its existing access can retrieve required non-secret setup,
+   decisions, original authority and limits, work state, and evidence of
+   completed or failed checks. Do not publish credentials or private
+   instructions. If a required source is absent or inaccessible, a digest or
+   agent summary is not a substitute: still stop, and identify the missing
+   record, the dependent action, and the smallest safe recovery step. Resume
+   must revalidate current authority and evidence; do not replay completed
+   work from a handoff summary.
+4. Read issue comments and post one concise `Handoff — undertaking stopped
    <UTC timestamp>` comment. Include applicable recovery facts: branch and
    worktree, observed remote head, local-only commits, unsecured work or failed
    push, PR state, required setup, last completed stage, next action, original
    authorization and stop limits, and worker state when it affects recovery.
    Report failed remote reads rather than inferring the remote head. An
    equivalent handoff after the latest claim, or anywhere if there is no claim,
-   replaces a new comment only when pushed head, unsecured work, worker state
-   and stop limits still match.
-4. Stop without marking ready, closing the issue, or claiming completion. An
+   replaces a new comment only when pushed head, unsecured work, recovery
+   evidence and residuals, worker state and stop limits still match.
+5. Stop without marking ready, closing the issue, or claiming completion. An
    embark-dispatched implementor also reports a direct stop to the orchestrator.
 
 ### A wake after the stop does no work
