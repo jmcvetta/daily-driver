@@ -714,7 +714,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		parameters: z.object({
 			action: z.string().describe("register | observe | checkpoint | get | stop | recover"),
 			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>"),
-			delaySeconds: z.number().int().min(1).max(86400).optional(), state: state.optional().describe("At checkpoint omit state to retain it, or supply a complete replacement including holds, workers, services, and observations; only registration defaults omitted collections."),
+			delaySeconds: z.number().int().min(1).max(86400).optional(), state: state.optional(),
 			receipt: z.string().optional(), wait: z.object({ kind: z.string(), deadlines: z.array(z.number().int()) }).optional(),
 		}),
 		execute: async (_id, params, _signal, _onUpdate, ctx) => {
