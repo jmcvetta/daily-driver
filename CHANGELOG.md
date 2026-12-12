@@ -91,6 +91,25 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.92.0](https://github.com/jmcvetta/daily-driver/compare/v0.91.0...v0.92.0) (2026-12-12)
+
+
+### Features
+
+* **deps:** allow scoped security major upgrades ([#1348](https://github.com/jmcvetta/daily-driver/issues/1348)) ([6a5055a](https://github.com/jmcvetta/daily-driver/commit/6a5055a0ac3b408dd99411c17d1d1d1eb917546b))
+* **dignify:** remove filing prefix on promotion ([#1352](https://github.com/jmcvetta/daily-driver/issues/1352)) ([18fc32b](https://github.com/jmcvetta/daily-driver/commit/18fc32b8d0202777eedd54b82e0b0fa81abcd107))
+* **git-sync:** report branch cleanup outcomes ([#1366](https://github.com/jmcvetta/daily-driver/issues/1366)) ([6f843f7](https://github.com/jmcvetta/daily-driver/commit/6f843f7a6b92cd84090680277135de45aceb2801))
+* **pr:** document GitHub transport recovery ([#1370](https://github.com/jmcvetta/daily-driver/issues/1370)) ([22253db](https://github.com/jmcvetta/daily-driver/commit/22253dbe100f70e433e8ef6c1fe9bc9399556f6b))
+
+
+### Bug Fixes
+
+* identify watch observation failures safely ([#1354](https://github.com/jmcvetta/daily-driver/issues/1354)) ([235c32c](https://github.com/jmcvetta/daily-driver/commit/235c32cf229149dc49c6cd79ff3e0f3a7a0a0ba9))
+* preserve portable recovery evidence on stop ([#1347](https://github.com/jmcvetta/daily-driver/issues/1347)) ([a8658dd](https://github.com/jmcvetta/daily-driver/commit/a8658dd3c9775e504ead2aeb25a58442253f64a2))
+* **pr:** launch currency service in task worktree ([#1353](https://github.com/jmcvetta/daily-driver/issues/1353)) ([6bf3716](https://github.com/jmcvetta/daily-driver/commit/6bf37160d12d63495131712e146367afc38eb0c3))
+* recognize active Omp edit headers ([#1359](https://github.com/jmcvetta/daily-driver/issues/1359)) ([9ab2617](https://github.com/jmcvetta/daily-driver/commit/9ab2617c0e4cd7e3fdae37c8a2ea7e7e479e1542))
+* **review-cycle:** hoist watcher commands into task worktree ([#1360](https://github.com/jmcvetta/daily-driver/issues/1360)) ([93e1971](https://github.com/jmcvetta/daily-driver/commit/93e19711ad84ba08f9ff8af199cf55c8854a35f5))
+
 ## [0.91.0](https://github.com/jmcvetta/daily-driver/compare/v0.90.1...v0.91.0) (2026-12-11)
 
 
