@@ -484,12 +484,37 @@ function normalizeEditPath(path) {
 		: trimmed;
 }
 
-/** Paths encoded inside hashline, apply-patch, or sloppy edit payloads. */
+/** Paths encoded inside active Omp or legacy textual edit payloads. */
 function textualEditPaths(input) {
 	if (typeof input !== "string") return [];
+	const lines = input.replace(/^\uFEFF/u, "").split(/\r?\n/u);
+	// Omp skips blank preamble rows, optionally including a begin marker.
+	// In this mode legacy-looking find and replacement rows are content.
+	let first = 0;
+	while (first < lines.length && !lines[first].trim()) first++;
+	if (lines[first] === "@@:begin") {
+		first++;
+		while (first < lines.length && !lines[first].trim()) first++;
+	}
+	if (/^@@:open /u.test(lines[first] ?? "")) {
+		return lines.flatMap((line) => {
+			const header = /^@@:open (.*)$/u.exec(line);
+			if (!header) return [];
+			const raw = header[1].trim();
+			if (raw.startsWith('"')) {
+				try {
+					const path = JSON.parse(raw);
+					return typeof path === "string" && path.length > 0 ? [path] : [];
+				} catch {
+					return [];
+				}
+			}
+			return raw && !/(?:^|\s)all$/iu.test(raw) ? [raw] : [];
+		});
+	}
 	const paths = [];
 	let hashlineSection = false;
-	for (const rawLine of input.replace(/^\uFEFF/u, "").split(/\r?\n/u)) {
+	for (const rawLine of lines) {
 		const hashline = /^\[(.+)#[0-9a-f]{4}\]$/iu.exec(rawLine);
 		if (hashline) {
 			paths.push(normalizeEditPath(hashline[1]));
