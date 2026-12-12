@@ -21,6 +21,11 @@ If a gap prevents readiness, report it and leave the issue unchanged. Do not
 assign, dispatch, or implement the task. A report that remains a bug keeps its
 exact original title.
 
+For both a single report and every batch conversion, read the issue back and
+verify the expected title, complete body, preserved evidence and provenance,
+and exactly one effective `task` kind before reporting success or dispatching.
+Report any failed title write as a partial conversion and do not dispatch it.
+
 Batches
 =======
 
@@ -46,10 +51,7 @@ retains that exact title in the task's Evidence section as `Original bug report
 title: <title>`, without duplicating an existing equivalent record. After the
 body write and successful `bug`-to-`task` label swap, the worker removes a
 leading `[auto-filed]` marker and following whitespace from the live title only
-when a nonempty description follows. Manual titles are unchanged. Read the issue
-back and verify its title, complete body, and task kind before reporting
-conversion success; a title-write failure leaves a partial conversion to report
-and repair, not dispatch.
+when a nonempty description follows. Manual titles are unchanged.
 
 If workers find overlapping defects after launch, pause all affected writes.
 The orchestrator resolves the overlap first, names one canonical task and
