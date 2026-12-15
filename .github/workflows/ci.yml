@@ -165,7 +165,7 @@ jobs:
       - name: Install Checkov
         id: install-checkov
         if: ${{ !cancelled() && steps.install-uv.outcome == 'success' && contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') }}
-        run: uv tool install checkov==3.4.14
+        run: uv tool install checkov==3.4.15
       - name: Validate infrastructure policy
         if: ${{ !cancelled() && steps.install-checkov.outcome == 'success' }}
         run: make check-checkov
