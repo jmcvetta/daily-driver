@@ -415,13 +415,22 @@ def remove_branch(common, ref, tip, observed_time):
         return False, False
     worktree_removed = False
     if tree is not None:
-        path = os.fsdecode(tree[b"worktree"])
+        raw_path = tree[b"worktree"]
+        path = os.fsdecode(raw_path)
         if not clean_worktree(path, common):
             return False, False
         if (associated_tree(worktrees(), ref, tip) != tree or operation_holds_ref(common, ref)
                 or not same_incarnation(ref, tip, observed_time) or not clean_worktree(path, common)):
             return False, False
-        if git("worktree", "remove", "--", path).returncode:
+        try:
+            removal = subprocess.run((
+                "wt", "remove", "--foreground", "--no-delete-branch", "--", path,
+            ))
+        except OSError:
+            return False, False
+        if removal.returncode:
+            return False, False
+        if any(record.get(b"worktree") == raw_path for record in worktrees()):
             return False, False
         worktree_removed = True
     if (associated_tree(worktrees(), ref, tip) is not None or operation_holds_ref(common, ref)
