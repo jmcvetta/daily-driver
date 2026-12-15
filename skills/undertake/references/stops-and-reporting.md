@@ -27,8 +27,9 @@ that no branch was established and stop. Otherwise:
 
 1. End the `Keep it current` wake slot, CI watches and PR subscriptions using
    the active harness route.
-2. Secure the work through `stand-down`'s `Secure the work`: commit and push
-   work in progress on the existing branch, including a push when unchanged.
+2. Secure the work through `stand-down`'s `Secure the work`, within current
+   authority: commit and push work in progress on the existing branch,
+   including a push when unchanged.
 3. Apply `stand-down`'s `Check recovery evidence` to the records needed by a
    receiver to continue safely. Link exact revisions or stable records, not
    mutable branch names alone; verify that a clean checkout or independent
@@ -41,16 +42,21 @@ that no branch was established and stop. Otherwise:
    must revalidate current authority and evidence; do not replay completed
    work from a handoff summary.
 4. Read issue comments and post one concise `Handoff — undertaking stopped
-   <UTC timestamp>` comment. Include applicable recovery facts: branch and
-   worktree, observed remote head, local-only commits, unsecured work or failed
-   push, PR state, required setup, last completed stage, next action, original
-   authorization and stop limits, and worker state when it affects recovery.
-   Report failed remote reads rather than inferring the remote head. An
-   equivalent handoff after the latest claim, or anywhere if there is no claim,
-   replaces a new comment only when pushed head, unsecured work, recovery
-   evidence and residuals, worker state and stop limits still match.
-5. Stop without marking ready, closing the issue, or claiming completion. An
-   embark-dispatched implementor also reports a direct stop to the orchestrator.
+   <UTC timestamp>` comment. Verify the exact remote head through the active
+   harness route and include it in the handoff with the actual PR state,
+   outstanding work and resume action. Include applicable recovery facts:
+   branch and worktree, verified remote head, local-only commits, unsecured
+   work or failed push, PR state, required setup, last completed stage, next
+   action, original authorization and stop limits, and worker state when it
+   affects recovery. Report a failed push or an unavailable remote-head read
+   without claiming success or substituting local `HEAD`; record local-only
+   commits with their worktree path. An equivalent handoff after the latest
+   claim, or anywhere if there is no claim, replaces a new comment only when
+   pushed head, unsecured work, recovery evidence and residuals, worker state
+   and stop limits still match.
+5. Stop without marking ready, closing the issue, or claiming completion; leave
+   readiness and issue state unchanged. An embark-dispatched implementor also
+   reports a direct stop to the orchestrator.
 
 ### A wake after the stop does no work
 
@@ -89,8 +95,11 @@ confirmation, or a contribution the agent cannot supply.
 - Pending CI or another external wait: retain the existing continuation.
 - A base conflict: resolve a mechanical conflict; if both sides change the same
   logic, name the files and wait for the decision.
-- A genuine human dependency or session capability gap: apply operational
-  escalation and keep an affected PR draft.
+- A genuine human dependency: apply operational escalation and keep an affected
+  PR draft. For an ordinary access or capability gap, finish independent
+  permitted work, attempt the separate route within authority, and report only
+  the observed gap and missing proof; a capability gap is not automatically a
+  human action.
 - A review trade-off or non-converging corrections: follow `review-cycle` and
   `judgement-call`.
 

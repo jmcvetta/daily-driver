@@ -280,6 +280,7 @@ completion is not such a stop. Do not cancel unrelated requested reminders.
 
 The wrapper appends provenance to the handoff body. Do not format or include a
 block in the body file. A CI watcher this session holds is stopped by its
-`review-cycle` route. Read `git ls-remote origin <branch>` for the remote head
-and `git rev-parse HEAD` for the local tip. Mark failed reads unknown and
-record local-only commits with their worktree path.
+`review-cycle` route. Read `git ls-remote origin <branch>` for the exact pushed remote head and
+`git rev-parse HEAD` for the local tip. Report a failed push or an unavailable
+remote-head read without claiming success or substituting local `HEAD`;
+preserve local-only commits with their worktree path.

@@ -55,6 +55,11 @@ Search the issue record in this order and take the first source naming a branch:
 3. The branch link in the latest claim; `Branch: none` names no branch.
 
 A claim branch is a resume branch when the user handed the issue over to
-continue it. Otherwise apply the collision rule in `claim.md`. Adopt the PR
-carried by the resume branch. Report multiple distinct task branches and ask
-which to resume. Stop for a fork PR that the session cannot push to.
+continue it. Otherwise apply the collision rule in `claim.md`. For a valid
+recorded resume branch, fetch its exact remote ref and attach the task worktree
+to it, rather than recreating it from the base or using a fresh designation;
+follow `task-worktree`'s recorded-branch route and its branch-selection and
+collision rules. The claim names the adopted branch, and `Open the draft`
+reuses the existing PR carried by that branch, opening no second pull request.
+Report multiple distinct task branches and ask which to resume. Stop for a fork
+PR that the session cannot push to.
