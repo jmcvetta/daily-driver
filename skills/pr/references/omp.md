@@ -209,13 +209,19 @@ not a second review record. A standalone review owns its own record.
 
 When a complete read leaves no report or permitted action owed, call
 `daily_driver_watch({action: "observe", key})` and reconcile its exact snapshot.
-Checkpoint with its `receipt` and `wait: {kind: "ci" | "review" | "human",
+Checkpoint with its `receipt` and `wait: {kind: "ci" | "review" | "human" | "feedback" | "merge",
 deadlines: [<UTC milliseconds>, ...]}` only while that condition remains unmet.
 Include every current CI-window deadline; CI waits require at least one. The
 receipt is single-use and bound to the watch revision and observation inputs.
 An unavailable or changed observation requires ordinary reconciliation; a
 checkpoint without a receipt clears the quiet baseline. The timer can then
-advance a verified unchanged wait without delivering an agent wake.
+advance a verified unchanged wait without delivering an agent wake. A
+`feedback` wait records waiting for review feedback and uses the same quiet
+path as `review`; a `merge` wait records waiting for a merge-state change and
+uses the same non-CI eligibility and backoff. Both persist the supplied kind in
+the quiet baseline. The kind records what the owner is waiting for; it does not
+establish readiness, approve a merge or bypass reconciliation. `wave` stays
+embark-only, and embark rejects `feedback` and `merge`.
 
 For live cutover cancel the exact known legacy owner `triggerId` first with
 `daily_driver_cancel_schedule`; if cancellation fails, retain that owner,
