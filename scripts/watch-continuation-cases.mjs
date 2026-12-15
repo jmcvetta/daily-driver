@@ -355,6 +355,58 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		});
 	}
 
+	watchCheck("feedback and merge waits checkpoint quietly and reject replay or wave", async create => {
+		for (const kind of ["feedback", "merge"]) {
+			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "success", failures: [],
+				metadata: { draft: false } }, services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+			rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "wave", deadlines: [] } }), /Unsupported wait condition/u);
+			ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind, deadlines: [] } }));
+			assert.equal((await s.record(PR)).quietBaseline.wait.kind, kind);
+			rejected(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind, deadlines: [] } }), /receipt/u);
+			await s.advance(120_000);
+			assert.equal(s.sent.length, 0);
+			assert.equal((await s.record(PR)).deadline, 360_000);
+		}
+	});
+
+	watchCheck("feedback waiting wakes on new feedback", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "success",
+			failures: [], feedback: ["initial"], metadata: { draft: false } }, services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "feedback", deadlines: [] } }));
+		observation.pr.feedback.push("new-comment");
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	watchCheck("merge waiting wakes when the PR merges", async create => {
+		const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "success",
+			failures: [], metadata: { draft: false } }, services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		const receipt = ok(await s.call({ action: "observe", key: PR })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: PR, receipt, wait: { kind: "merge", deadlines: [] } }));
+		observation.pr.state = "MERGED";
+		await s.advance(120_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("embark rejects feedback and merge waits", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		for (const kind of ["feedback", "merge"]) {
+			rejected(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind, deadlines: [] } }), /Unsupported wait condition/u);
+		}
+	});
+
 	watchCheck("ended owned wave worker makes observation unavailable", async create => {
 		const s = await create();
 		s.ctx.getAsyncJobSnapshot = () => ({ running: [] });
