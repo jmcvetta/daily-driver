@@ -13,18 +13,30 @@ default review surface: a code-review specialist taking the pull request brief
 and reading the diff through `pr://`. An explicit operator selection overrides
 this default for its stated scope under `Operator-selected review method`.
 
-**It takes no effort level.** The round names the agent and nothing more, and
-the depth judgement is the agent's. `SKILL.md`'s `Name the level` has nothing
-to bind here — there is no remembered level to override.
+**It takes no effort argument.** Use Omp's effective task-agent model and
+reasoning depth or effort for `reviewer`, read from the task tool's agent
+listing when it reports them. Do not substitute a hard-coded model, a sample
+overlay, or the owner's model. The round does not set a level by hand or change
+persistent configuration. An operator may supply a reviewer override at Omp
+startup or explicitly select an independent method for the pass; the owner
+does not edit persistent configuration. For a deeper pass, point the operator
+to the startup override route shown in `omp_configs/README.md` rather than
+changing persistent settings; that example is not a product default.
 
 **The delegated reviewer posts its own review.** Give it the relevant history,
-the reviewed revision, and the current head. Tell it in the dispatch that its
-brief is the complete contract and that it must not load `review-cycle`.
-Before it returns, it calls `daily_driver_post_review` with the reviewed
-`commitId`, a `body` recording verdict, scope, and coverage limits, and one
-inline `comments` entry per line-specific finding. A clean review has the body
-and no comments. It must not edit files, run checks, answer findings, or
-resolve threads; posting the review is its only repository-side write.
+the reviewed revision, and the current head, and include the shared checklist
+from `review-record.md` in both the full-review and fix-delta briefs. Tell it
+in the dispatch that its brief is the complete contract and that it must not
+load `review-cycle`. At dispatch record the review method, configured model,
+reasoning depth, and any other actual depth controls available; use
+`unreported` for unavailable values and never infer them from transcripts or
+the publishing owner. Before it returns, it calls `daily_driver_post_review`
+with the reviewed `commitId`, a `body` recording verdict, scope, those
+configured method, model, and depth facts, assessed areas, what was ruled out,
+and coverage limits, and one inline `comments` entry per line-specific
+finding. A clean review has the body and no comments. It must not edit files,
+run checks, answer findings, or resolve threads; posting the review is its
+only repository-side write.
 
 `daily_driver_post_review` fixes the event to `COMMENT`, rejects a head that
 moved from `commitId`, and returns `{reviewId, htmlUrl, commitId}`. A full
@@ -54,7 +66,48 @@ callers that record someone else's result: for those, use the observed model,
 provider, and session, with `unreported` for each unavailable field. Do not
 inspect persisted reviewer transcripts or infer identity from the configured
 role, another review pass, or the publisher's session. Link existing published
-results without rewriting them.
+results without rewriting them. Configured model and depth values go in the
+review text, not in provenance fields; the child's own
+`daily_driver_post_review` call remains the authority for its observed
+attribution.
+
+Dispatch deadline and incomplete results
+----------------------------------------
+
+**Bound every new Omp full-review or fix-delta dispatch.** Fix one absolute
+deadline per dispatch at launch, fifteen minutes after start. The bound covers
+analysis, publication, and any submission retry; it is not the CI window and
+never renews. Retain the exact job or process ID, reviewed SHA, and deadline.
+The shared freshness rule still permits reusing an already completed credible
+review whose content is unchanged; it does not turn a head-moved in-flight
+dispatch into a completed one.
+
+For the default `task` dispatch, retain the job ID returned by the `task` tool
+and arm a one-shot `daily_driver_schedule` wake for the remainder, bound to the
+exact pull request through `prUrl` where applicable. On expiry, observed head
+movement, or operator supersession, stop that job with
+`write proc://<job-id>/kill`. Cancel the wake with `daily_driver_cancel_schedule`
+using the trigger ID it returned after completion or cancellation; an
+already-delivered wake must match the active invocation before it acts. If
+arming the wake fails after launch, stop the newly started task and report that
+the bound could not be installed. This is an invocation deadline, not a second
+PR owner reminder or a CI watch. It stops a live task on the deadline wake; do
+not claim the timer is a process-enforced hard kill.
+
+A selected method running as a process uses an existing whole-process timeout,
+including termination grace, and its supported stop handle; for OCR,
+`--timeout` bounds subtasks only. If an invoked route cannot be bounded and
+stopped, report that gap instead of starting unbounded work or silently falling
+back.
+
+On a result or deadline wake, verify that the dispatch completed within its
+bound and still covers the current head. Timeout, partial coverage, a head
+moved during the dispatch, and supersession are incomplete outcomes: report
+the reason, and do not accept late or partial output as a clean review. When
+publication is uncertain, inspect existing reviews before any retry; do not
+duplicate a late post or treat it as proof of timely completion. Stop the
+obsolete job before any replacement; if stop cannot be confirmed, report the
+gap. Do not change when a full review or fix-delta pass is required.
 
 Operator-selected review method
 -------------------------------
@@ -67,7 +120,8 @@ are not prerequisites for a different selected method.
 
 Give an invoked reviewer the pull request, actual base branch, reviewed and
 current revisions, relevant history and dispositions, and applicable issue or
-specification requirements. Tell it in the dispatch that its brief is the
+specification requirements. Include the shared checklist from
+`review-record.md` in the brief. Tell it in the dispatch that its brief is the
 complete contract and that it must not load `review-cycle`. For a full review,
 require the complete three-dot pull-request diff, affected callers, and
 relevant tests to be inspected for concrete correctness defects and unmet
@@ -76,10 +130,19 @@ For a fix-delta pass, use the bounded brief in `Fix-delta verification` below.
 The reviewer must not edit files or run project checks; the author owns CI.
 Apply `SKILL.md`'s effort rule only when the selected surface takes a level.
 
-Require a result tied to the reviewed content, with coverage limits and
-concrete findings. Include valid diff anchors where available. A failed
-invocation or partial coverage is not a clean result. Do not silently switch
-methods again on failure.
+Require a result tied to the reviewed content, recording assessed areas, what
+was ruled out, coverage limits, and concrete findings. Include valid diff
+anchors where available. A failed invocation or partial coverage is not a
+clean result. Do not silently switch methods again on failure.
+
+For an operator-selected OCR pass only, record the requested `--effort` (review
+rounds), separately configured model reasoning effort, and model. Require
+`manifest.terminal_state == "complete"` and completed coverage of the
+requested scope, not just selected paths or a zero exit. An absent or
+incomplete manifest, skipped in-scope coverage, a reported truncation, or any
+observed individual completion at or above 16,384 tokens makes the pass
+incomplete, even with a complete manifest. Unknown telemetry stays
+`unreported`. Do not add OCR as a default, dependency, or readiness gate.
 
 Keep the selected method and scope clear in the review evidence. Use the
 selected surface's own publication, and link an existing published result
@@ -96,8 +159,9 @@ operator selected another independent method. Existing credible independent
 human or agent review of the delta can also satisfy the pass.
 
 Give the reviewer the pull request, base branch, prior reviewed revision,
-current revision, relevant original findings and dispositions. Tell it in the
-dispatch that its brief is the complete contract and that it must not load
+current revision, relevant original findings and dispositions. Include the
+shared checklist from `review-record.md` in the brief. Tell it in the dispatch
+that its brief is the complete contract and that it must not load
 `review-cycle`. Require it to
 compare the relevant pull-request content at those revisions, excluding
 base-only changes, and inspect affected callers. Comparing the three-dot
@@ -108,12 +172,14 @@ full-PR audit or offer style improvements.
 
 When the default Omp delegate performs the fix-delta pass, it posts its own
 review at the new head through `daily_driver_post_review`, under the same
-contract: the reviewed revision, whether each implemented finding is solved,
-and any concrete regression or coverage limit in its body; anchored defects
-inline; a clean pass as a body with no comments. A pass that returns no current
-review URL is incomplete. Do not record the result as an implementor comment.
-Preserve enough result history to recognize repeated unresolved defects and
-failed approaches. The author must not invent the reviewer's verdict.
+contract: the reviewed revision, configured method, model, reasoning depth, and
+other actual depth controls, assessed areas, ruled-out areas, whether each
+implemented finding is solved, and any concrete regression or coverage limit
+in its body; anchored defects inline; a clean pass as a body with no comments.
+A pass that returns no current review URL is incomplete. Do not record the
+result as an implementor comment. Preserve enough result history to recognize
+repeated unresolved defects and failed approaches. The author must not invent
+the reviewer's verdict.
 
 An operator-selected method applies its own surface and publication rules to
 the delta; do not require this tool of it. A method that cannot post directly
