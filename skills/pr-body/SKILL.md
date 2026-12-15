@@ -40,7 +40,8 @@ The body of a pull request, whether it is being opened or rewritten. In order:
 - **Details**: After the summaries, the engineering detail a reviewer needs —
   how the change was made, how it was verified, and the material risk or
   uncertainty — said once. What the opening line and `Summary` already say is
-  not repeated here.
+  not repeated here. When a change diagram applies, place it first in reviewer
+  detail, immediately after `Summary`, according to **Change diagrams** below.
   Keep the change, its verification evidence, material risk or uncertainty, and
   outstanding human approvals visible. Do not duplicate live check or review
   state; read it from GitHub instead. Do not publish private source quotes or
@@ -65,13 +66,73 @@ Claude Code, [`references/omp.md`](references/omp.md) for Oh My Pi,
 and [`references/codex.md`](references/codex.md) for Codex. Read the one for
 the harness in use before the first call.
 
-Opening a pull request is the `pr` skill's job. When the body is being written
-as part of opening one, follow `pr` as well, for the branch guard, the
-existing-PR check and draft state.
+ Opening a pull request is the `pr` skill's job. When the body is being written
+ as part of opening one, follow `pr` as well, for the branch guard, the
+ existing-PR check and draft state.
 
 
-Issues
-------
+ Change diagrams
+ ---------------
+
+ Include a GitHub-rendered Mermaid diagram by default when it explains what
+ changes relative to the base branch better than prose alone. Put it in
+ reviewer detail after `Summary`, showing only enough unchanged context to
+ orient the reviewer. Let the diagram replace prose that would repeat the same
+ explanation, without removing evidence, risks, blockers, issue references or
+ attribution. Refresh a stale diagram when revising the body. Omit a diagram
+ without comment for trivial or nonvisual changes; do not add a justification
+ section.
+
+ Use only facts supported by the base and head evidence. Do not invent an
+ unknown baseline or expose credentials, private URLs, customer data or other
+ sensitive details.
+
+ Choose the smallest useful [C4 view](https://c4model.com/diagrams):
+
+ - For structural changes, choose a context, container or component view and
+   prefer one focused overlay. Explain `+` added, `−` removed and `~` modified
+   when they appear.
+ - For interactions, ordering and decisions, use a dynamic sequence view. A
+   sequence view is not an overlay: the generator selects the result revision
+   when it has the view, otherwise the baseline. Identify which revision the
+   diagram shows, and state the change in prose when the sequence alone does
+   not show it. Never present a baseline-only sequence as new behavior.
+
+ Model another change only when a supported view conveys it faithfully. Reuse
+ relevant existing model facts when available; otherwise prepare a temporary,
+ self-contained declarative LikeC4 model from the base and head evidence. Do
+ not require a permanent model or install dependencies in the consumer
+ repository.
+
+ Resolve the installed Daily Driver plugin root, never the generator script
+ from the pull request checkout. From that root, install missing generator
+ dependencies with `npm ci --prefix scripts/likec4-mermaid`, then run:
+
+ ```sh
+ node scripts/likec4-mermaid.mts --model FILE.c4 --diff NAME --view ID
+ ```
+
+ `node scripts/likec4-mermaid.mts --help` documents setup and supported views.
+ The agent chooses the scope and models the facts; the generator owns
+ translation, ordering and styling. Wrap successful stdout verbatim in a
+ `mermaid` fence. Do not manually edit generated source, write an ad hoc
+ converter or substitute a handwritten diagram. Keep the working model
+ available for regeneration during revisions, and do not commit it to the
+ consumer repository.
+
+ Give views meaningful titles and relationships meaningful labels. Add only
+ distinct additional views that clarify separate reviewer questions. Check the
+ diagram against the diff, and if it misstates the change, correct the model or
+ select a clearer view and regenerate.
+
+ If the generator is unavailable or cannot faithfully represent a material
+ case, retain accurate prose with no partial or misleading diagram and report
+ the specific limitation to the operator. A failed run emits no stdout; treat
+ it as a limitation rather than falling back silently.
+
+
+ Issues
+ ------
 
 If the pull request fixes or implements a Github Issue, the body carries an
 `Issues` section, immediately after `Blockers` when that section appears,
