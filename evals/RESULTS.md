@@ -200,3 +200,4 @@ One row per committed record, oldest first.
 | 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 0m 50s |
 | 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 25s |
 | 2026-12-11 | base-vs-candidate | claude-code | claude-sonnet-5 (requested) | claude-code claude-sonnet-5 (task-pinned) | 740 | 392/740 | $134.14 | $0.34 | 6m 48s |
+| 2026-12-15 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 3/4 | subscription | subscription | 2m 15s |
