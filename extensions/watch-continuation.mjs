@@ -186,7 +186,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	function condition(value, workflow) {
 		object(value, "wait condition", new Set(["kind", "deadlines"]));
-		if (!["ci", "review", "human", "wave"].includes(value.kind) ||
+		if (!["ci", "review", "human", "feedback", "merge", "wave"].includes(value.kind) ||
 			(workflow === "embark") !== (value.kind === "wave")) throw new Error("Unsupported wait condition");
 		if (!Array.isArray(value.deadlines) || value.deadlines.some(item => !Number.isSafeInteger(item) || item < 0)) {
 			throw new Error("Wait deadlines must be UTC millisecond timestamps");
