@@ -7,7 +7,11 @@ changed head needs current-head CI.
 
 1. **Whole head.** The task worktree has no uncommitted changes, the branch has
    no unpushed commits, each issue acceptance item has concrete evidence, and no
-   further branch change is planned. Otherwise return to `Implement`.
+   further branch change is planned. Otherwise keep the PR draft, name the
+   unmet acceptance item, and return to `Implement` in the same turn to do the
+   available work, such as adding the missing test. This is neither a stop nor
+   a question. Green CI and a clean review do not substitute for a complete
+   head.
 2. **Branch against base.** `behind` invokes `Keep it current`; `dirty` follows
    its conflict procedure; `unknown` waits. `draft`, `blocked`, and `has_hooks`
    do not establish a currency failure; assess CI and actual review requirements

@@ -19,7 +19,7 @@ Include:
 A same-session re-entry posts no second claim. Report another session's claim
 as a collision, except when a stand-down handoff names the branch or the user
 handed the issue over to continue it. In either resume case, post this session's
-claim with the adopted identity.
+claim naming the adopted branch as the remote push branch.
 
 **The claim's timestamp is the undertaking's clock start.** Its `created_at` is
 what [`the-milestone.md`](the-milestone.md) reads back when the pull request

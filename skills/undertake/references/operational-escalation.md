@@ -23,11 +23,14 @@ references and recovery counts. Retain ownership until confirmed. If access and
 an authorized route are unavailable, report the environment prerequisite and
 resumption path. Isolate any contribution only a person can provide.
 
-Escalate only an observed human dependency. State the blocked step, the route
-and observed failure or restriction, and request the smallest contribution.
-Finish independent permitted work before pausing unless safety requires an
-immediate stop. For consent, use the protected handoff route. Name the supported
-continuation, user reply or session resumption that can start the next action.
-On resume, revalidate evidence and authority; remove only satisfied or stale
-blocker text and the corresponding PR `human` label, preserving unrelated
-labels and still-valid requirements.
+Escalate only an observed human dependency. For an ordinary access or capability
+gap, finish independent permitted work first, attempt the separate route within
+authority, and report only the observed gap and missing proof, including the
+smallest resumption prerequisite. A capability gap is not automatically a
+human action. Preserve immediate stops for safety prohibitions or explicit
+cancellation. State the blocked step, the route and observed failure or
+restriction, and request the smallest contribution. For consent, use the
+protected handoff route. Name the supported continuation, user reply or session
+resumption that can start the next action. On resume, revalidate evidence and
+authority; remove only satisfied or stale blocker text and the corresponding PR
+`human` label, preserving unrelated labels and still-valid requirements.
