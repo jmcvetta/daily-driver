@@ -1,4 +1,4 @@
-# Checks is the required validation status, beside Release Projection. Selection always runs; only selected checks install tools or run commands, except the production-dependency audit, which always runs.
+# Checks is the required validation status, beside Release Projection. Selection always runs; only selected checks install tools or run commands, except the production and Python dependency audits, which always run.
 # The workflow has no `paths:` filter: a path-filtered required check that never reports leaves every pull request pending.
 name: CI
 
@@ -70,7 +70,7 @@ jobs:
           echo "$RUNNER_TEMP/antigravity-bin" >> "$GITHUB_PATH"
       - name: Install uv
         id: install-uv
-        if: ${{ !cancelled() && steps.plan.outcome == 'success' && (contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') || contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin')) }}
+        if: ${{ !cancelled() }}
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Validate release path classification
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-release-paths')
@@ -182,7 +182,10 @@ jobs:
           # actions the workflows call.
           GH_TOKEN: ${{ github.token }}
         run: make check-zizmor
-      # Advisories are disclosed against unchanged lockfiles, so the audit runs on every pull request. It runs last and tolerates an earlier failed check, so an advisory cannot hide another result. Dev-only advisories are not a gate.
+      # Advisories are disclosed against unchanged lockfiles, so both audits run on every pull request after earlier checks, even when one fails.
       - name: Audit production dependencies
         if: ${{ !cancelled() }}
         run: npm audit --omit=dev
+      - name: Audit Python dependencies
+        if: ${{ !cancelled() && steps.install-uv.outcome == 'success' }}
+        run: uv audit --locked
