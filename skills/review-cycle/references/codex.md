@@ -56,7 +56,14 @@ bind — there is no remembered level to override, and the depth judgement is th
 surface's. `-c model_reasoning_effort=…` sets a config value for the run rather
 than a level the surface remembers between runs, and reaching for it would be
 this round choosing a depth by hand on every diff, which `Name the level`
-refuses above `high` for the reason it gives there.
+refuses above `high` for the reason it gives there. Record the helper's
+reported model and reasoning depth, if any, and any other actual depth controls
+per `review-record.md`; use `unreported` for unavailable values and never infer
+them. If the helper does not report coverage details, state that limitation
+rather than inventing assessed or dismissed lists. Reconcile returned findings
+by root cause before owner publication: where a duplicate or an earlier
+conversation exists, link the canonical thread and disposition instead of
+opening another, and do not overwrite a native review.
 
 **Record returned findings durably on the pull request.** Give the reviewer
 the relevant history, reviewed revision, and current head. Use the publication
@@ -95,7 +102,13 @@ the relevant pull-request content at those revisions, excluding base-only
 changes, and inspection of affected callers. Comparing the three-dot diffs
 is one way to establish the delta; commit ancestry alone is not. The reviewer
 reports whether implemented findings are solved and any concrete regressions
-in the delta. It must not perform a full-PR audit or solicit style work. The
+in the delta. It must not perform a full-PR audit or solicit style work. Apply
+the shared brief and record checklist from `review-record.md` in the
+`multi_agent_v1` brief and durable result, including the method, model,
+configured reasoning depth, and any other actual depth controls reported by
+the route, with configured and observed values distinct and `unreported` for
+unavailable facts. Reconcile returned findings by root cause before publication,
+linking an existing canonical thread and disposition for a duplicate. The
 author records the independent result, never substitutes a verdict.
 
 Publish any new findings through the routes below. The delegated reviewer

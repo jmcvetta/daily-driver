@@ -6,6 +6,37 @@ outline; this file is the complete recording contract: reviewer brief,
 method selection, history reading, anchoring, freshness, and durable
 evidence.
 
+Brief and record checklist
+-------------------------
+
+This is the common checklist for every new briefed review and every new durable
+result, including fix-delta passes. Routes add only their surface-specific
+calls.
+
+- **Record method, model, and depth.** At dispatch record the review method,
+  model, configured reasoning depth, and any other actual depth controls the
+  route exposes. Record the same facts in the durable result; keep configured
+  and observed values distinct when they differ. Use `unreported` for an
+  unavailable value, and never infer it from transcripts or the publishing
+  owner. Do not rewrite prior credible records to add these facts. Record a
+  control by what it does: a selected method's review-round count is not a
+  reasoning depth.
+- **Brief one finding per root cause.** In every full-review and fix-delta
+  brief, require one actionable finding per underlying defect: choose one
+  valid primary anchor and cite every other affected location within that
+  finding. Require a concrete failure or a contradicted requirement. Omit
+  speculative hardening, coverage gaps, and documentation nits that do not meet
+  that test.
+- **Report coverage without inventing it.** In the durable result, state the
+  assessed areas, what was ruled out, and coverage limits. Do not label an
+  unassessed area as dismissed. A native surface that does not report these
+  details states that limitation instead of inventing the lists.
+- **Reconcile duplicates before publication.** Deduplicate returned findings by
+  root cause before publishing them. Where a native review already published a
+  duplicate, or an earlier conversation exists, link the canonical thread and
+  its disposition instead of opening another; do not overwrite the native
+  review.
+
 Review record, not transcript
 -----------------------------
 
@@ -61,10 +92,11 @@ author's transcript when a pull request is available.
 **Check freshness and anchors immediately before publication.** Keep the
 reviewed revision attached to its result; never attribute it to content the
 reviewer did not inspect. If the head moved, compare the relevant content.
-Unchanged content can retain the evidence; behavioral changes require the
-applicable new review. Revalidate inline anchors, or preserve the findings in
-a summary with clear file and code references when inline publication cannot
-be used.
+A previously completed credible record can still cover unchanged content;
+behavioral changes require the applicable new review. A head move during an
+in-flight dispatch makes that dispatch incomplete, not a completed review.
+Revalidate inline anchors, or preserve the findings in a summary with clear
+file and code references when inline publication cannot be used.
 
 **Report incomplete recording, never claim it succeeded.** If no durable
 GitHub route works, retain the findings and state the publication failure.
@@ -82,10 +114,11 @@ a record.
 
 **Keep enough evidence to establish coverage and follow findings.** A review
 or linked pull-request comment identifies the reviewed revision or content,
-scope, independent source, result, and any findings. Replies or linked
-follow-up records preserve substantive dispositions. This is evidence, not
-a required field set or a separate ledger. Existing credible records need
-not be rewritten. Published artifacts follow ordinary `provenance`; missing
-historical attribution is not a new review gate.
+scope, independent source, method, model and depth facts required by the
+checklist above, result, and any findings. Replies or linked follow-up records
+preserve substantive dispositions. This is evidence, not a required field set
+or a separate ledger. Existing credible records need not be rewritten.
+Published artifacts follow ordinary `provenance`; missing historical
+attribution is not a new review gate.
 
 

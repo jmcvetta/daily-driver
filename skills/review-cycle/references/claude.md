@@ -22,6 +22,16 @@ whatever level was typed last, in some other session, about some other diff.
 `SKILL.md`'s `Name the level` is the rule; this is the surface that makes it
 load-bearing.
 
+Record the method, model, named level, and any other actual depth controls the
+surface reports in the durable result per `review-record.md`; use `unreported`
+for unavailable facts and keep configured and observed values distinct when
+they differ. If the native result does not report coverage details, state that
+limitation rather than inventing assessed or dismissed lists. Native
+`/code-review --comment` publishes its own threads: keep its posted threads
+and link duplicates to the canonical thread and disposition rather than opening
+another. Do not assume an API to inject the shared brief or change native
+output.
+
 If the CLI returns findings without publishing them, record them through the
 fallback below. A durable pull-request comment is also suitable evidence when
 it identifies the reviewed content and preserves findings and dispositions.
@@ -46,9 +56,14 @@ dispatch that its brief is the complete contract and that it must not load
 revisions, excluding base-only changes, and inspection of affected callers.
 Comparing the three-dot diffs is one way to establish that delta; commit
 ancestry alone is not.
-The reviewer reports whether implemented findings are solved and any concrete
-regressions in the delta. It must not perform a full-PR audit or solicit style
-work. The author records the independent result, never substitutes a verdict.
+Apply the shared brief and record checklist from `review-record.md` in the
+`Agent` brief and its durable result. Record there the dispatch and result
+facts it requires: method, model, configured reasoning depth, and any other
+actual depth controls, keeping configured and observed values distinct and
+using `unreported` when unavailable. The reviewer reports whether implemented
+findings are solved and any concrete regressions in the delta. It must not
+perform a full-PR audit or solicit style work. The author records the
+independent result, never substitutes a verdict.
 
 Ask the delegated reviewer to publish its own review with its GitHub tools
 when the dispatch grants them, including inline anchors for line-specific
