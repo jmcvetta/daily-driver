@@ -108,25 +108,40 @@ branch has no qualifying proof, with a bounded page limit. Missing merge or
 reflog evidence can leave merged work for manual cleanup. Fresh branches and
 branches with changed tips remain.
 
-For each verified candidate, Worktrunk alone decides whether to remove the
-branch and its linked worktree. Sync runs `wt remove --foreground --` in the
-sync worktree, passing a linked worktree's absolute path or a branch-only
-candidate's exact branch name, so configured `[remove]` settings, approvals
-and remove hooks apply and sync waits for foreground removal to finish. It
-skips a branch-only name that is a Worktrunk shortcut or resolves from the sync
-working directory to a registered worktree path. A Worktrunk refusal is final
-for that run. Sync never deletes a branch ref itself, so a Worktrunk policy
-that keeps a branch, or a refusal after planning, leaves the branch in place.
-When Worktrunk removes a worktree but keeps its branch, cleanup reports both
-outcomes and continues with the remaining candidates. The one-line cleanup
-result reports branches and linked worktrees removed, candidates kept, and any
-incomplete lookup; a retained branch is counted as a kept candidate.
+For each verified candidate with a linked worktree, Worktrunk alone decides
+whether to remove the worktree and its branch. Sync runs `wt remove
+--foreground --` in the sync worktree, passing the worktree's absolute path, so
+configured `[remove]` settings, approvals and remove hooks apply and sync waits
+for foreground removal to finish. It skips a branch-only name that is a
+Worktrunk shortcut or resolves from the sync working directory to a registered
+worktree path.
+
+For a verified candidate with no linked worktree, sync requests `wt remove
+--foreground --format=json -- <exact branch name>` and lets Worktrunk decide
+first. If Worktrunk exits successfully with exactly one valid `branch_only`
+result that names this branch, reports `branch_outcome` `retained_unmerged`,
+reports no checkout and did not prune a worktree entry, sync rechecks that the
+branch still has no linked worktree, its name is unambiguous, no active Git
+operation holds the ref, and its tip and reflog time still match the original
+incarnation. Only when those checks hold does sync delete the local ref with
+Git's conditional deletion, passing the originally verified tip; a moved tip
+or failed check keeps the branch. It never passes a force or deletion override,
+never deletes a remote ref and does not retry a failed deletion. Configured
+branch retention yields `not_attempted`, which does not authorize this
+fallback. Every other Worktrunk refusal, malformed or ambiguous result, or
+linked-worktree outcome is final for that run. When Worktrunk removes a
+worktree but keeps its branch, cleanup reports both outcomes and continues with
+the remaining candidates. The one-line cleanup result reports branches and
+linked worktrees removed, candidates kept, and any incomplete lookup; a
+retained branch is counted as a kept candidate.
 
 Worktrunk rechecks branch integration and protects against concurrent branch
 updates when it deletes a branch, but sync passes no expected tip to Worktrunk.
-The PR lookup, local checks and Worktrunk removal are separate steps, so
-cleanup is not atomic from the PR lookup to deletion. Foreground removal does
-not wait for background `post-remove` hooks.
+The branch-only fallback passes the originally verified tip to Git's
+conditional deletion, whose OID check does not lock worktree registrations.
+The PR lookup, local checks and removal are separate steps, so cleanup is not
+atomic from the PR lookup to deletion. Foreground removal does not wait for
+background `post-remove` hooks.
 
 The primary, detached, locked and prunable worktrees remain, as do worktrees
 with an active Git operation or tracked, non-ignored untracked or submodule
