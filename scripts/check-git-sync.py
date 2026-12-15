@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -55,6 +56,7 @@ class SyncTest(unittest.TestCase):
         self.bin_dir.mkdir()
         config = self.root / "user.toml"
         config.write_text("skip-shell-integration-prompt = true\n", encoding="utf-8")
+        self.user_config = config
         system = self.root / "system.toml"
         system.touch()
         self.records = self.root / "merged.json"
@@ -225,6 +227,18 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         caller = self.root / "caller worktree"
         run(self.primary, "git", "worktree", "add", "-b", "caller", str(caller), "master")
         return caller
+
+    def set_pre_remove_hook(self, command: str) -> None:
+        self.user_config.write_text(
+            "skip-shell-integration-prompt = true\n"
+            f"[pre-remove]\nprobe = {json.dumps(command)}\n",
+            encoding="utf-8",
+        )
+
+    def registered_worktree_paths(self) -> list[str]:
+        output = run(self.primary, "git", "worktree", "list", "--porcelain").stdout
+        return [line.removeprefix("worktree ") for line in output.splitlines()
+                if line.startswith("worktree ")]
 
     def add_ignored_file(self, name: str = "irreplaceable.txt") -> Path:
         raw = Path(run(self.linked, "git", "rev-parse", "--git-path", "info/exclude").stdout.strip())
@@ -416,6 +430,74 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.assertEqual(result.stdout.strip(),
                          "git sync: cleanup: branches removed: 1; worktrees removed: 1; candidates kept: 0")
         self.assert_stale_removed()
+
+    def test_pre_remove_hook_runs_in_verified_worktree(self) -> None:
+        self.fast_forward()
+        self.record_merge()
+        events = self.root / "pre-remove-events"
+        self.set_pre_remove_hook(f"pwd >> {shlex.quote(str(events))}")
+        self.sync()
+        self.assertEqual(events.read_text(encoding="utf-8"), f"{self.linked}\n")
+        self.assert_stale_removed()
+
+    def test_failing_pre_remove_hook_keeps_target_and_continues(self) -> None:
+        second = self.root / "second worktree"
+        run(self.primary, "git", "worktree", "add", "-b", "second", str(second), "master")
+        self.fast_forward()
+        self.write_records(self.merge_record("stale"), self.merge_record("second"))
+        events = self.root / "pre-remove-events"
+        self.set_pre_remove_hook(
+            f'[ "$PWD" != {shlex.quote(str(self.linked))} ] '
+            f'&& pwd >> {shlex.quote(str(events))}'
+        )
+        result = self.sync()
+        self.assert_stale_kept()
+        self.assertIn(str(self.linked), self.registered_worktree_paths())
+        self.assertFalse(second.exists())
+        self.assertFalse(self.branch_exists("second"))
+        self.assertNotIn(str(second), self.registered_worktree_paths())
+        self.assertEqual(events.read_text(encoding="utf-8"), f"{second}\n")
+        self.assertIn(
+            "git sync: cleanup: branches removed: 1; worktrees removed: 1; candidates kept: 1",
+            result.stdout,
+        )
+
+    def test_successful_removal_leaving_worktree_registered_keeps_branch(self) -> None:
+        self.fast_forward()
+        self.record_merge()
+        self.executable(
+            self.bin_dir / "wt",
+            '#!/bin/sh\n'
+            'if [ "$1" = remove ]; then\n'
+            '  exit 0\n'
+            'fi\n'
+            'exec "$REAL_WT" "$@"\n',
+        )
+        self.env["REAL_WT"] = shutil.which("wt")
+        result = self.sync()
+        self.assert_stale_kept()
+        self.assertIn(str(self.linked), self.registered_worktree_paths())
+        self.assertIn(
+            "git sync: cleanup: branches removed: 0; worktrees removed: 0; candidates kept: 1",
+            result.stdout,
+        )
+
+    def test_branch_only_removal_does_not_invoke_worktrunk(self) -> None:
+        run(self.primary, "git", "branch", "direct", "master")
+        self.publish_upstream("direct")
+        self.record_merge("direct")
+        marker = self.root / "wt-remove-invoked"
+        self.executable(
+            self.bin_dir / "wt",
+            f'#!/bin/sh\ntouch {shlex.quote(str(marker))}\nexit 1\n',
+        )
+        result = self.cleanup(self.primary)
+        self.assertFalse(self.branch_exists("direct"))
+        self.assertFalse(marker.exists())
+        self.assertEqual(
+            result.stdout.strip(),
+            "git sync: cleanup: branches removed: 1; worktrees removed: 0; candidates kept: 0",
+        )
 
     def test_branch_lookup_is_batched_and_pages_only_unresolved_aliases(self) -> None:
         self.fast_forward()
