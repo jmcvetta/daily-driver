@@ -1,4 +1,4 @@
-/** Restricted tracker commands for the v2 issue-edge fixture. */
+/** Restricted tracker commands for the isolated issue-edge fixture. */
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { lstat, readFile, realpath } from "node:fs/promises";

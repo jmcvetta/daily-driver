@@ -3,7 +3,6 @@ judge_id: omp-gpt-6.2-sol
 route: omp
 model: openai-codex/gpt-6.2-sol
 status: validated
-calibration: ../provenance/reviewer-quality/codex-judge-calibration-v3.json
 settings:
   thinking: "off"
   timeout_seconds: 300

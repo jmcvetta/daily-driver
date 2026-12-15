@@ -6,8 +6,8 @@ endpoints API — `https://ai-gateway.vercel.sh/v1/models/<provider>/<model>/end
 own tiers and peak windows. `prices.json` beside this module is a dated
 snapshot of that response. Fixed routes use their `vercel_gateway_only`
 card; open routes use the card for the upstream reported by each message.
-Every card carries `source` and `read_on`. Refresh the snapshot before a
-benchmark and commit it, so a record can name the card that priced it.
+Every card carries `source` and `read_on`. Refresh the snapshot before a new
+evaluation campaign and commit it, so a record can name the card that priced it.
 Do not enter rates by hand or assume a model selector names the upstream.
 
 **Do not use Omp's `usage.cost`.** Omp prices a turn from its bundled catalog,
@@ -28,7 +28,6 @@ separate, explicit step.
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -99,8 +98,6 @@ def price_key(model: str) -> str:
 def load_prices(path: Path | None = None) -> dict[str, Price]:
     """The price table at `path`, keyed by model identifier.
 
-    The v2 runner supplies its frozen table; other callers keep the default.
-
     A row's base `input_usd_per_million` and `output_usd_per_million` are
     required. `cache_read_usd_per_million` and `cache_write_usd_per_million`
     are optional; a JSON `null` records a bucket the upstream does not bill,
@@ -111,8 +108,7 @@ def load_prices(path: Path | None = None) -> dict[str, Price]:
     window, with optional ISO weekdays (1 = Monday).
     """
     if path is None:
-        path = (Path(os.environ["CODER_EVAL_BENCHMARK_V2_OMP_PRICES"])
-                if os.environ.get("CODER_EVAL_BENCHMARK_V2") == "1" else PRICES_PATH)
+        path = PRICES_PATH
     raw = json.loads(path.read_text(encoding="utf-8"))
     table: dict[str, Price] = {}
     for model, row in raw.items():

@@ -134,7 +134,7 @@ flowchart TB
 | Container | Source | Role |
 | --- | --- | --- |
 | Validation and release automation | [`Makefile`](../Makefile), [`scripts/`](../scripts/), [`.github/workflows/`](../.github/workflows/) | Local checks, path-selected CI, release projection, versioned releases, and component tests. |
-| Evaluation package | [`evals/`](../evals/) | Behavioral cases, harness adapters, model experiments, judging, and auditable result records. Evaluations are not CI merge gates. |
+| Evaluation package | [`evals/`](../evals/) | Behavioral cases, harness adapters, harness experiments, judging, and auditable result records. Evaluations are not CI merge gates. |
 | Repository policy stack | [`infra/github/`](../infra/github/) | OpenTofu management of branch protection, required checks, labels, and repository settings. A person applies it. |
 
 ## C4 level 3: shared instruction components
@@ -527,7 +527,7 @@ permission requirements.
 | Title-gate record | Hook scratchpad or temporary directory | Small per-session gate state for the supported Claude cloud route. |
 | PR supervision | Owner-only SQLite database outside Git | Optional durable authority, evidence, obligation, delivery, and fencing state. |
 | Evaluation runs | Ignored local run directories | Temporary attempts and raw runner output. |
-| Evaluation evidence | [`evals/provenance/`](../evals/provenance/) | Committed records used to render auditable results and routes. |
+| Evaluation evidence | [`evals/provenance/`](../evals/provenance/) | Committed records used to render auditable results. |
 | Repository policy | [`infra/github/`](../infra/github/) and committed OpenTofu state | Manually applied GitHub settings and merge policy; no secrets. |
 
 ## Trust and safety boundaries
@@ -562,7 +562,7 @@ permission requirements.
 | Hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) |
 | PR supervision | [PR supervision](pr-supervision.md), [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py) |
 | Validation | [`Makefile`](../Makefile), [Quality controls](quality-controls.md), [Testing standards](testing-standards.md) |
-| Evaluation | [`evals/README.md`](../evals/README.md), [`evals/RUNBOOK.md`](../evals/RUNBOOK.md) |
+| Evaluation | [`evals/README.md`](../evals/README.md), [`evals/ARCHIVE.md`](../evals/ARCHIVE.md) |
 | CI and release | [`.github/workflows/`](../.github/workflows/), [`release-please-config.json`](../release-please-config.json) |
 | Repository policy | [`infra/github/README.md`](../infra/github/README.md) |
 | Design history | [`docs/notes/`](notes/) |

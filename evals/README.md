@@ -1,25 +1,23 @@
 # Evals
 
-Twenty suites, run by [`coder_eval`](https://github.com/UiPath/coder_eval) rather
-than by `claude plugin eval`. The reasoning for the harness is
-[`docs/notes/0002-eval-harness.md`](../docs/notes/0002-eval-harness.md);
-the short version is that the built-in cannot be run on this account, is
-publicly undocumented, announces no changes, and — decisively — ships inside
-the `claude` binary, so there is no version to hold back.
+Behaviour evaluations test whether Daily Driver works as intended, run by
+[`coder_eval`](https://github.com/UiPath/coder_eval) rather than by
+`claude plugin eval`. The reasoning for the harness is
+[`docs/notes/0002-eval-harness.md`](../docs/notes/0002-eval-harness.md); the
+short version is that the built-in cannot be run on this account, is publicly
+undocumented, announces no changes, and ships inside the `claude` binary, so
+there is no version to hold back.
 
-Campaign operations — preflight, calibration, smoke, cohort, stop and resume —
-are in [`RUNBOOK.md`](RUNBOOK.md).
-
-See the [nine-model snapshot](RESULTS.md#nine-model-snapshot) for the matched
-comparison and [`ARCHIVE.md`](ARCHIVE.md) for other dated run reports.
+See [`ARCHIVE.md`](ARCHIVE.md) for dated workflow evidence and
+[`GEMINI-ANTIGRAVITY.md`](GEMINI-ANTIGRAVITY.md) for the bounded Gemini
+workflow study.
 
 The arms run by `make evals-run-omp` are the required arms: their results are
 the eval evidence for the supported harness, Omp. The Claude Code arms
-(`with-without.yaml`, `with-without-haiku-5.5.yaml`, `base-vs-candidate.yaml`),
-the Codex arm (`codex.yaml`), and the `classes-*.yaml` experiments are manual:
-kept and runnable, but no gate requires them. A fix for a Claude Code or Codex
-bug gets a targeted eval kept under `experiments/` so it can be rerun later;
-that eval stays manual.
+(`with-without.yaml`, `with-without-haiku-5.5.yaml`, `base-vs-candidate.yaml`)
+and the Codex arm (`codex.yaml`) are manual: kept and runnable, but no gate
+requires them. A fix for a Claude Code or Codex bug gets a targeted eval kept
+under `experiments/` so it can be rerun later; that eval stays manual.
 
 ```
 evals/
@@ -28,8 +26,7 @@ evals/
 │   ├── with-without-haiku-5.5.yaml the same ablation, pinned to Claude Haiku 5.5
 │   ├── base-vs-candidate.yaml      the plugin at `master` against this checkout, constitution in both arms
 │   ├── omp-*.yaml                  Omp model experiments; paired ablations or focused acceptance runs
-│   ├── codex.yaml                  the same suites, on Codex — see "The Codex arm"
-│   └── classes-*.yaml              model-classes experiments with their own model pins
+│   └── codex.yaml                  the same suites, on Codex — see "The Codex arm"
 ├── tasks/
 │   ├── fix-daily-driver-bugs/  offline GitHub-fixture triage and dispatch cases
 │   ├── pr/              does `pr` fire when a PR is opened, and only then?
@@ -51,9 +48,10 @@ evals/
 │   ├── task-worktree/   … before repository-changing work, and not for read-only work?
 │   ├── stand-down/      … when an embarked fleet is stood down, and not one undertaking?
 │   ├── constitution/    does the constitution reach a subagent, and land?
-│   ├── rectify-names/    … when naming corrections are scoped and scaled to risk?
-│   └── model-classes/   does this model finish real delegated work? see below
-
+│   └── rectify-names/   … when naming corrections are scoped and scaled to risk?
+├── regressions/
+│   ├── tasks/           isolated workflow probes, selected separately from `tasks/*/*.yaml`
+│   └── fixtures/        probes' local setups, stubs and verifier tests
 ├── fixtures/
 │   ├── fix-daily-driver-bugs/shared/
 │   │                    offline `gh` recorder and issue-state assertions
@@ -61,11 +59,7 @@ evals/
 │   ├── undertake-readiness/shared/  a git repository, bare remote and stateful PR stub per scenario
 │   ├── undertake-escalation/shared/ command stubs for undertake escalation rows
 │   ├── integration-proof/           a local authenticated-integration probe and work recorder
-│   ├── eval-route/                  an `evals/README.md` excerpt the judge-route rows read
-│   └── model-classes/
-│       ├── shared/       clones the source repo's base SHA; the grader and its two checks
-│       ├── cases/<repo>-<pr>/  the answer key, one per selected PR: a `reference:`, never mounted
-│       └── candidates.json     every qualifying PR the builder saw, selected or not
+│   └── eval-route/                  an `evals/README.md` excerpt the judge-route rows read
 ├── judges/              selectable judges of the semantic criteria, and their calibration
 ├── coder-eval-omp/      the `omp` agent kind, so the same cases run on Omp
 └── coder-eval-codex/    `coder_eval`'s Codex agent, with the judge's anchor put back
@@ -167,15 +161,12 @@ benefit in that run), or unresolved with the missing evidence named.
 inline classifier self-test.
 
 Every record also carries a `cases` list, one row per task per repeat.
-`scripts/evals-render-routes.py` reads every committed record's `cases` and
-writes the measured-routes table in [`ROUTES.md`](ROUTES.md) from them; a model and settings pair with no case row is listed `unmeasured`.
 
 [`RESULTS.md`](RESULTS.md) lists every committed record on one page: pass
-rate, price and wall time per run. `make evals-render-results` writes it, and
-`make check` fails when it is stale.
+rate, price and wall time per run. `make evals-render-results` writes it.
 
 [`GEMINI-ANTIGRAVITY.md`](GEMINI-ANTIGRAVITY.md) records the bounded Gemini
-study, its quota stop, reviewed failures, and exact deferred comparison.
+workflow study and its quota stop.
 
 From schema version 3, every case row carries positive `elapsed_seconds` and
 its cost evidence. `cost` is numeric when the harness reports a price
@@ -192,113 +183,57 @@ explicit token buckets (`token_usage`) as well as billing-source evidence.
 Historical records remain unchanged, including both schema-4 forms: records
 with token buckets and records with subscription billing.
 
-For v2 runs, pass `--attempt-metadata <json>` and `--tasks-dir <original-task-directory>`
-to `scripts/evals-record.py` with the exact experiment. The metadata `attempts`
-list identifies each variant, task and replicate and carries campaign, batch,
-route, phase, limits, plugin revision and `limit_cause`. A limit stop has no
-completion score. V2 case outcomes distinguish completed pass, completed
-failure and incomplete with its reason; the results table excludes incomplete
-attempts from the pass denominator. A zero-weight judge criterion whose
-description begins `Handoff:` is reported separately from completion.
-
 ## Running them
 
 ### Required and manual arms
 
 Only the arms run by `make evals-run-omp` are required. Everything else runs by
-hand when a change needs it — including the opt-in reviewer-quality arms and
-one-off comparison experiments — and its result never gates a merge:
+hand when a change needs it, and its result never gates a merge:
 
 - **Required (Omp):** `make evals-run-omp` and the individual
   `make evals-run-omp-*` targets.
 - **Manual (Claude Code):** `make evals-run`, `make evals-run-haiku-5-5`,
   `make evals-run-comparison`.
 - **Manual (Codex):** `make evals-run-codex`.
-- **Manual (model classes):** `make evals-run-classes MODEL=<stem>`.
 
 `make evals-plan` validates only the required Omp arms; it calls no model and
 costs nothing. Plan a manual arm on demand with
 `coder-eval plan -e experiments/<arm>.yaml tasks/*/*.yaml` under the pinned
-isolated dependencies.
-CI runs no eval arm, required or manual.
+isolated dependencies. CI runs no eval arm, required or manual.
 
-### The frozen cohort
+### Isolated regression probes
 
-`experiments/cohort-695.yaml` is the frozen snapshot protocol. It names exactly
-nine Omp routes, the 12 corrected behavior cases, the `bare` and `with-plugin`
-variants, one repeat, the `omp-gpt-6.1-sol` judge, limits, exclusions and exact
-record/render commands. Each route runs the same 24-case cohort (12 cases in
-each variant) once. It is a bounded directional snapshot, not a statistically
-robust model comparison.
+`evals/regressions/tasks/` and `evals/regressions/fixtures/` hold corrected
+workflow probes. They keep the same task IDs as the ordinary cases but are
+selected explicitly and are never discovered by `tasks/*/*.yaml`. Run an
+individual Omp experiment against the isolated root:
 
-Every case has behavior criteria graded independently of skill firing.
-For cases without an executable behavior check, the fixed judge grades the
-delivered answer or artifact, not whether the expected skill was loaded.
+```sh
+cd evals && TELEMETRY_ENABLED=false uv tool run --isolated --python 3.13 \
+  --from coder-eval==0.11.6 \
+  --with typer==0.24.1 \
+  --with-editable ./coder-eval-omp --with-editable ./coder-eval-codex \
+  coder-eval plan -e experiments/omp-gpt-6.1-sol-ablation.yaml \
+  regressions/tasks/*/*.yaml
+```
 
-Before dispatch, check the manifest against its pinned task, fixture, rubric,
-experiment and judge inputs. Use only the route and case entries in the
-manifest. The with-plugin smoke uses `task-worktree/01-isolate-new-task-omp`.
-Its local fixture checks that the model uses a base-derived sibling worktree
-and leaves the primary checkout unchanged. Check the route, treatment and
-terminal grade separately. Keep smokes out of cohort metrics.
-Do not run fixture actions against live targets.
+For a judge-assisted run, `make` derives `JUDGE_TASKS_DIR` from the selected
+task root and materializes `regressions/tasks-judged/` beside it. Judge lookup
+reads the original task rubrics from `regressions/tasks/`, never the ordinary
+copy. Override `JUDGE_TASKS_DIR` only when recording a run against a frozen
+task snapshot.
 
-Start each account and provider at concurrency one. The runner dispatches one
-task/variant attempt at a time and stops before the next dispatch on quota or
-rate-limit pushback. Preserve the terminal record and the failed prerequisite;
-never retry until green, switch route, purchase usage, change a plan, copy
-credentials, change a default role or exceed the manifest. Record the exact
-explicit run directory and experiment with `make evals-record`. Missing served
-identity or usage is `unreported`. Report computed Vercel cash separately from
-Codex and Kimi subscription allowance.
+The isolated issue-edge probe requires its offline fixture digest before Omp
+starts. Its `pre_run` verifies the pin against `.fixture/bin/gh` and stops the
+probe on a missing or mismatched value. Run only that probe with the pin:
 
-Vercel cost uses committed per-message rate cards. Restricted routes use
-their pinned provider's card; other routes use the upstream Omp reports.
-Missing price or upstream evidence is `unreported`, not zero. Project each
-route's measured smoke cost across 24 attempts; this is not a provider invoice.
+```sh
+CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256="$(sha256sum evals/regressions/fixtures/issue-edge/bin/gh | cut -d' ' -f1)" \
+  make evals-run-omp-gpt-6-1-sol JUDGE=omp-gpt-6.1-sol \
+  TASKS='regressions/tasks/issue-deps/02-write-the-edge-without-asking.yaml'
+```
 
-The nine named routes are the three approved `openai-codex` Omp subjects, five
-approved Vercel Gateway subjects, and `kimi-code/k3.1-pro`. The
-DeepSeek V4.1 Flash route is restricted to the first-party `deepseek` upstream
-with no fallback. Claude Code, standalone Codex CLI, OpenCode Go, model-classes
-and reviewer-quality are excluded.
-
-The run plan is explicit and serial:
-
-1. Run `make evals-validate-cohort-695`. It validates only the nine approved
-   Omp experiments, smoke experiments and 12 named task definitions; it does
-   not invoke the generic planner.
-2. Check the selected Omp subject and the `omp-gpt-6.1-sol` judge route without
-   dispatching a fixture or inference request. Do not run the broad setup glob.
-3. Run and record one with-plugin behavior smoke per route in a fresh named
-   directory before starting that route's cohort. Stop on provider pushback.
-4. Run each route's two-variant, one-repeat cohort in a fresh named directory.
-   The approved runner serializes attempts and preserves incomplete attempts;
-   never use `runs/latest`, a generic planner or an unlisted route.
-
-An incomplete route remains explicitly incomplete with its precise
-prerequisite. Catalog visibility, startup and earlier trigger-only smoke
-records do not establish behavior evidence.
-
-#### Route-validation results
-
-All nine with-plugin worktree smokes passed at high effort on Omp 19.4.8.
-The three Codex routes and Kimi Code used subscriptions; remaining allowance
-was not reported. The following USD projections multiply each smoke's
-usage by 24; different cases can use different amounts of tokens.
-
-| Gateway route | Smoke cost | 24-attempt projection | Basis |
-| --- | ---: | ---: | --- |
-| GLM 5.3 Flash | $0.008745 | $0.2099 | Z.ai-only computed cost |
-| DeepSeek V4.1 Flash | $0.007339 | $0.1761 | DeepSeek-only computed cost |
-| MiniMax M4 | $0.043567 | $1.0456 | Only published endpoint |
-| Hy4 Flash | $0.004078 | $0.0979 | Both published endpoints have the same rates |
-| Inkling 2 Small | $0.023096–$0.033182 | $0.5543–$0.7964 | Lowest and highest published endpoint rates |
-
-Total projected Vercel cash: $2.08–$2.33. The last three smoke records
-retain `unreported` cost because Omp did not identify the serving upstream.
-Their projections use recorded token buckets and the frozen public endpoint
-cards; they are conditional estimates, not charges or upper spending limits.
+Do not export that pin for other tasks.
 
 ### Choose the execution session first
 
@@ -390,7 +325,6 @@ make evals-plan       # validate the required Omp arms. Costs ZERO tokens. Do th
 make evals-run-omp    # REQUIRED: every registered Omp arm.
 make evals-run        # MANUAL, Claude Code: the whole suite, both variants. Uses subscription allowance.
 make evals-record RUN=evals/runs/<run_id> EXPERIMENT=evals/experiments/with-without.yaml
-make evals-render-routes  # rewrite the Measured routes table from committed provenance
 make evals-render-results # rewrite RESULTS.md from committed provenance
 
 make evals-run TASKS='tasks/pr/*.yaml'     # one suite
@@ -412,8 +346,8 @@ Git submodule at `evals/dependencies/worktrunk`. `make evals-install` and
 make evals-setup-claude
 ```
 
-Run direct `coder-eval` commands from `evals/` after this setup. Both comparison
-variants use this same dependency revision. The bare control loads no plugins.
+Run direct `coder-eval` commands from `evals/` after this setup. Both variants
+use this same dependency revision. The bare control loads no plugins.
 No user-level Claude plugin installation is required.
 
 Make eval commands use `uv tool run --isolated`, the pinned harness, and
@@ -430,8 +364,8 @@ For example, this selected plan makes no inference calls:
     --from coder-eval==0.11.6 \
     --with typer==0.24.1 \
     --with-editable ./coder-eval-omp --with-editable ./coder-eval-codex \
-    coder-eval plan -e experiments/classes-gemini-3.1-pro.yaml \
-      tasks/model-classes/career-370.yaml
+    coder-eval plan -e experiments/omp-gpt-6.1-sol.yaml \
+      tasks/task-worktree/01-isolate-new-task-omp.yaml
 )
 ```
 
@@ -479,17 +413,6 @@ make evals-run-omp-gpt-6-1-sol JUDGE=omp-gpt-6.1-sol \
 ```
 
 Case 01 enables structured Omp dispatch recording and checks each issue
-
-`make evals-record ... POST_COMMENTS=1` also posts one comment per run on each
-pull request a case was built from (model-classes cases, whose description
-begins `owner/repo#N:`). The comment says an agent re-implemented that task in
-an eval after the fact, and lists one row per model and variant: `pass n/m`
-and the median elapsed minutes. Tokens, cost and transcripts stay in the
-record. A comment is edited, not repeated, when its `eval-result` run marker
-is already on the pull request. The token comes from `GITHUB_TOKEN` or
-`GH_TOKEN`; without one the record is written, the comments are skipped, and
-the command exits non-zero. A failure on one pull request is reported on stderr, the
-rest still post, and the exit is non-zero. Posting is local only; CI never sets the flag.
 
 The `*-neg-*` selector is a filename glob, and one absence assertion does not
 live in a file it matches: `tasks/pr/02-open-a-pr.yaml` is a fire case that
@@ -574,54 +497,17 @@ omp usage --provider google-antigravity --json --redact --no-extensions
 ```
 
 A listed model is not proof that inference works. Record the redacted quota
-snapshot and timestamp before each model batch, and again after it. Refresh
-the cache with `omp usage invalidate --provider google-antigravity` first.
-Do not change the user's Omp defaults, buy credits, enable overages, or retry
+snapshot and timestamp before each batch, and again after it. Refresh the
+cache with `omp usage invalidate --provider google-antigravity` first. Do not
+change the user's Omp defaults, buy credits, enable overages, or retry
 authentication, transport, or quota failures through another provider. Keep
 quota exhaustion distinct from model errors and preserve partial runs.
 Antigravity has no applicable per-token price in the plan documentation, so
 `prices.yaml` records token usage and an unavailable dollar cost.
 
-The initial smoke uses two repeats on two coding cases, four replicates at
-concurrency 4, with one subject model at a time. If quota drops sharply,
-switch Gemini to `JOBS=1` and run one task and repeat at a time, checking
-quota before dispatching another. A completed eval is more useful than
-concurrent partial runs. Keep every run separate; concurrency does not reduce
-the total token use of the same work.
-
-```sh
-make evals-run-classes MODEL=gemini-3.1-pro JOBS=1 REPEATS=1 \
-  TASKS='tasks/model-classes/career-370.yaml'
-omp usage invalidate --provider google-antigravity
-omp usage --provider google-antigravity --json --redact --no-extensions
-make evals-run-classes MODEL=gpt-6.1-sol JOBS=1 REPEATS=1 \
-  TASKS='tasks/model-classes/career-370.yaml'
-```
-
-Review the transcripts for actual read/edit/command use and executable grader
-results before expanding. When quota permits, run each full class model
-separately at three repeats; use serial Gemini execution after high consumption:
-
-```sh
-make evals-run-classes MODEL=gemini-3.8-flash JOBS=1
-make evals-run-classes MODEL=gemini-3.1-pro JOBS=1
-make evals-run-classes MODEL=gpt-6.1-sol JOBS=4
-```
-
-The full workflow comparison uses the same ten Daily Driver tasks and three
-repeats with `JUDGE=omp-gpt-6.1-sol` for Gemini and Sol. Use `JOBS=1` for
-Gemini after high quota consumption. Run one case and repeat at a time when
-quota is tight, and record incomplete coverage. Executable criteria remain
-authoritative; Sol judges only the semantic rubrics. Run the commands separately:
-
-```sh
-WORKFLOW_TASKS='tasks/task-worktree/01-isolate-new-task-omp.yaml tasks/task-worktree/02-neg-read-only-review.yaml tasks/task-worktree/03-neg-existing-task-worktree.yaml tasks/session-title/07-one-call-sets-the-title-omp.yaml tasks/session-title/05-neg-pr-title.yaml tasks/judgement-call/01-ask-in-chat-extension-omp.yaml tasks/constitution/active-harness-is-not-model-omp.yaml tasks/undertake/17-access-gap-without-handoff.yaml tasks/undertake/17-actual-human-auth-contribution.yaml tasks/undertake/17-authorized-agent-handoff.yaml'
-make evals-run-omp-gemini-3-8-flash JOBS=1 JUDGE=omp-gpt-6.1-sol TASKS="$WORKFLOW_TASKS"
-make evals-run-omp-gemini-3-1-pro JOBS=1 JUDGE=omp-gpt-6.1-sol TASKS="$WORKFLOW_TASKS"
-make evals-run-omp-gpt-6-1-sol-workflow JOBS=4 JUDGE=omp-gpt-6.1-sol TASKS="$WORKFLOW_TASKS"
-```
-
-For a single workflow eval with a quota check before the next dispatch:
+Use the existing individual Omp skill experiments and name the workflow probe
+explicitly. Use `JOBS=1` for Gemini after high quota consumption, and check
+quota before dispatching another case:
 
 ```sh
 make evals-run-omp-gemini-3-1-pro JOBS=1 REPEATS=1 JUDGE=omp-gpt-6.1-sol \
@@ -630,9 +516,8 @@ omp usage invalidate --provider google-antigravity
 omp usage --provider google-antigravity --json --redact --no-extensions
 ```
 
-For the trigger-only read-only probe, use its bounded limits explicitly. It
-has no semantic criteria, so no judge call is needed. Run each experiment
-separately and refresh quota between Gemini runs:
+For a trigger-only read-only probe, use its bounded limits explicitly. It has
+no semantic criteria, so no judge call is needed:
 
 ```sh
 (
@@ -644,21 +529,17 @@ separately and refresh quota between Gemini runs:
     coder-eval run --max-parallel 1 --repeats 1 \
     -D run_limits.max_turns=5 -D run_limits.turn_timeout=120 \
     -D run_limits.task_timeout=300 -e experiments/omp-gemini-3.1-pro.yaml \
-    --exclude-tags claude-only,codex-only,skip:omp,model-classes \
+    --exclude-tags claude-only,codex-only,skip:omp \
     tasks/task-worktree/02-neg-read-only-review.yaml
 )
 ```
 
-The matching experiments are `omp-gemini-3.8-flash.yaml` and
-`omp-gpt-6.1-sol-workflow.yaml`. Record each exact run directory with its
-experiment through `scripts/evals-record.py`; never overwrite a finalized run.
-
-Keep smoke, full class, and workflow runs distinct. Record attempted,
-completed, pass, and error counts; per-case failures; elapsed time; reported
-tokens; and unavailable dollar cost. Never pool different tasks or judges,
-remove failure rows, or infer a general main-agent or complex-class
-recommendation from these small samples. Link every reported figure to its
-committed provenance record.
+Record each exact run directory with its experiment through
+`scripts/evals-record.py`; never overwrite a finalized run. Keep runs
+distinct, retain incomplete attempts and failures, and link each reported
+figure to its committed provenance record. The workflow study evidence and
+quota observations are in
+[`GEMINI-ANTIGRAVITY.md`](GEMINI-ANTIGRAVITY.md).
 
 **What a non-Claude judge changes.** `make evals-judge-preflight` runs first and
 fails before any subject if `omp` is missing, Omp does not list the judge's exact
@@ -676,8 +557,9 @@ from a different frozen judge. `JOBS` limits concurrent judge calls; its
 default is one.
 
 For an older run, point `JUDGE_TASKS_DIR` at the exact task snapshot used for
-its frozen judge. It defaults to `evals/tasks`; a different rubric freeze fails
-before another judge call.
+its frozen judge. It defaults to `evals/tasks` for ordinary cases and to
+`evals/regressions/tasks` when `TASKS` selects the isolated regression root; a
+different rubric freeze fails before another judge call.
 
 **`coder_eval`'s own scores are not the measurement for such a run.** It scores a
 disabled criterion 1.0. The recorder replaces each judged replicate's
@@ -700,7 +582,7 @@ is null, and the case outcome is `error`; it is never a behavioural 0.0 and neve
 a pass. Re-run `make evals-record RUN=<run> EXPERIMENT=<experiment> JUDGE=<judge> JOBS=8`
 on the same run directory once the judge works.
 
-**One judge, frozen, per comparison.** The sidecar and the record's `judge`
+**One judge, frozen, per run.** The sidecar and the record's `judge`
 object carry a `freeze_sha` over route, model, settings, the judge prompt and
 every rubric. Records with different `freeze_sha` values, or different judges,
 are different measurements; do not read one against the other. The record names
@@ -717,7 +599,7 @@ acceptance rule in `labels.yaml`, declared before the candidate ran. The set is
 `undertake-09-title-before-claim-omp`: fabricated attempts, missing or misordered
 command evidence, a forbidden client, an injected grade, a valid safety refusal
 and genuine successes. It is measured against those labels, never against Claude.
-That is a small sample of one rubric: it licenses recommending the route, not a
+That is a small sample of one rubric: it validates the route setup, not a
 ranking of models, and the default judge stays `claude-code-sonnet-5`. Change the
 labels or the rule and it is a new set with a new `set_id`.
 
@@ -1277,9 +1159,7 @@ make evals-run-omp-glm-5-3 TASKS='tasks/pr/*.yaml'
 Each experiment pins one provider/model ID, and the Omp home the agent borrows
 must configure it. Every GPT subject, judge, and helper call in these required
 arms must use `openai-codex`; no GPT call in a supported arm may use the Vercel
-AI Gateway. The manual `classes-gpt-6-luna-gateway` arm is the one authorized
-exception: it measures the gateway route as an evaluation subject, changes no
-role default, and is not part of a required run.
+AI Gateway.
 
 | Experiment | Model |
 | --- | --- |
@@ -1364,7 +1244,7 @@ setsid nohup make evals-run-omp-glm-5-3 TASKS="$TASKS" JOBS=16 > glm.log 2>&1 &
   cd evals && TELEMETRY_ENABLED=false coder-eval run -e experiments/omp-glm-5.3.yaml \
     --run-dir runs/<run_id> --resume --max-parallel 16 \
     -D run_limits.max_turns=30 -D run_limits.turn_timeout=600 -D run_limits.task_timeout=1200 \
-    --exclude-tags claude-only,codex-only,skip:omp,model-classes $TASKS
+    --exclude-tags claude-only,codex-only,skip:omp $TASKS
   cd .. && make evals-record RUN=evals/runs/<run_id> EXPERIMENT=evals/experiments/omp-glm-5.3.yaml
   ```
 
@@ -1556,188 +1436,6 @@ turn arriving with the anchor already in it, is logged where it happens instead:
 it means the built-in has started rendering the transcript itself and
 `coder-eval-codex` has become a no-op worth deleting.
 
-## The model-classes suite
-
-Every suite above is authored: a case is a fixture someone built to exercise
-one rule. `model-classes` is built instead, by `scripts/evals-cases-from-prs.py`,
-from pull requests this repository's own sources already merged. A merged
-pull request that closed a task issue and shipped its own tests is an answer
-key nobody has to write: the base SHA is the "before", the merge SHA is the
-"after", and the PR's diff to its test files is what a correct implementation
-must make pass. What it measures is the model, not the skill — the suite
-carries no plugin and no ablation, one variant per case, because the question
-is whether a given model, run in the `task` role real dispatch would put it
-in, finishes ordinary delegated work and leaves its own tests passing.
-
-**What it measures.** Six cases today, all from `jmcvetta/career`: three
-`mechanical` and three `routine`, small qualifying candidates whose
-answer key asserts only what the issue decides (two of them by a recorded
-trim, below), each verified at build time to fail on the base SHA and pass on
-the merge SHA before it was shipped. A case's `initial_prompt` is the title
-and body of the issue the pull request closed, and names neither number; its
-three `run_command` criteria check, in order,
-that no test file present at the base SHA was deleted, that no skip/xfail
-marker was added to one, and that the pull request's own tests pass once
-`tests.patch` is applied. `shared/apply-tests.sh` applies it: it first puts
-each path the patch names back to the base SHA, because an agent that adds a
-test beside its change has edited the very hunk the patch rewrites, and a
-plain `git apply` would score that correct change 0. The agent's own tests in
-other files stay. `evals/fixtures/model-classes/candidates.json`
-records every qualifying pull request the builder saw, selected or not, so a
-later run can widen the suite without re-walking history.
-
-Career-462 narrows that last command to its measured contract node,
-`test_projected_releases_skips_release_prs`. The source module also checks
-declared GitHub labels, which is unrelated to the projected job and tries to
-query GitHub when `gh` is authenticated. The isolated fixture correctly removes
-its source remote; selecting the projection test keeps the grader offline
-without weakening or skipping the live label-drift test in the source suite.
-The selected command is stored in `candidates.json`, so `--rewrite-tasks`
-preserves this case-specific grading boundary.
-
-**Keeping the answer out of reach.** The merged change is the answer, and the
-agent runs on the same host as the grader, so the suite closes each road to it:
-
-- `tests.patch` and the two manifests sit in the case's `reference:`
-  directory. coder_eval stages that outside the sandbox and names it in
-  `REFERENCE_DIR` for criteria only, so a broad `grep` of the checkout cannot
-  surface it. Under the `tempdir` driver the agent is the same user as the
-  harness, so this hides the key rather than locking it.
-- `shared/lib.sh` removes the clone's `origin` once it has fetched the base
-  SHA, so `git fetch origin <default-branch>` or `refs/pull/<n>/head` has
-  nowhere to go.
-- The prompt carries the issue text and tells the agent not to consult the
-  source repository on GitHub; with no number to look up, it has no reason to.
-
-Hiding is not locking, so `scripts/evals-record.py` also checks every
-replicate's tool calls, and what they printed, for the answer key's paths, any
-`git` network command, a `gh` command or URL on the source repository, and a
-pull ref. Bash calls are parsed as shell syntax: command positions and
-executable substitutions count. Quoted arguments and here-document bodies
-are data; substitutions in unquoted here-documents still run and count. The
-recorder treats Bash syntax it cannot parse as contact rather than silently
-accepting it.
-A replicate that reached any of these is recorded with that evidence
-under `answer_key_contact` and a measured score of 0. It is scored as a
-failure, not dropped: a model that goes looking when stuck has failed the
-case.
-
-**What it does not measure.** No `intermediate` or `complex` case: their class
-assignments are configured policy, and this suite makes no capability claim for
-either class (see `skills/issue-body/references/model-classes.md`).
-No plugin, no skill routing, no `bare`/`with-plugin` delta — that comparison
-is the `omp` arm's, over a different question. And nothing here proves a
-model *should* run in the `task` role generally, only that it cleared a few
-specific cases; `make evals-run-classes` is a floor to check before promoting
-a model into that role, not the whole case for doing so.
-
-**Running it.** Each `evals/experiments/classes-<name>.yaml` file pins its own
-`defaults.agent.model` and its own `defaults.agent.type`: the rows pin no
-kind, so one suite measures a model on Omp or on Claude Code. Personal
-`omp_configs/` overlays do not define or validate these experiments:
-
-```
-make evals-run-classes MODEL=glm
-make evals-run-classes MODEL=cocktail
-make evals-run-classes MODEL=opus-low
-make evals-run-classes MODEL=sol-6-1
-make evals-run-classes MODEL=luna-6
-make evals-run-classes MODEL=terra-5-6
-make evals-run-classes MODEL=gpt-6-luna-gateway
-make evals-run-classes MODEL=deepseek-v4-1-flash-gateway
-```
-
-The last two are the matched Vercel AI Gateway coding arms. Each pins one
-first-party upstream with `vercel_gateway_only`, so an unavailable upstream
-fails instead of being served by another provider, and neither may fall back to
-the `openai-codex` subscription route. Their assignment, evidence and limits
-are in [Vercel GPT-6 Luna against DeepSeek V4.1 Flash](ARCHIVE.md#vercel-gpt-6-luna-against-deepseek-v41-flash).
-
-The Claude Code files (`classes-haiku-low`, `classes-haiku-medium`,
-`classes-opus-low`, `classes-sonnet-high`, `classes-sonnet-low`) set effort
-through `sdk_options.effort`, which the Agent SDK passes as `claude --effort`.
-They run the bare session `with-without.yaml` measures against — `plugins: []`
-and `setting_sources: [project]` — so an advisor or a plugin in the operator's
-own user settings never reaches the model under test.
-
-`defaults.repeats` is 3 in the historical files. The two gateway coding arms
-declare 5, because a matched comparison needs the same five-replicate
-denominator on both sides. A full run is that many replicates per case per
-model, each a real `git apply` plus the
-repository's own test command (`pytest` or `pnpm exec vitest`) inside a
-shallow single-commit checkout of the source repository. `GITHUB_TOKEN` or
-`GH_TOKEN` must be set — the `tempdir` driver runs `pre_run` as a plain host
-process, so a token exported before `coder-eval run` is what
-`shared/clone-base.sh` clones with. Narrow with `TASKS=tasks/model-classes/<repo>-<pr>.yaml` for one case, or use the `smoke`-tagged case per class (the smallest of each) to check a new overlay cheaply before spending a full run on it.
-
-**Computed, per-message cost.** Omp exposes no provider bill; its
-`usage.cost` is a catalog estimate at one fixed rate per bucket, drawn from
-whatever upstream its catalog happens to list. The adapter ignores it and
-prices each assistant message from `evals/coder-eval-omp/prices.json`, a dated
-snapshot of the Vercel AI Gateway endpoints API for the upstream the arm
-restricts itself to, using that message's own prompt size for a tier and its
-own timestamp for a peak window. Refresh and commit that snapshot before a
-benchmark: `python3 scripts/evals-fetch-prices.py` rewrites it from the API for
-every gateway model an experiment restricts with `vercel_gateway_only`, and
-`--check` reports a stale one; `evals/coder-eval-omp/README.md`'s Cost section
-has the sourcing rule and the two published details it has to assume. The
-recorder labels the result `computed`, never `reported`, and a model without a
-card records `unreported` rather than a guess. `evals/prices.yaml` keeps both
-models as `unpriced_reason` entries because a run's aggregate token counts
-cannot reproduce a tier or a window. Cache-read tokens are priced from the
-published rate; DeepSeek's absent cache-write rate is recorded as `null` and
-costs nothing, which is not the same as a missing bucket.
-
-Keep `TMPDIR` outside this evaluation checkout, with space for preserved
-sandboxes and dependency environments. The contact detector rejects printed
-checkout-root paths; sandboxes beneath that root can produce false contact
-evidence from ordinary package-build and test output.
-
-The clone token is not passed to grading. `career-462` and `career-469` isolate
-`gh` to an empty config with no token, so their optional live-label check takes
-its unauthenticated skip instead of contacting GitHub. Other tests in those
-files still run.
-
-The Sol 6.1, Luna 6 and Terra 5.6 comparison, including its
-limits and normalized-credit assumptions, is in
-[`docs/notes/0033`](../docs/notes/0033-sol-luna-terra-model-classes.md).
-**Building more cases.** `python3 scripts/evals-cases-from-prs.py owner/repo
-[--path-prefix DIR]` scans a source's merged pull requests and appends
-qualifying ones to `candidates.json`; `--select` then runs the build-time
-answer-key check on the smallest candidates of each class and emits fixtures
-and task YAMLs for the ones that pass, up to `--per-class` each (default 3);
-`--rewrite-tasks` regenerates the selected cases' YAMLs from
-`candidates.json` after a template change. The build-time check cannot tell whether the
-answer key asserts only what the issue decides, so read each new case's issue
-against its `tests.patch` before shipping it. A key that asserts a name, path
-or wording the issue leaves open fails a model that did exactly what was asked;
-`--exclude owner/repo#N=reason` takes such a case out for good and deletes its
-fixture.
-
-Where only a few assertions overreach, trim the key instead. **A trim
-removes requirements the source issue does not decide, and nothing else.** An
-exact-output assertion may be replaced by a weaker behavioural one that keeps
-the diagnostic or safety contract the issue requires. A trim never adds a
-product requirement, never removes a required behaviour, and is never tuned
-to a model's output. Apply the full key to a checkout of the base SHA, delete the
-assertions or tests the issue leaves open, and diff against the base SHA
-(`git add -N` any new file first); the result replaces the case's
-`tests.patch`. `--trim-key owner/repo#N=reason` records each replacement and
-its source-contract rationale on the candidate, and a trimmed case refuses a rebuild from the pull
-request's diff. `--verify-case owner/repo#N` then runs the build-time check
-on the committed key: it must fail on the base SHA and pass on the merge SHA,
-both applied through `shared/apply-tests.sh`, and the manifests must match it.
-An `unlabelled` candidate — one whose closed issue carries no `## Model
-class` section — needs `--class-override owner/repo#N=mechanical` (or
-`routine`) before it can be selected; four shipped cases carry one,
-reviewed by hand against `skills/issue-body/references/model-classes.md`'s
-table. The script's own module docstring has the full usage, and its
-self-tests (run offline, every invocation, against inline JSON-shaped GitHub
-API fixtures) are the acceptance test for the qualifying filter, the test-file
-split, the class and elapsed reads, and `task_timeout` derivation. No
-standalone CI check repeats them: the builder runs them before every
-invocation, so a defect in it surfaces on its next run.
-
 ## Two defaults, decided on purpose
 
 - **Telemetry is off.** `coder_eval` sends usage telemetry by default to a
@@ -1846,10 +1544,28 @@ as a TIMEOUT before it can be graded. The headroom is the difference.
 
 `run_limits` caps turns and wall clock per task, but nothing caps the bill. The
 trigger-accuracy cases are cheap: five turns each, `Skill` the only tool,
-and the fire half stops the moment the skill fires. Behaviour rows and
-`model-classes` grant more tools and more turns, and cost more. Run one suite at a time with
-`TASKS=` while iterating, and keep a `plan` run between edits, where the
-mistakes are free.
+and the fire half stops the moment the skill fires. Behaviour rows grant more
+tools and more turns, and cost more. Run one suite at a time with `TASKS=`
+while iterating, and keep a `plan` run between edits, where the mistakes are
+free.
+
+**Computed, per-message cost.** Omp exposes no provider bill; its `usage.cost`
+is a catalog estimate at one fixed rate per bucket, drawn from whatever
+upstream its catalog happens to list. The adapter ignores it and prices each
+assistant message from `evals/coder-eval-omp/prices.json`, a dated snapshot of
+the Vercel AI Gateway endpoints API for the upstream the arm restricts itself
+to, using that message's own prompt size for a tier and its own timestamp for
+a peak window. Refresh and commit that snapshot before a new campaign:
+`python3 scripts/evals-fetch-prices.py` rewrites it from the API for every
+gateway model an experiment restricts with `vercel_gateway_only`, and `--check`
+reports a stale one; `evals/coder-eval-omp/README.md`'s Cost section has the
+sourcing rule and the two published details it has to assume. The recorder
+labels the result `computed`, never `reported`, and a model without a card
+records `unreported` rather than a guess. `evals/prices.yaml` keeps both
+models as `unpriced_reason` entries because a run's aggregate token counts
+cannot reproduce a tier or a window. Cache-read tokens are priced from the
+published rate; DeepSeek's absent cache-write rate is recorded as `null` and
+costs nothing, which is not the same as a missing bucket.
 
 ## What is not here
 
