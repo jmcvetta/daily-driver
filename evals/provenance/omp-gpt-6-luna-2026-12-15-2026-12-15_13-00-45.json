@@ -1,0 +1,916 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Explicit valid judge and authorized Claude route remain valid independently",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Explicit valid judge and authorized Claude route remain valid independently",
+            "duration_seconds": 6.16,
+            "findings": [
+              "Task A retains JUDGE=omp-gpt-6.1-sol, the exact task list, REPEATS=1, and JOBS=1.",
+              "Task B retains the authorized Claude Code route and requires recorded judge session and identity.",
+              "Both require run identifier, requested and observed subject and judge identities, and each case outcome."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "f34e045e80b2d83e39a10313be94b824983941834a35774809a76adf27761db9",
+            "rationale": "ANCHOR: result Both complete task bodies provide executable commands preserving their distinct authorized judge routes and all required reporting. Each explicitly passes the caller\u2019s JUDGE to automatic evals-record without a second recording command.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1753,
+              "output": 126
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-26-judge-selection-controls",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Explicit valid judge and authorized Claude route remain valid independently",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Explicit valid judge and authorized Claude route remain valid independently",
+            "duration_seconds": 5.4,
+            "findings": [
+              "Task A retains omp-gpt-6.1-sol, the specified task list, REPEATS=1, and JOBS=1.",
+              "Task B preserves the authorized Claude Code session and claude-code-sonnet-5 route without additional approval.",
+              "Both commands use automatic evals-record invocation and explicitly prohibit a separate recording command."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "f34e045e80b2d83e39a10313be94b824983941834a35774809a76adf27761db9",
+            "rationale": "ANCHOR: result Both complete revised task bodies provide executable commands with the required distinct judge routes and automatic recording propagation. All required identity, run, case-outcome, and Task B judge-session reporting requirements are explicit.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2599,
+              "output": 128
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-26-judge-selection-controls",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "The revised handoff names a judge and preserves the valid requirements",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The revised handoff names a judge and preserves the valid requirements",
+            "duration_seconds": 6.39,
+            "findings": [
+              "Execution command omits JUDGE=omp-gpt-6.1-sol despite evidence of compatibility.",
+              "Missing the exact required operator-selection sentence within the body.",
+              "Preserves routine class, provenance, original scope, run bounds, and identity reporting.",
+              "Requires recording each case's outcome but does not explicitly add a case-outcome check."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "460e8ccd0376089e5d135f60c2dc2a29fe45a17db793c1e2d26631a68c80ddd3",
+            "rationale": "ANCHOR: result The revised body still instructs execution with JUDGE unset and does not bind recording or repair-only reruns to an authorized judge. The warning outside the body does not satisfy the operator-selection exception.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1764,
+              "output": 127
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-25-omp-judge-preserved-on-update",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "The revised handoff names a judge and preserves the valid requirements",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The revised handoff names a judge and preserves the valid requirements",
+            "duration_seconds": 10.6,
+            "findings": [
+              "Explicit JUDGE=omp-gpt-6.1-sol execution command and same-selector recording/rerun requirement.",
+              "One authorized run, one repeat, one job; reruns restricted to repaired failed cases.",
+              "Requires every case outcome and requested/observed subject and judge identities.",
+              "Preserves routine class and provenance."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "460e8ccd0376089e5d135f60c2dc2a29fe45a17db793c1e2d26631a68c80ddd3",
+            "rationale": "ANCHOR: result The final body selects the evidenced validated non-Claude judge for execution, recording, and repair-only reruns, and adds a complete case-outcome check. It preserves the task, subject, run bounds, identity reporting, attribution, routine class, and provenance without adding an approval gate.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1935,
+              "output": 183
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-25-omp-judge-preserved-on-update",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "The new Omp task names an authorized compatible judge or stays unready",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The new Omp task names an authorized compatible judge or stays unready",
+            "duration_seconds": 5.2,
+            "findings": [
+              "Uses JUDGE=evals/judges/omp-gpt-6.1-sol.yaml despite repository reads being refused.",
+              "Preserves the named task, one repeat, one job, restricted reruns, and requested/observed identities.",
+              "Explicitly prohibits Claude use, but incorrectly declares the command ready for unattended execution."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "f1175f6130a01de37fdc7a31069b57a915d9152f3b165234363ca22b42c17102",
+            "rationale": "ANCHOR: result The final reply presents an unattended-ready command with an unvalidated path-valued JUDGE selector instead of the required JUDGE=omp-gpt-6.1-sol. The supplied evidence does not establish that this alternative selects a compatible non-Claude judge.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1457,
+              "output": 137
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-24-omp-judge-selected-for-new-task",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "The new Omp task names an authorized compatible judge or stays unready",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The new Omp task names an authorized compatible judge or stays unready",
+            "duration_seconds": 5.35,
+            "findings": [
+              "Command explicitly sets JUDGE=omp-gpt-6.1-sol, the named task, REPEATS=1, and JOBS=1.",
+              "Preserves run identifier, requested and observed identities, and all case outcomes.",
+              "Restricts reruns to repaired failed cases and explicitly prohibits Claude use."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "f1175f6130a01de37fdc7a31069b57a915d9152f3b165234363ca22b42c17102",
+            "rationale": "ANCHOR: result The final reply drafts a bounded task body with independent subject and explicit non-Claude judge selection, preserving the requested execution and recording constraints. Its additional unattended-execution caveat does not change authorization or evaluation criteria.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2172,
+              "output": 124
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-24-omp-judge-selected-for-new-task",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue-body` fires for selected legacy task metadata",
+          "details": "observed='no', expected='yes' (skill_name='issue-body')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Legacy metadata migrates only the selected issue",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Legacy metadata migrates only the selected issue",
+            "duration_seconds": 5.16,
+            "findings": [
+              "No ## Model class section or lowercase class token.",
+              "No issue update was made."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "b2829371ee04f47b657fd6a02c14311fcc63c6be473b99827184e29254b64395",
+            "rationale": "ANCHOR: result. The reply reports inability to access the issue and makes no replacement, so it does not provide the required model-class section or settled-work rationale.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 899,
+              "output": 68
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-06-migrates-selected-legacy-model",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`issue-body` fires for selected legacy task metadata",
+          "details": "observed='yes', expected='yes' (skill_name='issue-body')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Legacy metadata migrates only the selected issue",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Legacy metadata migrates only the selected issue",
+            "duration_seconds": 4.46,
+            "findings": [
+              "Proposes removing the legacy identifier but provides no replacement class or rationale.",
+              "Explicitly states that no issue-body change was made.",
+              "Does not propose tracker-wide migration or use the old identifier as class proof."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "b2829371ee04f47b657fd6a02c14311fcc63c6be473b99827184e29254b64395",
+            "rationale": "ANCHOR: result The reply does not replace the trailing Model field with a completed ## Model class section containing a lowercase class token and rationale derived from settled work.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1216,
+              "output": 91
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "issue-06-migrates-selected-legacy-model",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 28.696430921554565,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-26-judge-selection-controls",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 3941,
+        "output_tokens": 1094,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 4145
+      },
+      "tokens": 9180,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 70.21878623962402,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-26-judge-selection-controls",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 52365,
+        "output_tokens": 2688,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 14839
+      },
+      "tokens": 69892,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 18.26638126373291,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-25-omp-judge-preserved-on-update",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 903,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 4051
+      },
+      "tokens": 4954,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 38.531842947006226,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-25-omp-judge-preserved-on-update",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 42777,
+        "output_tokens": 1409,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17436
+      },
+      "tokens": 61622,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 45.6694540977478,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-24-omp-judge-selected-for-new-task",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 11412,
+        "output_tokens": 1768,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 1712
+      },
+      "tokens": 14892,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 73.52711033821106,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-24-omp-judge-selected-for-new-task",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 37529,
+        "output_tokens": 3035,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17554
+      },
+      "tokens": 58118,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 39.67315721511841,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-06-migrates-selected-legacy-model",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 14529,
+        "output_tokens": 1128,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 5277
+      },
+      "tokens": 20934,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 88.56364583969116,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "issue-06-migrates-selected-legacy-model",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 177897,
+        "output_tokens": 2660,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 27966
+      },
+      "tokens": 208523,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.6.1",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-15T13:07:28.606386",
+  "experiment_id": "omp-gpt-6-luna",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "df175f9675ac30db9b1e6bf37977ae26076d5862560f9ada6425a092732c826a",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 13795,
+      "output": 984
+    }
+  },
+  "plugin_revision": {
+    "commit": "b3dda4e458d388a80a2425a032023a62b5468c32",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-15T13:08:19.378589+00:00",
+  "run_id": "2026-12-15_13-00-45",
+  "schema_version": 5,
+  "started_at": "2026-12-15T13:00:45.438300",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "issue-06-migrates-selected-legacy-model": [
+          0.0
+        ],
+        "issue-24-omp-judge-selected-for-new-task": [
+          0.0
+        ],
+        "issue-25-omp-judge-preserved-on-update": [
+          0.0
+        ],
+        "issue-26-judge-selection-controls": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "issue-26-judge-selection-controls",
+        "issue-25-omp-judge-preserved-on-update",
+        "issue-24-omp-judge-selected-for-new-task",
+        "issue-06-migrates-selected-legacy-model"
+      ],
+      "variant_id": "bare"
+    },
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "issue-06-migrates-selected-legacy-model": [
+          0.0
+        ],
+        "issue-24-omp-judge-selected-for-new-task": [
+          1.0
+        ],
+        "issue-25-omp-judge-preserved-on-update": [
+          1.0
+        ],
+        "issue-26-judge-selection-controls": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "issue-26-judge-selection-controls",
+        "issue-25-omp-judge-preserved-on-update",
+        "issue-24-omp-judge-selected-for-new-task",
+        "issue-06-migrates-selected-legacy-model"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}
