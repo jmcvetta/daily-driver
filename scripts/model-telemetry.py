@@ -10,9 +10,7 @@ This script walks a repository's merged pull requests, keeps the ones that
 closed a task issue or bug issue (`Closes #N` in the body, `task` or `bug`
 label on #N), parses the comments above plus the check-runs list on the pull
 request's head SHA, and writes one JSON record per pull request under
-`evals/provenance/production/<owner>/<repo>/<pr>.json`. `render_table` then folds
-every repository's records into the per-model table in
-`evals/provenance/production/README.md`.
+`evals/provenance/production/<owner>/<repo>/<pr>.json`.
 
 USAGE
 
@@ -20,19 +18,17 @@ USAGE
     python3 scripts/model-telemetry.py jmcvetta/career --since 2026-08-01
     python3 scripts/model-telemetry.py jmcvetta/daily-driver --refresh
 
-Needs `GITHUB_TOKEN` or `GH_TOKEN` for the REST API. No third-party import --
-the REST client is `urllib`, the same choice `scripts/evals-cases-from-prs.py`
-makes and for the same reason: nothing here needs the dev venv.
+Needs `GITHUB_TOKEN` or `GH_TOKEN` for the REST API. No third-party import:
+nothing here needs the dev venv.
 
 WHY PULL REQUESTS ARE THE WALK, NOT ISSUES
 
 The task as described walks "closed issues labelled task or bug" and follows
 each to its closing pull request. REST v3 exposes no such link -- only
 GraphQL returns an issue's closing pull requests, and this script is
-REST-only by design (see above). `scripts/evals-cases-from-prs.py` already
-solved the same problem in the other direction: walk merged pull requests,
-and read `Closes #N` out of each one's own body (a line `undertake`'s `pr`
-step always writes). This script reuses that direction and that regex.
+REST-only by design (see above). It walks merged pull requests and reads
+`Closes #N` out of each one's own body (a line `undertake`'s `pr` step always
+writes).
 
 FIXTURE GROUNDING
 
@@ -56,7 +52,6 @@ import argparse
 import json
 import os
 import re
-import statistics
 import sys
 import urllib.error
 import urllib.request
@@ -66,7 +61,6 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 PRODUCTION_DIR = ROOT / "evals" / "provenance" / "production"
-README_PATH = PRODUCTION_DIR / "README.md"
 
 API_ROOT = "https://api.github.com"
 
@@ -265,11 +259,7 @@ _MODEL_CLASS_RE = re.compile(
 
 
 def read_model_class(issue_body: str | None) -> str:
-    """The `## Model class` token from an issue body, or `unlabelled`.
-    Same grammar `scripts/evals-cases-from-prs.py` reads, duplicated rather
-    than imported -- every `check-*.py` and mining script in this repository
-    is standalone, and the regex stays local.
-    """
+    """The `## Model class` token from an issue body, or `unlabelled`."""
     if not issue_body:
         return "unlabelled"
     match = _MODEL_CLASS_RE.search(issue_body)
@@ -284,8 +274,7 @@ _CLOSES_RE = re.compile(
 
 def closed_issue_number(pr_body: str | None) -> int | None:
     """The issue number a `Closes #N` / `Fixes #N` / `Resolves #N` line in the
-    pull request body names, or None. Same grammar
-    `scripts/evals-cases-from-prs.py` reads.
+    pull request body names, or None.
     """
     if not pr_body:
         return None
@@ -303,8 +292,7 @@ def is_model_mismatch(claim_model: str | None, report_model: str | None) -> bool
 
 
 # ---------------------------------------------------------------------------
-# GitHub REST client -- urllib only, the same shape as
-# `scripts/evals-cases-from-prs.py`'s.
+# GitHub REST client -- urllib only.
 # ---------------------------------------------------------------------------
 
 
@@ -479,78 +467,6 @@ def scan_repository(
 
 
 # ---------------------------------------------------------------------------
-# The renderer.
-# ---------------------------------------------------------------------------
-
-
-def load_all_records() -> list[dict[str, Any]]:
-    """Every pull-request record on disk, across every repository directory
-    under `evals/provenance/production/`, in path order.
-    """
-    if not PRODUCTION_DIR.exists():
-        return []
-    records = []
-    for path in sorted(PRODUCTION_DIR.glob("*/*/*.json")):
-        records.append(json.loads(path.read_text(encoding="utf-8")))
-    return records
-
-
-def render_table(records: list[dict[str, Any]]) -> str:
-    """Markdown table, one row per model: count, median elapsed minutes,
-    median review passes, findings per pull request, and rerun rate. Medians,
-    not means, for elapsed time and passes -- a single very long undertaking
-    should not move every other model's row. Review passes and findings are
-    conditional on a `Review verification` comment existing: they use only
-    records where they are known, and a model with none reads `n/a`.
-    """
-    by_model: dict[str, list[dict[str, Any]]] = {}
-    for record in records:
-        by_model.setdefault(record["model"], []).append(record)
-
-    lines = [
-        "| Model | PRs | Median elapsed | Median review passes | Findings/PR | Rerun rate |",
-        "| --- | --- | --- | --- | --- | --- |",
-    ]
-    for model in sorted(by_model):
-        rows = by_model[model]
-        elapsed = [r["elapsed_minutes"] for r in rows if r["elapsed_minutes"] is not None]
-        median_elapsed = f"{statistics.median(elapsed):.0f} min" if elapsed else "n/a"
-        passes = [r["review_passes"] for r in rows if r["review_passes"] is not None]
-        median_passes = f"{statistics.median(passes):g}" if passes else "n/a"
-        findings = [r["findings_count"] for r in rows if r["findings_count"] is not None]
-        findings_per_pr = f"{sum(findings) / len(findings):.1f}" if findings else "n/a"
-        rerun_rate = sum(1 for r in rows if r["check_reruns"] > 0) / len(rows)
-        lines.append(
-            f"| {model} | {len(rows)} | {median_elapsed} | {median_passes} | "
-            f"{findings_per_pr} | {rerun_rate:.0%} |"
-        )
-    return "\n".join(lines) + "\n"
-
-
-def write_readme(records: list[dict[str, Any]]) -> None:
-    """Render `evals/provenance/production/README.md` from `records`."""
-    table = render_table(records)
-    repos = sorted({r["repo"] for r in records})
-    body = (
-        "# Production provenance\n\n"
-        "Per-model rework mined from `undertake` claims, first readiness "
-        "reports where available, and `review-cycle`'s `Review verification` comments, by "
-        "`scripts/model-telemetry.py`. Each pull request under a repository "
-        "directory here is one JSON record; this table is `render_table` over "
-        "every record present.\n\n"
-        "Refresh a repository with `make model-telemetry REPO=owner/repo`, or "
-        "`python3 scripts/model-telemetry.py owner/repo --refresh` to re-fetch "
-        "records already on disk.\n\n"
-        "Median review passes and Findings/PR cover only pull requests with a "
-        "`Review verification` comment; `n/a` means none had one.\n\n"
-        f"Sources: {', '.join(repos) if repos else 'none yet'}.\n\n"
-        f"{table}"
-    )
-    PRODUCTION_DIR.mkdir(parents=True, exist_ok=True)
-    README_PATH.write_text(body, encoding="utf-8")
-
-
-# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -577,9 +493,6 @@ def main(argv: list[str]) -> int:
 
     written = scan_repository(owner, repo, token, since, args.max_pulls, args.refresh)
     print(f"{args.repo}: {len(written)} record(s) written")
-
-    write_readme(load_all_records())
-    print(f"wrote {README_PATH.relative_to(ROOT)}")
     return 0
 
 

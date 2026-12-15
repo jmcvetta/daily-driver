@@ -1122,13 +1122,15 @@ def cmd_route(args: argparse.Namespace) -> int:
 
 def cmd_preflight(args: argparse.Namespace) -> int:
     judge = resolve_judge(args.judge)
-    task_files = sorted(Path(args.tasks_dir).glob("*/*.yaml")) if judge.route == "claude-code" else []
+    tasks_dir = Path(args.tasks_dir)
+    out_dir = Path(args.out) if args.out else tasks_dir.parent / f"{tasks_dir.name}-judged"
+    task_files = sorted(tasks_dir.glob("*/*.yaml")) if judge.route == "claude-code" else []
     if judge.route == "claude-code":
         check_pins(judge, load_tasks(task_files))
     check_available(judge)
     if judge.route == "omp":
-        count = materialize(Path(args.tasks_dir), Path(args.out))
-        print(f"evals-judge: {judge.judge_id} available; {count} task file(s) with agent_judge disabled in {args.out}")
+        count = materialize(tasks_dir, out_dir)
+        print(f"evals-judge: {judge.judge_id} available; {count} task file(s) with agent_judge disabled in {out_dir}")
     else:
         print(f"evals-judge: {judge.judge_id} available; task-pinned claude-code judges run inside coder_eval")
     return 0
@@ -1236,7 +1238,7 @@ def build_parser() -> argparse.ArgumentParser:
     pre = sub.add_parser("preflight", help="refuse an unavailable judge before any subject runs; materialize the task tree")
     pre.add_argument("--judge", required=True)
     pre.add_argument("--tasks-dir", default=str(TASKS_DIR))
-    pre.add_argument("--out", default=str(JUDGED_TASKS_DIR))
+    pre.add_argument("--out")
     pre.set_defaults(func=cmd_preflight)
     run = sub.add_parser("judge-run", help="grade a preserved run's transcripts with a judge")
     run.add_argument("run")
