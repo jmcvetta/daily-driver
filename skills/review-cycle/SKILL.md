@@ -182,33 +182,45 @@ Name the level
 
 **Where the review surface takes an effort level, name it; never inherit the
 remembered one.** `medium` by default, `high` where the diff is large, or where
-it touches authentication, cryptography, access policy, or a data migration.
-Naming it is what makes two rounds on one branch comparable — a surface that
-remembers a level otherwise reuses whatever was typed last, in some other
-session, about some other diff.
+it touches authentication, cryptography, access policy, a data migration,
+identity, provenance, or a security-sensitive publication path. Naming it is
+what makes two rounds on one branch comparable — a surface that remembers a
+level otherwise reuses whatever was typed last, in some other session, about
+some other diff.
 
-**Nothing deeper is selectable here.** `xhigh` and `max` belong to the author,
-who names one in the moment and unambiguously. The round is unattended and it
-runs often, so a rule reaching for the deepest levels spends the author's quota
-on every diff that matches it, round after round, with nobody watching the
-bill. Sensitivity read from the diff is guessed from vocabulary besides — it
-fires on a renamed CI job, and misses the one-line change to a comparison that
-decides access. At `high` that guess is cheap and worth making. Above it, the
-same guess is not.
+**Nothing deeper is selectable here.** `xhigh` and `max` are operator-only;
+the operator names one in the moment and unambiguously. The round is unattended
+and it runs often, so a rule reaching for the deepest levels spends the
+operator's quota on every diff that matches it, round after round, with nobody
+watching the bill. Sensitivity read from the diff is guessed from vocabulary
+besides — it fires on a renamed CI job, and misses the one-line change to a
+comparison that decides access. At `high` that guess is cheap and worth
+making. Above it, the same guess is not.
 
-**Where the surface takes no level, the round names the surface and nothing
-more**, and the depth judgement is the surface's. The two rules above then have
-nothing to bind: they exist because a level can be remembered, and a surface
-with no level remembers none. The reference file says which case the harness in
-use is.
+**Where the surface takes no per-invocation level, record the effective
+configured model and reasoning depth and do not set a level by hand.** The
+depth judgement remains the surface's configured value; the two rules above
+then have nothing to bind because a surface with no level remembers none. Use
+`unreported` where the route does not expose a value, and never infer it from
+transcripts or the publishing owner. The reference file says which case the
+harness in use is.
+
+**Record what actually controlled the pass.** Every new briefed review and
+every durable result record the method, model, configured reasoning depth, and
+any other actual depth controls the route exposes, per
+[`references/review-record.md`](references/review-record.md); keep configured
+and observed values distinct when they differ. Record a control by what it
+does: a selected method's review-round count is not a reasoning depth. Do not
+rewrite prior credible records.
 
 Review record, not transcript
 -----------------------------
 
 Read [`references/review-record.md`](references/review-record.md) before
 briefing the reviewer, publishing any review or finding, or recording a
-result — the complete recording contract: method selection, history reading,
-anchoring, freshness checks, and durable evidence. What binds here:
+result — the complete recording contract: the shared brief and record
+checklist, method selection, history reading, anchoring, freshness checks, and
+durable evidence. What binds here:
 
 **Independent review needs a bounded scope and a durable result.** The author
 cannot substitute self-review. Give an invoked reviewer the requirements,
@@ -238,9 +250,11 @@ independent review keep their own evidence rules.
 
 **Check freshness and anchors immediately before publication.** Keep the
 reviewed revision attached to its result; if the head moved, compare the
-relevant content — unchanged content retains evidence, behavioral changes
-require the applicable new review. **Report incomplete recording, never claim
-it succeeded.** **One finding has one conversation**: a repeated finding
+relevant content — a previously completed credible record can still cover
+unchanged content, while behavioral changes require the applicable new review.
+A head move during an in-flight dispatch makes that dispatch incomplete, not a
+completed review. **Report incomplete recording, never claim it succeeded.**
+**One finding has one conversation**: a repeated finding
 links to the earlier thread and disposition; reversing a recorded decision
 names the decision and its new evidence. A local review with no pull request
 returns its findings and says GitHub recording is unavailable; it does not
