@@ -345,9 +345,13 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         run(self.primary, "git", "branch", "direct", "master")
         self.publish_upstream("direct")
         self.record_merge("direct")
-        self.sync()
+        result = self.sync()
         self.assertFalse(self.branch_exists("direct"))
         self.assertTrue(self.remote_branch_exists("direct"))
+        self.assertIn(
+            "git sync: cleanup: branches removed: 1; worktrees removed: 0; candidates kept: 0",
+            result.stdout,
+        )
 
     def test_merged_branch_without_a_pr_record_is_kept(self) -> None:
         self.fast_forward()
@@ -379,27 +383,42 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.assert_stale_kept()
         self.assertEqual(self.rest_requests(), [])
 
-    def test_expected_old_tip_keeps_branch_advanced_at_deletion(self) -> None:
+    def test_moved_tip_after_planning_keeps_branch_when_worktree_removed(self) -> None:
         self.fast_forward()
         self.record_merge()
-        before = oid(self.primary, "refs/heads/stale")
-        after = oid(self.primary, "refs/heads/stale^")
-        self.assertNotEqual(before, after)
-        self.executable(
-            self.bin_dir / "git",
-            '#!/bin/sh\n'
-            'if [ "$1" = update-ref ] && [ "$2" = --no-deref ] && '
-            '[ "$3" = -d ] && [ "$4" = refs/heads/stale ]; then\n'
-            '  "$REAL_GIT" update-ref "$4" "$NEW_TIP" "$5" || exit 1\n'
-            'fi\n'
-            'exec "$REAL_GIT" "$@"\n',
+        old_tip = oid(self.primary, "refs/heads/stale")
+        self.set_pre_remove_hook(
+            "printf raced > raced.txt && git add raced.txt && git commit -m raced"
         )
-        self.env.update(REAL_GIT=shutil.which("git"), NEW_TIP=after)
         result = self.sync()
-        self.assertEqual(oid(self.primary, "refs/heads/stale"), after)
+        new_tip = oid(self.primary, "refs/heads/stale")
+        self.assertNotEqual(new_tip, old_tip)
+        self.assertEqual(oid(self.primary, "refs/heads/stale^"), old_tip)
+        self.assertEqual(
+            run(self.primary, "git", "show", "refs/heads/stale:raced.txt").stdout,
+            "raced",
+        )
         self.assertFalse(self.linked.exists())
-        self.assertIn("could not remove branch stale", result.stderr)
-        self.assertIn("git sync: cleanup: branches removed: 0; worktrees removed: 1; candidates kept: 1", result.stdout)
+        self.assertNotIn(str(self.linked), self.registered_worktree_paths())
+        self.assertIn(
+            "git sync: cleanup: branches removed: 0; worktrees removed: 1; candidates kept: 1",
+            result.stdout,
+        )
+
+    def test_configured_removal_retention_keeps_branch_after_worktree_removal(self) -> None:
+        self.fast_forward()
+        self.record_merge()
+        original_tip = oid(self.primary, "refs/heads/stale")
+        with self.user_config.open("a", encoding="utf-8") as handle:
+            handle.write("[remove]\ndelete-branch = false\n")
+        result = self.sync()
+        self.assertEqual(oid(self.primary, "refs/heads/stale"), original_tip)
+        self.assertFalse(self.linked.exists())
+        self.assertNotIn(str(self.linked), self.registered_worktree_paths())
+        self.assertIn(
+            "git sync: cleanup: branches removed: 0; worktrees removed: 1; candidates kept: 1",
+            result.stdout,
+        )
 
     def test_cleanup_reports_no_eligible_branches_without_a_lookup(self) -> None:
         run(self.primary, "git", "worktree", "remove", "--", str(self.linked))
@@ -482,18 +501,54 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
             result.stdout,
         )
 
-    def test_branch_only_removal_does_not_invoke_worktrunk(self) -> None:
+    def test_branch_only_worktrunk_failure_keeps_local_and_upstream_refs(self) -> None:
         run(self.primary, "git", "branch", "direct", "master")
         self.publish_upstream("direct")
         self.record_merge("direct")
-        marker = self.root / "wt-remove-invoked"
-        self.executable(
-            self.bin_dir / "wt",
-            f'#!/bin/sh\ntouch {shlex.quote(str(marker))}\nexit 1\n',
-        )
+        original_tip = oid(self.primary, "refs/heads/direct")
+        self.executable(self.bin_dir / "wt", "#!/bin/sh\nexit 1\n")
         result = self.cleanup(self.primary)
-        self.assertFalse(self.branch_exists("direct"))
-        self.assertFalse(marker.exists())
+        self.assertEqual(oid(self.primary, "refs/heads/direct"), original_tip)
+        self.assertEqual(oid(self.primary, "refs/remotes/origin/direct"), original_tip)
+        self.assertEqual(
+            result.stdout.strip(),
+            "git sync: cleanup: branches removed: 0; worktrees removed: 0; candidates kept: 1",
+        )
+
+    def test_branch_only_worktrunk_refusal_keeps_branch_and_unrelated_worktree(self) -> None:
+        stale_tip = oid(self.primary, "refs/heads/stale")
+        run(self.primary, "git", "branch", "direct", stale_tip)
+        self.publish_upstream("direct")
+        self.record_merge("direct")
+        result = self.cleanup(self.primary)
+        self.assertEqual(oid(self.primary, "refs/heads/direct"), stale_tip)
+        self.assertEqual(oid(self.primary, "refs/remotes/origin/direct"), stale_tip)
+        self.assert_stale_kept()
+        self.assertIn(str(self.linked), self.registered_worktree_paths())
+        self.assertEqual(
+            result.stdout.strip(),
+            "git sync: cleanup: branches removed: 0; worktrees removed: 0; candidates kept: 1",
+        )
+
+    def test_branch_only_selector_matching_worktree_path_is_skipped(self) -> None:
+        run(self.primary, "git", "branch", "direct", "master")
+        self.record_merge("direct")
+        original_tip = oid(self.primary, "refs/heads/direct")
+        (self.primary / "direct").symlink_to(self.linked)
+        result = self.cleanup(self.primary)
+        self.assertEqual(oid(self.primary, "refs/heads/direct"), original_tip)
+        self.assert_stale_kept()
+        self.assertIn(str(self.linked), self.registered_worktree_paths())
+        self.assertEqual(
+            result.stdout.strip(),
+            "git sync: cleanup: branches removed: 0; worktrees removed: 0; candidates kept: 1",
+        )
+
+    def test_unambiguous_slash_branch_only_ref_is_removed(self) -> None:
+        run(self.primary, "git", "branch", "feature/slash", "master")
+        self.record_merge("feature/slash")
+        result = self.cleanup(self.primary)
+        self.assertFalse(self.branch_exists("feature/slash"))
         self.assertEqual(
             result.stdout.strip(),
             "git sync: cleanup: branches removed: 1; worktrees removed: 0; candidates kept: 0",
