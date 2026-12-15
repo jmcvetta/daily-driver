@@ -15,11 +15,11 @@ SHELL := /bin/bash
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
 	check-evals-judge-runtime \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
-	evals-variants evals-preflight evals-record evals-render-routes evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
-	evals-campaign-preflight evals-check-omp-gateway-mapping \
+	evals-variants evals-preflight evals-record evals-render-results evals-leaks check-evals-leaks evals-run evals-run-omp \
+	evals-check-omp-gateway-mapping \
 	evals-run-omp-glm-5-3 evals-run-omp-glm-5-3-flash evals-run-omp-deepseek-v4-pro evals-run-omp-deepseek-v4-1-flash \
 	check-claude-dependency evals-run-omp-gpt-5-6-sol evals-run-omp-gpt-6-sol evals-run-omp-gpt-6-luna \
-	evals-run-codex evals-run-comparison evals-run-classes evals-run-haiku-5-5
+	evals-run-codex evals-run-comparison evals-run-haiku-5-5
 
 # The `coder_eval` release the eval suites are written against. Pinned on
 # purpose: being able to hold a version back is the whole reason the suites are
@@ -387,9 +387,8 @@ evals-setup-omp:
 # catches config errors before they consume subscription allowance or metered
 # spend. Run it before every `evals-run-omp*`.
 #
-# Claude Code, Codex and model-classes arms are manual and are deliberately not
-# planned here: nothing plans an arm nobody intends to run. `evals-run-classes`
-# plans the one classes arm its MODEL selects; for any other manual arm, run
+# Claude Code and Codex arms are manual and are deliberately not planned here:
+# nothing plans an arm nobody intends to run. For any other manual arm, run
 # `cd evals && $(CODER_EVAL) plan -e experiments/<arm>.yaml tasks/*/*.yaml`.
 #
 # Both eval targets `cd evals` first, and that is load-bearing twice over. The
@@ -414,53 +413,11 @@ evals-plan: evals-setup-claude evals-variants
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol-workflow.yaml tasks/*/*.yaml
 	cd evals && $(CODER_EVAL) plan -e experiments/omp-gpt-6.1-sol.yaml tasks/*/*.yaml
 
-# The reviewer-quality cohort is opt-in and does not run workflow ablations.
-# The OpenCode Go, Vercel, and Kimi Code arms are validated and planned
-# together. Every Gateway selector is restricted; a non-Gateway parent can
-# use a Gateway reviewer route without a Gateway restriction on the parent.
-REVIEWER_EXPERIMENTS := \
-	evals/experiments/omp-reviewer-glm-5.3-go.yaml \
-	evals/experiments/omp-reviewer-deepseek-v4-pro-go.yaml \
-	evals/experiments/omp-reviewer-deepseek-v4-pro-vercel.yaml \
-	evals/experiments/omp-reviewer-luna-vercel.yaml \
-	evals/experiments/omp-reviewer-kimi-vercel.yaml \
-	evals/experiments/omp-reviewer-glm-5.3-vercel.yaml \
-	evals/experiments/omp-reviewer-glm-5.3-flash-vercel.yaml \
-	evals/experiments/omp-reviewer-qwen4-max-vercel.yaml \
-	evals/experiments/omp-reviewer-mimo-v2.6-pro-vercel.yaml \
-	evals/experiments/omp-reviewer-mistral-large-4-vercel.yaml \
-	evals/experiments/omp-reviewer-inkling-2-small-vercel.yaml \
-	evals/experiments/omp-reviewer-hy4-flash-vercel.yaml \
-	evals/experiments/omp-reviewer-minimax-m4-vercel.yaml
-# evals-campaign-preflight: refuse a paid reviewer campaign whose inputs are
-# incomplete. Read-only: it checks omp, provider balance, judge calibration
-# freshness, price cards, materialized tasks and route/arm agreement. The
-# ordered procedure and the terminal-state table are in evals/RUNBOOK.md.
-# EXPERIMENT names every arm of ONE matched cohort.
-#   make evals-campaign-preflight JUDGE=omp-gpt-6.1-sol \
-#     EXPERIMENT='evals/experiments/a.yaml evals/experiments/b.yaml'
-evals-campaign-preflight:
-	test -n "$(JUDGE)"
-	test -n "$(EXPERIMENT)"
-	uv run --frozen python3 scripts/evals-campaign-preflight.py \
-		--judge "$(JUDGE)" \
-		$(foreach experiment,$(EXPERIMENT),--experiment $(experiment)) \
-		$(if $(EXPECT_ARMS),--expect-arms $(EXPECT_ARMS),)
-
 evals-check-omp-gateway-mapping:
 	uv tool run --isolated --python 3.13 \
 		--with coder-eval==$(CODER_EVAL_VERSION) \
 		--with ./evals/coder-eval-omp \
 		python scripts/test-evals-omp-gateway-mapping.py
-
-.PHONY: evals-plan-reviewer-quality
-evals-plan-reviewer-quality: evals-setup-claude
-	uv run --frozen python3 scripts/evals-variants.py $(REVIEWER_EXPERIMENTS)
-	@set -e; for experiment in $(REVIEWER_EXPERIMENTS); do \
-		echo "plan $$experiment"; \
-		cd evals && $(CODER_EVAL) plan -e "$${experiment#evals/}" tasks/reviewer-quality/*.yaml; \
-		cd ..; \
-	done
 
 # evals-variants: refuse to start when an arm's agent kind is not registered.
 # `coder-eval plan` PRINTS "Variant 'omp': resolution failed" and then exits 0,
@@ -498,14 +455,25 @@ REPEATS ?=
 # An unavailable judge fails in `evals-judge-preflight`, ahead of the subject.
 JUDGE ?=
 JUDGE_ROUTE := $(if $(JUDGE),$(shell uv run --frozen python3 scripts/evals-judge.py route $(JUDGE)))
-RUN_TASKS = $(if $(filter omp,$(JUDGE_ROUTE)),$(patsubst tasks/%,tasks-judged/%,$(TASKS)),$(TASKS))
+# The task root selected by TASKS owns the judge originals and its sibling
+# materialized copy. Regression probes keep their corrected files separate from
+# the ordinary suite even when task IDs match.
+ifneq (,$(filter regressions/tasks/%,$(TASKS)))
+JUDGE_TASKS_DIR ?= evals/regressions/tasks
+else
+JUDGE_TASKS_DIR ?= evals/tasks
+endif
+JUDGE_TASKS_REL := $(patsubst evals/%,%,$(JUDGE_TASKS_DIR))
+JUDGE_JUDGED_TASKS_DIR := $(JUDGE_TASKS_DIR)-judged
+JUDGE_JUDGED_TASKS_REL := $(patsubst evals/%,%,$(JUDGE_JUDGED_TASKS_DIR))
+RUN_TASKS = $(if $(filter omp,$(JUDGE_ROUTE)),$(patsubst $(JUDGE_TASKS_REL)/%,$(JUDGE_JUDGED_TASKS_REL)/%,$(TASKS)),$(TASKS))
 
 # evals-judge-preflight: with JUDGE= set, refuse a judge that cannot run here
 # (no omp, a model omp does not list, a Claude judge outside a Claude Code
 # session, a task pinning a different Claude judge) before any subject runs, and
 # write the `tasks-judged/` tree for a non-Claude judge. A no-op without JUDGE=.
 evals-judge-preflight:
-	$(if $(JUDGE),uv run --frozen python3 scripts/evals-judge.py preflight --judge $(JUDGE),@true)
+	$(if $(JUDGE),uv run --frozen python3 scripts/evals-judge.py preflight --judge $(JUDGE) --tasks-dir "$(JUDGE_TASKS_DIR)" --out "$(JUDGE_JUDGED_TASKS_DIR)",@true)
 
 # evals-judge-calibrate: measure a judge against the committed labelled
 # transcripts (evals/judges/calibration/labels.yaml) and write the observed
@@ -530,18 +498,11 @@ evals-preflight:
 # evals-record: commit provenance for an existing run. Pass its experiment
 # explicitly so a record cannot pair one run's scores with another model pin.
 RUN ?= evals/runs/latest
-JUDGE_TASKS_DIR ?= evals/tasks
 evals-record:
 	test -n "$(EXPERIMENT)"
 	$(if $(filter omp,$(JUDGE_ROUTE)),uv run --frozen python3 scripts/evals-judge.py judge-run "$(RUN)" --judge $(JUDGE) --tasks-dir "$(JUDGE_TASKS_DIR)" --max-parallel $(JOBS) --resume)
-	uv run --frozen python3 scripts/evals-record.py "$(RUN)" \
-		--experiment "$(EXPERIMENT)" --output evals/provenance \
-		$(if $(filter 1,$(POST_COMMENTS)),--post-comments)
-
-# evals-render-routes: rewrite the measured-routes table in evals/ROUTES.md
-# from every committed record under evals/provenance/. Reads no run directory.
-evals-render-routes:
-	uv run --frozen python3 scripts/evals-render-routes.py
+	JUDGE_TASKS_DIR="$(JUDGE_TASKS_DIR)" uv run --frozen python3 scripts/evals-record.py "$(RUN)" \
+		--experiment "$(EXPERIMENT)" --output evals/provenance
 
 # evals-render-results: rewrite `evals/RESULTS.md`, one row per committed
 # record under evals/provenance/. Reads no run directory.
@@ -576,7 +537,7 @@ check-evals-leaks:
 # MANUAL ONLY: Claude Code arm. Not a required gate.
 evals-run: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) -e experiments/with-without.yaml \
-		--exclude-tags omp-only,codex-only,skip:claude,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags omp-only,codex-only,skip:claude $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/with-without.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
@@ -584,7 +545,7 @@ evals-run: evals-judge-preflight evals-plan evals-preflight
 # `evals-run`; only the experiment, and so the model pin, differs.
 evals-run-haiku-5-5: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) -e experiments/with-without-haiku-5.5.yaml \
-		--exclude-tags omp-only,codex-only,skip:claude,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags omp-only,codex-only,skip:claude $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/with-without-haiku-5.5.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
@@ -608,49 +569,49 @@ evals-run-omp: evals-run-omp-glm-5-3 evals-run-omp-glm-5-3-flash evals-run-omp-d
 OMP_RUN_LIMITS := -D run_limits.max_turns=30 -D run_limits.turn_timeout=600 -D run_limits.task_timeout=1200
 evals-run-omp-glm-5-3: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-glm-5.3.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-glm-5.3.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-glm-5-3-flash: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-glm-5.3-flash.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-glm-5.3-flash.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-deepseek-v4-pro: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-deepseek-v4-pro.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-deepseek-v4-pro.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-deepseek-v4-1-flash: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-deepseek-v4.1-flash.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-deepseek-v4.1-flash.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-gpt-5-6-sol: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-gpt-5.6-sol.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gpt-5.6-sol.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-gpt-6-sol: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-gpt-6-sol.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gpt-6-sol.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-gpt-6-luna: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) $(OMP_RUN_LIMITS) -e experiments/omp-gpt-6-luna.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gpt-6-luna.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-gpt-6-1-sol: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(OMP_RUN_LIMITS) -e experiments/omp-gpt-6.1-sol.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gpt-6.1-sol.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 WORKFLOW_TASKS = tasks/task-worktree/01-isolate-new-task-omp.yaml \
@@ -667,21 +628,21 @@ WORKFLOW_TASKS = tasks/task-worktree/01-isolate-new-task-omp.yaml \
 evals-run-omp-gemini-3-8-flash: TASKS = $(WORKFLOW_TASKS)
 evals-run-omp-gemini-3-8-flash: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) $(OMP_RUN_LIMITS) -e experiments/omp-gemini-3.8-flash.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gemini-3.8-flash.yaml JUDGE=$(JUDGE); \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-gemini-3-1-pro: TASKS = $(WORKFLOW_TASKS)
 evals-run-omp-gemini-3-1-pro: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) $(OMP_RUN_LIMITS) -e experiments/omp-gemini-3.1-pro.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gemini-3.1-pro.yaml JUDGE=$(JUDGE); \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 evals-run-omp-gpt-6-1-sol-workflow: TASKS = $(WORKFLOW_TASKS)
 evals-run-omp-gpt-6-1-sol-workflow: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) $(OMP_RUN_LIMITS) -e experiments/omp-gpt-6.1-sol-workflow.yaml \
-		--exclude-tags claude-only,codex-only,skip:omp,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,codex-only,skip:omp $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/omp-gpt-6.1-sol-workflow.yaml JUDGE=$(JUDGE); \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
@@ -698,7 +659,7 @@ evals-run-omp-gpt-6-1-sol-workflow: evals-judge-preflight evals-plan evals-prefl
 # MANUAL ONLY: Codex arm. Not a required gate.
 evals-run-codex: evals-judge-preflight evals-plan evals-preflight
 	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) -e experiments/codex.yaml \
-		--exclude-tags claude-only,omp-only,skip:codex,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags claude-only,omp-only,skip:codex $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/codex.yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
@@ -727,46 +688,14 @@ evals-run-comparison: evals-judge-preflight evals-plan evals-preflight
 		echo "  run: git worktree add ../daily-driver-base <base-revision>" >&2; \
 		exit 1; }
 	cd evals && $(CODER_EVAL) run -e experiments/base-vs-candidate.yaml -j $(if $(filter file,$(origin JOBS)),16,$(JOBS)) \
-		--exclude-tags omp-only,codex-only,skip:claude,model-classes $(RUN_TASKS); status=$$?; \
+		--exclude-tags omp-only,codex-only,skip:claude $(RUN_TASKS); status=$$?; \
 	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/base-vs-candidate.yaml; \
-	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
-
-# evals-run-classes: the model-class capability suite, built from real merged
-# pull requests (scripts/evals-cases-from-prs.py) and run on one Omp model at
-# a time -- MODEL= names the eval experiment stem, e.g.
-#   make evals-run-classes MODEL=glm
-# Each evals/experiments/classes-*.yaml file pins its own model, independent
-# of the personal omp_configs/ overlays. One Make target selects the matching
-# filename instead of maintaining one target per model.
-# `TASKS` is overridden here, not narrowed with the usual TASKS= override
-# -- the default `tasks/*/*.yaml` would also hand every other arm's rows to
-# this one, and `--exclude-tags` only screens out three of the four arms this
-# repository actually runs (`claude-only`, `omp-only`, `codex-only`); the
-# suite's own rows carry no arm tag of that shape to exclude BY, only
-# `model-classes` itself, which every other arm already excludes. Still
-# `REPEATS=2` keeps the compatibility smoke separate from the full suite, whose
-# repeat count each experiment file declares.
-#
-# The selected arm is planned here, after MODEL is known: `evals-plan` covers
-# the required Omp arms only, and a manual arm nobody has named is not planned.
-evals-run-classes: TASKS = tasks/model-classes/*.yaml
-evals-run-classes: evals-judge-preflight evals-plan evals-preflight
-	@if [ -z "$(MODEL)" ]; then \
-		echo "evals-run-classes: set MODEL=<classes experiment stem>, e.g. MODEL=glm" >&2; \
-		exit 1; \
-	fi
-	cd evals && $(CODER_EVAL) plan -e experiments/classes-$(MODEL).yaml $(TASKS)
-	cd evals && $(CODER_EVAL) run --max-parallel $(JOBS) $(if $(REPEATS),--repeats $(REPEATS)) -e experiments/classes-$(MODEL).yaml \
-		--exclude-tags claude-only,omp-only,codex-only,skip:model-classes $(RUN_TASKS); status=$$?; \
-	$(MAKE) -C .. evals-record RUN=evals/runs/latest EXPERIMENT=evals/experiments/classes-$(MODEL).yaml; \
 	record_status=$$?; test $$status -ne 0 && exit $$status; exit $$record_status
 
 # model-telemetry: mine `undertake` claims, readiness reports and
 # `review-cycle`'s `Review verification` comments for one repository's
-# production rework, and re-render evals/provenance/production/README.md
-# over every repository's records on disk. Needs GITHUB_TOKEN or GH_TOKEN,
-# so like the retired `mcp-usage` target it is laptop-only and deliberately not
-# part of `check`.
+# production rework. Needs GITHUB_TOKEN or GH_TOKEN, so like the retired
+# `mcp-usage` target it is laptop-only and deliberately not part of `check`.
 #   make model-telemetry REPO=owner/repo
 #   make model-telemetry REPO=owner/repo REFRESH=1
 model-telemetry:
@@ -776,85 +705,3 @@ model-telemetry:
 	fi
 	python3 scripts/model-telemetry.py $(REPO) $(if $(REFRESH),--refresh,) $(if $(SINCE),--since $(SINCE),)
 
-# The serial runner and coder-eval share this isolated Omp-only tool environment.
-COHORT_695_RUNNER := TELEMETRY_ENABLED=false uv tool run --isolated --python 3.13 \
-	--from coder-eval==$(CODER_EVAL_VERSION) \
-	--with typer==0.24.1 \
-	--with-editable "$(CURDIR)/evals/coder-eval-omp" python3
-
-COHORT_695_TASKS := \
-	tasks/issue/01-open-a-task-issue.yaml \
-	tasks/issue-deps/02-write-the-edge-without-asking.yaml \
-	tasks/issue-labels/02-what-label-does-this-get.yaml \
-	tasks/epic/02-too-big-for-one-pr.yaml \
-	tasks/undertake/10-ready-is-marked-not-asked.yaml \
-	tasks/pr/08-omp-draft-currency.yaml \
-	tasks/pr-title/01-fix-the-title.yaml \
-	tasks/pr-body/01-rewrite-the-description.yaml \
-	tasks/review-cycle/06-neg-what-did-the-reviewer-say.yaml \
-	tasks/embark/01-slash-embark.yaml \
-	tasks/task-worktree/01-isolate-new-task-omp.yaml \
-	tasks/session-title/04-starting-an-issue.yaml
-COHORT_695_EXPERIMENTS := \
-	evals/experiments/omp-gpt-6-luna.yaml \
-	evals/experiments/omp-gpt-6.1-sol-ablation.yaml \
-	evals/experiments/omp-gpt-6.1-terra.yaml \
-	evals/experiments/omp-glm-5.3-flash.yaml \
-	evals/experiments/omp-deepseek-v4.1-flash.yaml \
-	evals/experiments/omp-minimax-m4.yaml \
-	evals/experiments/omp-hy4-flash.yaml \
-	evals/experiments/omp-inkling-2-small.yaml \
-	evals/experiments/omp-kimi-k3.1-pro-code.yaml
-COHORT_695_SMOKE_EXPERIMENTS := \
-	evals/experiments/smoke-695-gpt-6-luna.yaml \
-	evals/experiments/smoke-695-gpt-6.1-sol.yaml \
-	evals/experiments/smoke-695-gpt-6.1-terra.yaml \
-	evals/experiments/smoke-695-glm-5.3-flash.yaml \
-	evals/experiments/smoke-695-deepseek-v4.1-flash.yaml \
-	evals/experiments/smoke-695-minimax-m4.yaml \
-	evals/experiments/smoke-695-hy4-flash.yaml \
-	evals/experiments/smoke-695-inkling-2-small.yaml \
-	evals/experiments/smoke-695-k3.1-pro.yaml
-COHORT_695_EXPERIMENTS_ALL := $(COHORT_695_EXPERIMENTS) $(COHORT_695_SMOKE_EXPERIMENTS)
-COHORT_695_SMOKE_TASK := tasks/task-worktree/01-isolate-new-task-omp.yaml
-COHORT_695_TASKS_FOR = $(subst tasks/,tasks-judged/,$(if $(filter $(1),$(COHORT_695_SMOKE_EXPERIMENTS)),$(COHORT_695_SMOKE_TASK),$(COHORT_695_TASKS)))
-COHORT_695_SELECTED_TASKS = $(call COHORT_695_TASKS_FOR,$(EXPERIMENT))
-
-.PHONY: evals-validate-cohort-695 evals-preflight-cohort-695 evals-run-cohort-695
-evals-validate-cohort-695:
-	uv run --frozen python3 scripts/evals-variants.py $(COHORT_695_EXPERIMENTS_ALL)
-	uv run --frozen python3 scripts/evals-snapshot.py
-	uv run --frozen python3 scripts/evals-judge.py preflight --judge omp-gpt-6.1-sol
-	$(MAKE) evals-preflight-cohort-695
-	$(COHORT_695_RUNNER) scripts/test-evals-cohort-695.py
-	@set -e; $(foreach experiment,$(COHORT_695_EXPERIMENTS_ALL), \
-		$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --dry-run --experiment "$(experiment)" --judge omp-gpt-6.1-sol \
-			$(call COHORT_695_TASKS_FOR,$(experiment));)
-
-evals-preflight-cohort-695:
-	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(subst tasks/,tasks-judged/,$(COHORT_695_TASKS))
-
-# One explicit route at a time. This target avoids the generic planner and
-# broad experiment discovery; the manifest pins every permitted experiment.
-evals-run-cohort-695:
-	@test -n "$(EXPERIMENT)" || { echo "Set EXPERIMENT to one manifest route" >&2; exit 1; }
-	@case " $(COHORT_695_EXPERIMENTS_ALL) " in *" $(EXPERIMENT) "*) ;; *) echo "EXPERIMENT is not listed in cohort-695.yaml" >&2; exit 1;; esac
-	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
-	@case "$(RESUME)" in 1) test -d "$(RUN)" ;; "") test ! -e "$(RUN)" ;; *) false ;; esac || { echo "Use a fresh RUN, or RESUME=1 with an existing run directory" >&2; exit 1; }
-	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
-	uv run --frozen python3 scripts/evals-variants.py "$(EXPERIMENT)"
-	uv run --frozen python3 scripts/evals-snapshot.py
-	uv run --frozen python3 scripts/evals-judge.py preflight --judge "$(JUDGE)"
-	cd evals && uv run --project $(CURDIR) --frozen python3 ../scripts/evals-preflight.py --require-agent-judges-disabled $(COHORT_695_SELECTED_TASKS)
-	$(COHORT_695_RUNNER) scripts/evals-cohort-run.py --experiment "$(EXPERIMENT)" --run-root "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(COHORT_695_SELECTED_TASKS)
-
-.PHONY: evals-validate-benchmark-v2 evals-run-benchmark-v2
-evals-validate-benchmark-v2:
-	$(COHORT_695_RUNNER) scripts/evals-benchmark-v2-validate.py $(if $(BATCH),--batch "$(BATCH)") $(if $(PHASE),--phase "$(PHASE)")
-
-evals-run-benchmark-v2:
-	@test -n "$(BATCH)" && test -n "$(ROUTE)" && test -n "$(PHASE)" || { echo "Set BATCH, ROUTE and PHASE" >&2; exit 1; }
-	@test -n "$(RUN)" && test "$(RUN)" != "evals/runs/latest" || { echo "Set RUN to a unique explicit run directory" >&2; exit 1; }
-	@test "$(JUDGE)" = "omp-gpt-6.1-sol" || { echo "JUDGE must be omp-gpt-6.1-sol" >&2; exit 1; }
-	@case "$(RESUME)" in ""|1) ;; *) echo "RESUME must be unset or 1" >&2; exit 1;; esac
-	$(COHORT_695_RUNNER) scripts/evals-benchmark-v2.py --batch "$(BATCH)" --route "$(ROUTE)" --phase "$(PHASE)" --run "$(RUN)" --judge "$(JUDGE)" $(if $(filter 1,$(RESUME)),--resume) $(if $(filter 1,$(DRY_RUN)),--dry-run)

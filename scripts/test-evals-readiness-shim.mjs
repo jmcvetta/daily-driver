@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import dailyDriverExtension from "../extensions/daily-driver.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const fixture = resolve(root, "evals/benchmark-v2/fixtures/readiness");
+const fixture = resolve(root, "evals/regressions/fixtures/readiness");
 const sandboxes = [];
 
 function makeSandbox() {

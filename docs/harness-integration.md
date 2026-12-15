@@ -211,7 +211,7 @@ class, attempted target, failure and actual route; ordinary work continues
 immediately without confirmation or repair. This does not conceal real
 provider failures. Explicit abort/cancellation remains stopped. Attempted,
 selected and observed model facts remain distinct and do not establish
-benchmark suitability.
+model suitability.
 
 A new issue may start without a finish ceremony. Previous active work remains
 cancellable and is not silently completed or abandoned. Finish records only

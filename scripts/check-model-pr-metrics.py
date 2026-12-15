@@ -286,31 +286,6 @@ def main() -> int:
     check("closed_issue_number: reads a Closes #N line", mt.closed_issue_number("fixes bug\n\nCloses #361") == 361)
     check("closed_issue_number: a body naming no issue is None", mt.closed_issue_number("no issue line") is None)
 
-    # -- the table renders without a repository walk -----------------------------
-    table = mt.render_table(
-        [
-            {"model": "claude-sonnet-5", "elapsed_minutes": 30.0, "review_passes": 1, "findings_count": 1, "check_reruns": 0},
-            {"model": "claude-sonnet-5", "elapsed_minutes": 50.0, "review_passes": 2, "findings_count": 0, "check_reruns": 1},
-            {"model": "unreported", "elapsed_minutes": None, "review_passes": 1, "findings_count": 0, "check_reruns": 0},
-        ]
-    )
-    check("render_table: names every model, sorted", table.index("claude-sonnet-5") < table.index("unreported"))
-    check("render_table: a model with no elapsed time reads n/a, not a crash", "n/a" in table)
-    unknown_row = next(line for line in table.splitlines() if line.startswith("| unreported"))
-    check(
-        "render_table: passes and findings are computed over known values only",
-        "| claude-sonnet-5 | 2 | 40 min | 1.5 | 0.5 |" in table and unknown_row == "| unreported | 1 | n/a | 1 | 0.0 | 0% |",
-    )
-    unavailable_table = mt.render_table(
-        [
-            {"model": "m", "elapsed_minutes": None, "review_passes": None, "findings_count": None, "check_reruns": 0},
-        ]
-    )
-    check(
-        "render_table: a model whose records are all null shows n/a passes and findings",
-        "| m | 1 | n/a | n/a | n/a | 0% |" in unavailable_table,
-    )
-
     if errors:
         print("model-telemetry check failed:", file=sys.stderr)
         for error in errors:

@@ -54,7 +54,6 @@ from pydantic import model_validator
 
 from coder_eval.agent import Agent
 from coder_eval.errors import AgentConfigError, AgentCrashError, TurnTimeoutError
-from coder_eval.errors.categories import ErrorCategory, RETRY_CONFIG, RetryConfig
 from coder_eval.models import (
     AgentState,
     ApiRoute,
@@ -81,19 +80,10 @@ from coder_eval.streaming.events import (
     TurnStartEvent,
 )
 
-from .direct_reviewer import (
-    DIRECT_COMMAND,
-    DIRECT_EVIDENCE_FILENAME,
-    DIRECT_RESULT_ENV,
-    DirectReviewer,
-    is_direct_reviewer,
-)
 from .dispatch import EVIDENCE_FILENAME as DISPATCH_EVIDENCE_FILENAME
 from .dispatch import EvidenceTooLarge, error_document, evidence_document, task_call_records
 from .home import inherited_files, restrict_model_routes
 from .pricing import UNREPORTED, cost_usd, price_key as price_selector
-from .telemetry import EVIDENCE_FILENAME as REVIEWER_EVIDENCE_FILENAME
-from .telemetry import ReviewerTelemetry, artifact_document
 from .rpc import (
     AgentFinished,
     ExtensionFailed,
@@ -107,12 +97,6 @@ from .rpc import (
 )
 from .launch import OMP_CONFIG, child_env, reject_tool_flags, rpc_argv
 from .tools import ToolSelection, UnenforceableToolList, select_tools
-
-
-if os.environ.get("CODER_EVAL_STOP_ON_PROVIDER_PUSHBACK") == "1":
-    # The cohort runner checks each isolated attempt before dispatching another.
-    for category in (ErrorCategory.AGENT_RATE_LIMIT, ErrorCategory.AGENT_API_ERROR):
-        RETRY_CONFIG[category] = RetryConfig()
 
 logger = logging.getLogger(__name__)
 
@@ -257,23 +241,12 @@ class OmpAgentConfig(BaseAgentConfig):
     telemetry is untouched.
     """
 
-    record_reviewer_telemetry: bool = False
-    """Write `omp-reviewer-telemetry.json` from Omp subagent event frames.
-
-    Off by default. On, the adapter subscribes to subagent events, keeps each
-    child's requested role route, resolved model and thinking level, per-
-    assistant-message usage and duration, and the child's elapsed wall time,
-    then prices the child's own messages. The artifact is written on every exit
-    path; a missing artifact and a `.pending` guard both mean unavailable
-    evidence, never zero.
-    """
-
     vercel_gateway_only: list[str] | dict[str, list[str]] | None = None
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
     A list applies the same allowed upstreams to every named selector. A
-    mapping names each selector it covers, which is how a reviewer arm pins
-    the model behind `modelRoles.review`. A mapping requires a
+    mapping names each selector it covers, including another named role route.
+    A mapping requires a
     provider-qualified parent model. When that parent is itself a Vercel
     Gateway model, its selector must also be in the mapping; a non-Gateway
     parent is left alone while the mapped Gateway routes stay restricted.
@@ -408,18 +381,10 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._cancelled_subagents: list[str] = []
         self._dispatch_calls: list[dict[str, Any]] = []
         self._dispatch_guard: Path | None = None
-        self._reviewer: ReviewerTelemetry | None = None
-        self._reviewer_attempts: list[dict[str, Any]] = []
-        self._reviewer_guard: Path | None = None
-        self._direct_reviewer: DirectReviewer | None = None
-        self._direct_result: Path | None = None
-        self._parent_thinking_level: str | None = None
         self._attempts: list[dict[str, Any]] = []
         self._attempt_overflow = 0
         self._attempt: dict[str, Any] | None = None
         self._attempt_started_at = 0.0
-        self._v2_subject_started_at: float | None = None
-        self._v2_turn_starts = 0
         self._usage_keys_seen: set[str] = set()
         self._tools = ToolSelection(tools=(), read_for_skill=False, webfetch_via_read=False)
         self._state = AgentState.WORKING
@@ -438,12 +403,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         `plugin_tools_dir` is UiPath's CLI pin and has no Omp equivalent; it is
         accepted and ignored.
         """
-        if is_direct_reviewer(self.task_id):
-            try:
-                self._direct_reviewer = DirectReviewer(Path(working_directory))
-            except FileExistsError as error:
-                raise AgentConfigError("This slot already has direct reviewer evidence; refusing to relaunch") from error
-
         binary = shutil.which(self.config.binary) or (
             self.config.binary if Path(self.config.binary).is_absolute() else None
         )
@@ -452,7 +411,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 f"The {self.config.binary!r} binary was not found on PATH. "
                 "Install Omp with `curl -fsSL https://omp.sh/install | sh`."
             )
-            self._fail_direct_reviewer(message)
             raise RuntimeError(message)
 
         # Before anything is built: a list this arm cannot enforce fails the
@@ -462,7 +420,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
             reject_tool_flags(self.config.extra_args)
         except UnenforceableToolList as error:
             # Not retryable: the same row fails the same way every attempt.
-            self._fail_direct_reviewer(str(error))
             raise AgentConfigError(str(error)) from error
         if self._tools.read_for_skill:
             # The one place a row's list is not met exactly. Omp engages a
@@ -490,12 +447,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
             self._prepare_home(home)
             await self._link_plugins(binary, home)
             await self._spawn(binary, home)
-            if self._direct_reviewer is None:
-                await self._apply_model()
+            await self._apply_model()
             await self._record_what_loaded()
-            await self._subscribe_reviewer_events()
-        except Exception as error:
-            self._fail_direct_reviewer(str(error))
+        except Exception:
             # A half-built session must not survive the failure. `coder_eval`
             # retries a start that raises, so an RPC process left running here
             # is one orphan per attempt — each holding a session, a model
@@ -560,12 +514,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
             "omp_extension_errors": list(self._extension_errors),
             "omp_tools": list(self._tools.tools),
         }
-        if self._direct_reviewer is not None:
-            info["omp_direct_reviewer"] = True
         if self._session_id:
             info["omp_session_id"] = self._session_id
-        if self._parent_thinking_level:
-            info["omp_thinking_level"] = self._parent_thinking_level
         return info
 
     def _write_protocol_evidence(self) -> None:
@@ -705,54 +655,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._dispatch_guard.rmdir()
         self._dispatch_guard = None
 
-    def _begin_reviewer_evidence(self) -> None:
-        """Open this attempt's child-telemetry guard before the prompt."""
-        if not (self.config.record_reviewer_telemetry or self._direct_reviewer) or self.working_directory is None:
-            return
-        if self._reviewer_guard is not None:
-            raise RuntimeError("a previous reviewer-telemetry update did not finish")
-        guard = Path(self.working_directory) / f"{REVIEWER_EVIDENCE_FILENAME}.pending"
-        # Exclusive creation rejects an interrupted prior adapter: its child
-        # frames may be lost, and a fresh adapter must not seal over that gap.
-        guard.mkdir()
-        self._reviewer_guard = guard
-        self._reviewer = ReviewerTelemetry()
-
-    def _record_reviewer_telemetry(self, attempt: int, iteration: int) -> None:
-        """Append this attempt's subagent evidence, publish it, then clear the guard.
-
-        A failure leaves the guard in place and is logged by the caller. The
-        collector treats the guard and a missing file alike: usage and cost are
-        unavailable, never the parent's aggregate and never zero.
-        """
-        if not (self.config.record_reviewer_telemetry or self._direct_reviewer) or self.working_directory is None:
-            return
-        if self._reviewer_guard is None or self._reviewer is None:
-            raise RuntimeError("reviewer telemetry was not guarded before the prompt")
-        destination = Path(self.working_directory) / REVIEWER_EVIDENCE_FILENAME
-        self._reviewer_attempts.append(
-            self._reviewer.document(attempt, iteration, None if self._direct_reviewer else self.config.model)
-        )
-        temporary = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
-        try:
-            temporary.write_text(
-                artifact_document(self._reviewer_attempts, complete=True), encoding="utf-8"
-            )
-            temporary.replace(destination)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                temporary.unlink()
-        self._reviewer_guard.rmdir()
-        self._reviewer_guard = None
-        self._reviewer = None
-
-    def _fail_direct_reviewer(self, error: str, *, timeout: bool = False) -> None:
-        if self._direct_reviewer is not None:
-            try:
-                self._direct_reviewer.fail(error, timeout=timeout)
-            except OSError as failure:
-                logger.error("omp: could not write %s: %s", DIRECT_EVIDENCE_FILENAME, failure)
-
     # --- the turn ----------------------------------------------------------
 
     async def communicate(
@@ -768,26 +670,13 @@ class OmpAgent(Agent[OmpAgentConfig]):
         if proc is None or self.working_directory is None:
             raise RuntimeError("OmpAgent.start() must be called before communicate()")
 
-        direct = self._direct_reviewer
         prompt = user_input
-        if direct is not None:
-            try:
-                prompt = direct.command(self.task_id)
-            except (OSError, UnicodeError) as error:
-                self._fail_direct_reviewer(str(error))
-                raise AgentConfigError(str(error)) from error
-            except RuntimeError as error:
-                raise AgentConfigError(str(error)) from error
-        model = None if direct is not None else self.config.model
+        model = self.config.model
         self._begin_dispatch_evidence()
-        self._begin_reviewer_evidence()
         self._begin_turn()
         collector = EventCollector()
         reducer = TurnReducer()
         started_at = time.monotonic()
-        v2_limits = os.environ.get("CODER_EVAL_BENCHMARK_V2") == "1"
-        if v2_limits and self._v2_subject_started_at is None:
-            self._v2_subject_started_at = started_at
         attempt = self._open_attempt(started_at)
         open_tools: dict[str, CommandTelemetry] = {}
         sequence = 0
@@ -843,7 +732,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                     usage=TokenUsage(**reducer.usage, total_cost_usd=cost if isinstance(cost, float) else None),
                     iteration=self._iteration,
                     user_input=user_input,
-                    agent_output=(direct.response or "") if direct is not None else reducer.agent_output(is_error=crashed),
+                    agent_output=reducer.agent_output(is_error=crashed),
                     model_used=model,
                     assistant_turn_count=reducer.turn_count,
                     num_turns=reducer.turn_count,
@@ -868,22 +757,11 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
         )
 
-        if v2_limits and timeout is not None:
-            assert self._v2_subject_started_at is not None
-            deadline = self._v2_subject_started_at + timeout
-        else:
-            deadline = None if timeout is None else time.monotonic() + timeout
+        deadline = None if timeout is None else time.monotonic() + timeout
         try:
             request_id = self._next_request_id()
             command = {"id": request_id, "type": "prompt", "message": prompt}
-            if direct is None:
-                await self._send(command)
-            else:
-                try:
-                    remaining = None if deadline is None else deadline - time.monotonic()
-                    await asyncio.wait_for(self._send(command), timeout=remaining)
-                except TimeoutError:
-                    await self._timeout_turn(finalize, collector, timeout or 0.0)
+            await self._send(command)
 
             def dispatch(action: Any) -> bool:
                 """Emit one reducer action as a stream event.
@@ -904,8 +782,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         )
                     )
                 elif isinstance(action, TurnStarted):
-                    if v2_limits:
-                        self._v2_turn_starts += 1
                     current_turn_id = action.turn_id
                     emit(
                         TurnStartEvent(
@@ -989,8 +865,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         finalize,
                         collector,
                         f"omp closed its stream after {reducer.recognized} recognized frame(s) "
-                        "without a "
-                        + ("direct reviewer result" if direct is not None else "terminal agent_end"),
+                        "without a terminal agent_end",
                         kind="eof",
                     )
 
@@ -998,47 +873,19 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 if frame is None:
                     continue
 
-                if self._reviewer is not None:
-                    self._reviewer.ingest(frame)
-                if direct is not None:
-                    kind = frame.get("type")
-                    if kind == "agent_start":
-                        raise RuntimeError("Omp started an unexpected parent model turn")
-                    if frame.get("id") == request_id:
-                        if kind == "response" and frame.get("success") is not True:
-                            raise RuntimeError(f"Omp refused the direct reviewer command: {frame.get('error')}")
-                        data = frame.get("data") if kind == "response" else frame
-                        if kind == "prompt_result" or (isinstance(data, dict) and data.get("agentInvoked") is False):
-                            if data.get("agentInvoked") is not False or (
-                                kind == "prompt_result" and data.get("status") != "completed"
-                            ):
-                                raise RuntimeError(f"Omp did not complete the local reviewer command: {data.get('error')}")
-                            assert self._direct_result is not None
-                            direct.deliver(self._direct_result)
-                            break
-                    nested = direct.observe(frame)
-                    if nested is None:
-                        continue
-                    frame = nested
                 for action in reducer.feed(frame):
-                    if dispatch(action) and direct is None:
+                    if dispatch(action):
                         settled = True
 
                 if settled:
                     break
-                limit_reached = (self._v2_turn_starts >= max_turns if v2_limits and max_turns is not None
-                                 else max_turns is not None and reducer.turn_count > max_turns)
+                limit_reached = max_turns is not None and reducer.turn_count > max_turns
                 if limit_reached:
                     max_turns_exhausted = True
                 elif should_stop is not None and should_stop():
                     stopped_early = True
                 if max_turns_exhausted or stopped_early:
-                    if direct is None:
-                        await self._abort_and_settle(reducer, dispatch)
-                    else:
-                        reason = "Reviewer reached the turn limit" if max_turns_exhausted else "Reviewer was stopped before delivery"
-                        self._fail_direct_reviewer(reason)
-                        await self.kill()
+                    await self._abort_and_settle(reducer, dispatch)
                     break
 
             if async_handoff:
@@ -1066,7 +913,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 # key, say). Omp still sends a terminal `agent_end`, so
                 # without this the attempt grades as a subject failure.
                 self._crash(finalize, collector, f"omp provider error: {reducer.error_message}", kind="provider_error")
-            if self.config.require_token_telemetry and not reducer.usage and not (v2_limits and max_turns_exhausted):
+            if self.config.require_token_telemetry and not reducer.usage:
                 self._crash(
                     finalize,
                     collector,
@@ -1104,20 +951,13 @@ class OmpAgent(Agent[OmpAgentConfig]):
             return record
 
         except (AgentCrashError, TurnTimeoutError):
-            if direct is not None:
-                await self.kill()
             raise
         except asyncio.CancelledError:
-            if direct is not None:
-                self._fail_direct_reviewer("Direct reviewer turn was cancelled")
-                await self.kill()
             self._set_exit_reason("cancelled")
             self._finalize_external_cancel(finalize)
             self._capture_partial_turn(collector)
             raise
         except Exception as error:
-            if direct is not None:
-                await self.kill()
             self._crash(finalize, collector, f"Omp turn failed: {error!s}", cause=error)
             raise  # unreachable: _crash is NoReturn. Kept so the flow is explicit.
         finally:
@@ -1134,14 +974,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
             except Exception as error:
                 logger.error("omp: could not write %s: %s", DISPATCH_EVIDENCE_FILENAME, error)
                 raise
-            if self._reviewer is not None:
-                # Child telemetry is evidence, not a grading gate: a failed
-                # write leaves the guard in place so the collector reports
-                # unavailable usage instead of pricing an unverified attempt.
-                try:
-                    self._record_reviewer_telemetry(attempt["attempt"], attempt["iteration"])
-                except Exception as error:
-                    logger.error("omp: could not write %s: %s", REVIEWER_EVIDENCE_FILENAME, error)
 
     async def _cancel_background_subagents(self, counts: dict[str, int]) -> list[str]:
         """Cancel every running background subagent; return the ids cancelled.
@@ -1222,8 +1054,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         """The `(provider, model_id, upstreams)` triples this arm pins.
 
         The list form restricts the parent only. The mapping form restricts
-        each named Gateway selector, which lets a mixed reviewer arm keep a
-        non-Gateway parent while pinning its reviewer route.
+        each named Gateway selector, which lets a mixed route keep a
+        non-Gateway parent while restricting another named Gateway route.
         """
         restriction = self.config.vercel_gateway_only
         if restriction is None:
@@ -1308,13 +1140,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         if not any(arg.split("=", 1)[0] == "--session-dir" for arg in extra_args):
             extra_args = ["--session-dir", str(home / ".omp" / "agent" / "sessions"), *extra_args]
         env = self._child_env(home)
-        env.pop(DIRECT_RESULT_ENV, None)
-        if self._direct_reviewer is not None:
-            self._direct_result = home / "direct-reviewer-result.json"
-            env[DIRECT_RESULT_ENV] = str(self._direct_result)
-            # Set before Omp starts any worker; RPC enables this later, on the main thread.
-            env["PI_NO_TITLE"] = "1"
-            extra_args = ["-e", str(Path(__file__).with_name("direct_reviewer.js")), *extra_args]
         argv = rpc_argv(binary, self._tools, extra_args)
         self._process = await asyncio.create_subprocess_exec(
             *argv,
@@ -1337,11 +1162,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         """
         commands = await self._request("get_available_commands")
         names = [str(entry.get("name") or "") for entry in commands.get("commands", [])]
-        if self._direct_reviewer is not None and (DIRECT_COMMAND not in names or self._extension_errors):
-            raise AgentConfigError(
-                "Omp did not load the native direct reviewer command"
-                + (f": {'; '.join(self._extension_errors)}" if self._extension_errors else "")
-            )
         self._loaded_commands = sorted(name for name in names if name)
         self._loaded_skills = sorted(
             name.split(":", 1)[1] for name in self._loaded_commands if name.startswith("skill:")
@@ -1379,24 +1199,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         thinking = state.get("thinkingLevel")
         if isinstance(thinking, str):
             self._effective_thinking = thinking
-
-    async def _subscribe_reviewer_events(self) -> None:
-        """Turn on child frames and record the parent's applied route.
-
-        `set_subagent_subscription` is off by default in Omp's RPC mode, so a
-        reviewer arm that skipped it would see no child `message_end` frames and
-        could only report the parent's aggregate. The state read after
-        `set_model`/`set_thinking_level` is the parent's evidence that the arm's
-        effort was applied; the child's own resolved level rides on its progress
-        frames.
-        """
-        if not (self.config.record_reviewer_telemetry or self._direct_reviewer):
-            return
-        await self._request("set_subagent_subscription", level="events")
-        state = await self._request("get_state")
-        level = state.get("thinkingLevel")
-        if isinstance(level, str):
-            self._parent_thinking_level = level
 
     async def _apply_model(self) -> None:
         """Pin the task's model and thinking level, where the task named one.
@@ -1485,11 +1287,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         for want of the record rather than for want of the engagement.
         """
         self._set_exit_reason("timeout")
-        if self._direct_reviewer is not None:
-            self._fail_direct_reviewer(f"Direct reviewer exceeded the {timeout:g}s turn limit", timeout=True)
-        else:
-            with contextlib.suppress(Exception):
-                await self._send({"id": self._next_request_id(), "type": "abort"})
+        with contextlib.suppress(Exception):
+            await self._send({"id": self._next_request_id(), "type": "abort"})
         try:
             self._finalize_and_raise_timeout(finalize, timeout)
         finally:
@@ -1531,8 +1330,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
             frame = _parse(line)
             if frame is None:
                 continue
-            if self._reviewer is not None:
-                self._reviewer.ingest(frame)
             for action in reducer.feed(frame):
                 if dispatch(action):
                     return
@@ -1548,7 +1345,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
     ) -> NoReturn:
         """Finalize the turn as crashed, park its telemetry, and raise."""
         self._set_exit_reason(kind)
-        self._fail_direct_reviewer(message)
         self._capture_partial_turn(collector)
         self._finalize_and_raise_crash(finalize, message, cause=cause)
 

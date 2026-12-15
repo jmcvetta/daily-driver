@@ -106,9 +106,9 @@ def restrict_model_routes(
 ) -> Path:
     """Write `agent_dir/models.yml` with every named model restricted to its upstreams.
 
-    Each route is `(provider, model_id, only)`. A reviewer arm restricts both
-    the parent selector and the `modelRoles.review` selector, so the two
-    routes are merged into one private file in a single pass. Two routes for
+    Each route is `(provider, model_id, only)`. A mapping can restrict both the
+    parent selector and another named role selector, so the routes are merged
+    into one private file in a single pass. Two routes for
     the same provider and model are refused rather than merged, because one
     row cannot carry two allowlists.
 

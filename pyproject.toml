@@ -13,6 +13,4 @@ requires-python = ">=3.12"
 dev = [
     "pytest>=8.4.2",
     "PyYAML>=6.0.1",
-    "tree-sitter>=0.23.2",
-    "tree-sitter-bash>=0.23.3",
 ]
