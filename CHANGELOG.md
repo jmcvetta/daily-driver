@@ -91,6 +91,19 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.94.0](https://github.com/jmcvetta/daily-driver/compare/v0.93.0...v0.94.0) (2026-12-15)
+
+
+### Features
+
+* generate deterministic Mermaid diagrams from LikeC4 diffs ([#1385](https://github.com/jmcvetta/daily-driver/issues/1385)) ([563c179](https://github.com/jmcvetta/daily-driver/commit/563c17951fc48f6767c537363fb34fc7c3020dad))
+* **review-cycle:** record depth, deduplicate findings, bound dispatches ([#1384](https://github.com/jmcvetta/daily-driver/issues/1384)) ([6847e00](https://github.com/jmcvetta/daily-driver/commit/6847e00b9a87143df860908432cb4b82bdbb4855))
+
+
+### Bug Fixes
+
+* **git-sync:** use wt remove for verified worktrees ([#1388](https://github.com/jmcvetta/daily-driver/issues/1388)) ([322a228](https://github.com/jmcvetta/daily-driver/commit/322a2289dd16fd8625b41135052406963a426e88))
+
 ## [0.93.0](https://github.com/jmcvetta/daily-driver/compare/v0.92.0...v0.93.0) (2026-12-15)
 
 
