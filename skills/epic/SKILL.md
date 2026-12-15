@@ -266,8 +266,9 @@ reconcile `story`. The marker supplements the kind; it never replaces one.
 When this step creates a new epic, report its link and the `epic` label under
 [`issue`'s reporting rule](../issue/SKILL.md#reporting-a-newly-opened-issue).
 
-After each child is created, report its link, its kind label, and the exact
-class from its `Model class` section. Apply
+After each child is created, apply `issue-body`'s `Reassessing after creation`
+check before reporting its link, its kind label, and the exact class from its
+`Model class` section. Apply
 [`issue`'s reporting rule](../issue/SKILL.md#reporting-a-newly-opened-issue)
 to each child. Do not report the epic's label or another child's class as its
 own.
