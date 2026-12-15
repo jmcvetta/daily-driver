@@ -248,28 +248,9 @@ the gap. Name relevant files, symbols, tests and gates where needed for the
 worker; do not manufacture detail for a simple task. Meaningful acceptance and
 verification remain required. Routine local choices stay with the implementer.
 
-For an executable evaluation command, resolve the subject and semantic judge
-independently from the actual target, experiment, task defaults and explicit
-overrides. A subject selector alone does not establish a non-default judge:
-when `JUDGE` is unset, the task-pinned `agent_judge` remains in effect. Check
-the selected judge's execution session and authorization boundary as well as
-route compatibility. When the default route is not authorized, do not present
-an unqualified command as executable. The issue body must either use a
-supported validated alternative `JUDGE=<id>` in the execution, recording and
-rerun paths, or include this exact sentence: “Not ready for unattended
-execution; the operator must select an authorized judge before any run.”
-Omit the unqualified command or mark it explicitly as non-executable until
-selection. A warning outside the body does not make an unsafe command ready.
-Do not infer a judge from the subject, invent a selector, alter grading
-criteria, disable semantic grading, or treat the handoff itself as approval.
-Preserve a caller-supplied valid judge, subject selection, bounds,
-rerun restrictions, provenance, approval conditions and required record
-fields, including the run identifier, requested and observed identities, and
-case outcomes when assigned; carry these through recording and reruns. Keep
-explicit completeness checks as acceptance criteria: listing required record
-fields does not substitute for checking that each required outcome is present.
-An authorized judge remains valid through its supported execution session. This
-does not change the default judge or add an approval checkpoint.
+**Executable evaluation handoff?** When a task body contains an executable
+evaluation command, read [`references/evaluation-handoff.md`](references/evaluation-handoff.md)
+before presenting or dispatching it.
 
 When a genuine gap remains, state it precisely and do not present or dispatch
 the issue as ready. A truthful parent edge may still be recorded under
@@ -354,17 +335,10 @@ When asked to show a revised body, include the complete body and its unchanged
 provenance block; attribution is part of the delivered revision, not optional
 reporting.
 
-A deliberately revised task emits the new sections and drops the old
-scaffolding the revision replaces: the legacy `Human brief`, `Detail` or
-`Summary` headings, and the legacy class-metadata `Model:` field that sat below
-`Human brief`. None of those is the `provenance` block below the closing `---`
-rule, which follows `provenance`'s distinct-attribution rule and stays. An
-older body in those legacy forms remains readable and valid; when selecting
-one for work, assess it against the class rubric and migrate only that issue
-before or during dispatch. Use the grounded handoff to assess legacy
-`standard` or `advanced` metadata; preserve its rationale and capability
-requirement rather than inferring a class from the old identifier. A valid
-`## Model class` section is authoritative when both forms exist.
+**Legacy task body?** When revising a task or selecting an older task for
+work, if it still carries legacy `Human brief`, `Detail`, or `Summary` headings
+or the class-metadata `Model:` field below `Human brief`, read
+[`references/legacy-task-migration.md`](references/legacy-task-migration.md).
 
 
 The model class section
