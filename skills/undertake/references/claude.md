@@ -23,9 +23,12 @@ The issue
 | `Implement` (issue-only research) | Close completed research | `mcp__github__issue_write`, method `update`, `state: closed`, `state_reason: completed` |
 
 **The two title calls are `session-title`'s sequence, routed here so the step
-is found without leaving this file.** The form, the budget and the shortening
-stay in `session-title`; the server's prefix is whatever the session registers,
-and `session-title`'s Claude reference says how absence is judged.
+is found without leaving this file.** Call `get_session` first with
+`session_id` omitted, then pass the returned id to `set_session_title`; both
+run before reading the issue body and before the claim. The form, the budget
+and the shortening stay in `session-title`; the server's prefix is whatever the
+session registers, and `session-title`'s Claude reference says how absence is
+judged.
 
 **The comments are a second call on this client.** `mcp__github__issue_read`
 takes a `method`, and `get` returns the body, the labels and the hierarchy
@@ -284,9 +287,10 @@ The stop
 | Drop a pull-request subscription | `mcp__github__unsubscribe_pr_activity`, one call per subscription |
 | Post the handoff | `mcp__github__add_issue_comment` |
 
-Read `git ls-remote origin <branch>` for the observed remote pushed head and
-`git rev-parse HEAD` for the local tip. A failed read is unknown; preserve
-local-only commits and their worktree path when a push fails.
+Read `git ls-remote origin <branch>` for the exact pushed remote head and
+`git rev-parse HEAD` for the local tip. Report a failed push or an unavailable
+remote-head read without claiming success or substituting local `HEAD`;
+preserve local-only commits and their worktree path.
 
 `The wrap-up`'s `End the watch` uses the same two cancel routes before its
 push. Neither is skipped because the orchestrator archives this session next:

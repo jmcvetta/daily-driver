@@ -15,9 +15,11 @@ description: >-
 Take an issue to a pull request ready for review, or record a completed
 answer-only research result on the issue. Keep an open pull request current.
 Use `undertake N`, `undertake merge N`, `undertake retain N`, or
-`undertake retain merge N`. Plain undertaking stops at ready for review;
-`merge` lands the gated pull request. `retain` preserves the invoking route
-for initial selection.
+`undertake retain merge N`. Plain undertaking stops at ready for review.
+`retain` preserves the invoking model, provider and effort for initial
+routing; `merge` continues from readiness to direct landing only when the
+landing contract holds. `retain merge` applies both modifiers independently.
+Both retain the review, CI, readiness, stop and explicit-hold rules.
 
 Read the active harness route before claiming:
 [`Claude Code`](references/claude.md), [`Omp`](references/omp.md),
@@ -38,8 +40,13 @@ an issue through `issue`.
 
 ## Title the session
 
-Read the issue title, then set the session title with `session-title` before
-reading the body. If the harness offers no title surface, report that limitation.
+Read the issue title, then read [`session-title`](../session-title/SKILL.md)
+and its active harness route — [`Claude Code`](../session-title/references/claude.md),
+[`Omp`](../session-title/references/omp.md),
+[`Antigravity`](../session-title/references/antigravity.md), or
+[`Codex`](../session-title/references/codex.md) — to set the session title
+before reading the issue body or claiming. If the harness offers no title
+surface, report that limitation.
 
 ## Read the issue and its edges
 
@@ -52,9 +59,13 @@ identity. Apply `issue-body` and `issue-labels` to the handoff.
 ## Establish task worktree
 
 For repository-changing work, establish the task root with `task-worktree`
-before repository research. Use the recorded resume branch where applicable.
-For answer-only research without a resume branch or existing PR, continue in
-the current checkout without a worktree.
+before repository research. Use the recorded resume branch where applicable:
+fetch its exact remote ref and attach the task worktree to it rather than
+recreating it from the base or using a fresh designation, keeping the
+branch-selection and collision rules in
+[`readiness-and-identity.md`](references/readiness-and-identity.md). For
+answer-only research without a resume branch or existing PR, continue in the
+current checkout without a worktree.
 
 ## Claim the issue
 
