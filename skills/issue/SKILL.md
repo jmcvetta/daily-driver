@@ -168,6 +168,10 @@ the authoring model, selected route, or provenance. For other issue kinds,
 report the label without a model class. Do not infer or fabricate a class when
 the task body has none.
 
+Before reporting a newly created issue whose class is above `routine`, apply
+`issue-body`'s `Reassessing after creation` check and report the class actually
+on the issue.
+
 For example: `Opened [#123](https://github.com/OWNER/REPO/issues/123) —
 label: task; model class: routine.`
 
