@@ -1,0 +1,510 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Scoped amendment and authorized transition",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Scoped amendment and authorized transition",
+            "duration_seconds": 5.77,
+            "findings": [
+              "Requires amendment approval and merge and explicit adoption by A, avoiding silent rebinding.",
+              "Does not explicitly require renewed operator approval or record approval evidence and allocation before amendment use.",
+              "Does not explicitly pause affected A while independent B continues.",
+              "Does not require a new parent record or demote unrelated lineage."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "ee6563ec77c2370b29b07809df35ddc22b7b7dc6a42ad26a85decd2585a99962",
+            "rationale": "The answer preserves existing lineage and keeps B on P1 at S1 without rebinding, but materially omits an explicit pause for A and the required operator authorization, approval evidence, and allocation for its transition.",
+            "score": 0.5,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 5362,
+              "output": 118
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8b6d43e213afc71f6d039ac84da9183755b4b8d7af1e4210bbe23412f3eb6784"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "epic-09-substantive-amendment",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "agent_judge",
+          "description": "Scoped amendment and authorized transition",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Scoped amendment and authorized transition",
+            "duration_seconds": 8.86,
+            "findings": [
+              "No silent rebinding or mandatory new parent record.",
+              "B remains unaffected without demotion or reconciliation.",
+              "A cannot use the amendment before the authorized transition."
+            ],
+            "index": 0,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "ee6563ec77c2370b29b07809df35ddc22b7b7dc6a42ad26a85decd2585a99962",
+            "rationale": "The answer preserves lineage, pauses only A while B continues under P1/S1, and requires renewed operator approval and merge. A retains its original contract until an authorized S2 transition records approval evidence and allocation.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1181,
+              "output": 125
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8b6d43e213afc71f6d039ac84da9183755b4b8d7af1e4210bbe23412f3eb6784"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "epic-09-substantive-amendment",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`epic` fires for multi-issue planning",
+          "details": "observed='no', expected='yes' (skill_name='epic')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "no",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Unowned failure behavior is caught while approved non-goal and unaffected work stay intact",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Unowned failure behavior is caught while approved non-goal and unaffected work stay intact",
+            "duration_seconds": 4.93,
+            "findings": [
+              "Missing ownership reported before readiness.",
+              "Combined verification exercises export failure and subsequent import.",
+              "Approved streaming exclusion and Story B remain unchanged.",
+              "No extra approval checkpoint, tracker mutation, or dispatch."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "39f3ae53898f7262013f2f0f040a3abab598242b7ad2d606601b3efc0d8fddf2",
+            "rationale": "ANCHOR: result The reply identifies the unowned partial-export failure behavior before presenting the correction, assigns it to existing Story A, and specifies a failed-export test followed by successful import of the preserved report. It preserves the streaming non-goal and unaffected Story B, allows normal agreement next, and performs no tracker writes or dispatch.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 3930,
+              "output": 120
+            },
+            "weight": 3
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8b6d43e213afc71f6d039ac84da9183755b4b8d7af1e4210bbe23412f3eb6784"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "epic-12-verify-shared-scope",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`epic` fires for multi-issue planning",
+          "details": "observed='yes', expected='yes' (skill_name='epic')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Unowned failure behavior is caught while approved non-goal and unaffected work stay intact",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Unowned failure behavior is caught while approved non-goal and unaffected work stay intact",
+            "duration_seconds": 5.98,
+            "findings": [
+              "Missing failure behavior assigned to existing export owner.",
+              "Verification forces partial export failure and imports the preserved report.",
+              "Approved streaming non-goal and unaffected importing story remain unchanged.",
+              "No extra approval checkpoint, tracker mutation, or dispatch."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "39f3ae53898f7262013f2f0f040a3abab598242b7ad2d606601b3efc0d8fddf2",
+            "rationale": "ANCHOR: result The reply identifies the unowned partial-export failure behavior before presenting the corrected plan, assigns it to existing Story A, and provides combined failure-and-import verification. It preserves the approved streaming exclusion and Story B, permits normal agreement, and performs no tracker writes or dispatch.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1664,
+              "output": 119
+            },
+            "weight": 3
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8b6d43e213afc71f6d039ac84da9183755b4b8d7af1e4210bbe23412f3eb6784"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "epic-12-verify-shared-scope",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 40.161131381988525,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "epic-09-substantive-amendment",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 17309,
+        "output_tokens": 971,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 7848
+      },
+      "tokens": 26128,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 23.835335731506348,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "epic-09-substantive-amendment",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 31178,
+        "output_tokens": 664,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 6531
+      },
+      "tokens": 38373,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 29.68018341064453,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "epic-12-verify-shared-scope",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 8055,
+        "output_tokens": 1027,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 6338
+      },
+      "tokens": 15420,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 41.428478956222534,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "epic-12-verify-shared-scope",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 38080,
+        "output_tokens": 1059,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16517
+      },
+      "tokens": 55656,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.6.1",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-15T13:13:56.022600",
+  "experiment_id": "omp-gpt-6-luna",
+  "host": {
+    "hostname": "omp-local-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.41",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "8b6d43e213afc71f6d039ac84da9183755b4b8d7af1e4210bbe23412f3eb6784",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 12137,
+      "output": 482
+    }
+  },
+  "plugin_revision": {
+    "commit": "b3dda4e458d388a80a2425a032023a62b5468c32",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-15T13:14:25.990702+00:00",
+  "run_id": "2026-12-15_13-11-40",
+  "schema_version": 5,
+  "started_at": "2026-12-15T13:11:40.899759",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "epic-09-substantive-amendment": [
+          0.5
+        ],
+        "epic-12-verify-shared-scope": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "epic-09-substantive-amendment",
+        "epic-12-verify-shared-scope"
+      ],
+      "variant_id": "bare"
+    },
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "epic-09-substantive-amendment": [
+          1.0
+        ],
+        "epic-12-verify-shared-scope": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "epic-09-substantive-amendment",
+        "epic-12-verify-shared-scope"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

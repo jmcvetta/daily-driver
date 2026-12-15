@@ -69,7 +69,8 @@ and an interactive amendment specification child. `specification` owns renewed
 operator agreement, review and operator merge. After merge, affected tasks need
 an authorized transition to the new canonical SHA, approval evidence and
 allocation before using the amendment. Recheck affected references, graph,
-readiness and coverage. An implementation PR must not silently amend its
+readiness and coverage with `Draft the plan`'s whole-outcome allocation check
+against the whole scope. An implementation PR must not silently amend its
 specification.
 
 
@@ -204,6 +205,25 @@ edge means and what it must not be used to record.
 **Parallel is then the absence of an edge**, subject to explicit scheduling
 constraints the graph cannot express, such as global serial execution or a
 spending limit. Record those constraints in the epic, never as false blockers.
+
+**Check whole-outcome allocation before agreement.** Compare the complete
+source of agreed behavior against the proposed allocations and explicit
+approved exclusions: use existing approved intent, or the scope proposed for
+agreement when no intent exists, and for specification-backed delivery use the
+authoritative document at its recorded canonical revision rather than
+reconstructing scope from child drafts. Show who owns each agreed behavior or
+which approved exclusion deliberately omits it, and test shared conditions in
+their combined context rather than by reference presence alone. A proposed
+exclusion is not an approved exclusion until the operator makes the existing
+scope decision. If a requirement belongs to the delivery and has no owner,
+allocate it to a suitable existing story or propose the smallest truthful
+change under the same sizing and agreement rules; never invent an exclusion or
+a story solely to make the check pass. Give a combined acceptance check to the
+planner/orchestrator or to the implementing story that can actually exercise
+it. Report a missing owner or contradicted shared constraint before presenting
+the affected plan as ready. At a planned amendment, recheck affected
+allocations against the whole scope and keep unrelated tasks on their existing
+binding.
 
 
 2 — Agree the plan
