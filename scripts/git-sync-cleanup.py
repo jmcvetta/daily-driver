@@ -409,39 +409,71 @@ def clean_worktree(path, common):
     return status.returncode == 0 and not status.stdout
 
 
+def branch_selector_is_unambiguous(target, records):
+    # Worktrunk resolves shortcuts and registered worktree paths before a
+    # branch-only ref.
+    if not target or target in ("@", "-", "^"):
+        return False
+    try:
+        candidate = Path(target).resolve(strict=False)
+        return all(
+            candidate != Path(os.fsdecode(record[b"worktree"])).resolve(strict=False)
+            for record in records
+        )
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
 def remove_branch(common, ref, tip, observed_time):
-    tree = associated_tree(worktrees(), ref, tip)
+    try:
+        tree = associated_tree(worktrees(), ref, tip)
+    except (OSError, RuntimeError, ValueError):
+        return False, False
     if tree is False:
         return False, False
-    worktree_removed = False
+    raw_path = None
     if tree is not None:
         raw_path = tree[b"worktree"]
         path = os.fsdecode(raw_path)
-        if not clean_worktree(path, common):
-            return False, False
-        if (associated_tree(worktrees(), ref, tip) != tree or operation_holds_ref(common, ref)
-                or not same_incarnation(ref, tip, observed_time) or not clean_worktree(path, common)):
-            return False, False
         try:
-            removal = subprocess.run((
-                "wt", "remove", "--foreground", "--no-delete-branch", "--", path,
-            ))
-        except OSError:
+            if not clean_worktree(path, common):
+                return False, False
+        except (OSError, RuntimeError, ValueError):
             return False, False
-        if removal.returncode:
+        target = path
+    else:
+        target = os.fsdecode(ref[len(HEADS):])
+    try:
+        fresh = worktrees()
+        if (associated_tree(fresh, ref, tip) != tree or operation_holds_ref(common, ref)
+                or not same_incarnation(ref, tip, observed_time)
+                or (tree is not None and not clean_worktree(path, common))
+                or (tree is None and not branch_selector_is_unambiguous(target, fresh))):
             return False, False
-        if any(record.get(b"worktree") == raw_path for record in worktrees()):
-            return False, False
-        worktree_removed = True
-    if (associated_tree(worktrees(), ref, tip) is not None or operation_holds_ref(common, ref)
-            or not same_incarnation(ref, tip, observed_time)):
-        return False, worktree_removed
-    # Only the expected-old-tip comparison is atomic. The worktree checks and
-    # reflog reads cannot exclude other clients changing state between calls.
-    if git("update-ref", "--no-deref", "-d", ref, tip).returncode:
-        print(f"git sync: could not remove branch {os.fsdecode(ref[len(HEADS):])}", file=sys.stderr)
-        return False, worktree_removed
-    return True, worktree_removed
+    except (OSError, RuntimeError, ValueError):
+        return False, False
+    try:
+        subprocess.run(("wt", "remove", "--foreground", "--", target))
+    except OSError:
+        return False, False
+    worktree_removed = False
+    if raw_path is not None:
+        try:
+            remaining = worktrees()
+        except (OSError, RuntimeError, ValueError):
+            remaining = None
+        if remaining is not None and all(
+                record.get(b"worktree") != raw_path for record in remaining):
+            worktree_removed = True
+    branch_removed = False
+    try:
+        remaining_ref = git("for-each-ref", "--format=%(refname)", "--", ref)
+    except OSError:
+        remaining_ref = None
+    if (remaining_ref is not None and remaining_ref.returncode == 0
+            and not remaining_ref.stderr and not remaining_ref.stdout):
+        branch_removed = True
+    return branch_removed, worktree_removed
 
 
 def main():
@@ -464,11 +496,14 @@ def main():
         branches_removed = worktrees_removed = 0
         for ref, merged_at in proofs.items():
             tip = branches[ref]
-            observed_time = reflog_time(ref, tip)
-            if observed_time is not None and observed_time < merged_at:
-                branch_removed, worktree_removed = remove_branch(common, ref, tip, observed_time)
-                branches_removed += branch_removed
-                worktrees_removed += worktree_removed
+            try:
+                observed_time = reflog_time(ref, tip)
+                if observed_time is not None and observed_time < merged_at:
+                    branch_removed, worktree_removed = remove_branch(common, ref, tip, observed_time)
+                    branches_removed += branch_removed
+                    worktrees_removed += worktree_removed
+            except (OSError, RuntimeError, ValueError):
+                continue
         summary = (f"git sync: cleanup: branches removed: {branches_removed}; "
                    f"worktrees removed: {worktrees_removed}; "
                    f"candidates kept: {len(proofs) - branches_removed}")
