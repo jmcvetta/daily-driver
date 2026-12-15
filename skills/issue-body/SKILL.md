@@ -391,3 +391,28 @@ its supported class-appropriate route. Failure is informational: name the
 attempted target, failure and actual route, then continue ordinary work without
 confirmation or repair. Later operator choices and resume never reselect.
 Claim comments and execution records retain the observed model.
+
+Reassessing after creation
+==========================
+
+After GitHub creates a new issue whose `Model class` section names
+`intermediate`, `complex`, or `frontier`, and before reporting or handing it
+off, the authoring agent asks itself:
+
+> Can we improve the specification of this issue such that it can be worked by
+> a cheaper class of model?
+
+Use the class on the issue as created, not a provisional class. The check is
+internal, not a question for the operator or a comment on the issue. A new
+issue assigned `routine`, `mechanical`, or no model class does not trigger it,
+and an ordinary edit or dispatch of an existing issue does not trigger it.
+
+If the answer is yes, revise the same issue through `Updating a body` and
+rerun `The readiness test`: settle the missing decisions without removing
+requirements or weakening checks, preserve the issue's kind, scope, attribution,
+and operator approval constraints, and record the lowest class that can
+reliably deliver the complete handoff with its rationale. A lower class can
+still be above `routine`; do not split the issue or start implementation. If
+the answer is no, retain the necessary class and its rationale. Intrinsic
+difficulty leaves the necessary class in place. Report the class actually on
+the issue after the check.

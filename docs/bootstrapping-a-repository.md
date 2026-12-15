@@ -96,20 +96,25 @@ To synchronize this repository from a linked worktree, install Worktrunk's
 shell integration and run `wt sync`. It switches the calling shell to the
 primary worktree, pulls `master`, and prunes remote references. It then removes
 a local branch and its linked worktree only when a same-repository GitHub PR
-to `master` records the branch's exact current tip and its merge commit is
-reachable from both updated local and upstream `master`. The branch's latest
+to `master` proves the branch's current tip equals or is an ancestor of the
+PR's recorded final head and its merge commit is reachable from both updated
+local and upstream `master`. Local Git ancestry settles the common case; a
+shallow checkout, absent head, or inconclusive local check falls back to
+GitHub's compare API with bounded requests per branch. The branch's latest
 reflog entry must match its current tip and predate the merge. The GitHub
-repository comes from the `master` upstream. Sync queries merged PRs only for eligible local branch names, in batches. It
-fetches further pages only while a branch has no qualifying proof, with a
-bounded page limit. The one-line cleanup result reports branches and linked
-worktrees removed, candidates kept, and any incomplete lookup. Missing merge or
-reflog evidence can leave merged work for manual cleanup. Fresh branches and
-branches with changed tips remain.
+repository comes from the `master` upstream. Sync queries merged PRs only for
+eligible local branch names, in batches. It fetches further pages only while a
+branch has no qualifying proof, with a bounded page limit. The one-line cleanup
+result reports branches and linked worktrees removed, candidates kept, and any
+incomplete lookup. Missing merge or reflog evidence can leave merged work for
+manual cleanup. Fresh branches and branches with changed tips remain.
 
 The primary, detached, locked and prunable worktrees remain, as do worktrees
-with an active Git operation or tracked, untracked or ignored changes,
-including submodule changes. Avoid running sync alongside other commands that
-change worktrees or branches. Review candidates before any manual cleanup:
+with an active Git operation or tracked, non-ignored untracked or submodule
+changes. Ignored local-only files, such as caches or virtual environments, do
+not block removal and may be deleted with the worktree. Avoid running sync
+alongside other commands that change worktrees or branches. Review candidates
+before any manual cleanup:
 
 ```sh
 wt config shell install
