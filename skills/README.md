@@ -32,6 +32,7 @@ limits; a shared skill does not imply identical capabilities on every harness.
 | ----- | -------------- |
 | [issue](issue/SKILL.md) | Open or update GitHub issues; pause before third-party creation without a named, approved destination. |
 | [dignify](dignify/SKILL.md) | Use `/dignify 1273` to prepare one bug report, or name a batch to prepare distinct reports in parallel and group ready tasks under an epic. |
+| [proletarianize](proletarianize/SKILL.md) | Use `/proletarianize 1363` to make one task routine-ready, propose an approved split, or report why it remains unchanged. |
 | [issue-body](issue-body/SKILL.md) | Write an issue body with the scope, evidence and completion conditions required by its kind. |
 | [issue-labels](issue-labels/SKILL.md) | Classify issues and determine which kinds are eligible for agent work. |
 | [issue-deps](issue-deps/SKILL.md) | Record or inspect blocked-by, parent/sub-issue and PR-closes relationships. |
