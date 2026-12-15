@@ -91,6 +91,16 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.93.0](https://github.com/jmcvetta/daily-driver/compare/v0.92.0...v0.93.0) (2026-12-15)
+
+
+### Features
+
+* **git-sync:** clean merged worktrees with older tips ([#1380](https://github.com/jmcvetta/daily-driver/issues/1380)) ([a38dba1](https://github.com/jmcvetta/daily-driver/commit/a38dba1cc857e3a84f9a0b041e4451ad163a63ac))
+* **issue:** reassess model class after creation ([#1383](https://github.com/jmcvetta/daily-driver/issues/1383)) ([1183abc](https://github.com/jmcvetta/daily-driver/commit/1183abce8dc5f50189bae4f194ddf41be31eb4e6))
+* **proletarianize:** prepare routine-ready task handoffs ([#1367](https://github.com/jmcvetta/daily-driver/issues/1367)) ([ce33894](https://github.com/jmcvetta/daily-driver/commit/ce3389408312dd0c0bd86fef8843c6d45c7c81c1))
+* **watch:** accept feedback and merge PR waits ([#1381](https://github.com/jmcvetta/daily-driver/issues/1381)) ([9605a64](https://github.com/jmcvetta/daily-driver/commit/9605a649e7fd5a54cddde8685dff7602e3d321a0))
+
 ## [0.92.0](https://github.com/jmcvetta/daily-driver/compare/v0.91.0...v0.92.0) (2026-12-12)
 
 
