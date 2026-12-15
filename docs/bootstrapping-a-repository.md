@@ -107,7 +107,12 @@ eligible local branch names, in batches. It fetches further pages only while a
 branch has no qualifying proof, with a bounded page limit. The one-line cleanup
 result reports branches and linked worktrees removed, candidates kept, and any
 incomplete lookup. Missing merge or reflog evidence can leave merged work for
-manual cleanup. Fresh branches and branches with changed tips remain.
+manual cleanup. Fresh branches and branches with changed tips remain. Linked
+worktree removal runs through `wt remove --foreground --no-delete-branch` in
+the sync worktree, so configured Worktrunk remove hooks run and sync waits for
+removal to finish. A failed removal, or one that leaves the worktree
+registered, preserves the branch ref. Foreground removal does not make sync
+atomic and does not wait for background `post-remove` hooks.
 
 The primary, detached, locked and prunable worktrees remain, as do worktrees
 with an active Git operation or tracked, non-ignored untracked or submodule
