@@ -16,6 +16,8 @@ MASTER = HEADS + b"master"
 BATCH_SIZE = 20
 PAGE_SIZE = 100
 MAX_PAGES_PER_BRANCH = 10
+MAX_REMOTE_REQUESTS_PER_BRANCH = 10
+REMOTE_COMPARE_TIMEOUT = 15
 GITHUB_URL = re.compile(
     r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
     r"([A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+?)(?:\.git)?/?"
@@ -24,8 +26,8 @@ GIT_ENV = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1",
                GIT_GRAFT_FILE=os.devnull, GIT_OPTIONAL_LOCKS="0")
 
 
-def command(*args, cwd=None, env=None):
-    return subprocess.run(args, cwd=cwd, env=env, capture_output=True)
+def command(*args, cwd=None, env=None, timeout=None):
+    return subprocess.run(args, cwd=cwd, env=env, capture_output=True, timeout=timeout)
 
 
 def git(*args, cwd=None):
@@ -156,6 +158,56 @@ def graphql_page(repository, branches, oid_length):
         raise ValueError("invalid GitHub merged PR response") from error
 
 
+def compare_ancestry(repository, tip, head, oid_length):
+    endpoint = (
+        f"repos/{repository}/compare/{tip.decode('ascii')}...{head.decode('ascii')}?per_page=1"
+    )
+    try:
+        result = command(
+            "gh", "api", "--method", "GET", endpoint,
+            env=dict(os.environ, GH_HOST="github.com"),
+            timeout=REMOTE_COMPARE_TIMEOUT,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode:
+        return None
+    try:
+        payload = json.loads(result.stdout)
+        if not isinstance(payload, dict):
+            return None
+        status = payload.get("status")
+        ahead = payload.get("ahead_by")
+        behind = payload.get("behind_by")
+        base_commit = payload.get("base_commit")
+        merge_base_commit = payload.get("merge_base_commit")
+        if (not isinstance(status, str)
+                or type(ahead) is not int or type(behind) is not int
+                or ahead < 0 or behind < 0
+                or not isinstance(base_commit, dict)
+                or not isinstance(merge_base_commit, dict)):
+            return None
+        base_sha = base_commit.get("sha")
+        merge_sha = merge_base_commit.get("sha")
+        if base_sha != tip.decode("ascii") or not isinstance(merge_sha, str):
+            return None
+        try:
+            merge_oid = merge_sha.encode("ascii")
+        except UnicodeEncodeError:
+            return None
+        if not full_oid(merge_oid, oid_length):
+            return None
+        if status == "ahead":
+            return True if ahead > 0 and behind == 0 and merge_oid == tip else None
+        if status == "behind":
+            return False if ahead == 0 and behind > 0 and merge_oid != tip else None
+        if status == "diverged":
+            return False if ahead > 0 and behind > 0 and merge_oid != tip else None
+        return None
+    except (TypeError, ValueError):
+        return None
+
+
 def merge_records(repository, branches, local, upstream, oid_length):
     eligible, incomplete = [], False
     for ref, tip in branches.items():
@@ -165,6 +217,42 @@ def merge_records(repository, branches, local, upstream, oid_length):
             incomplete = True
             continue
         eligible.append((ref, tip, branch))
+    remote_cache = {}
+    remote_requests = {}
+    shallow_state = []
+
+    def shallow_check():
+        if not shallow_state:
+            result = git("rev-parse", "--is-shallow-repository")
+            if result.returncode == 0 and result.stdout == b"false\n":
+                shallow_state.append("false")
+            elif result.returncode == 0 and result.stdout == b"true\n":
+                shallow_state.append("true")
+            else:
+                shallow_state.append("unknown")
+        return shallow_state[0]
+
+    def ancestry_proof(tip, head):
+        if head == tip:
+            return True
+        result = git("merge-base", "--is-ancestor", tip, head)
+        if result.returncode == 0:
+            return True
+        if result.returncode != 1:
+            return None
+        return False if shallow_check() == "false" else None
+
+    def remote_proof(ref, tip, head):
+        key = (tip, head)
+        if key in remote_cache:
+            return remote_cache[key]
+        if remote_requests.get(ref, 0) >= MAX_REMOTE_REQUESTS_PER_BRANCH:
+            return None
+        remote_requests[ref] = remote_requests.get(ref, 0) + 1
+        outcome = compare_ancestry(repository, tip, head, oid_length)
+        remote_cache[key] = outcome
+        return outcome
+
     proofs = {}
     for start in range(0, len(eligible), BATCH_SIZE):
         original_batch = eligible[start:start + BATCH_SIZE]
@@ -178,13 +266,31 @@ def merge_records(repository, branches, local, upstream, oid_length):
             next_active = {}
             for alias, (ref, tip, branch, _, page_number) in active.items():
                 records, has_next, end_cursor = pages[alias]
-                qualifying = [
-                    merged_at for record_name, head, merge, base, fork, merged_at in records
-                    if (record_name == branch and head == tip and base == "master"
-                        and not fork and merge_reachable(merge, local, upstream))
+                candidates = [
+                    (merged_at, head)
+                    for record_name, head, merge, base, fork, merged_at in records
+                    if (record_name == branch and base == "master" and not fork
+                        and merge_reachable(merge, local, upstream))
                 ]
-                if qualifying:
-                    proofs[ref] = max(qualifying)
+                proof_time = None
+                unresolved = []
+                for merged_at, head in candidates:
+                    verdict = ancestry_proof(tip, head)
+                    if verdict is True:
+                        proof_time = merged_at if proof_time is None else max(proof_time, merged_at)
+                    elif verdict is None:
+                        unresolved.append((merged_at, head))
+                for merged_at, head in sorted(unresolved, key=lambda item: item[0], reverse=True):
+                    if proof_time is not None and merged_at <= proof_time:
+                        break
+                    verdict = remote_proof(ref, tip, head)
+                    if verdict is True:
+                        proof_time = merged_at
+                        break
+                    if verdict is None:
+                        incomplete = True
+                if proof_time is not None:
+                    proofs[ref] = proof_time
                     continue
                 if not has_next:
                     continue
@@ -299,7 +405,7 @@ def clean_worktree(path, common):
                                for entry in index.stdout.split(b"\0")):
         return False
     status = git("-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z",
-                 "--untracked-files=all", "--ignored", "--ignore-submodules=none", cwd=path)
+                 "--untracked-files=all", "--ignore-submodules=none", cwd=path)
     return status.returncode == 0 and not status.stdout
 
 
