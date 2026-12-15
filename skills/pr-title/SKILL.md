@@ -32,11 +32,11 @@ The type
 --------
 
 Before proposing or writing a title, read the whole diff and follow
-`conventional-commits-type`. Apply its **Evals are tests** boundary before
-considering `feat` or `fix`; adding an eval capability is not adding a product
-capability. The type comes from what the change **does**, not the branch name,
-issue label, scope, or shape of the diff. The classification rules stay in
-that skill.
+`conventional-commits-type`. Apply its
+[shipped-consumer boundary](../conventional-commits-type/SKILL.md#the-shipped-consumer-boundary)
+before considering `feat` or `fix`. The type comes from what the change
+**does**, not the branch name, issue label, scope, or shape of the diff. The
+classification rules stay in that skill.
 
 When revising an existing title, use `conventional-commits-type` to establish
 whether the current type is protected by a known user decision or can be

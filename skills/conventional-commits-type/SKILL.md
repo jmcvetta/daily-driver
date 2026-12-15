@@ -41,8 +41,10 @@ The consumer list has a boundary: **ships versus verifies**. What the
 repository uses to verify itself — tests, checks, fixtures, eval tooling, and
 the dev dependencies of any of them — is seen by the people working on the
 repository, not by a consumer of its shipped product. A change whose whole
-effect is there changes nothing anyone observes, and test 3 below types it
-`test` (or `build`/`ci`) before the consumer question is asked.
+effect is there changes nothing anyone observes, and the shipped-consumer
+boundary below types it `test` (or `build`/`ci`) before the consumer question
+is asked. Repository-local contributor tools the repository uses but does not
+ship sit on the same internal side.
 
 Consumers also include people who use infrastructure the repository ships.
 An infrastructure change is not repository administration merely because it
@@ -65,55 +67,73 @@ applies on top of it: `revert!:`, with the footer, because taking back what a
 consumer may already be using breaks them. A *partial* undo is not a revert;
 it is an ordinary change, and the gates type it.
 
-Otherwise the first three are gates: where one fires it settles the type, and
-nothing below it runs.
 
-1. **Does it break anyone?** A caller, a configuration, or a workflow that
-   worked before the merge and does not after it. Then the type it would
-   otherwise have carries `!` — `feat!:`, `fix!:` — and the body carries a
-   `BREAKING CHANGE:` footer saying what broke. Major bump — or a minor one
-   below `1.0.0` where the repository sets `bump-minor-pre-major`; see
-   *What the type releases*.
+The shipped-consumer boundary
+=============================
 
-2. **Does the behaviour change — what the thing returns, what it decides,
-   what it does as a side effect?** If none of those move, the change is one
-   of the silent types: `refactor` for code restructured to do the same thing,
-   `perf` for the same thing done faster, `chore` for housekeeping, `style`
-   for formatting, and `docs`, `test`, `build`, `ci`. A routine dependency
-   batch uses the repository's convention, commonly `build(deps): …`;
-   an update that patches a qualifying vulnerability in the shipped product
-   is the `fix` exception described in *Dependency security fixes*. Speed,
-   formatting and internal shape are not behaviour here — that is what lets
-   `perf` and `refactor` be silent at all — but an output, a decision or a
-   side effect is, and a `refactor` that moves one is not a refactor. Silent
-   is about behaviour, not about the changelog: `perf` is silent here and
-   still gets a section there, as the table below shows.
+Otherwise establish the **shipped-consumer boundary** first. Decide from
+actual artifact and consumer evidence, not a path or tool-name allowlist, what
+the repository ships and who consumes the change. The boundary turns on the
+change's *whole effect*: a `fix` to shipped code with its tests alongside
+changes what the thing does, and the gates below classify it, tests and all.
 
-3. **Does anything the repository ships change?** Where the change's whole
-   effect is on the repository's own verification — the tests, check scripts,
-   fixtures, eval cases and their tooling (judges, runners, model routes,
-   result reporting), or the dev dependencies of any of them — no consumer
-   observes anything, and the type is `test`: `build` where the change is to
-   the packaging or build tooling itself, `ci` where it is a workflow's
-   definition. A new capability in verification tooling is not a new
-   capability in the shipped product, and a broken check is not a defect in
-   it. Titling either `feat` or `fix` cuts a release for a change nobody
-   consuming the repository can observe. The gate fires on the *whole effect*:
-   a `fix` to shipped code with its tests alongside changes what the thing
-   does, and test 4 below types it, tests and all.
+Where nothing the repository ships changes, the type is settled before the
+breaking and `fix`/`feat` gates:
 
-   Where the change's only effect is administering the repository itself,
-   such as changing an existing GitHub repository setting and refreshing its
-   state snapshot, it is `chore`, not `feat` or `fix`. Use a meaningful scope
-   such as `chore(infra): …`. This is a consumer boundary, not a path rule.
-   Infrastructure that provides behavior to the product's users is shipped
-   behavior and continues to gate 4.
+- Where the whole effect is on the repository's own verification — the tests,
+  check scripts, fixtures, eval cases and their tooling (judges, runners,
+  model routes, result reporting), or the dev dependencies of any of them —
+  no consumer observes anything, and the type is `test`: `build` where the
+  change is to the packaging or build tooling itself, `ci` where it is a
+  workflow's definition. A new capability in verification tooling is not a
+  new capability in the shipped product, and a broken check is not a defect in
+  it. Titling either `feat` or `fix` cuts a release for a change nobody
+  consuming the repository can observe.
+- Where the change's only effect is administering the repository itself, such
+  as changing an existing GitHub repository setting and refreshing its state
+  snapshot, it is `chore`, not `feat` or `fix`. Use a meaningful scope such as
+  `chore(infra): …`.
+- A behavior change confined to an internal contributor tool such as
+  repo-local `wt sync`, including its tests, config and operator
+  documentation, is `chore` when no more specific `test`, `build` or `ci` rule
+  applies. Its behavior change or breakage alone never earns `fix`, `feat` or
+  a `!`/`BREAKING CHANGE`, because no consumer of the shipped product
+  observes it.
+
+When a shipped consumer effect remains — including when the repository ships
+that tool itself or the same PR changes a shipped artifact — the gates below
+classify that shipped effect. Internal tooling changes alongside it do not
+lower or replace the shipped type.
+
+The gates run in order: where one fires it settles the type, and nothing below
+it runs.
+
+1. **Does the shipped behavior break anyone?** A caller, a configuration, or
+   a workflow that worked before the merge and does not after it. Then the
+   type it would otherwise have carries `!` — `feat!:`, `fix!:` — and the body
+   carries a `BREAKING CHANGE:` footer saying what broke. Major bump — or a
+   minor one below `1.0.0` where the repository sets `bump-minor-pre-major`;
+   see *What the type releases*.
+
+2. **Does the shipped behaviour change — what the thing returns, what it
+   decides, what it does as a side effect?** If none of those move, the change
+   is one of the silent types: `refactor` for code restructured to do the same
+   thing, `perf` for the same thing done faster, `chore` for housekeeping,
+   `style` for formatting, and `docs`, `test`, `build`, `ci`. A routine
+   dependency batch uses the repository's convention, commonly
+   `build(deps): …`; an update that patches a qualifying vulnerability in the
+   shipped product is the `fix` exception described in *Dependency security
+   fixes*. Speed, formatting and internal shape are not behaviour here — that
+   is what lets `perf` and `refactor` be silent at all — but an output, a
+   decision or a side effect is, and a `refactor` that moves one is not a
+   refactor. Silent is about behaviour, not about the changelog: `perf` is
+   silent here and still gets a section there, as the table below shows.
 
 Past these gates, the shipped product's behaviour changes, and the only
 question left is `fix` or `feat`. One test settles it:
 
 
-4. **Could the thing already do this, and merely do it wrong?**
+3. **Could the thing already do this, and merely do it wrong?**
 
    - **Yes — `fix`.** The behaviour was promised and delivered incorrectly.
      The test is against the intent, not the code: a rule shipping to
@@ -145,7 +165,7 @@ What does not decide it
 - **The proportion of it that is tests, docs or generated files.** The
   behaviour change is the type; the files carrying it are not. Where the
   change's whole effect is on the verification itself, that is not a
-  proportion question — test 3 above decides.
+  proportion question — the shipped-consumer boundary above decides.
 - **What the author called it** in the issue, the branch name, the commit
   messages or the conversation. Commit messages are prose by rule and carry
   no type at all.
