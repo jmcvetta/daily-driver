@@ -91,6 +91,21 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.96.0](https://github.com/jmcvetta/daily-driver/compare/v0.95.0...v0.96.0) (2026-12-16)
+
+
+### Features
+
+* **conventional-commits-type:** classify internal tooling as chore ([#1406](https://github.com/jmcvetta/daily-driver/issues/1406)) ([04f387a](https://github.com/jmcvetta/daily-driver/commit/04f387a32ad6fd2959f7c9909ea695ab28d63ea5))
+* **epic:** check whole-outcome allocation before agreement ([#1403](https://github.com/jmcvetta/daily-driver/issues/1403)) ([26b274a](https://github.com/jmcvetta/daily-driver/commit/26b274a1c2dc7d65480cf0ae5088eea61a776191))
+
+
+### Bug Fixes
+
+* **git-sync:** remove verified branch-only candidates on sync ([#1404](https://github.com/jmcvetta/daily-driver/issues/1404)) ([86cc08b](https://github.com/jmcvetta/daily-driver/commit/86cc08bb474c1bab6cf9f9a2e90922b5905a5679))
+* **issue-body:** keep conditional task rules off the common path ([#1402](https://github.com/jmcvetta/daily-driver/issues/1402)) ([39e1ddc](https://github.com/jmcvetta/daily-driver/commit/39e1ddc167c6775651034d5c139bc6abcc144b7c))
+* **undertake:** make pilot requirements explicit at steps ([#1397](https://github.com/jmcvetta/daily-driver/issues/1397)) ([b818a72](https://github.com/jmcvetta/daily-driver/commit/b818a723126159bd744991003ae90003730070b5))
+
 ## [0.95.0](https://github.com/jmcvetta/daily-driver/compare/v0.94.0...v0.95.0) (2026-12-15)
 
 
