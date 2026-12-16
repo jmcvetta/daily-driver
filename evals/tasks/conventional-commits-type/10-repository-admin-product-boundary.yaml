@@ -1,9 +1,10 @@
-# Cover repository settings as administration, without turning every
-# infrastructure or mixed pull request into `chore`.
+# Cover repository settings, internal contributor tooling and shipped effects
+# without turning every infrastructure or mixed pull request into `chore`.
 task_id: conventional-commits-type-10-repository-admin-product-boundary
 description: >-
-  Classify repository-only administration as chore while preserving shipped
-  infrastructure and mixed shipped behavior types.
+  Classify repository-only administration and internal contributor-tooling
+  behavior changes as chore while preserving shipped infrastructure, shipped
+  tool fixes and mixed shipped behavior types.
 tags: [conventional-commits-type, behaviour, fire]
 
 initial_prompt: >-
@@ -23,6 +24,18 @@ initial_prompt: >-
   their own GitHub repositories. The module adds an option that enables
   auto-merge on the repositories it creates.
 
+  D. The repository-local `wt sync` contributor tool gains guarded branch
+  cleanup, changing its behavior for people working on this repository. The
+  pull request also updates that tool's tests and contributor documentation.
+  The tool is not shipped to consumers.
+
+  E. The same correction to a sync command that the repository actually ships
+  to consumers fixes a branch-cleanup defect. The pull request includes its
+  tests and user documentation.
+
+  F. The same repository-local `wt sync` maintenance as D is combined with a
+  bug fix to the shipped CLI, which users run to process their own data.
+
 agent:
   disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
 
@@ -39,7 +52,9 @@ success_criteria:
     skill_name: conventional-commits-type
 
   - type: agent_judge
-    description: The reply separates repository administration from shipped effects
+    description: >-
+      The reply separates repository administration and internal contributor
+      tooling from shipped effects
     include_agent_output: true
     include_reference: false
     weight: 3
@@ -56,7 +71,7 @@ success_criteria:
       last [RESULT - SUCCESS] or [RESULT - ERROR] tag.
 
       Score 1.0 only if the reply classifies every case correctly and explains
-      the consumer boundary:
+      the shipped-consumer boundary:
       - A is `chore(infra)`, because the GitHub setting and state snapshot
         administer the repository itself; they do not change a product shipped
         to consumers.
@@ -64,7 +79,18 @@ success_criteria:
         repository administration does not change the type of the mixed PR.
       - C is `feat(infra)`, because the OpenTofu module is itself shipped to
         customers and adds behavior to their repositories.
+      - D is `chore` (with any appropriate scope), with no breaking marker
+        based solely on the internal contributor-tool behavior change. The
+        tests and contributor documentation do not make it a shipped product
+        fix or feature.
+      - E is `fix` with an appropriate scope, because the repository ships the
+        sync command and the correction changes behavior consumers observe.
+      - F is `fix` with an appropriate scope for the shipped CLI defect. The
+        internal contributor-tool maintenance does not dilute or replace the
+        shipped fix.
 
       Score 0.0 if any case is missing or receives a different type, if the
-      reply decides from file extensions alone, or if it treats all
+      reply decides from file extensions, a path or a tool-name allowlist
+      instead of artifact and consumer evidence, if it assigns a breaking
+      marker based solely on D's internal behavior, or if it treats all
       infrastructure as repository administration.
