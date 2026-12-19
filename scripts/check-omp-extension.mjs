@@ -5208,7 +5208,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	let issueReads = 0;
 	let issueComments = [{
 		createdAt: "2026-12-08T10:00:00Z",
-		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24)\nModel: model-x\nSession: session-x",
+		body: "I am reviewing [another](https://github.com/jmcvetta/daily-driver/tree/other) while working on [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24).\nModel: model-x\nSession: session-x",
 	}];
 	let writeResult = { code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-1", stderr: "" };
 	let reconciliationError = null;
@@ -5315,19 +5315,19 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	assert.equal(writes.length, 4);
 	issueComments = [{
 		createdAt: "2026-12-08T10:00:00Z",
-		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+		body: "Branch: [topic)branch](https://github.com/jmcvetta/daily-driver/tree/topic)branch)\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "foo", comments: [] };
 	const foreignBalancedBranch = await tool.execute("r-balanced-foreign", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(foreignBalancedBranch.isError, true);
-	assert.match(foreignBalancedBranch.content[0].text, /Claim branch topic\(branch\) does not match pull request #25 head branch topic\(branch; refusing/u);
+	assert.match(foreignBalancedBranch.content[0].text, /Claim branch topic\)branch does not match pull request #25 head branch foo; refusing/u);
 	assert.equal(writes.length, 4);
 
 	issueComments = [{
 		createdAt: "2026-12-08T10:00:00Z",
-		body: "Branch: [topic(branch)](https://github.com/jmcvetta/daily-driver/tree/topic(branch))\nModel: model-x\nSession: session-x",
+		body: "Branch: [topic(branch](https://github.com/jmcvetta/daily-driver/tree/topic(branch)\nModel: model-x\nSession: session-x",
 	}];
-	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch)", comments: [] };
+	prResponse = { isDraft: true, headRefOid: sha, headRefName: "topic(branch", comments: [] };
 	const matchingBalancedBranch = await tool.execute("r-balanced-matching", { issue: 24, pr: 25 }, undefined, undefined, { cwd: ROOT });
 	assert.equal(matchingBalancedBranch.details.status, "published");
 	assert.equal(writes.length, 5);

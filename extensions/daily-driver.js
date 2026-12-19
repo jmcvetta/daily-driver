@@ -2898,16 +2898,19 @@ export default function dailyDriverExtension(pi, {
 		}
 		return parts.join(" ");
 	}
-	function claimBranchForPullRequest(body) {
-		const link = /^Branch: \[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+)\)[ \t]*\r?$/mu.exec(body);
-		if (!link) return null;
-		let branch = link[1];
-		try {
-			branch = decodeURIComponent(branch);
-		} catch (error) {
-			if (!(error instanceof URIError)) throw error;
+	function claimBranchesForPullRequest(body) {
+		const branches = [];
+		const links = /\[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+?)\)(?=[.,!?;:]?(?:[ \t]|\r?$))/gmu;
+		for (const link of body.matchAll(links)) {
+			let branch = link[1];
+			try {
+				branch = decodeURIComponent(branch);
+			} catch (error) {
+				if (!(error instanceof URIError)) throw error;
+			}
+			branches.push(branch);
 		}
-		return branch;
+		return branches;
 	}
 
 	async function firstReadiness(params, signal, ctx, target) {
@@ -2932,7 +2935,7 @@ export default function dailyDriverExtension(pi, {
 		if (existing) return reportResult("existing", existing.body);
 		const issue = readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx);
 		const claims = (issue.comments ?? []).filter(comment =>
-			/^Branch: .*\/tree\//mu.test(comment.body) &&
+			claimBranchesForPullRequest(comment.body).length > 0 &&
 			/^Model: \S+/mu.test(comment.body) &&
 			/^[Ss]ession: \S+/mu.test(comment.body),
 		).map(comment => ({ comment, timestamp: Date.parse(comment.createdAt) }))
@@ -2940,7 +2943,8 @@ export default function dailyDriverExtension(pi, {
 			.sort((left, right) => left.timestamp - right.timestamp);
 		const claim = claims[0];
 		if (claim) {
-			const branch = claimBranchForPullRequest(claim.comment.body);
+			const branches = claimBranchesForPullRequest(claim.comment.body);
+			const branch = branches.find(candidate => candidate === pullRequest.headRefName) ?? branches[0];
 			if (branch !== pullRequest.headRefName) {
 				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
 			}
