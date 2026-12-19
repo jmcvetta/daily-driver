@@ -42,9 +42,10 @@ durable-record contract. Reuse a credible existing review covering the
 relevant current content. The harness route supplies the invocation and
 publication operations.
 
-Review a stable pushed head while CI is pending or running; bind the result to
-the reviewed SHA. Reuse an existing review or CI watch for that head. A CI
-failure enters [Fix, answer, resolve, push](#2--fix-answer-resolve-push).
+Review a stable pushed head while CI is pending, running, or unknown; an
+unavailable CI wait also leaves review available. Bind the result to the
+reviewed SHA. Reuse an existing review or CI watch for that head. A CI failure
+enters [Fix, answer, resolve, push](#2--fix-answer-resolve-push).
 
 ### How to wait
 
