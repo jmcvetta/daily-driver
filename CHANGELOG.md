@@ -91,6 +91,20 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.97.0](https://github.com/jmcvetta/daily-driver/compare/v0.96.0...v0.97.0) (2026-12-19)
+
+
+### Features
+
+* **pr-body:** make diagram drafting explicit ([#1414](https://github.com/jmcvetta/daily-driver/issues/1414)) ([d611778](https://github.com/jmcvetta/daily-driver/commit/d6117786090d7c03994d58e46c51d0128fe15aa3))
+
+
+### Bug Fixes
+
+* **embark:** continue independent work after worktree loss ([#1409](https://github.com/jmcvetta/daily-driver/issues/1409)) ([1bca2cc](https://github.com/jmcvetta/daily-driver/commit/1bca2ccac3151e83b296cfe5cb6c130e048284cd))
+* include inline claim links in readiness timing ([#1419](https://github.com/jmcvetta/daily-driver/issues/1419)) ([06c7407](https://github.com/jmcvetta/daily-driver/commit/06c7407c8fc310266439a7545ed5995f5f7689b7))
+* **pr:** retain pending updates across watcher restart ([#1410](https://github.com/jmcvetta/daily-driver/issues/1410)) ([1395e5a](https://github.com/jmcvetta/daily-driver/commit/1395e5a6663d327aab94e88ff4448ed404acb3ad))
+
 ## [0.96.0](https://github.com/jmcvetta/daily-driver/compare/v0.95.0...v0.96.0) (2026-12-16)
 
 
