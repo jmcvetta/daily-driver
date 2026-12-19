@@ -74,14 +74,16 @@ existing-PR check and draft state.
 Change diagrams
 ---------------
 
-Include a GitHub-rendered Mermaid diagram by default when it explains what
-changes relative to the base branch better than prose alone. Put it in
-reviewer detail after `Summary`, showing only enough unchanged context to
-orient the reviewer. Let the diagram replace prose that would repeat the same
-explanation, without removing evidence, risks, blockers, issue references or
-attribution. Refresh a stale diagram when revising the body. Omit a diagram
-without comment for trivial or nonvisual changes; do not add a justification
-section.
+During drafting, inspect the base and head evidence. For a material structural,
+interaction, ordering, or decision-flow change, attempt one focused
+GitHub-rendered Mermaid diagram; use it when it explains the change better than
+prose alone. This is a body-drafting action, not a readiness gate. Put the
+diagram in reviewer detail after `Summary`,
+showing only enough unchanged context to orient the reviewer. Let the diagram
+replace prose that would repeat the same explanation, without removing
+evidence, risks, blockers, issue references or attribution. Refresh a stale
+diagram when revising the body. Omit a diagram without comment for trivial or
+nonvisual changes; do not add a justification section.
 
 Use only facts supported by the base and head evidence. Do not invent an
 unknown baseline or expose credentials, private URLs, customer data or other
@@ -127,8 +129,9 @@ select a clearer view and regenerate.
 
 If the generator is unavailable or cannot faithfully represent a material
 case, retain accurate prose with no partial or misleading diagram and report
-the specific limitation to the operator. A failed run emits no stdout; treat
-it as a limitation rather than falling back silently.
+the specific observed limitation to the operator once. Continue the workflow
+without treating it as a blocker or readiness predicate. A failed run emits no
+stdout; treat it as a limitation rather than falling back silently.
 
 
 Issues
