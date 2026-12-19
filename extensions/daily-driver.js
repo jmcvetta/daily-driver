@@ -2899,7 +2899,7 @@ export default function dailyDriverExtension(pi, {
 		return parts.join(" ");
 	}
 	function claimBranchForPullRequest(body) {
-		const link = /^Branch: \[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+)\)[ \t]*\r?$/mu.exec(body);
+		const link = /\[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/((?:[^()\s]|\([^()\s]*\))+)\)/u.exec(body);
 		if (!link) return null;
 		let branch = link[1];
 		try {
@@ -2932,7 +2932,7 @@ export default function dailyDriverExtension(pi, {
 		if (existing) return reportResult("existing", existing.body);
 		const issue = readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx);
 		const claims = (issue.comments ?? []).filter(comment =>
-			/^Branch: .*\/tree\//mu.test(comment.body) &&
+			claimBranchForPullRequest(comment.body) !== null &&
 			/^Model: \S+/mu.test(comment.body) &&
 			/^[Ss]ession: \S+/mu.test(comment.body),
 		).map(comment => ({ comment, timestamp: Date.parse(comment.createdAt) }))

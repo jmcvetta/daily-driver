@@ -5208,7 +5208,7 @@ check("first readiness publishes once, reuses either marker, and rejects unsafe 
 	let issueReads = 0;
 	let issueComments = [{
 		createdAt: "2026-12-08T10:00:00Z",
-		body: "Branch: [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24)\nModel: model-x\nSession: session-x",
+		body: "I am working on [issue-24](https://github.com/jmcvetta/daily-driver/tree/issue-24).\nModel: model-x\nSession: session-x",
 	}];
 	let writeResult = { code: 0, stdout: "https://github.com/jmcvetta/daily-driver/pull/25#issuecomment-1", stderr: "" };
 	let reconciliationError = null;
