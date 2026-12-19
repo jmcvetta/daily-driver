@@ -47,6 +47,19 @@ the whole epic ships; component completion alone does not evidence that
 outcome. A pause retains diagnosis and the next executable action without
 granting authority beyond the original agreement.
 
+A missing task worktree is an ordinarily recoverable failure, not a reason to
+stop the epic. Check the recorded branch, live ownership, pushed state and
+evidence of uncommitted work. Re-establish a dedicated non-primary worktree on
+the same branch only when safe; never overwrite work, assume a pushed tip
+contains local edits, or start a competing writer. Isolate unresolved loss or
+collisions to work that depends on them. Before concluding that the epic has
+no remaining work, reassess all unfinished stories, including undispatched
+eligible siblings, against current dependencies, ownership and scheduling
+constraints. Keep the watch active while permitted work remains. An
+agent-authored pause does not revoke the original assignment; answer status
+questions first, then continue independently authorized work. Preserve any
+explicit operator hold on its stated operation.
+
 Before pausing for a real prerequisite, require evidence that independent
 permitted work is complete, unless a safety rule requires an immediate stop.
 Preserve production prohibitions, dangerous-action rules, and explicit access

@@ -141,6 +141,14 @@ Never edit, stage, clean, reset, stash, or commit in the primary worktree. Do
 not copy its uncommitted files into the task worktree. Pre-existing and
 unrelated user changes stay outside the task commit.
 
+A missing task worktree is an ordinarily recoverable failure. Inspect the
+recorded branch, live ownership, pushed state and evidence of uncommitted work
+before recovery. Re-establish a dedicated non-primary worktree on the same
+branch only when its ownership and state are safe; a pushed tip is not evidence
+that local edits were pushed. Never overwrite or abandon recoverable work or
+start a competing writer. Isolate unresolved loss or collisions to dependent
+work and continue independent authorized work.
+
 The task worktree persists through the pull request and review cycle. Cleanup
 is not part of this skill. Later manual cleanup may use Git or the user's
 chosen tool; never force removal of existing work.

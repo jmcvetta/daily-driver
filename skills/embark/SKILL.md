@@ -231,11 +231,21 @@ to the person who closed it.
 **A failed landing gate stops merging, not permitted work.** Use `undertake`'s
 [operational escalation](../undertake/references/operational-escalation.md)
 contract to distinguish already-authorized preparation from the exact gated
-operation; steer the implementor through `Recover a session`. The task
-session owns its branch and readiness until ownership is transferred. Before
-pausing for a real prerequisite, require evidence that independent permitted
-work is complete, unless safety requires an immediate stop; never probe a
-prohibited target.
+operation; steer the implementor through `Recover a session`. The task session
+owns its branch and readiness until ownership is transferred. Before pausing
+for a real prerequisite, require evidence that independent permitted work is
+complete, unless safety requires an immediate stop; never probe a prohibited
+target.
+
+A missing task worktree is an ordinarily recoverable failure, not an operator
+hold. Reassess every unfinished story, including undispatched eligible
+siblings, against current dependencies, ownership and scheduling constraints
+before concluding that no work can continue. Keep the watch active while
+permitted work remains. Diagnose unchanged checks instead of polling the same
+state or repeating status reports. An agent-authored pause, unanswered
+question or quiet interval does not revoke the original assignment; answer a
+status question first, then recover or continue within that authority. Preserve
+a real operator hold on its stated operation.
 
 **This skill does not manage branches automatically.** `pr` owns `Keep it
 current` for each agent-opened PR. A real content conflict stays with that
