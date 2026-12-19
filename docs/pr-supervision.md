@@ -536,7 +536,14 @@ commits before the PUT; the outcome is recorded in the same fields. The shell
 has no PUT of its own on this route. A superseded epoch fences the watcher; a
 new launch binds the current epoch but still honors an outstanding request.
 An interrupted admission stays unresolved until positive evidence. Without the
-configuration the script keeps its in-memory route and that route's limits.
+configuration the script keeps its checkout-local route: its admitted expected
+head is retained below the checkout's Git common directory under a per-PR
+process lock, and a detach or restart observes that request without replaying
+it until a changed head, current ancestry or terminal PR settles it.
+Unavailable evidence and a conflict on the retained head neither settle the
+request nor authorize replay. This local state does not coordinate independent
+clones or retroactively account for requests made by older code; unreadable,
+malformed or unsafe state exits 4 and permits no update.
 
 After an authorized conflict resolution is pushed, release any explicit hold
 and reconcile the same identity; do not create another actor.
