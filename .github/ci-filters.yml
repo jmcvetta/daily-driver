@@ -94,6 +94,7 @@ check-pr-keep-current:
   - 'scripts/test-pr-conflict-git.py'
   - 'extensions/pr-conflict-tools.mjs'
   - 'scripts/pr-keep-current.sh'
+  - 'scripts/pr-local-currency.py'
   - 'scripts/pr-supervisor.py'
   - 'scripts/test-pr-supervisor.py'
   - 'scripts/pr-inbox.py'

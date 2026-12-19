@@ -151,11 +151,15 @@ The script ticks every two minutes and requests an expected-head update only
 for proven stale ancestry, including while CI is in flight. It never judges CI,
 reviews, or readiness. Exit 0 means merged or closed; exit 3 means a conflict
 needs the owner. After resolving and pushing it, restart the watch. Thirty
-consecutive failed reads exit 2. Exit 5 means the installation that launched
-the watch was removed or superseded by a plugin upgrade: the watch did no
-currency work once its helper was gone, so restart it from the loaded plugin
-and report the interval that had no watch. When the user stops maintenance, kill
-`proc://<name>` and stop any separate CI watcher through `review-cycle`'s route.
+consecutive failed reads exit 2. Exit 4 means no update is permitted because
+checkout-local pending state is unavailable, malformed or unsafe, or, with
+supervisor configuration, the registration or worktree could not be verified
+or a stop, hold or epoch change fenced the watcher. Exit 5 means the
+installation that launched the watch was removed or superseded by a plugin
+upgrade: the watch did no currency work once its helper was gone, so restart
+it from the loaded plugin and report the interval that had no watch. When the
+user stops maintenance, kill `proc://<name>` and stop any separate CI watcher
+through `review-cycle`'s route.
 
 **A service exit is not a failure report by itself.** Ignore delayed exit
 events for a watch already stopped by the user; do not report or restart it.
@@ -166,17 +170,27 @@ not restart a terminal watch. If the PR is still open or its state cannot be
 verified, report an actual service failure with its diagnostics and any
 coverage gap. Investigate failed reads before restarting.
 
+Without `DAILY_DRIVER_PR_SUPERVISOR`, the expected head admitted for an update
+is retained in the checkout's Git common directory under
+`daily-driver-pr-currency/` and guarded by a per-PR process lock. A detach,
+restart or overlapping launch observes the retained request and never repeats
+the same expected-head request until a changed head, current ancestry or
+terminal PR settles it. An unavailable read or a conflict on the retained head
+does not settle it or authorize replay. This state is checkout-local: it does
+not coordinate independent clones and cannot retroactively account for
+requests made by older code. Corrupt, unreadable or unsafe state exits 4 and
+permits no update.
+
 With `DAILY_DRIVER_PR_SUPERVISOR` configured, register the PR first through
 `daily_driver_pr_supervise` and use the same leading `cd` command form with
 its registered task worktree as the literal path. The script then binds the
 record's current shadow authority epoch and sends every update through the
 supervisor store. An accepted, failed or interrupted request is retained
 across restart and is never sent again until a changed head, current ancestry
-or terminal PR settles it. Exit 4 means the registration or worktree could not
-be verified, or a stop, hold or epoch change fenced the watcher. Inspect the
-supervisor status; a release needs a new launch, which still honors any
-retained request. Killing the service does not prove that GitHub settled a
-request; use the supervision `stop` operation before a stop-time push.
+or terminal PR settles it. Inspect the supervisor status; a release needs a
+new launch, which still honors any retained request. Killing the service does
+not prove that GitHub settled a request; use the supervision `stop` operation
+before a stop-time push.
 
 The detached service supplies mechanical updates across client exits. It does
 not replace `review-cycle`'s bounded CI watcher or the owner continuation below.

@@ -25,6 +25,7 @@ FAKE_GH = '''#!/usr/bin/env python3
 import json
 import os
 import sys
+import time
 
 state_path = os.environ["FAKE_GH_STATE"]
 log_path = os.environ["FAKE_GH_LOG"]
@@ -66,6 +67,11 @@ elif args[:3] == ["api", "--hostname", "github.com"]:
         print("fixture update accepted")
     elif endpoint.endswith("/branches/release"):
         log("branch")
+        if state.get("branch_delay"):
+            delay = state["branch_delay"]
+            state["branch_delay"] = 0
+            save(state)
+            time.sleep(delay)
         print(json.dumps({"commit": {"sha": state["base"]}}))
     elif "/compare/" in endpoint:
         log("compare")
@@ -87,9 +93,9 @@ else:
 '''
 
 
-class KeepCurrentTests(unittest.TestCase):
+class KeepCurrentCommonTests:
     INSTALL_NAME = "install"
-    HELPERS = ("pr-supervisor.py",)
+    HELPERS = ("pr-supervisor.py", "pr-local-currency.py")
     HELPER = "pr-supervisor.py"
 
     def setUp(self):
@@ -103,6 +109,12 @@ class KeepCurrentTests(unittest.TestCase):
         fake = self.bin / "gh"
         fake.write_text(FAKE_GH, encoding="utf-8")
         fake.chmod(0o755)
+        self.checkout = self.root / "checkout"
+        git = ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"]
+        subprocess.run([*git, "init", "--initial-branch=master", str(self.checkout)],
+                       check=True, capture_output=True)
+        subprocess.run([*git, "-C", str(self.checkout), "commit", "--allow-empty", "-m", "Fixture"],
+                       check=True, capture_output=True)
         self.process = None
         self.output = None
 
@@ -112,6 +124,7 @@ class KeepCurrentTests(unittest.TestCase):
 
     def start_watch(self, supervisor=None, cwd=None, script=None, **overrides):
         self.write_initial_state(**overrides)
+        shutil.rmtree(self.checkout / ".git" / "daily-driver-pr-currency", ignore_errors=True)
         self.launch(supervisor, cwd, script=script)
 
     def write_initial_state(self, **overrides):
@@ -130,8 +143,7 @@ class KeepCurrentTests(unittest.TestCase):
         }
         self.write_state(state)
 
-    def launch(self, supervisor=None, cwd=None, script=None):
-        """Start the real watcher on the existing fixture state."""
+    def watch_environment(self, supervisor=None):
         environment = os.environ.copy()
         environment.pop("DAILY_DRIVER_PR_SUPERVISOR", None)
         environment.update({
@@ -142,11 +154,15 @@ class KeepCurrentTests(unittest.TestCase):
         })
         if supervisor is not None:
             environment["DAILY_DRIVER_PR_SUPERVISOR"] = str(supervisor)
+        return environment
+
+    def launch(self, supervisor=None, cwd=None, script=None):
+        """Start the real watcher on the existing fixture state."""
         self.output = self.output_path.open("a+", encoding="utf-8")
         self.process = subprocess.Popen(
             ["bash", str(script or SCRIPT), "25"],
-            cwd=cwd or self.root,
-            env=environment,
+            cwd=cwd or self.checkout,
+            env=self.watch_environment(supervisor),
             stdout=self.output,
             stderr=subprocess.STDOUT,
             text=True,
@@ -198,6 +214,15 @@ class KeepCurrentTests(unittest.TestCase):
         if self.output is not None:
             self.output.close()
             self.output = None
+
+    def restart(self):
+        self.stop_watch()
+        self.launch()
+
+    def ticks(self, count):
+        """Wait for further complete currency observations by the watcher."""
+        target = self.read_log(self.log_path).count("compare") + count
+        self.wait_for(lambda: self.read_log(self.log_path).count("compare") >= target, f"{count} more ticks")
 
     def test_behind_branch_updates_during_in_flight_ci(self):
         """A behind branch advances without waiting for its current CI run."""
@@ -317,7 +342,143 @@ class KeepCurrentTests(unittest.TestCase):
                 self.stop_watch()
 
 
-class ConfiguredKeepCurrentTests(KeepCurrentTests):
+class KeepCurrentTests(KeepCurrentCommonTests, unittest.TestCase):
+    """Exercise the default checkout-local route against the offline fixture."""
+
+    def pending_files(self):
+        directory = self.checkout / ".git" / "daily-driver-pr-currency"
+        return sorted(directory.glob("pending-*.json")) if directory.is_dir() else []
+
+    def test_default_accepted_unsettled_request_survives_restart_without_replay(self):
+        """An accepted request that leaves the head stale is retained across restart."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: self.read_state()["updates"] == 1, "the first update")
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        self.assertEqual(1, len(self.pending_files()))
+        self.restart()
+        self.ticks(5)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertEqual(1, len(self.pending_files()))
+
+    def test_default_ambiguous_failure_survives_restart_without_replay(self):
+        """An uncertain response stays retained instead of authorizing a repeat request."""
+        self.start_watch(fail_update=True)
+        self.wait_for(lambda: "outcome uncertain" in self.read_log(self.output_path), "the uncertain outcome")
+        self.restart()
+        self.ticks(5)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertEqual(1, len(self.pending_files()))
+
+    def test_default_unavailable_evidence_keeps_request_and_fresh_evidence_settles(self):
+        """Unavailable reads do not settle; current ancestry permits a later stale update."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: self.read_state()["updates"] == 1, "the first update")
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        state = self.read_state()
+        state["deny_compare"] = True
+        self.write_state(state)
+        self.restart()
+        self.wait_for(lambda: "read failed" in self.read_log(self.output_path), "the unavailable evidence")
+        self.ticks(2)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertEqual(1, len(self.pending_files()))
+        state["deny_compare"] = False
+        state["stale"] = False
+        self.write_state(state)
+        self.wait_for(lambda: not self.pending_files(), "settlement by current ancestry")
+        self.assertEqual(self.read_state()["updates"], 1)
+        state["stale"] = True
+        state["base"] = "f" * 40
+        self.write_state(state)
+        self.wait_for(lambda: self.read_state()["updates"] == 2, "the update for newly stale ancestry")
+        self.ticks(2)
+        self.assertEqual(self.read_state()["updates"], 2)
+
+    def test_default_changed_head_settles_and_updates_new_head(self):
+        """A changed head settles the old request and may be updated once."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: self.read_state()["updates"] == 1, "the first update")
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        state = self.read_state()
+        state["head"] = "e" * 40
+        self.write_state(state)
+        self.wait_for(lambda: self.read_state()["updates"] == 2, "the new head's update")
+        self.ticks(3)
+        self.assertEqual(self.read_state()["updates"], 2)
+        pending = self.pending_files()
+        self.assertEqual(1, len(pending))
+        self.assertEqual("e" * 40, json.loads(pending[0].read_text())["pending_head"])
+
+    def test_default_conflict_on_retained_head_stops_every_launch(self):
+        """A relaunch on a conflicting retained head exits for the conflict stop again."""
+        self.start_watch(merge_state="DRAFT", conflict_update=True)
+        self.wait_for(lambda: self.process.poll() is not None, "the first conflict stop")
+        self.assertEqual(self.process.returncode, 3)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertEqual(1, len(self.pending_files()))
+        state = self.read_state()
+        state["merge_state"] = "DIRTY"
+        self.write_state(state)
+        self.restart()
+        self.wait_for(lambda: self.process.poll() is not None, "the relaunched conflict stop")
+        self.assertEqual(self.process.returncode, 3)
+        self.assertEqual(self.read_state()["updates"], 1)
+
+    def test_default_malformed_state_fails_closed_without_update(self):
+        """Corrupt checkout-local state is diagnosed and grants no update."""
+        self.start_watch(update_effect=False)
+        self.wait_for(lambda: self.read_state()["updates"] == 1, "the first update")
+        self.wait_for(lambda: "not settled" in self.read_log(self.output_path), "the retained request")
+        self.stop_watch()
+        pending = self.pending_files()
+        self.assertEqual(1, len(pending))
+        pending[0].write_text("{broken", encoding="utf-8")
+        self.launch()
+        self.wait_for(lambda: self.process.poll() is not None, "the local-state refusal")
+        self.assertEqual(self.process.returncode, 4)
+        self.assertEqual(self.read_state()["updates"], 1)
+        self.assertIn("local update state is unavailable or unsafe", self.read_log(self.output_path))
+
+    def test_default_missing_state_helper_stops_with_exit_five(self):
+        """Catch a watch that runs its local route without its installed helper."""
+        install, script = self.copy_install()
+        (install / "pr-local-currency.py").unlink()
+        self.start_watch(script=script)
+        self.wait_for(lambda: self.process.poll() is not None, "the missing-helper stop")
+        self.assertEqual(self.process.returncode, 5)
+        self.assertIn("pr-local-currency.py", self.read_log(self.output_path))
+
+    def test_default_overlapping_watchers_issue_one_update(self):
+        """Catch a second launch that observes or submits while the first holds admission."""
+        self.start_watch(update_effect=False, branch_delay=0.4)
+        self.wait_for(lambda: "branch" in self.read_log(self.log_path), "the first watcher observation")
+        second_output = self.root / "second-watch.log"
+        with second_output.open("w", encoding="utf-8") as output:
+            second = subprocess.Popen(
+                ["bash", str(SCRIPT), "25"],
+                cwd=self.checkout,
+                env=self.watch_environment(),
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                text=True,
+                start_new_session=True,
+            )
+        try:
+            self.wait_for(lambda: "another watcher holds the local update lock" in second_output.read_text(),
+                          "the lock-contention report")
+            self.wait_for(lambda: self.read_state()["updates"] == 1, "the single update")
+            self.ticks(3)
+            self.assertEqual(1, self.read_state()["updates"])
+            self.wait_for(lambda: "retained update request has not settled" in second_output.read_text(),
+                          "the second watcher's retained observation")
+            self.assertEqual(1, self.read_state()["updates"])
+        finally:
+            if second.poll() is None:
+                os.killpg(second.pid, signal.SIGTERM)
+                second.wait(timeout=2)
+
+
+class ConfiguredKeepCurrentTests(KeepCurrentCommonTests, unittest.TestCase):
     """Run the real watcher through a disposable configured supervisor store."""
 
     INSTALL_NAME = "plugin/scripts"
@@ -368,11 +529,6 @@ class ConfiguredKeepCurrentTests(KeepCurrentTests):
     def control(self, operation, reason):
         with closing(ACTIVE.ActiveSupervisor(self.store)) as actor:
             return actor.control(IDENTITY, operation, reason, timeout=1)
-
-    def ticks(self, count):
-        """Wait for further complete currency observations by the watcher."""
-        target = self.read_log(self.log_path).count("compare") + count
-        self.wait_for(lambda: self.read_log(self.log_path).count("compare") >= target, f"{count} more ticks")
 
     def test_accepted_unsettled_request_survives_restart_without_replay(self):
         """An accepted request that leaves the head stale is never sent twice."""
