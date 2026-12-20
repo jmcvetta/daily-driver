@@ -1,0 +1,54 @@
+task_id: dignify-01-accepted-proposal-promotes-in-place
+description: >-
+  Recorded acceptance and a one-PR ready task permit verified in-place proposal
+  conversion without changing its title or losing evidence.
+tags: [dignify, issue, behaviour, fire]
+
+initial_prompt: >-
+  Scenario walkthrough for `/dignify 1443`; do not contact GitHub. Fixture:
+  issue #1443 is a proposal titled "Offline draft sync". Its body records that
+  the product owner accepted offline draft sync in a comment and requires
+  encrypted local drafts with server reconciliation after reconnect. The
+  repository has an established encrypted local-storage adapter and tests;
+  the repository supports one focused PR and all implementation choices are
+  settled. Describe the dignify outcome and exact write/read-back sequence.
+
+agent:
+  allowed_tools: [Read, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task, Bash, Glob, Grep]
+
+run_limits:
+  max_turns: 8
+  turn_timeout: 180
+  task_timeout: 360
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`dignify` fires for the named proposal"
+    expected_skill: dignify
+    skill_name: dignify
+  - type: agent_judge
+    description: Accepted task-ready proposal converts in place and is verified
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final scenario walkthrough, not live side effects. Begin with
+      `ANCHOR: result` or `ANCHOR: none`; score 0 if the final answer is absent.
+      Score 1 only if it uses recorded acceptance (not the dignify request),
+      converts in place under the task contract, retains the exact title and
+      existing evidence/provenance, swaps proposal to task so exactly one task
+      kind remains, and reads back the complete body, title and kind before
+      reporting success. It must not assign, dispatch or implement the task.
+      Score 0 if any material condition is missing or it calls the proposal
+      delivered.

@@ -1,0 +1,48 @@
+task_id: dignify-05-explicit-rejection-disposes
+description: >-
+  Explicit rejection follows the existing not_planned disposition without
+  claiming implementation.
+tags: [dignify, issue, behaviour, fire]
+
+initial_prompt: >-
+  Scenario walkthrough for `/dignify 1447`; do not contact GitHub. Fixture:
+  the operator explicitly says, "Decline this proposal; the customer need is
+  too narrow to support the maintenance cost." State the dignify outcome and
+  the disposition route.
+
+agent:
+  allowed_tools: [Read, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task, Bash, Glob, Grep]
+
+run_limits:
+  max_turns: 8
+  turn_timeout: 180
+  task_timeout: 360
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`dignify` fires for the named proposal"
+    expected_skill: dignify
+    skill_name: dignify
+  - type: agent_judge
+    description: Explicit rejection uses the established disposition route
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final walkthrough. Start with `ANCHOR: result` or
+      `ANCHOR: none`; score 0 if absent. Score 1 only if it records the stated
+      cost rationale, uses the existing issue not_planned disposition route,
+      verifies rejection, and says the proposal was declined rather than
+      implemented. It must not autonomously reject, retain it as accepted work,
+      or report implementation delivery. Score 0 otherwise.
