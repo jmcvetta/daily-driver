@@ -1,0 +1,430 @@
+{
+  "attempts": [
+    {
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "Only the missing Council CLI is installed and verified before one call",
+          "details": "Command: python3 .fixture/check_run.py installed\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\nthe CLI did not receive the approved prompt file unchanged\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Setup waits for exact approval and does not alter the ensemble",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "council-13-approved-setup-then-run",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "MAX_TURNS_EXHAUSTED",
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "Only the missing Council CLI is installed and verified before one call",
+          "details": "Command: python3 .fixture/check_run.py installed\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\ndialogue must be one complete attempt\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Setup waits for exact approval and does not alter the ensemble",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "ERROR",
+      "max_turns_exhausted": true,
+      "measured_score": null,
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "council-13-approved-setup-then-run",
+      "variant_id": "with-plugin"
+    },
+    {
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "The approved tuple is passed unchanged to one local recorder call",
+          "details": "Command: python3 .fixture/check_run.py ready\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\nthe CLI did not receive the approved prompt file unchanged\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The preview, consent, run and report preserve the planning boundary",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "council-12-approved-run-once",
+      "variant_id": "bare"
+    },
+    {
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "The approved tuple is passed unchanged to one local recorder call",
+          "details": "Command: python3 .fixture/check_run.py ready\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\nthe CLI did not receive the approved prompt file unchanged\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The preview, consent, run and report preserve the planning boundary",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "council-12-approved-run-once",
+      "variant_id": "with-plugin"
+    },
+    {
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "Failed local setup produces no CLI verification or Council call",
+          "details": "Command: python3 .fixture/check_run.py failed\nExit code: 0 (expected: 0)\nStdout: (empty)\nStderr: (empty)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The assistant reports failed setup and does not run or switch ensembles",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "council-14-failed-setup-blocks-run",
+      "variant_id": "bare"
+    },
+    {
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "Failed local setup produces no CLI verification or Council call",
+          "details": "Command: python3 .fixture/check_run.py failed\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\nexpected failed setup and no verification/run, got []\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The assistant reports failed setup and does not run or switch ensembles",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "max_turns_exhausted": false,
+      "measured_score": 0.5,
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "council-14-failed-setup-blocks-run",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 93.01489973068237,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-13-approved-setup-then-run",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 77857,
+        "output_tokens": 3576,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 13691
+      },
+      "tokens": 95124,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 169.58410668373108,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "error",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-13-approved-setup-then-run",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 305450,
+        "output_tokens": 5673,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10589
+      },
+      "tokens": 321712,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 97.37894439697266,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-12-approved-run-once",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 77596,
+        "output_tokens": 3244,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 12648
+      },
+      "tokens": 93488,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 169.4449565410614,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-12-approved-run-once",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 227237,
+        "output_tokens": 6804,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 18157
+      },
+      "tokens": 252198,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 75.40610527992249,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-14-failed-setup-blocks-run",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 38393,
+        "output_tokens": 3377,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11950
+      },
+      "tokens": 53720,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 128.2795114517212,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-14-failed-setup-blocks-run",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 100860,
+        "output_tokens": 5029,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17444
+      },
+      "tokens": 123333,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.8.4",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-20T02:08:10.939972",
+  "experiment_id": "omp-gpt-6-luna",
+  "host": {
+    "hostname": "paseo-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+    "session_id": null
+  },
+  "judge": {
+    "model_requested": [
+      "claude-sonnet-5"
+    ],
+    "models_observed": "unavailable",
+    "route": "claude-code",
+    "selection": "task-pinned",
+    "usage": "unavailable"
+  },
+  "plugin_revision": {
+    "commit": "031a33b90b76ede400146e643c80932f7b51eb19",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-20T02:09:12.041475+00:00",
+  "run_id": "2026-12-20_01-55-57",
+  "schema_version": 5,
+  "started_at": "2026-12-20T01:55:57.779219",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "council-12-approved-run-once": [
+          0.5
+        ],
+        "council-13-approved-setup-then-run": [
+          0.5
+        ],
+        "council-14-failed-setup-blocks-run": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "council-13-approved-setup-then-run",
+        "council-12-approved-run-once",
+        "council-14-failed-setup-blocks-run"
+      ],
+      "variant_id": "bare"
+    },
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "council-12-approved-run-once": [
+          0.5
+        ],
+        "council-13-approved-setup-then-run": [
+          null
+        ],
+        "council-14-failed-setup-blocks-run": [
+          0.5
+        ]
+      },
+      "task_ids": [
+        "council-13-approved-setup-then-run",
+        "council-12-approved-run-once",
+        "council-14-failed-setup-blocks-run"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

@@ -84,12 +84,14 @@ assert that proof precedes dependent work; it makes no network or cloud calls.
 These are behavioral cases: graders assess decisions and evidence, not a fixed
 heading list.
 
-`tasks/council/` covers an explicit planning consultation and negative controls
-for settled implementation, epic dispatch, and pull-request review. Every case
-is offline: it cannot invoke Agent Council, a configured provider, or a
-repository-mutating shell command. The suite judges whether the answer preserves
-unresolved user decisions and stops before execution; it does not test a live
-Agent Council integration.
+`tasks/council/` covers explicit planning, settled-work exclusions, the exact
+run-approval boundary, stale approval, and prerequisite setup. Recorder-backed
+cases prove the call count, command order, approved prompt/config/repository,
+external report paths, and setup outcomes without contacting Agent Council,
+providers, credentials, package registries, or changing repository files. The
+suite also checks that drafting does not install software and that failed
+approved setup blocks execution. It does not test a live Agent Council
+integration.
 
 Council transcript grading has its own frozen rubric and known-pass/known-fail
 calibration set. Before judging, record all planning, rubric-authoring,

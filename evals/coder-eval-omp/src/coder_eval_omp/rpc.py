@@ -370,8 +370,9 @@ class TurnReducer:
     means — which is a crash, not a zero.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, separate_turn_messages: bool = False) -> None:
         self.assistant_texts: list[str] = []
+        self._separate_turn_messages = separate_turn_messages
         self.open_tools: dict[str, ToolStarted] = {}
         self.tool_calls: list[ToolStarted] = []
         self.recognized = 0
@@ -389,6 +390,7 @@ class TurnReducer:
         self.terminal_end_seen = False
         self.turn_count = 0
         self._message_texts: dict[str, list[str]] = {}
+        self._prompt_index = 0
         self._open_turn_ids: list[str] = []
         self._sequence = 0
         self._usage_message_ids: set[str | int] = set()
@@ -427,6 +429,10 @@ class TurnReducer:
                 self.unrecognized_types.add(kind)
             return []
         return handler(frame)
+
+    def begin_next_prompt(self) -> None:
+        """Keep message identities distinct across sequential RPC prompts."""
+        self._prompt_index += 1
 
     # --- handlers ----------------------------------------------------------
 
@@ -470,7 +476,9 @@ class TurnReducer:
         if frame.get("type") == "message_end" and isinstance(message, dict):
             self._accumulate_usage(message)
             self._note_error(message)
-        message_id = str(frame.get("messageId") or frame.get("messageID") or frame.get("id") or "message")
+        raw_message_id = frame.get("messageId") or frame.get("messageID") or frame.get("id") or "message"
+        turn_prefix = f"{self.turn_count}:" if self._separate_turn_messages else ""
+        message_id = f"{self._prompt_index}:{turn_prefix}{raw_message_id}"
         complete = _text_of(message)
         if complete:
             already = "".join(self._message_texts.get(message_id, []))

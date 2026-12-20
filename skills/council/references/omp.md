@@ -1,12 +1,14 @@
 # Omp routes — council
 
-Run the external CLI only through Omp's `bash` tool with `cwd` set to the intended repository. First confirm the command and user-selected paths:
+Drafting needs no CLI or providers. Run only after the operator approves the exact prompt, repository, and ensemble after the disclosure in `SKILL.md`. Check prerequisites without installing anything; when one is missing, consult the linked installation guide only after approval. Do not configure providers or credentials.
+
+Use Omp's `bash` tool with `cwd` set to the approved repository. Pass the unchanged approved prompt file and the approved config path as arguments. First confirm the command and user-selected paths:
 
 ```bash
 agent-council -v
 ```
 
-The prompt file and optional config file must be identified by the user. Agent Council reads configuration from `./agent-council.yml` or `~/.agent-council.yml` when no second argument is supplied; do not silently choose either. Run only after the skill's provider-disclosure boundary is met.
+Before asking for approval, also check for a compatible Ruby or JRuby and the harness CLIs required by the operator-identified ensemble. Check availability only; do not invoke analysts or providers. The prompt file and optional config file must be identified by the user. Agent Council reads configuration from `./agent-council.yml` or `~/.agent-council.yml` when no second argument is supplied; do not silently choose either. Run only after the skill's exact-run approval and provider-disclosure boundary are met.
 
 Create a fresh output directory outside the repository and verify its canonical path is not below the repository root. Keep the command and the result directory explicit:
 

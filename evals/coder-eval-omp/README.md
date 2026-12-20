@@ -186,6 +186,38 @@ that object before the first turn. `get_sdk_options` is not a workaround:
 `resolve_agent_settings` prefers it over `agent_config` and would blank the
 report's Agent Settings.
 
+## Scripted user follow-ups
+
+A scripted conversation sends each configured user follow-up only after the
+preceding prompt's terminal `agent_end`. Future messages are not included in
+the initial prompt. The whole conversation uses the task's existing timeout,
+turn limit and attempt.
+
+Direct adapter users can set `OmpAgentConfig.scripted_user_followups` to up to
+eight nonempty strings (at most 16,000 characters each). `coder_eval` 0.11.6
+rejects adapter-specific fields in task YAML, so an offline task fixture can
+instead materialize `omp-scripted-user-followups.json` in the task sandbox:
+
+```json
+{"version":1,"followups":["I approve the exact prompt, repository, and ensemble you proposed."]}
+```
+
+The adapter reads that file only when the adapter configuration has no
+follow-ups. Use approval text only when it authorizes the exact proposal being
+evaluated.
+
+The task sandbox receives `omp-scripted-dialogue.json` only when follow-ups
+are configured. Its schema is `{"version": 1, "attempts": [...]}`; each
+attempt has `attempt`, `iteration`, `complete`, and an ordered `messages`
+array of `{"role": "user" | "assistant", "content": "..."}`. The file is
+atomically updated as messages are sent and observed. `complete: false` means
+the script did not finish; a missing file is not evidence of a conversation.
+The artifact contains dialogue text, not provider configuration or RPC frames.
+Do not put credentials in task prompts or responses.
+
+Without either configuration form or the task-sandbox file, ordinary
+single-turn behavior is unchanged.
+
 ## Task-dispatch evidence
 
 A row that grades which issues an orchestrator assigned sets

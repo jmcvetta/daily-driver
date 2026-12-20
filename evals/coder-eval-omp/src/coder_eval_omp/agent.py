@@ -47,9 +47,9 @@ import time
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar, Literal, NoReturn
+from typing import Annotated, Any, ClassVar, Literal, NoReturn
 
-from pydantic import model_validator
+from pydantic import Field, StringConstraints, model_validator
 
 from coder_eval.agent import Agent
 from coder_eval.errors import AgentConfigError, AgentCrashError, TurnTimeoutError
@@ -133,6 +133,12 @@ _RESULT_STATUS: dict[ToolEndStatus, str] = {
 
 #: File in each task sandbox that persists post-turn Omp protocol observations.
 PROTOCOL_EVIDENCE_FILENAME = "omp-protocol-observations.json"
+
+#: Ordered user and assistant messages for an opted-in scripted conversation.
+SCRIPTED_DIALOGUE_FILENAME = "omp-scripted-dialogue.json"
+
+#: Optional task-sandbox file containing scripted user follow-ups.
+SCRIPTED_DIALOGUE_INPUT_FILENAME = "omp-scripted-user-followups.json"
 
 #: Version of the `omp_settlement_evidence` block in that file.
 SETTLEMENT_EVIDENCE_VERSION = 1
@@ -233,6 +239,11 @@ class OmpAgentConfig(BaseAgentConfig):
     turn as COMPLETED after `cancel_subagent` stops every running subagent, so a
     row that grades only the orchestrator is not left to hit `turn_timeout`.
     """
+
+    scripted_user_followups: list[Annotated[str, StringConstraints(min_length=1, max_length=16000)]] = Field(
+        default_factory=list, max_length=8
+    )
+    """Evaluator-only user prompts sent sequentially after terminal responses."""
 
     record_task_dispatches: bool = False
     """Write `omp-task-dispatches.json`, the evidence a dispatch grader reads.
@@ -386,6 +397,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._attempt_overflow = 0
         self._attempt: dict[str, Any] | None = None
         self._attempt_started_at = 0.0
+        self._scripted_dialogues: list[dict[str, Any]] = []
         self._usage_keys_seen: set[str] = set()
         self._tools = ToolSelection(tools=(), read_for_skill=False, webfetch_via_read=False)
         self._state = AgentState.WORKING
@@ -542,6 +554,22 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 json.dumps(evidence, separators=(",", ":"), sort_keys=True) + "\n",
                 encoding="utf-8",
             )
+            temporary.replace(destination)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                temporary.unlink()
+
+    def _write_scripted_dialogue(self) -> None:
+        """Atomically publish only the messages observed or sent in this session."""
+        if self.working_directory is None:
+            raise RuntimeError("OmpAgent.start() must be called before recording dialogue")
+        destination = Path(self.working_directory) / SCRIPTED_DIALOGUE_FILENAME
+        fd, temporary_name = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
+        temporary = Path(temporary_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump({"version": 1, "attempts": self._scripted_dialogues}, stream, ensure_ascii=False)
+                stream.write("\n")
             temporary.replace(destination)
         finally:
             with contextlib.suppress(FileNotFoundError):
@@ -716,7 +744,23 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._begin_reviewer_evidence()
         self._begin_turn()
         collector = EventCollector()
-        reducer = TurnReducer()
+        scripted_user_followups = self.config.scripted_user_followups
+        followup_path = Path(self.working_directory) / SCRIPTED_DIALOGUE_INPUT_FILENAME
+        if not scripted_user_followups and followup_path.is_file():
+            document = json.loads(followup_path.read_text(encoding="utf-8"))
+            if (
+                not isinstance(document, dict)
+                or document.get("version") != 1
+                or not isinstance(document.get("followups"), list)
+                or len(document["followups"]) > 8
+                or any(
+                    not isinstance(message, str) or not message or len(message) > 16_000
+                    for message in document["followups"]
+                )
+            ):
+                raise ValueError(f"invalid scripted dialogue input: {followup_path}")
+            scripted_user_followups = document["followups"]
+        reducer = TurnReducer(separate_turn_messages=bool(scripted_user_followups))
         started_at = time.monotonic()
         attempt = self._open_attempt(started_at)
         open_tools: dict[str, CommandTelemetry] = {}
@@ -727,6 +771,18 @@ class OmpAgent(Agent[OmpAgentConfig]):
         max_turns_exhausted = False
         stopped_early = False
         async_handoff = False
+        dialogue = None
+        dialogue_text_offset = 0
+        if scripted_user_followups:
+            dialogue = {"attempt": attempt["attempt"], "iteration": attempt["iteration"], "complete": False, "messages": []}
+            self._scripted_dialogues.append(dialogue)
+
+        def capture_dialogue_text() -> None:
+            nonlocal dialogue_text_offset
+            if dialogue is not None:
+                texts = reducer.assistant_texts[dialogue_text_offset:]
+                dialogue["messages"].extend({"role": "assistant", "content": text} for text in texts if text)
+                dialogue_text_offset = len(reducer.assistant_texts)
 
         def emit(event: StreamEvent) -> None:
             collector.on_event(event)
@@ -772,7 +828,22 @@ class OmpAgent(Agent[OmpAgentConfig]):
                     status=status,
                     usage=TokenUsage(**reducer.usage, total_cost_usd=cost if isinstance(cost, float) else None),
                     iteration=self._iteration,
-                    user_input=user_input,
+                    user_input=(
+                        "\n\n".join(
+                            (
+                                f"[user turn {index}]"
+                                if index == 1
+                                else f"[follow-up user turn {index - 1}, sent after assistant response {index - 1}]"
+                            )
+                            + f"\n{message['content']}"
+                            for index, message in enumerate(
+                                (message for message in dialogue["messages"] if message["role"] == "user"),
+                                start=1,
+                            )
+                        )
+                        if dialogue is not None
+                        else user_input
+                    ),
                     agent_output=reducer.agent_output(is_error=crashed),
                     model_used=self.config.model,
                     assistant_turn_count=reducer.turn_count,
@@ -800,8 +871,14 @@ class OmpAgent(Agent[OmpAgentConfig]):
 
         deadline = None if timeout is None else time.monotonic() + timeout
         try:
+            if dialogue is not None:
+                self._write_scripted_dialogue()
             request_id = self._next_request_id()
             await self._send({"id": request_id, "type": "prompt", "message": user_input})
+            if dialogue is not None:
+                dialogue["messages"].append({"role": "user", "content": user_input})
+                self._write_scripted_dialogue()
+            followups = iter(scripted_user_followups)
 
             def dispatch(action: Any) -> bool:
                 """Emit one reducer action as a stream event.
@@ -920,7 +997,29 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         settled = True
 
                 if settled:
-                    break
+                    if dialogue is None or async_handoff or reducer.error_message:
+                        break
+                    capture_dialogue_text()
+                    self._write_scripted_dialogue()
+                    if not dialogue["messages"] or dialogue["messages"][-1]["role"] != "assistant":
+                        raise RuntimeError("scripted conversation requires an observed assistant response")
+                    followup = next(followups, None)
+                    if followup is None:
+                        break
+                    if max_turns is not None and reducer.turn_count > max_turns:
+                        max_turns_exhausted = True
+                        break
+                    if should_stop is not None and should_stop():
+                        stopped_early = True
+                        break
+                    if deadline is not None and time.monotonic() >= deadline:
+                        await self._timeout_turn(finalize, collector, timeout or 0.0)
+                    reducer.begin_next_prompt()
+                    await self._send({"id": self._next_request_id(), "type": "prompt", "message": followup})
+                    dialogue["messages"].append({"role": "user", "content": followup})
+                    self._write_scripted_dialogue()
+                    settled = False
+                    continue
                 if max_turns is not None and reducer.turn_count > max_turns:
                     max_turns_exhausted = True
                     await self._abort_and_settle(reducer, dispatch)
@@ -984,6 +1083,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 evidence_written[0] = True  # the write was tried; the finally block does not repeat it
                 self._crash(finalize, collector, f"omp protocol evidence could not be written: {error!s}", cause=error)
             evidence_written[0] = True
+            if dialogue is not None:
+                dialogue["complete"] = exit_reason == "completed"
+                self._write_scripted_dialogue()
             finalize(status)
             # Built before the turn is marked clean: a failure in the reduction
             # is a failed turn, and `_end_turn_ok` would clear the rollback flag
@@ -1003,6 +1105,12 @@ class OmpAgent(Agent[OmpAgentConfig]):
             self._crash(finalize, collector, f"Omp turn failed: {error!s}", cause=error)
             raise  # unreachable: _crash is NoReturn. Kept so the flow is explicit.
         finally:
+            if dialogue is not None:
+                capture_dialogue_text()
+                try:
+                    self._write_scripted_dialogue()
+                except Exception as error:
+                    logger.error("omp: could not write %s: %s", SCRIPTED_DIALOGUE_FILENAME, error)
             if not evidence_written[0]:
                 # Every exit that did not write on the normal path writes here.
                 # A failure is logged and swallowed: the timeout, crash or

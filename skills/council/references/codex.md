@@ -1,13 +1,17 @@
 # Codex routes — council
 
-Use Codex's native shell tool from the intended repository. Agent Council starts Pi child agents; the host shell and Codex sandbox do not establish a sandbox for those child processes. Check that the external CLI is installed without installing it:
+Drafting needs no CLI or providers. Run only after the operator approves the exact prompt, repository, and ensemble after the disclosure in `SKILL.md`. Check prerequisites without installing anything; when one is missing, consult the linked installation guide only after approval. Do not configure providers or credentials.
+
+Use Codex's native shell tool from the approved repository. Agent Council starts Pi child agents; the host shell and Codex sandbox do not sandbox those child processes. Pass the unchanged approved prompt file and approved config path as arguments. Check that the external CLI is installed without installing it:
 
 ```sh
 command -v agent-council
 agent-council -v
 ```
 
-Run only with the prompt path and optional config path the user identified, after stating that repository material and command output can reach every configured provider. The command calls providers at their normal rates. Do not use Codex agents or another model tool to replace the configured ensemble.
+Before asking for approval, also check for a compatible Ruby or JRuby and the harness CLIs required by the operator-identified ensemble. Check availability only; do not invoke analysts or providers.
+
+Run only after the operator approves the exact prompt, repository and ensemble, and after stating that repository material and command output can reach every configured provider. The command calls providers at their normal rates. Do not use Codex agents or another model tool to replace the configured ensemble.
 
 Create a fresh directory outside the repository, canonicalize it, and refuse to run if it resolves inside the repository:
 

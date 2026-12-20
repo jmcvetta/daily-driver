@@ -1,79 +1,92 @@
 ---
 name: council
 description: >-
-  Use only when the user explicitly asks for a multi-model council to explore a
-  planning question, proposal, or open research direction before intent is
-  settled. Compare options, risks, unanswered questions, and disagreements with
-  Agent Council; return evidence and stop. Not for ready-task execution, issue
+  Use when the user explicitly asks to explore an open planning question with
+  Agent Council. Collaboratively draft the question, then run only after the
+  operator approves the exact prompt, repository, and ensemble. Return evidence
+  and stop. Not for ready-task execution, issue
   creation, epic decomposition or dispatch, undertaking, implementation, PR
   review, or other settled work. Never invoked automatically by another skill.
 ---
 
 # Council
 
-Use Agent Council as an optional planning precursor when the user explicitly
-requests a council for an open planning question, proposal, or research
-direction. The user owns the prompt and the Agent Council ensemble
-configuration. This skill returns planning evidence and stops; it does not
-settle user-owned choices or begin execution.
+Use this skill only when the operator explicitly asks to explore an open
+planning question with Agent Council. An explicit invocation starts a
+collaborative drafting conversation; it never authorizes a Council run. Any
+text or prompt file supplied with the invocation is a draft, even when it
+looks complete. Do not trigger this skill automatically from issue, epic,
+undertake, embark, review-cycle, or other settled work. The
+[`references/omp.md`](references/omp.md),
+[`references/claude.md`](references/claude.md), and
+[`references/codex.md`](references/codex.md) files give the native route for
+each harness. Read only the active harness reference before a run.
 
-## Before the run
+## Draft together
 
-Read the active harness reference before running: [Omp](references/omp.md),
-[Claude Code](references/claude.md), or [Codex](references/codex.md). Use only
-the native shell in the intended repository. Do not create a task worktree,
-edit repository or Git state, run tests or builds by default, or start
-persistent services.
+Start with the operator's question and refine it with them. Clarify the
+decision, relevant context and constraints, what the analysts should compare,
+and what evidence would help. Use relevant local, read-only context where it
+helps. Ask only for material decisions that belong to the operator. Show the
+current draft and revise it with them. Do not call Agent Council, its
+configured providers, or external analysts to write, preview, or test the
+question.
 
-Confirm that `agent-council` is already installed and available, and that the
-user identified the prompt file and ensemble configuration. Do not install or
-configure Ruby, Pi, Agent Council, providers, or credentials. Do not read,
-copy, or print credentials. If the prerequisites are missing, report them and
-stop without changing the environment.
-Before invoking the command, state that Agent Council starts several Pi agents
-and an optional consolidator; it is not sandboxed. Its agents can run shell
-commands, and repository files and command output can be sent to every
-configured provider. The command calls providers at their usual rates. Continue
-only for an explicit request to run this council with an identified prompt and
-ensemble configuration. If the user asks only for planning advice or has not
-identified either input, explain the boundary and request only the missing
-inputs; do not run.
+The operator may stop with a draft. Drafting does not require Agent Council,
+Ruby or JRuby, Pi, an ensemble configuration, or any installation.
 
-Keep the planning prompt read-only. Do not ask analysts to edit files or change
-Git state. Do not request tests or builds unless the user explicitly asks;
-never start persistent services. The external CLI cannot enforce this boundary.
+## Approve one exact run
 
-## Run
+Before a run, show the complete prompt, the intended repository, and the
+operator-identified ensemble configuration, including its configured providers.
+State that Agent Council takes time and can incur provider costs or use quota;
+agents may send repository material and command output to those providers; and
+agents have shell access without an Agent Council sandbox. Check whether
+required software is available without installing anything. If setup is
+missing, name it in the preview.
 
-Run from the repository the user wants analyzed. Keep the prompt and config at
-the paths the user identified. Put all reports outside the repository with
-Agent Council's `--output-dir`; never use its default in-repository report
-directory. Use a fresh temporary directory and confirm its resolved path is
-outside the repository before execution. Do not use `--consolidate` together
-with `--output-dir`.
+Ask the operator to explicitly approve this exact combination, including any
+disclosed setup. The initial invocation, approval of wording alone, silence,
+and ambiguous assent are not approval. If the operator declines, requests
+revision, or does not approve, do not run. A change to the prompt, repository,
+or ensemble invalidates prior approval; show the revised run and ask for fresh
+approval.
 
-Run the exact native shell command from the harness reference, with the
-identified configuration as the optional second positional argument. The
-command is an external provider operation with the providers' usual rates. Do
-not change the selected models, provider setup, or credentials.
+## Install only after approval
 
-## Report and stop
+After approval, consult the linked
+[Agent Council installation guide](https://github.com/keithrbennett/agent-council/blob/main/INSTALL.md)
+only when a prerequisite is missing. Use its documented route for the
+environment. Install and verify only missing software required by the approved
+ensemble: Agent Council CLI, compatible Ruby or JRuby, and required harness
+CLIs. Do not reinstall working tools, install Pi for an ensemble that does not
+use it, upgrade unrelated software, configure providers, or manage credentials.
+Prefer user-local setup outside the project. If setup needs administrator
+action, has no supported route, or fails verification, report the exact
+blocker. Do not run Council or silently switch ensembles.
 
-Return the consolidated findings, material contradictions, and open questions.
-Preserve substantive disagreement; do not convert it into a false consensus or
-resolve decisions the user owns. Identify the individual analyst reports and
-`run.json`, failed analysts, and available duration and usage. A single
-successful analyst is one opinion, not consensus. The consolidator's claims
-are advisory, not verified facts; identify which claims still need evidence.
+## Run once and report
 
-State the task directory containing the reports. Do not copy them into the
-repository. Do not create issues or epics, dispatch work, or continue into
-implementation or review. Any later action uses its own normal workflow after
-the user settles intent.
+After approval and successful setup, use the active harness's native shell
+route from the approved repository. Pass the approved prompt unchanged as a
+file; materialize it outside the repository if needed. Pass prompt and config
+paths as arguments, not interpolated prompt text. Direct reports outside Git
+with `--output-dir`. Run once only: approval does not cover retries or another
+run.
+
+Return the consolidated findings, options, risks, material disagreements,
+unresolved operator decisions, failed analysts, and available duration and
+usage. Give the locations of individual reports and `run.json`. A single
+successful analyst is one opinion, not consensus. Consolidator claims are
+advisory, not verified facts. Stop without creating issues, decomposing work,
+implementing, dispatching, or reviewing a PR; those need a separate action
+through their normal workflows.
 
 ## Non-goals
 
-- Automatic use by `issue`, `epic`, `undertake`, `embark`, or `review-cycle`.
+- Automatic use by another skill or a settled task workflow.
 - Issue creation, decomposition, model routing, implementation, verification,
   or pull-request review.
-- Installing or managing the external CLI, Ruby, Pi, providers, or credentials.
+- Installing or managing provider configuration or credentials.
+- Starting persistent services.
+

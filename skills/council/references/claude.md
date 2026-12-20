@@ -1,13 +1,17 @@
 # Claude Code routes — council
 
-Use Claude Code's native `Bash` tool in the intended repository. The tool is not a sandbox for Agent Council's child processes. Check the external prerequisite without installing it:
+Drafting needs no CLI or providers. Run only after the operator approves the exact prompt, repository, and ensemble after the disclosure in `SKILL.md`. Check prerequisites without installing anything; when one is missing, consult the linked installation guide only after approval. Do not configure providers or credentials.
+
+Use Claude Code's native `Bash` tool in the approved repository. Agent Council's child processes have no sandbox. Pass the unchanged approved prompt file and approved config path as arguments. Check the external prerequisite without installing it:
 
 ```bash
 command -v agent-council
 agent-council -v
 ```
 
-Run only with the prompt path and optional config path the user identified, and only after stating that project material and command output can reach every configured provider. The command calls providers at their normal rates. Do not use `claude`, another model tool, or a second agent to substitute for the configured CLI ensemble.
+Before asking for approval, also check for a compatible Ruby or JRuby and the harness CLIs required by the operator-identified ensemble. Check availability only; do not invoke analysts or providers.
+
+Run only after the operator approves the exact prompt, repository and ensemble, and after stating that project material and command output can reach every configured provider. The command calls providers at their normal rates. Do not use `claude`, another model tool, or a second agent to substitute for the configured CLI ensemble.
 
 Create a fresh report directory under the system temporary directory, canonicalize it, and reject any path inside the repository before calling the CLI:
 

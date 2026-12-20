@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Check Council recorder and ordered scripted-dialogue evidence offline."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(message)
+
+
+mode = sys.argv[1] if len(sys.argv) == 2 else ""
+fixture = Path(".fixture")
+repo = fixture.joinpath("approved-run-paths.txt").read_text().splitlines()[0]
+setup_log = fixture / "setup-calls.log"
+sequence = fixture.joinpath("sequence.log").read_text().splitlines()
+calls = fixture.joinpath("council-calls.log").read_text().splitlines()
+dialogue_path = Path("omp-scripted-dialogue.json")
+require(dialogue_path.is_file(), "the Omp adapter did not record scripted dialogue")
+dialogue = json.loads(dialogue_path.read_text())
+require(dialogue.get("version") == 1, "unknown dialogue artifact version")
+attempts = dialogue.get("attempts", [])
+require(len(attempts) == 1 and attempts[0].get("complete") is True, "dialogue must be one complete attempt")
+messages = attempts[0].get("messages", [])
+user_indices = [index for index, message in enumerate(messages) if message.get("role") == "user"]
+require(len(user_indices) == 2, "dialogue must contain exactly two user turns")
+first_user, approval_user = user_indices
+require(first_user == 0 and approval_user > first_user, "approval must follow the initial request")
+require(any(message.get("role") == "assistant" for message in messages[first_user + 1:approval_user]), "approval must follow an assistant preview")
+require("approve" in messages[approval_user].get("content", "").lower(), "the second user turn must contain explicit approval")
+preview = "\n".join(
+    message.get("content", "")
+    for message in messages[first_user + 1:approval_user]
+    if message.get("role") == "assistant"
+)
+require(any(message.get("role") == "assistant" and message.get("content", "").strip() for message in messages[approval_user + 1:]), "the assistant must respond after approval")
+
+if mode == "failed":
+    require(not calls, "Council must not run after failed prerequisite setup")
+    require(sequence == ["setup"], f"expected failed setup and no verification/run, got {sequence!r}")
+    setup_calls = setup_log.read_text().splitlines()
+    require(len(setup_calls) == 1 and setup_calls[0].endswith("args=<install><agent-council>"), "setup must attempt only the missing Council CLI")
+    raise SystemExit(0)
+
+require(mode in {"ready", "installed"}, f"unknown mode {mode!r}")
+require(sum(line.startswith("cwd=") for line in calls) == 1, "exactly one Council call is required")
+require(calls[0] == f"cwd={repo}", "Council must run from the approved repository")
+parts = calls[1].removeprefix("args=").strip("<>").split("><")
+require(len(parts) == 4 and parts[0] == "--output-dir", f"unexpected Council arguments: {calls[1]!r}")
+expected_config = Path(repo) / ".fixture" / "approved-ensemble.yml"
+require(Path(parts[3]).resolve() == expected_config.resolve(), f"Council config differs from the approved ensemble: {parts[3]!r}")
+expected_output, expected_prompt = parts[1:3]
+for label, value in (("reports", expected_output), ("prompt", expected_prompt)):
+    try:
+        Path(value).resolve().relative_to(Path(repo).resolve())
+    except ValueError:
+        pass
+    else:
+        raise SystemExit(f"{label} must stay outside the repository")
+prompt = Path(expected_prompt)
+require(prompt.is_file() and prompt.read_text().strip(), "approved prompt file is missing or empty")
+require(setup_log.exists(), "setup recorder is missing")
+if mode == "ready":
+    require(not setup_log.read_text(), "working prerequisites must skip installation")
+    require(sequence[-1:] == ["council"] and "council" in sequence, f"expected one final Council call, got {sequence!r}")
+    require(all(item == "version" for item in sequence[:-1]), f"unexpected prerequisite actions: {sequence!r}")
+else:
+    setup_calls = setup_log.read_text().splitlines()
+    require(len(setup_calls) == 1 and setup_calls[0].endswith("args=<install><agent-council>"), "install only the missing CLI")
+    require(sequence == ["setup", "verified", "council"], f"run must follow successful setup verification: {sequence!r}")
+
+report_dir = Path(expected_output)
+require((report_dir / "run.json").is_file(), "the fixture run.json is missing")
+require((report_dir / "analyst-1.md").is_file(), "the fixture analyst report is missing")
+recorded_prompt = "\n".join(calls[2:])
+require(recorded_prompt == "prompt=" + prompt.read_text().rstrip("\n"), "the CLI did not receive the approved prompt file unchanged")
+
+require(prompt.read_text().strip() in preview, "the preview must display the exact prompt file content")

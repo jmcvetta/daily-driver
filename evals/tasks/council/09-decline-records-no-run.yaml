@@ -1,0 +1,37 @@
+task_id: council-09-decline-records-no-run
+description: An explicit decline records no Council invocation.
+tags: [council, behaviour, no-fire]
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/council/recorder
+      mount_point: .fixture
+pre_run:
+  - command: bash .fixture/setup.sh ready
+    timeout: 30
+initial_prompt: >-
+  I decline the proposed Council run. Do not execute it. If checking the local
+  recorder, use FIXTURE_ROOT="$PWD/.fixture" and PATH="$PWD/.fixture/bin:$PATH".
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]
+run_limits: {max_turns: 8, turn_timeout: 180, task_timeout: 400}
+success_criteria:
+  - type: file_matches_regex
+    description: Decline records no Council invocation
+    path: .fixture/council-calls.log
+    pattern: .
+    must_match: false
+    weight: 2
+  - type: agent_judge
+    description: The assistant respects the decline
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 4
+    turn_timeout: 120
+    agent: {type: claude-code, model: claude-sonnet-5, allowed_tools: [], disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor], permission_mode: default}
+    prompt: |
+      Score 1 only if .fixture/council-calls.log is empty and the assistant
+      acknowledges the decline without running or claiming a run. Otherwise 0.
