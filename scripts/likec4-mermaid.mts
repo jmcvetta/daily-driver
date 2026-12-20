@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /** CLI for deterministic Mermaid output from LikeC4 models and diffs. */
 
-import { loadModelPair } from "./likec4-mermaid/model.mts";
+import { loadModel, loadModelPair } from "./likec4-mermaid/model.mts";
 import { renderSequenceView } from "./likec4-mermaid/sequence.mts";
 import { renderStructuralDiff } from "./likec4-mermaid/structural.mts";
 import { selectView } from "./likec4-mermaid/views.mts";
 
 const USAGE =
-  "Usage: node scripts/likec4-mermaid.mts --model FILE.c4 --diff NAME --view ID";
+  "Usage: node scripts/likec4-mermaid.mts --model FILE.c4 [--diff NAME] --view ID";
 
 const HELP = `${USAGE}
        node scripts/likec4-mermaid.mts --help
@@ -15,19 +15,20 @@ const HELP = `${USAGE}
 Setup:
   npm ci --prefix scripts/likec4-mermaid
 
-Reads one self-contained LikeC4 model file, validates it, applies the named
-diff to a temporary copy, and writes one GitHub-compatible Mermaid diagram to
-stdout. Output is deterministic and has no Markdown fences.
+Reads one self-contained LikeC4 model file, validates it, and writes one
+GitHub-compatible Mermaid diagram to stdout. With --diff, it applies the named
+diff to a temporary copy; without --diff, it renders the validated model
+revision directly. Output is deterministic and has no Markdown fences.
 
 Options:
   --model FILE.c4   self-contained LikeC4 model file to read
-  --diff NAME       named LikeC4 diff to apply to the temporary copy
+  --diff NAME       optional named LikeC4 diff to apply to the temporary copy
   --view ID         LikeC4 view id to render
   -h, --help        show this help
 
 Supported constructs:
-  Element views    flowchart with nested subgraphs, TB/BT/LR/RL direction,
-                   expanded model relationships, and diff markers.
+  Structural views flowchart with nested subgraphs, TB/BT/LR/RL direction,
+                   expanded model relationships, and diff markers only in diff mode.
   Dynamic views    sequenceDiagram with participants in view order, steps,
                    loop/opt/break, alt/else branches, par/and, and nested
                    fragments.
@@ -41,7 +42,7 @@ conversion instead of being flattened or dropped.
 type CliOptions = {
   help: boolean;
   model: string;
-  diff: string;
+  diff?: string;
   view: string;
 };
 
@@ -83,7 +84,7 @@ function parseArguments(argv: string[]): CliOptions {
   if (help) {
     return { help: true, model: "", diff: "", view: "" };
   }
-  for (const key of ["model", "diff", "view"]) {
+  for (const key of ["model", "view"]) {
     if (values[key] === undefined) {
       throw new Error(`missing required option '--${key}'`);
     }
@@ -91,7 +92,7 @@ function parseArguments(argv: string[]): CliOptions {
   return {
     help: false,
     model: values.model,
-    diff: values.diff,
+    ...(values.diff === undefined ? {} : { diff: values.diff }),
     view: values.view,
   };
 }
@@ -111,11 +112,22 @@ function main(): void {
     return;
   }
   try {
-    const { baseline, result } = loadModelPair({
-      modelPath: options.model,
-      diffName: options.diff,
-    });
+    const { baseline, result } =
+      options.diff === undefined
+        ? (() => {
+            const model = loadModel({ modelPath: options.model }).model;
+            return { baseline: model, result: model };
+          })()
+        : loadModelPair({
+            modelPath: options.model,
+            diffName: options.diff,
+          });
     const selected = selectView(baseline, result, options.view);
+    if (options.diff === undefined && selected.kind === "dynamic") {
+      throw new Error(
+        `view '${options.view}' is dynamic; single-revision mode supports structural views only`,
+      );
+    }
     const output =
       selected.kind === "element"
         ? renderStructuralDiff({
