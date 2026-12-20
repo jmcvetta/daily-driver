@@ -200,4 +200,14 @@ One row per committed record, oldest first.
 | 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 2 | 1/2 | subscription | subscription | 0m 50s |
 | 2026-12-05 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 1 | 1/1 | subscription | subscription | 0m 25s |
 | 2026-12-11 | base-vs-candidate | claude-code | claude-sonnet-5 (requested) | claude-code claude-sonnet-5 (task-pinned) | 740 | 392/740 | $134.14 | $0.34 | 6m 48s |
+| 2026-12-15 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 8 | 4/8 | subscription | subscription | 6m 43s |
 | 2026-12-15 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-gpt-6.1-sol (run-selected) | 4 | 3/4 | subscription | subscription | 2m 15s |
+| 2026-12-19 | omp-760-base-vs-candidate | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 50 | 42/50 | subscription | subscription | 27m 33s |
+| 2026-12-20 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | claude-code claude-sonnet-5 (task-pinned) | 26 | 20/26 | subscription | subscription | 22m 38s |
+| 2026-12-20 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | claude-code claude-sonnet-5 (task-pinned) | 6 | 1/6 | subscription | subscription | 12m 13s |
+| 2026-12-20 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | claude-code claude-sonnet-5 (task-pinned) | 6 | 1/6 | subscription | subscription | 12m 18s |
+| 2026-12-20 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-glm-5.3 (run-selected) | 4 | 0/4 | subscription | subscription | 11m 04s |
+| 2026-12-20 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-glm-5.3 (run-selected) | 4 | 2/4 | subscription | subscription | 9m 39s |
+| 2026-12-20 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 6 | 1/6 | subscription | subscription | 2m 49s |
+| 2026-12-20 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 6 | 3/6 | subscription | subscription | 2m 27s |
+| 2026-12-20 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 6 | 6/6 | subscription | subscription | 2m 16s |

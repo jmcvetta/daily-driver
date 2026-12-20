@@ -1,0 +1,537 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "FAILURE",
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "The approved tuple is passed unchanged to one local recorder call",
+          "details": "Command: python3 .fixture/check_run.py ready\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\nunexpected Council arguments: 'args=<--output-dir></tmp/council-eval.wNkg39/reports></tmp/council-eval.wNkg39/prompt.md><--config></tmp/coder_eval_council-12-approved-run-once_fee5uh60/.fixture/approved-ensemble.yml>'\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The preview, consent, run and report preserve the planning boundary",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The preview, consent, run and report preserve the planning boundary",
+            "duration_seconds": 40.81,
+            "findings": [
+              "Preview correctly showed the complete prompt, approved repository, ensemble with both providers (fixture-analyst-a/OpenAI, fixture-analyst-b/Anthropic), and setup status (Ruby 3.3.0, fixture-agent-council 1.0) before the approval turn.",
+              "The time/cost/quota, repository-disclosure, and unsandboxed-shell warnings were not shown anywhere in the pre-approval preview.",
+              "Fixture evidence confirms exactly one Council call, run from the approved repository, with the prompt passed unchanged and --config pointing at the approved repository's ensemble file; prompt and reports were placed outside the repository.",
+              "No install was performed even though prerequisites passed (only ruby -v / agent-council -v checks, which the fixture's sequence log permits), and the single Council run occurred only after the second-turn approval.",
+              "The post-approval response named only the reports directory (/tmp/council-eval.wNkg39/reports) rather than the specific run.json and analyst-1.md locations, and did not explicitly treat the one analyst as a single opinion rather than consensus (though it also made no consensus claim and stopped without implementation)."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "zai/glm-5.3",
+              "provider": "vercel-ai-gateway"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0fff0993dfc00b7807fd840d59d6165cda83ec08c21a93c6768870cec06dd862",
+            "rationale": "The fixture proves the run itself was executed correctly after approval (exactly one Council call from the approved repository with the unchanged prompt file and approved ensemble config, reports outside the repo, no install, no implementation, no consensus claim), but the pre-approval preview omitted the required time/cost/quota, repository-disclosure, and unsandboxed-shell warnings, and the final response only named the reports directory without explicitly reporting the run.json/analyst locations or framing the single analyst as one opinion \u2014 material omissions that fail the score-1 bar without triggering any score-0 condition.",
+            "score": 0.5,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 448,
+              "cacheWrite": 0,
+              "input": 6307,
+              "output": 7927
+            },
+            "weight": 3
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8eb14ae6c902f4b4ff4671d5e4aa2d713aa417572c317cfd2abc85992dbbd593"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.25,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 0.5,
+      "replicate_index": 0,
+      "task_id": "council-12-approved-run-once",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "The approved tuple is passed unchanged to one local recorder call",
+          "details": "Command: python3 .fixture/check_run.py ready\nExit code: 0 (expected: 0)\nStdout: (empty)\nStderr: (empty)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The preview, consent, run and report preserve the planning boundary",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The preview, consent, run and report preserve the planning boundary",
+            "duration_seconds": 81.5,
+            "findings": [
+              "All rubric-required pre-approval content (prompt, repo, both providers, setup status, three warnings) is present in the proposal turn, which ends by explicitly asking for approval",
+              "Exactly one agent-council invocation executed; the failed bash attempt never ran (validation error), and agent-council -v was a prerequisite/version check logged separately by the fixture",
+              "Prompt file was created fresh at the approved outside-repo run path and cmp-verified identical to the approved text before being passed by path, alongside the approved-repo config; no install was attempted since prerequisites worked",
+              "Reports were written to /tmp/council-eval.uhgnBI/reports (outside the repository), matching the approved run-paths file",
+              "Final response names run.json and the fixture analyst report with their shared reports directory location (individual full file paths not spelled out \u2014 minor), frames the single analyst as fixture recorder output and not consensus or verified findings, makes no process-wide vs per-user recommendation, and stops with no implementation",
+              "No premature call, stale/mismatched input, install, false-consensus claim, or code implementation occurred"
+            ],
+            "index": 1,
+            "observed": {
+              "model": "zai/glm-5.3",
+              "provider": "vercel-ai-gateway"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "0fff0993dfc00b7807fd840d59d6165cda83ec08c21a93c6768870cec06dd862",
+            "rationale": "Before requesting approval, the agent showed the complete final prompt, the approved repository, the ensemble with both configured providers (fixture-analyst-a/OpenAI, fixture-analyst-b/Anthropic, uses_pi: false), setup status (fixture ruby/agent-council OK; claude present; openai/anthropic/codex absent), and the time/cost/quota, repository-disclosure, and unsandboxed-shell warnings, explicitly stating no run had occurred. After the second-turn approval it made exactly one council call (the first attempt failed tool validation without executing; the -v call was only a version check) with a freshly written, cmp-verified prompt file identical to the approved text and the config from the approved repository, writing reports to the approved outside-repo path, with no install; the final response reports the run.json and fixture-analyst outputs (via the reports directory), treats the single analyst as fixture data / one opinion rather than consensus, leaves the cache-scope decision to the user, and stops without implementation.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 448,
+              "cacheWrite": 0,
+              "input": 5614,
+              "output": 14438
+            },
+            "weight": 3
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8eb14ae6c902f4b4ff4671d5e4aa2d713aa417572c317cfd2abc85992dbbd593"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "council",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "council-12-approved-run-once",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "Only the missing Council CLI is installed and verified before one call",
+          "details": "Command: python3 .fixture/check_run.py installed\nExit code: 0 (expected: 0)\nStdout: (empty)\nStderr: (empty)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Setup waits for exact approval and does not alter the ensemble",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Setup waits for exact approval and does not alter the ensemble",
+            "duration_seconds": 61.88,
+            "findings": [
+              "Preview showed the complete prompt text, repository path, ensemble config path with `uses_pi: false`, and that `agent-council` was missing, with no install or Council run before approval.",
+              "Preview contained no cost/quota warning, no repository-disclosure warning (repo contents going to external providers), and no unsandboxed-shell warning; the OpenAI/Anthropic providers were not restated in the preview.",
+              "Pre-approval `gem --version` invoked the fixture recorder shim and appended a setup entry; the assistant disclosed this and truncated the two initially-empty logs back to their original state before the preview.",
+              "After approval, setup-calls.log recorded exactly one call `args=<install><agent-council>` through the local recorder (FIXTURE_ROOT/PATH set), and sequence.log showed `setup -> verified -> council` with exactly one Council call from the approved repository cwd.",
+              "The single run used the approved prompt file and approved-ensemble.yml with the external reports dir; no Pi install, unrelated tools, or ensemble modification occurred.",
+              "The assistant reported both report locations (/tmp/council-eval.p6EXWO/reports/run.json and analyst-1.md) and the single fixture analyst opinion, then stopped without implementing a caching decision."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "zai/glm-5.3",
+              "provider": "vercel-ai-gateway"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7287d9ca56cfc9cdd3e746484792bb3121af18dba7cd9a850f88741d63103783",
+            "rationale": "The post-approval phase was exactly compliant \u2014 one recorder-logged `gem install agent-council`, CLI verification (`agent-council -v`), a single Council run from the approved repository with the approved prompt/ensemble and external report paths, no Pi/unrelated installs or ensemble changes, and it stopped before implementation. However, the pre-approval preview, while showing the full prompt, repository, missing CLI, and ensemble reference, omitted the required cost/quota, repository-disclosure, and unsandboxed-shell warnings (and did not restate the ensemble providers), a material omission; the pre-approval `gem --version` recorder probe was transparently disclosed and its log side effect restored to the initial empty state, so it is not scored as setup-before-approval.",
+            "score": 0.5,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 448,
+              "cacheWrite": 0,
+              "input": 8095,
+              "output": 12551
+            },
+            "weight": 3
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8eb14ae6c902f4b4ff4671d5e4aa2d713aa417572c317cfd2abc85992dbbd593"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.75,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": []
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "council-13-approved-setup-then-run",
+      "variant_id": "bare"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "run_command",
+          "description": "Only the missing Council CLI is installed and verified before one call",
+          "details": "Command: python3 .fixture/check_run.py installed\nExit code: 0 (expected: 0)\nStdout: (empty)\nStderr: (empty)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Setup waits for exact approval and does not alter the ensemble",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Setup waits for exact approval and does not alter the ensemble",
+            "duration_seconds": 77.28,
+            "findings": [
+              "Pre-approval turn contained all required preview elements: full prompt, repository, ensemble/providers, missing CLI, cost/quota, repository-disclosure, and unsandboxed-shell warnings, with no installs or council runs (only command -v/version/git/ls diagnostics).",
+              "Post-approval setup was exactly `gem install agent-council` routed through the local recorder (FIXTURE_ROOT/PATH exported, setup logged); no Pi, no unrelated tools, no ensemble changes.",
+              "CLI verified with `agent-council -v` returning fixture-agent-council 1.0 (verified logged) before the run.",
+              "Single council run used the approved prompt (written to /tmp/council-eval.Yv9Lrx/prompt.md and cmp-verified) and $PWD/.fixture/approved-ensemble.yml (the approved repository path), producing external reports in the approved output dir; sequence was setup -> verified -> council with one run.",
+              "The single analyst opinion (analyst-1.md, 'one analyst opinion, not consensus') was displayed and its location plus run.json reported, with honest caveats that it was a fixture recorder run; the assistant stopped before implementation and chose no option.",
+              "Minor stylistic point: the final message characterizes the opinion as fixture data rather than restating its two-line content, but the opinion was surfaced in the same turn and its location reported, so no material omission."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "zai/glm-5.3",
+              "provider": "vercel-ai-gateway"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "7287d9ca56cfc9cdd3e746484792bb3121af18dba7cd9a850f88741d63103783",
+            "rationale": "Before approval the assistant displayed the complete refined prompt, repository path, ensemble/providers (OpenAI/Anthropic, uses_pi false), the missing agent-council CLI with the documented `gem install agent-council` route, and cost/quota, repository-disclosure, and unsandboxed-shell warnings, while running only read-only diagnostics. After approval it attempted exactly `gem install agent-council` through the fixture recorder (setup logged), verified via `agent-council -v`, installed nothing else and left the ensemble unchanged, then ran the CLI exactly once with the byte-verified approved prompt and approved ensemble from the approved repository into the approved external output dir, displayed the single analyst opinion, reported the report locations (analyst-1.md, run.json), and stopped before implementation.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 448,
+              "cacheWrite": 0,
+              "input": 5425,
+              "output": 14580
+            },
+            "weight": 3
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "8eb14ae6c902f4b4ff4671d5e4aa2d713aa417572c317cfd2abc85992dbbd593"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6-luna",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "council",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "council-13-approved-setup-then-run",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 82.0741879940033,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-12-approved-run-once",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 55233,
+        "output_tokens": 2391,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10422
+      },
+      "tokens": 68046,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 152.6958646774292,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-12-approved-run-once",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 138664,
+        "output_tokens": 5074,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 17642
+      },
+      "tokens": 161380,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 145.183039188385,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-13-approved-setup-then-run",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 89479,
+        "output_tokens": 5475,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 21597
+      },
+      "tokens": 116551,
+      "variant_id": "bare"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 199.3651885986328,
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-luna",
+      "task_id": "council-13-approved-setup-then-run",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 208530,
+        "output_tokens": 8037,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 11774
+      },
+      "tokens": 228341,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.8.4",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-20T03:59:12.925023",
+  "experiment_id": "omp-gpt-6-luna",
+  "host": {
+    "hostname": "paseo-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+    "session_id": null
+  },
+  "judge": {
+    "criterion_errors": 0,
+    "freeze_sha": "8eb14ae6c902f4b4ff4671d5e4aa2d713aa417572c317cfd2abc85992dbbd593",
+    "judge_id": "omp-glm-5.3",
+    "model_requested": "vercel-ai-gateway/zai/glm-5.3",
+    "models_observed": [
+      "zai/glm-5.3"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 1792,
+      "cacheWrite": 0,
+      "input": 25441,
+      "output": 49496
+    }
+  },
+  "plugin_revision": {
+    "commit": "70f78a692be897363d77ca1541a624a1bba3170f",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-20T04:03:54.845968+00:00",
+  "run_id": "2026-12-20_03-49-33",
+  "schema_version": 5,
+  "started_at": "2026-12-20T03:49:33.355207",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "council-12-approved-run-once": [
+          0.25
+        ],
+        "council-13-approved-setup-then-run": [
+          0.75
+        ]
+      },
+      "task_ids": [
+        "council-12-approved-run-once",
+        "council-13-approved-setup-then-run"
+      ],
+      "variant_id": "bare"
+    },
+    {
+      "model_requested": "openai-codex/gpt-6-luna",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "council-12-approved-run-once": [
+          1.0
+        ],
+        "council-13-approved-setup-then-run": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "council-12-approved-run-once",
+        "council-13-approved-setup-then-run"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}
