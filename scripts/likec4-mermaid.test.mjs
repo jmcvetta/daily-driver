@@ -190,6 +190,9 @@ const minimalGuarded = memoize(() =>
 const minimalOverview = memoize(() =>
   runCli(MINIMAL_MODEL, ["--diff", "change", "--view", "overview"]),
 );
+const minimalBaseOverview = memoize(() =>
+  runCli(MINIMAL_MODEL, ["--view", "overview"]),
+);
 
 function decodeMermaidText(raw) {
   if (raw === null || raw === undefined) {
@@ -406,6 +409,64 @@ test("minimal fixture renders the exact guarded sequence and overview flowchart"
     /linkStyle 1 stroke:#c62828,stroke-width:2px,stroke-dasharray: 5 5/,
   );
   assert.match(overview.stdout, /linkStyle 2 stroke:#2e7d32/);
+});
+
+const SINGLE_REVISION_MODEL = `specification { element component }
+model {
+  cloud = component 'Cloud' {
+    gateway = component 'Gateway'
+    worker = component 'Worker'
+  }
+  store = component 'Store'
+  cloud.gateway -> cloud.worker 'Dispatch request'
+  cloud.worker -> store 'Persist result'
+}
+views {
+  view current {
+    include cloud
+    include cloud.*
+    include store
+    autoLayout LeftRight
+  }
+  dynamic view currentSequence {
+    variant sequence
+    cloud.gateway -> cloud.worker 'Dispatch request'
+  }
+}
+`;
+
+test("single revision renders nested groups and labeled directed relationships without diff styling", async () => {
+  const result = runCli(SINGLE_REVISION_MODEL, ["--view", "current"]);
+  assert.equal(result.status, 0, result.stderr);
+  const flowchart = await parseFlowchart(result.stdout);
+  assert.equal(flowchart.direction, "LR");
+  assert.equal(flowchart.subgraphs.length, 1);
+  assert.equal(flowchart.subgraphs[0].title, "Cloud");
+  assert.deepEqual(
+    flowchart.edges.map((edge) => edgeSummary(flowchart, edge)),
+    [
+      "Gateway -> Worker: Dispatch request",
+      "Worker -> Store: Persist result",
+    ],
+  );
+  assert.ok(result.stdout.endsWith("\n"));
+  assert.ok(!/linkStyle|classDef mm|[+~−]/u.test(result.stdout));
+  assert.equal(runCli(SINGLE_REVISION_MODEL, ["--view", "current"]).stdout, result.stdout);
+});
+
+test("omitting --diff renders only the computed baseline even when the model declares a diff", async () => {
+  const result = minimalBaseOverview();
+  assert.equal(result.status, 0, result.stderr);
+  const flowchart = await parseFlowchart(result.stdout);
+  assert.deepEqual(
+    flowchart.vertices.map((entry) => entry.text),
+    ["Dispatcher", "Worker"],
+  );
+  assert.deepEqual(
+    flowchart.edges.map((edge) => edgeSummary(flowchart, edge)),
+    ["Dispatcher -> Worker: Run"],
+  );
+  assert.ok(!/[+~−]|linkStyle|classDef mm/u.test(result.stdout));
 });
 
 test("real LikeC4 export proves baseline lacks the added view while result keeps labels, order and direction", () => {
@@ -1111,6 +1172,19 @@ test("CLI rejects ambiguous relationship identity and unsupported try fragments 
   assert.equal(unsupported.stdout, "");
   assert.match(unsupported.stderr, /view 'attempt'/u);
   assert.match(unsupported.stderr, /unsupported dynamic fragment 'try'/u);
+});
+
+test("single-revision mode rejects invalid input and missing or dynamic views without stdout and cleans scratch", () => {
+  for (const [source, view, diagnostic] of [
+    ["not a LikeC4 model", "missing", "Error:"],
+    [SINGLE_REVISION_MODEL, "missing", "not found"],
+    [SINGLE_REVISION_MODEL, "currentSequence", "dynamic"],
+  ]) {
+    const result = runCli(source, ["--view", view]);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, new RegExp(diagnostic, "u"));
+  }
 });
 
 test("invalid model and unknown diff fail with empty stdout and actionable stderr", () => {
