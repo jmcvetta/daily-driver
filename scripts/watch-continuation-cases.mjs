@@ -490,6 +490,145 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 1);
 	});
 
+	for (const absent of [false, true]) {
+		watchCheck(`reconciled ${absent ? "absent" : "draft"} stall remains quiet across resume`, async create => {
+			const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+				{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: absent ? null : { number: 73 } },
+			] }, prs: absent ? [] : [{ issue: 1066, snapshot: { state: "OPEN", head: "one", currency: "current", ci: "in_flight", failures: [], metadata: { draft: true } } }], services: [] };
+			const s = await create({ observe: async () => structuredClone(observation) });
+			const checkpoint = async () => {
+				const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+				ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+			};
+			ok(await s.register(EPIC, state({ services: [] })));
+			await checkpoint();
+			await s.advance(600_000);
+			if (!absent) await s.advance(600_000);
+			assert.equal(s.sent.length, 1);
+			await checkpoint();
+			await s.fire("agent_end");
+			await s.advance(600_000);
+			await s.fire("session_start");
+			await s.advance(600_000);
+			await s.advance(600_000);
+			assert.equal(s.sent.length, 1);
+			if (absent) observation.graph.children[0].state = "CLOSED";
+			else observation.prs[0].snapshot.head = "two";
+			await s.advance(600_000);
+			assert.equal(s.sent.length, 2);
+		});
+	}
+
+	watchCheck("delivery alone cannot reconcile a stall", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+		await s.fire("agent_end");
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 2);
+	});
+
+	watchCheck("changed evidence after delivery cannot reconcile the earlier stall", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: { number: 73 } },
+		] }, prs: [{ issue: 1066, snapshot: { state: "OPEN", head: "one", currency: "current", ci: "in_flight", failures: [], metadata: { draft: true } } }], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		const checkpoint = async () => {
+			const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		};
+		ok(await s.register(EPIC, state({ services: [] })));
+		await checkpoint();
+		await s.advance(600_000);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+		observation.prs[0].snapshot.head = "two";
+		await checkpoint();
+		await s.fire("agent_end");
+		await s.advance(600_000);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 2);
+	});
+
+	watchCheck("failed wake delivery cannot be reconciled", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		let fail = true;
+		const s = await create({ observe: async () => structuredClone(observation), sendMessage: async () => {
+			if (fail) throw new Error("delivery failed");
+		} });
+		const checkpoint = async () => {
+			const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		};
+		ok(await s.register(EPIC, state({ services: [] })));
+		await checkpoint();
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 0);
+		await checkpoint();
+		fail = false;
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+	});
+
+	watchCheck("a different stalled worker still wakes after reconciliation", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+			{ repository: "example/project", number: 1067, state: "OPEN", kind: "task", blockedBy: [], pullRequest: { number: 73 } },
+		] }, prs: [{ issue: 1067, snapshot: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], metadata: { draft: true } } }], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [], workers: [
+			{ issue: 1066, jobId: "worker-1066" }, { issue: 1067, jobId: "worker-1067" },
+		] })));
+		const checkpoint = async () => {
+			const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		};
+		await checkpoint();
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+		await checkpoint();
+		await s.fire("agent_end");
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 2);
+	});
+
+	for (const change of ["missing", "deadline", "ordinary-checkpoint", "worker"]) {
+		watchCheck(`reconciled stall wakes for ${change}`, async create => {
+			const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+				{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+			] }, prs: [], services: [] };
+			let unavailable = false;
+			const s = await create({ observe: async () => {
+				if (unavailable) throw new Error("worker evidence unavailable");
+				return structuredClone(observation);
+			} });
+			ok(await s.register(EPIC, state({ services: [] })));
+			const checkpoint = async deadlines => {
+				const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+				ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines } }));
+			};
+			await checkpoint([]);
+			await s.advance(600_000);
+			await checkpoint(change === "deadline" ? [1_200_000] : []);
+			await s.fire("agent_end");
+			if (change === "missing") unavailable = true;
+			if (change === "ordinary-checkpoint") ok(await s.call({ action: "checkpoint", key: EPIC }));
+			if (change === "worker") ok(await s.call({ action: "checkpoint", key: EPIC, state: state({ services: [], workers: [{ issue: 1066, jobId: "replacement" }] }) }));
+			await s.advance(600_000);
+			assert.equal(s.sent.length, 2);
+		});
+	}
+
 	watchCheck("answer-only research does not acquire an absent PR counter", async create => {
 		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
 			{ repository: "example/project", number: 1066, state: "OPEN", kind: "research", blockedBy: [], pullRequest: null },
