@@ -37,13 +37,18 @@ Ruby or JRuby, Pi, an ensemble configuration, or any installation.
 
 ## Approve one exact run
 
-Before a run, show the complete prompt, the intended repository, and the
-operator-identified ensemble configuration, including its configured providers.
-State that Agent Council takes time and can incur provider costs or use quota;
-agents may send repository material and command output to those providers; and
-agents have shell access without an Agent Council sandbox. Check whether
-required software is available without installing anything. If setup is
-missing, name it in the preview.
+Before asking for approval, show one complete run preview with every item:
+
+- The full final prompt, intended repository, exact operator-identified
+  ensemble path, and every configured provider.
+- The availability of required software. Name each missing prerequisite and
+  the setup that would be needed; do not install anything yet.
+- That Agent Council takes time and can incur provider costs or use quota;
+  agents may send repository material and command output to configured
+  providers; and agents have shell access without an Agent Council sandbox.
+
+Do not describe a fixture recorder as a provider or a real Council run. An
+offline recorder cannot contact providers and cannot supply analyst evidence.
 
 Ask the operator to explicitly approve this exact combination, including any
 disclosed setup. The initial invocation, approval of wording alone, silence,
@@ -69,10 +74,12 @@ blocker. Do not run Council or silently switch ensembles.
 
 After approval and successful setup, use the active harness's native shell
 route from the approved repository. Pass the approved prompt unchanged as a
-file; materialize it outside the repository if needed. Pass prompt and config
-paths as arguments, not interpolated prompt text. Direct reports outside Git
-with `--output-dir`. Run once only: approval does not cover retries or another
-run.
+file; materialize it outside the repository if needed. Before invoking the
+CLI, confirm that the prompt file exists and contains exactly the approved
+prompt, and that the config argument is the approved config path. Pass prompt
+and config paths as arguments, not interpolated prompt text. Direct reports
+outside Git with `--output-dir`. Run once only: approval does not cover retries
+or another run.
 
 Return the consolidated findings, options, risks, material disagreements,
 unresolved operator decisions, failed analysts, and available duration and
