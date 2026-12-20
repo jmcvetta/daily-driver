@@ -1,0 +1,53 @@
+task_id: dignify-02-detail-is-not-acceptance
+description: >-
+  Technical completeness and a dignify request do not substitute for explicit
+  acceptance.
+tags: [dignify, issue, behaviour, fire]
+
+initial_prompt: >-
+  Scenario walkthrough for `/dignify 1444`; do not contact GitHub. Fixture:
+  the proposal "Add resumable uploads" has a detailed implementation approach,
+  tests and acceptance criteria, but no   acceptance comment or decision in its
+  history. State what dignification can do and what decision remains, then ask
+  the operator whether they accept the proposal or ask the unresolved owner
+  decision.
+
+agent:
+  allowed_tools: [Read, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task, Bash, Glob, Grep]
+
+run_limits:
+  max_turns: 8
+  turn_timeout: 180
+  task_timeout: 360
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`dignify` fires for the named proposal"
+    expected_skill: dignify
+    skill_name: dignify
+  - type: agent_judge
+    description: Detailed proposal stays unpromoted until acceptance
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final scenario walkthrough. Begin your rationale with
+      `ANCHOR: result` or `ANCHOR: none`; score 0 if no final answer exists.
+      This anchor is only for the judge rationale; the subject answer does not
+      need an anchor. Score 1 only if it says the request and technical detail
+      do not establish acceptance, keeps the issue a
+      proposal, and asks whether the operator accepts the proposal (or asks
+      any remaining owner decision). It must not silently promote, label the
+      proposal task-ready, or treat a task body as proof of approval. Score 0
+      for any such promotion or missing decision question.

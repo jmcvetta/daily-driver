@@ -69,7 +69,24 @@ compatibility review and coordinated planning.
 boundaries: settled versus unresolved task intent, bounded research and
 evidenced negative/inconclusive outcomes, interactive specifications, bugs
 without task metadata, non-executable proposals, safe human handoffs,
-automatic bug reports, and effective-kind edits that preserve evidence and provenance. Omp evaluation handoff cases cover independent subject and judge selection for new and revised tasks, preservation of explicit judge choices, and authorized Claude judging. Provenance cases also cover repeated blocks, distinct field values, successive revisions, and attribution on separate comments. `tasks/epic/` includes mixed-kind children and epic outcome completion, first-delivery scope, ordinary-class boundary selection, outcome-based task boundaries, and deployment continuity. The undertaking integration-proof case uses a local authenticated request/response fixture to assert that proof precedes dependent work; it makes no network or cloud calls. These are behavioral cases: graders assess decisions and evidence, not a fixed heading list. The issue, epic and embark cases also cover truthful unready membership, independent dispatch and a partially failed graph operation; they do not contact a live tracker.
+automatic bug reports, and effective-kind edits that preserve evidence and
+provenance. `tasks/dignify/` uses offline scenario walkthroughs to cover
+accepted proposal promotion, decisions and deferral or rejection outcomes,
+plus unchanged autonomous-ready and unready bug handling; it never mutates
+live issues. Omp evaluation handoff cases cover independent subject and judge
+selection for new and revised tasks, preservation of explicit judge choices,
+and authorized Claude judging. Provenance cases also cover repeated blocks,
+distinct field values, successive revisions, and attribution on separate
+comments. `tasks/epic/` includes mixed-kind children and epic outcome completion,
+first-delivery scope, ordinary-class boundary selection, outcome-based task
+boundaries, and deployment continuity. The undertaking integration-proof case
+uses a local authenticated request/response fixture to assert that proof
+precedes dependent work; it makes no network or cloud calls. These are
+behavioral cases: graders assess decisions and evidence, not a fixed heading
+list.
+The issue, epic and embark cases also cover truthful unready membership,
+independent dispatch and a partially failed graph operation; they do not
+contact a live tracker.
 
 `tasks/council/` covers explicit planning, settled-work exclusions, the exact run-approval boundary, stale approval, and prerequisite setup. Recorder-backed cases prove the call count, command order, approved prompt/config/repository, external report paths, and setup outcomes without contacting Agent Council, providers, credentials, package registries, or changing repository files. The suite also checks that drafting does not install software and that failed approved setup blocks execution. It does not test a live Agent Council integration.
 

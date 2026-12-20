@@ -91,6 +91,16 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.100.0](https://github.com/jmcvetta/daily-driver/compare/v0.99.0...v0.100.0) (2026-12-20)
+
+
+### Features
+
+* **dignify:** prepare proposals for handoff ([71d58d7](https://github.com/jmcvetta/daily-driver/commit/71d58d7498bf7b633bac5ded670fb435a12cdf1e))
+* **dignify:** prepare proposals for handoff ([#1445](https://github.com/jmcvetta/daily-driver/issues/1445)) ([71d58d7](https://github.com/jmcvetta/daily-driver/commit/71d58d7498bf7b633bac5ded670fb435a12cdf1e))
+* **review-cycle:** mark eligible drafts ready ([7058893](https://github.com/jmcvetta/daily-driver/commit/705889332c1e09c716eec9a7fa898b8ee3cc47e6))
+* **review-cycle:** mark eligible drafts ready ([#1446](https://github.com/jmcvetta/daily-driver/issues/1446)) ([7058893](https://github.com/jmcvetta/daily-driver/commit/705889332c1e09c716eec9a7fa898b8ee3cc47e6))
+
 ## [0.99.0](https://github.com/jmcvetta/daily-driver/compare/v0.98.0...v0.99.0) (2026-12-20)
 
 

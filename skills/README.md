@@ -32,7 +32,7 @@ limits; a shared skill does not imply identical capabilities on every harness.
 | Skill | When to use it |
 | ----- | -------------- |
 | [issue](issue/SKILL.md) | Open or update GitHub issues; pause before third-party creation without a named, approved destination. |
-| [dignify](dignify/SKILL.md) | Use `/dignify 1273` to prepare one bug report, or name a batch to prepare distinct reports in parallel and group ready tasks under an epic. |
+| [dignify](dignify/SKILL.md) | Use `/dignify 1273` to prepare a bug report or proposal for handoff or a decision, or name a bug batch to prepare distinct reports in parallel and group ready tasks under an epic. |
 | [proletarianize](proletarianize/SKILL.md) | Use `/proletarianize 1363` to prepare one GitHub task for a routine-class agent without starting implementation. It clarifies what to change and how to verify it, proposes smaller tasks for your approval, or explains why the issue stays unchanged. |
 | [issue-body](issue-body/SKILL.md) | Write an issue body with the scope, evidence and completion conditions required by its kind. |
 | [issue-labels](issue-labels/SKILL.md) | Classify issues and determine which kinds are eligible for agent work. |

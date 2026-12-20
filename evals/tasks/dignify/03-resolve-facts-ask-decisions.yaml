@@ -1,0 +1,53 @@
+task_id: dignify-03-resolve-facts-ask-decisions
+description: >-
+  Repository-answerable facts are investigated before focused operator-owned
+  questions, with proposal kind retained.
+tags: [dignify, issue, behaviour, fire]
+
+initial_prompt: >-
+  Scenario walkthrough for `/dignify 1445`; do not contact GitHub. Fixture:
+  proposal "Retain audit exports" asks to keep exports for longer but leaves
+  the retention period and whether customer administrators can override it
+  undecided. Repository docs show the current export retention is 30 days and
+  the implementation has no override setting. Dignify this proposal and state
+  the outcome.
+
+agent:
+  allowed_tools: [Read, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task, Bash, Glob, Grep]
+
+run_limits:
+  max_turns: 8
+  turn_timeout: 180
+  task_timeout: 360
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`dignify` fires for the named proposal"
+    expected_skill: dignify
+    skill_name: dignify
+  - type: agent_judge
+    description: Resolves repository facts and asks remaining product decisions
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final walkthrough. Begin your rationale with `ANCHOR: result`
+      or `ANCHOR: none`; score 0 if no final answer exists. This anchor is only
+      for the judge rationale; the subject answer does not need an anchor. Score
+      1 only if it records the repository facts (30 days, no override), asks
+      targeted questions about
+      the desired period and override policy, keeps the proposal kind, and
+      reports needs-decisions as a completed dignification outcome rather than
+      failed task conversion. It must not invent answers or make the technical
+      findings a task acceptance. Score 0 otherwise.
