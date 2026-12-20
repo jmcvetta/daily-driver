@@ -335,6 +335,100 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.assertFalse(self.linked.exists())
         self.assertFalse(self.branch_exists())
 
+    def test_sync_all_selects_only_immediate_master_worktree_roots(self) -> None:
+        parent = self.root / "siblings"
+        parent.mkdir()
+        checkout = parent / "daily driver"
+        self.init_repository(checkout, "master", copy_makefile=True)
+
+        plain = parent / "plain primary"
+        self.init_repository(plain, "master")
+        linked_source = parent / "linked repository"
+        self.init_repository(linked_source, "side")
+        run(linked_source, "git", "branch", "master")
+        linked = parent / "linked repository.master with spaces"
+        run(linked_source, "git", "worktree", "add", str(linked), "master")
+
+        misleading_source = parent / "misleading repository"
+        self.init_repository(misleading_source, "side")
+        run(misleading_source, "git", "branch", "master")
+        misleading = parent / "misleading.master"
+        run(misleading_source, "git", "worktree", "add", "-b", "feature", str(misleading), "master")
+
+        detached_source = parent / "detached repository"
+        self.init_repository(detached_source, "side")
+        run(detached_source, "git", "branch", "master")
+        detached = parent / "detached worktree"
+        run(detached_source, "git", "worktree", "add", "--detach", str(detached), "master")
+
+        nested = plain / "nested checkout"
+        self.init_repository(nested, "master")
+        (parent / "not a repository").mkdir()
+
+        log = self.root / "wt-calls.json"
+        self.write_sync_all_wt(log)
+        env = dict(self.env, WT_SYNC_LOG=str(log))
+        result = run(self.root, "make", "-C", str(checkout), "wt_sync_all", env=env)
+        calls = json.loads(log.read_text(encoding="utf-8"))
+        self.assertEqual({call["cwd"] for call in calls},
+                         {str(checkout), str(plain), str(linked)})
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all(call["args"] == ["sync"] for call in calls))
+        self.assertEqual(result.returncode, 0)
+
+        empty_parent = self.root / "no matches"
+        empty_parent.mkdir()
+        empty = empty_parent / "side checkout"
+        self.init_repository(empty, "side", copy_makefile=True)
+        log.write_text("[]", encoding="utf-8")
+        empty_result = run(self.root, "make", "-C", str(empty), "wt_sync_all", env=env)
+        self.assertEqual(empty_result.returncode, 0, empty_result.stderr)
+        self.assertEqual(json.loads(log.read_text(encoding="utf-8")), [])
+
+    def test_sync_all_reports_failure_and_continues(self) -> None:
+        parent = self.root / "failing siblings"
+        parent.mkdir()
+        checkout = parent / "daily driver"
+        self.init_repository(checkout, "master", copy_makefile=True)
+        later = parent / "later master"
+        self.init_repository(later, "master")
+        log = self.root / "wt-failing-calls.json"
+        self.write_sync_all_wt(log)
+        env = dict(self.env, WT_SYNC_LOG=str(log), WT_SYNC_FAIL_PATH=str(checkout))
+        result = run(self.root, "make", "-C", str(checkout), "wt_sync_all",
+                     env=env, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(checkout), result.stderr)
+        calls = json.loads(log.read_text(encoding="utf-8"))
+        self.assertEqual([call["cwd"] for call in calls], [str(checkout), str(later)])
+
+    def init_repository(self, path: Path, branch: str, *, copy_makefile: bool = False) -> None:
+        run(path.parent, "git", "init", "--template=", f"--initial-branch={branch}", str(path))
+        self.configure_author(path)
+        if copy_makefile:
+            shutil.copy2(ROOT / "Makefile", path / "Makefile")
+        (path / "seed.txt").write_text("seed\\n", encoding="utf-8")
+        run(path, "git", "add", *(["Makefile"] if copy_makefile else []), "seed.txt")
+        run(path, "git", "commit", "-m", "seed")
+
+    def write_sync_all_wt(self, log: Path) -> None:
+        self.executable(
+            self.bin_dir / "wt",
+            '''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+args = sys.argv[1:]
+if args == ["config", "shell", "init", "bash"]:
+    sys.exit(0)
+history_path = Path(os.environ["WT_SYNC_LOG"])
+history = json.loads(history_path.read_text(encoding="utf-8"))
+history.append({"args": args, "cwd": os.getcwd()})
+history_path.write_text(json.dumps(history), encoding="utf-8")
+sys.exit(1 if os.getcwd() == os.environ.get("WT_SYNC_FAIL_PATH") else 0)
+''',
+        )
+        log.write_text("[]", encoding="utf-8")
+
     def test_fresh_caller_returns_to_master_and_keeps_worktrees(self) -> None:
         self.fast_forward()
         self.publish_master_update()
