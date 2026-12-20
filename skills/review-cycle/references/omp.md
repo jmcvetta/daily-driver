@@ -188,6 +188,23 @@ retains its closest supported native review record and states the limitation.
 The tool adds the reviewer's ordinary provenance to the body and each comment;
 do not put an attribution block in the authored text.
 
+Ready for review
+===============
+
+After a successful cycle, apply the shared
+[`readiness gate`](readiness.md) using current PR state, base currency, all
+three CI sources, durable review evidence, review threads and blockers. A
+direct run has no undertaking report. When `undertake` supplies issue context,
+call `daily_driver_first_readiness({ issue, pr })` after its additional gate
+holds and before readiness; do not attempt the ready write if that call fails.
+If the PR is already ready, do not write.
+
+For a draft PR that passes, run `gh pr ready <number>` from the repository
+checkout. Re-read the PR state and head immediately before the write. If the
+write fails, report the failure and leave the PR draft; revalidate all affected
+evidence before any retry. This step does not stop `pr`'s base-maintenance
+watch or merge the PR.
+
 The wait
 ========
 

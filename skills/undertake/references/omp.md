@@ -151,7 +151,7 @@ The pull request
 | `The gate` | Read review evidence | Read the current `gh pr diff <number>`, submitted reviews, and conversation comments through `review-cycle`'s paginated routes; select current-scope independent evidence and compare it with the diff |
 | `The gate` | Read the Blockers section | `gh pr view <number> --json body`, where `pr-body`'s Blockers section sits |
 | `The milestone` | Publish or find the report | After the gate passes and no hold applies, call `daily_driver_first_readiness({ issue, pr })`. It reads the draft state, head and comments; returns `published` or `existing` with the bound head and timing. |
-| `Ready for review` | Take it out of draft | Only after the milestone call succeeds and all current gate evidence above holds: `gh pr ready <number>` |
+| `Ready for review` | Take it out of draft | After the milestone call succeeds and the current gate holds, `review-cycle` performs the ready write through its Omp route: `gh pr ready <number>` |
 | `Ready for review` | Report the result | For ordinary undertaking, report the task, linked PR, ready outcome and material limitations once. In merge mode report completion only after observed merge |
 | `Ready for review` | Relay a child result | A child result reaches only its orchestrator; the orchestrator must visibly relay the report once to the user |
 | `Ready for review` | Report delivery failure | State the failure once through the available route; leave the PR ready and do not retry |
@@ -209,8 +209,9 @@ posting, it rechecks that the PR remains a draft at the same head, then posts
 through the attributed GitHub writer. Its result includes the report status,
 bound head and timing.
 
-Only after the tool succeeds, run `gh pr ready <number>`. The tool does not
-assess the gate or mark the pull request ready. A failed or ambiguous report
+Only after the tool succeeds, `review-cycle` runs `gh pr ready <number>` after
+its final shared-gate recheck. The tool does not assess the gate or mark the
+pull request ready. A failed or ambiguous report
 write leaves the pull request in draft; revalidate the gate before retrying.
 An existing report does not replace current-head gate evidence, and later
 draft passes do not rewrite its timestamp or head.

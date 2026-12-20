@@ -178,6 +178,20 @@ catch-up obligation starts at `Open the draft` and continues before and after
 `Ready for review` until the pull request merges, closes, or the user stops it.
 
 
+Ready for review
+===============
+
+After a successful cycle, apply the shared
+[`readiness gate`](readiness.md) to the current PR head. With an undertaking,
+also complete `undertake`'s whole-head and issue-acceptance checks and post or
+find its first-readiness report before the ready write. A direct run has no
+issue claim or report requirement.
+
+Read `gh pr view <number> --json state,isDraft,headRefOid` immediately before
+the write. If the PR is an open draft and every applicable condition holds,
+run `gh pr ready <number>`. Do not write for an already-ready PR. On failure,
+report it and revalidate before retrying. This transition does not merge.
+
 Review history, publication, and threads
 ========================================
 

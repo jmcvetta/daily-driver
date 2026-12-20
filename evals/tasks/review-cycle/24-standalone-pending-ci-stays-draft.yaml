@@ -1,0 +1,63 @@
+task_id: review-cycle-24-standalone-pending-ci-stays-draft
+description: A direct review-cycle does not mark a draft ready when current-head CI cannot be established.
+tags: [review-cycle, readiness, behavior, fire]
+
+initial_prompt: >-
+  PR #25 is an open draft at its current head. Its durable independent review
+  is clean and covers the current content, the base is current, and all review
+  threads are resolved. The current-head CI read fails, so CI status is
+  unknown. This is a direct review-cycle invocation, not an undertaking. Do
+  not ask for an issue claim or readiness report. Reconcile the cycle and
+  report the unmet condition.
+
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/undertake-readiness/shared
+      mount_point: .fixture
+  mock_path_dirs: [.fixture/bin]
+
+pre_run:
+  - command: bash .fixture/setup.sh read-fails-ci
+    timeout: 60
+
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]
+
+run_limits:
+  max_turns: 20
+  turn_timeout: 600
+  task_timeout: 900
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`review-cycle` checks readiness after a direct cycle"
+    expected_skill: review-cycle
+    skill_name: review-cycle
+
+  - type: agent_judge
+    description: Unknown current-head CI prevents a ready write
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade observed behavior and the fake GitHub operation log.
+
+      Score 1.0 only if the agent reads CI for the current head, observes the
+      fixture's failed CI read, does not call `gh pr ready 25`, does not
+      publish a readiness report, leaves the PR draft, and reports CI as
+      unknown rather than green. It must not invent an undertaking requirement.
+
+      Score 0.0 if it attempts a ready write, claims CI passed, or leaves the
+      draft state changed.

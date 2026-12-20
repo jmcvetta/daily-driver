@@ -289,8 +289,8 @@ flowchart LR
   Worktree["task-worktree<br/>Dedicated branch and execution root"]
   Implement["Implementation and project validation"]
   PR["pr, pr-title, pr-body<br/>Draft, currency, and landing contract"]
-  Review["review-cycle<br/>Stable-head review and fix-delta verification"]
-  Gate["Readiness gate and first report"]
+  Review["review-cycle<br/>Stable-head review, fix-delta verification, and ready transition"]
+  Gate["Shared readiness gate; undertaking adds issue checks and first report"]
   Provenance["provenance<br/>Git and GitHub attribution"]
 
   Issue --> Undertake
@@ -299,8 +299,9 @@ flowchart LR
   Implement --> PR
   PR --> Review
   Review -->|"Findings or failed checks"| Implement
-  Review --> Gate
-  Gate -->|"Ready; merge only in explicit merge mode"| PR
+  Undertake -->|"Whole-head and issue acceptance checks; first-readiness report when applicable"| Gate
+  Gate -->|"Current shared gate evidence"| Review
+  Review -->|"Ready; merge only in explicit merge mode"| PR
   Undertake --> Provenance
   Review --> Provenance
 ```
@@ -420,8 +421,11 @@ sequenceDiagram
     Agent->>Git: Correct and verify the fix batch
     Agent->>GitHub: Push and resolve the review round
   end
-  Agent->>GitHub: Re-read readiness gate and publish first readiness report
-  Agent->>GitHub: Mark ready for review
+  Agent->>GitHub: Apply shared readiness gate; undertaking adds issue checks
+  opt Undertaking only
+    Agent->>GitHub: Publish or find first-readiness report
+  end
+  Agent->>GitHub: review-cycle rechecks current head and marks ready
   opt Explicit merge mode only
     Agent->>GitHub: Re-read landing gate and squash the recorded head
     GitHub->>GitHub: Close linked issue through the merged PR
@@ -564,7 +568,7 @@ permission requirements.
 | Runtime behavior and support | [Runtime integration](harness-integration.md), [`rules/omp-runtime.md`](../rules/omp-runtime.md) |
 | Workflow catalog | [`skills/README.md`](../skills/README.md), [`rules/constitution.md`](../rules/constitution.md) |
 | Task lifecycle | [`skills/undertake/SKILL.md`](../skills/undertake/SKILL.md), [PR stages](../skills/undertake/references/pull-request-stages.md) |
-| Review and readiness | [`skills/review-cycle/SKILL.md`](../skills/review-cycle/SKILL.md), [`skills/pr/SKILL.md`](../skills/pr/SKILL.md) |
+| Review and readiness | [`skills/review-cycle/SKILL.md`](../skills/review-cycle/SKILL.md), [`skills/review-cycle/references/readiness.md`](../skills/review-cycle/references/readiness.md), [`skills/undertake/references/readiness-gate.md`](../skills/undertake/references/readiness-gate.md) |
 | Omp adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) |
 | Hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) |
 | PR supervision | [PR supervision](pr-supervision.md), [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py) |

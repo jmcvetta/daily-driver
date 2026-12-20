@@ -191,6 +191,21 @@ unknown result and the continuation limit. Proceed with review of the stable
 pushed head; readiness requires green CI or established no-applicable-CI evidence.
 
 
+Ready for review
+===============
+
+After a successful cycle, apply the shared
+[`readiness gate`](readiness.md) to the current PR head. With an undertaking,
+also complete `undertake`'s whole-head and issue-acceptance checks, then publish
+or find its first-readiness report before readiness. A direct run has no issue
+claim or report requirement.
+
+Read the PR with `mcp__github__pull_request_read`, method `get`, immediately
+before changing draft state. If it remains open and draft and every applicable
+condition holds, call `mcp__github__update_pull_request` with `draft: false`.
+Do not write for an already-ready PR. A failed write is reported; revalidate
+before retrying. This transition does not merge.
+
 Review history, publication, and threads
 ========================================
 
