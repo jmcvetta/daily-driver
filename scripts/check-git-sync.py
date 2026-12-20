@@ -343,11 +343,17 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
 
         plain = parent / "plain primary"
         self.init_repository(plain, "master")
+        (plain / ".config").mkdir()
+        shutil.copy2(ROOT / ".config/wt.toml", plain / ".config/wt.toml")
         linked_source = parent / "linked repository"
         self.init_repository(linked_source, "side")
+        (linked_source / ".config").mkdir()
+        shutil.copy2(ROOT / ".config/wt.toml", linked_source / ".config/wt.toml")
         run(linked_source, "git", "branch", "master")
         linked = parent / "linked repository.master with spaces"
         run(linked_source, "git", "worktree", "add", str(linked), "master")
+        (linked / ".config").mkdir()
+        shutil.copy2(ROOT / ".config/wt.toml", linked / ".config/wt.toml")
 
         misleading_source = parent / "misleading repository"
         self.init_repository(misleading_source, "side")
@@ -386,6 +392,35 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.assertEqual(empty_result.returncode, 0, empty_result.stderr)
         self.assertEqual(json.loads(log.read_text(encoding="utf-8")), [])
 
+        no_alias_parent = self.root / "no aliases"
+        no_alias_parent.mkdir()
+        no_alias = no_alias_parent / "master checkout"
+        self.init_repository(no_alias, "master")
+        shutil.copy2(ROOT / "Makefile", no_alias / "Makefile")
+        log.write_text("[]", encoding="utf-8")
+        no_alias_result = run(self.root, "make", "-C", str(no_alias), "wt_sync_all", env=env)
+        self.assertEqual(no_alias_result.returncode, 0, no_alias_result.stderr)
+        self.assertEqual(json.loads(log.read_text(encoding="utf-8")), [])
+
+    def test_sync_all_reports_alias_lookup_failure_and_continues(self) -> None:
+        parent = self.root / "lookup failure siblings"
+        parent.mkdir()
+        checkout = parent / "daily driver"
+        self.init_repository(checkout, "master", copy_makefile=True)
+        later = parent / "later master"
+        self.init_repository(later, "master")
+        (later / ".config").mkdir()
+        shutil.copy2(ROOT / ".config/wt.toml", later / ".config/wt.toml")
+        log = self.root / "wt-lookup-failure.json"
+        self.write_sync_all_wt(log)
+        env = dict(self.env, WT_SYNC_LOG=str(log), WT_LOOKUP_FAIL_PATH=str(checkout))
+        result = run(self.root, "make", "-C", str(checkout), "wt_sync_all",
+                     env=env, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(checkout), result.stderr)
+        calls = json.loads(log.read_text(encoding="utf-8"))
+        self.assertEqual([call["cwd"] for call in calls], [str(later)])
+
     def test_sync_all_reports_shell_init_failure(self) -> None:
         parent = self.root / "init failure siblings"
         parent.mkdir()
@@ -393,6 +428,8 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.init_repository(checkout, "master", copy_makefile=True)
         later = parent / "later master"
         self.init_repository(later, "master")
+        (later / ".config").mkdir()
+        shutil.copy2(ROOT / ".config/wt.toml", later / ".config/wt.toml")
         log = self.root / "wt-init-failure.json"
         self.write_sync_all_wt(log)
         env = dict(self.env, WT_SYNC_LOG=str(log), WT_INIT_FAIL_PATH=str(checkout))
@@ -420,6 +457,8 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.init_repository(checkout, "master", copy_makefile=True)
         later = parent / "later master"
         self.init_repository(later, "master")
+        (later / ".config").mkdir()
+        shutil.copy2(ROOT / ".config/wt.toml", later / ".config/wt.toml")
         log = self.root / "wt-failing-calls.json"
         self.write_sync_all_wt(log)
         env = dict(self.env, WT_SYNC_LOG=str(log), WT_SYNC_FAIL_PATH=str(checkout))
@@ -435,6 +474,8 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.configure_author(path)
         if copy_makefile:
             shutil.copy2(ROOT / "Makefile", path / "Makefile")
+            (path / ".config").mkdir()
+            shutil.copy2(ROOT / ".config/wt.toml", path / ".config/wt.toml")
         (path / "seed.txt").write_text("seed\\n", encoding="utf-8")
         run(path, "git", "add", *(["Makefile"] if copy_makefile else []), "seed.txt")
         run(path, "git", "commit", "-m", "seed")
@@ -446,6 +487,16 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
 import json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
+if args == ["config", "alias", "show", "sync"]:
+    if os.getcwd() == os.environ.get("WT_LOOKUP_FAIL_PATH"):
+        print("private alias lookup failure", file=sys.stderr)
+        sys.exit(1)
+    config = Path(".config/wt.toml")
+    if config.is_file() and "sync =" in config.read_text(encoding="utf-8"):
+        print("sync = template")
+        sys.exit(0)
+    print("error: unrecognized alias 'sync'", file=sys.stderr)
+    sys.exit(2)
 if args == ["config", "shell", "init", "bash"]:
     sys.exit(1 if os.getcwd() == os.environ.get("WT_INIT_FAIL_PATH") else 0)
 history_path = Path(os.environ["WT_SYNC_LOG"])
