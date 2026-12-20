@@ -94,8 +94,17 @@ wt_sync_all:
 		[[ "$$root" == "$$physical" ]] || continue; \
 		branch=$$(git -C "$$path" symbolic-ref -q HEAD 2>/dev/null) || continue; \
 		[[ "$$branch" == refs/heads/master ]] || continue; \
-		if ! (cd "$$path" && integration=$$(wt config shell init bash) && eval "$$integration" && wt sync); then \
-			printf 'wt_sync_all: sync failed: %s\\n' "$$path" >&2; \
+		if alias_output=$$(cd "$$path" && NO_COLOR=1 wt config alias show sync 2>&1); then \
+			if ! (cd "$$path" && integration=$$(wt config shell init bash) && eval "$$integration" && wt sync); then \
+				printf 'wt_sync_all: sync failed: %s\\n' "$$path" >&2; \
+				failed=1; \
+			fi; \
+		else \
+			alias_status=$$?; \
+			if [[ "$$alias_status" -eq 2 && "$$alias_output" == "error: unrecognized alias 'sync'"* ]]; then \
+				continue; \
+			fi; \
+			printf 'wt_sync_all: alias lookup failed: %s\\n' "$$path" >&2; \
 			failed=1; \
 		fi; \
 	done; \
