@@ -182,6 +182,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	const diagnostics = new Set();
 	const retryAfter = new Map();
 	const receipts = new Map();
+	const deliveredStalls = new Map();
 	let observing = false;
 
 	function condition(value, workflow) {
@@ -227,13 +228,14 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				const pr = observation.prs.find(item => item.issue === worker.issue);
 				const fingerprint = pr ? watchDigest(pr.snapshot) : "absent";
 				const old = previous?.counters?.[worker.issue];
-				counters[worker.issue] = { fingerprint, count: old?.fingerprint === fingerprint ? old.count + 1 : pr ? 0 : 1 };
+				counters[worker.issue] = { fingerprint, count: old?.fingerprint === fingerprint ? Math.min(old.count + 1, 2) : pr ? 0 : 1 };
 			}
 		}
 		return { version: 1, inputs: watchInputs(state), wait, digest: watchDigest(observation), counters };
 	}
 
 	function quiet(record, observation, time) {
+		if (record.state.workflow === "embark" && record.pending) return undefined;
 		const prior = record.quietBaseline;
 		if (!prior || prior.version !== 1 || typeof prior.digest !== "string" || !/^[0-9a-f]{64}$/u.test(prior.digest) ||
 			!prior.counters || typeof prior.counters !== "object") return undefined;
@@ -243,9 +245,14 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		if (prior.inputs !== watchInputs(record.state) ||
 			!eligible(observation, prior.wait, time, record.state)) return undefined;
 		const next = baseline(observation, prior.wait, record.state, prior);
-		if (next.digest !== prior.digest || Object.keys(next.counters).some(key => !prior.counters[key]) ||
-			Object.values(next.counters).some(item => item.count >= 2)) return undefined;
-		return next;
+		if (next.digest !== prior.digest || Object.keys(next.counters).some(key => !prior.counters[key])) return undefined;
+		const reconciled = prior.reconciled;
+		if (reconciled !== undefined && (!Array.isArray(reconciled) ||
+			reconciled.some(key => typeof key !== "string" || !Object.hasOwn(next.counters, key)))) return undefined;
+		const stalls = Object.keys(next.counters).filter(key => next.counters[key].count >= 2 && !reconciled?.includes(key));
+		if (stalls.length) return { stalls, inputs: next.inputs, digest: next.digest };
+		if (reconciled?.length) next.reconciled = reconciled;
+		return { baseline: next };
 	}
 
 	function report(ctx, message) {
@@ -408,6 +415,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			wakeRegistrations = undefined;
 			retryAfter.clear();
 			receipts.clear();
+			deliveredStalls.clear();
 		}
 		current = ctx;
 		sessionId = id;
@@ -517,9 +525,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			}
 			if (result?.ownershipUnknown) report(ctx, "PR supervision ownership is unavailable; reconcile the existing watch");
 			if (result?.error) report(ctx, `Observation unavailable: ${result.error.message}`);
-			let next;
-			try { if (result?.observation) next = quiet(record, result.observation, now()); }
+			let decision;
+			try { if (result?.observation) decision = quiet(record, result.observation, now()); }
 			catch (error) { report(ctx, `Observation unavailable: ${error.message}`); }
+			const next = decision?.baseline;
 			if (next) {
 				try {
 					const nextDelay = record.state.workflow === "embark" ? 600 :
@@ -534,8 +543,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				continue;
 			}
 			try {
+				const stallDelivery = decision?.stalls ? { inputs: decision.inputs, digest: decision.digest, children: decision.stalls } :
+					record.pending ? record.stallDelivery : undefined;
 				included.push(persist(ctx, {
 					...record, pending: true, lastDeliveryTime: now(), lastDeliveryError: null,
+					stallDelivery,
 					deadline: now() + record.delaySeconds * 1000,
 				}, facts));
 			} catch (error) {
@@ -548,6 +560,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		admission = admitted;
 		try {
 			await sendWatchWake(pi, { registrations: included.map(record => ({ registrationId: record.registrationId, revision: record.revision, key: record.key })) });
+			for (const record of included) {
+				if (record.stallDelivery) deliveredStalls.set(record.registrationId, watchDigest(record.stallDelivery));
+				else deliveredStalls.delete(record.registrationId);
+			}
 		} catch (error) {
 			if (admission === admitted) admission = undefined;
 			if (epoch === admitted.epoch && sessionId === admitted.sessionId && !shutdown) {
@@ -807,12 +823,25 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						saved.revision !== existing.revision || saved.inputs !== watchInputs(replacement ?? existing.state) ||
 						!eligible(saved.observation, wait, now(), replacement ?? existing.state)) throw new Error("Observation receipt is stale, mismatched, or ineligible");
 					quietBaseline = baseline(saved.observation, wait, replacement ?? existing.state);
+					const prior = existing.quietBaseline;
+					const matching = prior?.version === 1 && prior.inputs === quietBaseline.inputs && prior.digest === quietBaseline.digest;
+					const reconciled = matching && Array.isArray(prior.reconciled) &&
+						prior.reconciled.every(key => typeof key === "string" && Object.hasOwn(quietBaseline.counters, key))
+						? prior.reconciled : [];
+					const delivered = existing.stallDelivery;
+					const children = delivered && deliveredStalls.get(existing.registrationId) === watchDigest(delivered) &&
+						matching && delivered.inputs === quietBaseline.inputs && delivered.digest === quietBaseline.digest &&
+						Array.isArray(delivered.children) && delivered.children.every(key =>
+							typeof key === "string" && Object.hasOwn(quietBaseline.counters, key)) ? delivered.children : [];
+					const combined = [...new Set([...reconciled, ...children])];
+					if (combined.length) quietBaseline.reconciled = combined;
 				}
 				const record = persist(ctx, {
 					...(existing ?? { schema: 1, sessionId: facts.id, registrationId: randomUUID(), key, revision: 0, lifecycle: "active", lastDeliveryTime: null, lastDeliveryError: null }),
-					quietBaseline, state: replacement ?? existing.state, delaySeconds: effectiveDelay, deadline: now() + effectiveDelay * 1000, pending: false,
+					quietBaseline, stallDelivery: undefined, state: replacement ?? existing.state, delaySeconds: effectiveDelay, deadline: now() + effectiveDelay * 1000, pending: false,
 				}, facts);
 				receipts.delete(record.registrationId);
+				deliveredStalls.delete(record.registrationId);
 				retryAfter.delete(record.registrationId);
 				arm(ctx, facts);
 				return response(`${params.action === "register" ? "Registered" : "Checkpointed"} watch ${key}.`, { [params.action === "register" ? "registered" : "checkpointed"]: true, ...metadata(record) });
@@ -830,6 +859,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			wakeRegistrations = undefined;
 			retryAfter.clear();
 			receipts.clear();
+			deliveredStalls.clear();
 			shutdown = false;
 			bind(ctx);
 			arm(ctx);
@@ -842,6 +872,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		admission = undefined;
 		wakeRegistrations = undefined;
 		receipts.clear();
+		deliveredStalls.clear();
 		current = undefined;
 	});
 	for (const event of ["session_compact", "session_clear"]) {

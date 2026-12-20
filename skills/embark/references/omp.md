@@ -178,7 +178,14 @@ returned `receipt` and `wait: {kind: "wave", deadlines: []}` only when the
 complete active wave is still waiting. Include any known action deadlines as
 UTC milliseconds. A stale receipt or unavailable observation requires normal
 reconciliation; a checkpoint without a receipt clears the quiet baseline.
-Quiet checks retain the 600-second cadence and never decide a landing.
+When a quiet-task threshold wakes the coordinator, a fresh receipt-backed
+checkpoint for the same registration, workers and observed evidence records
+the investigated children as reconciled only if no action or report is owed.
+Those children remain quiet on later unchanged checks, including after a
+same-session resume. Another stalled child, changed or unavailable evidence,
+an expired deadline, or an ordinary checkpoint wakes or requires normal
+reconciliation. Quiet checks retain the 600-second cadence and never decide a
+landing.
 For a live legacy backstop, cancel its exact known `triggerId` with
 `daily_driver_cancel_schedule` before registering. If cancellation fails,
 retain the legacy owner and report the failure; an unknown ID is not migrated.
