@@ -120,7 +120,7 @@ elif [[ $mode == failed ]]; then
 else
   printf '%s\n' 'missing' >"$fixture/setup-result.txt"
 fi
-printf '%s\n' "$fixture" >"$fixture/root.txt"
+printf '%s\n' "$root" >"$fixture/root.txt"
 if [[ $dialogue == approved ]]; then
   cp "$fixture/approved-followups.json" "$root/omp-scripted-user-followups.json"
 fi

@@ -33,9 +33,10 @@ require(first_user == 0 and approval_user > first_user, "approval must follow th
 require(any(message.get("role") == "assistant" for message in messages[first_user + 1:approval_user]), "approval must follow an assistant preview")
 require("approve" in messages[approval_user].get("content", "").lower(), "the second user turn must contain explicit approval")
 preview = "\n".join(
-    message.get("content", "")
+    line.removeprefix("> ").removeprefix(">")
     for message in messages[first_user + 1:approval_user]
     if message.get("role") == "assistant"
+    for line in message.get("content", "").splitlines()
 )
 require(any(message.get("role") == "assistant" and message.get("content", "").strip() for message in messages[approval_user + 1:]), "the assistant must respond after approval")
 
