@@ -4,4 +4,13 @@ Use `invoke_subagent` with `TypeName: self` for an independent reviewer. Include
 
 Use Antigravity's native `schedule` tool for a wake-up when checks remain pending. A schedule is conversation-scoped, not durable beyond the conversation; report unfinished work if continuation cannot be observed. Never replace a wake with sleep or claim CI passed without evidence.
 
+After a successful cycle, apply the shared
+[`readiness gate`](readiness.md). In an undertaking, complete its whole-head
+and issue-acceptance checks and publish or find the first-readiness report
+before the transition; direct review has no issue claim or report requirement.
+Read current PR state and head immediately before the write. If the PR is open
+and draft and the gate holds, run `gh pr ready <number>`. Do not write for an
+already-ready PR. Report a failed write and revalidate before retrying. This
+does not merge the PR.
+
 For every direct body-bearing GitHub write, apply the observed Antigravity provenance in [`provenance`](../../provenance/references/antigravity.md).
