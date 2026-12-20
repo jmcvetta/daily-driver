@@ -22,10 +22,11 @@ handed the issue over to continue it. In either resume case, post this session's
 claim naming the adopted branch as the remote push branch.
 
 **The claim's timestamp is the undertaking's clock start.** Its `created_at` is
-what [`the-milestone.md`](the-milestone.md) reads back when the pull request
-first passes the ready-for-review gate, through resumes and later draft states.
-No timestamp is written into the claim for that purpose: the durable start is
-the post, not a line in it. Where more than one comment carries the claim's
-shape, the earliest of them is the start; a later claim does not restart a
-clock already running. A claim that was never posted leaves the report with no
-start to read, and the report states the timing as unavailable.
+what [`the-milestone.md`](the-milestone.md) reads back off the issue when the
+pull request first passes the ready-for-review gate, through resumes and later
+draft states. The durable start is the post, not a timestamp written into the
+claim. Where more than one comment carries the claim's shape, the earliest
+claim for the pull request's head branch is the start; an older claim for
+another branch does not start its clock. A later claim on the same branch does
+not restart that clock. If no matching claim timestamp is recoverable, the
+report states the timing as unavailable.
