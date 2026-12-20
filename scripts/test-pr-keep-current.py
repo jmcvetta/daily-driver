@@ -21,6 +21,11 @@ SPEC = importlib.util.spec_from_file_location("pr_active_supervisor", ROOT / "sc
 ACTIVE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ACTIVE)
 IDENTITY = "github.com/example/project/25"
+OBSERVATION_TIMEOUT = 15
+FIXTURE_SLEEP = '''#!/bin/sh
+printf 'tick\\n' >> "$FAKE_GH_LOG"
+exec "$FIXTURE_REAL_SLEEP" "$@"
+'''
 FAKE_GH = '''#!/usr/bin/env python3
 import json
 import os
@@ -67,11 +72,11 @@ elif args[:3] == ["api", "--hostname", "github.com"]:
         print("fixture update accepted")
     elif endpoint.endswith("/branches/release"):
         log("branch")
-        if state.get("branch_delay"):
-            delay = state["branch_delay"]
-            state["branch_delay"] = 0
+        if "branch_gate" in state:
+            gate = state.pop("branch_gate")
             save(state)
-            time.sleep(delay)
+            while not os.path.exists(gate):
+                time.sleep(0.02)
         print(json.dumps({"commit": {"sha": state["base"]}}))
     elif "/compare/" in endpoint:
         log("compare")
@@ -106,9 +111,12 @@ class KeepCurrentCommonTests:
         self.state_path = self.root / "state.json"
         self.log_path = self.root / "gh.log"
         self.output_path = self.root / "watch.log"
-        fake = self.bin / "gh"
-        fake.write_text(FAKE_GH, encoding="utf-8")
-        fake.chmod(0o755)
+        for name, script in (("gh", FAKE_GH), ("sleep", FIXTURE_SLEEP)):
+            executable = self.bin / name
+            executable.write_text(script, encoding="utf-8")
+            executable.chmod(0o755)
+        self.real_sleep = shutil.which("sleep")
+        self.assertIsNotNone(self.real_sleep)
         self.checkout = self.root / "checkout"
         git = ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"]
         subprocess.run([*git, "init", "--initial-branch=master", str(self.checkout)],
@@ -143,13 +151,14 @@ class KeepCurrentCommonTests:
         }
         self.write_state(state)
 
-    def watch_environment(self, supervisor=None):
+    def watch_environment(self, supervisor=None, *, log_path=None):
         environment = os.environ.copy()
         environment.pop("DAILY_DRIVER_PR_SUPERVISOR", None)
         environment.update({
             "PATH": f"{self.bin}{os.pathsep}{environment['PATH']}",
             "FAKE_GH_STATE": str(self.state_path),
-            "FAKE_GH_LOG": str(self.log_path),
+            "FAKE_GH_LOG": str(log_path if log_path is not None else self.log_path),
+            "FIXTURE_REAL_SLEEP": self.real_sleep,
             "KEEP_CURRENT_INTERVAL": "0.05",
         })
         if supervisor is not None:
@@ -196,8 +205,8 @@ class KeepCurrentCommonTests:
             return ""
         return path.read_text(encoding="utf-8")
 
-    def wait_for(self, condition, description, timeout=4):
-        deadline = time.monotonic() + timeout
+    def wait_for(self, condition, description):
+        deadline = time.monotonic() + OBSERVATION_TIMEOUT
         while time.monotonic() < deadline:
             if condition():
                 return
@@ -220,9 +229,23 @@ class KeepCurrentCommonTests:
         self.launch()
 
     def ticks(self, count):
-        """Wait for further complete currency observations by the watcher."""
-        target = self.read_log(self.log_path).count("compare") + count
-        self.wait_for(lambda: self.read_log(self.log_path).count("compare") >= target, f"{count} more ticks")
+        """Wait for completed cycles that reached a currency comparison."""
+        def completed():
+            comparisons = 0
+            compared = False
+            for event in self.read_log(self.log_path).splitlines():
+                if event == "view:url":
+                    compared = False
+                elif event == "compare":
+                    compared = True
+                elif event == "tick":
+                    comparisons += compared
+                    compared = False
+            return comparisons
+
+        first = completed()
+        for target in range(first + 1, first + count + 1):
+            self.wait_for(lambda: completed() >= target, f"{target - first} of {count} more comparison cycles")
 
     def test_behind_branch_updates_during_in_flight_ci(self):
         """A behind branch advances without waiting for its current CI run."""
@@ -264,15 +287,13 @@ class KeepCurrentCommonTests:
     def test_current_branch_does_not_get_an_update(self):
         """Catch a watcher that performs unnecessary merges on a current branch."""
         self.start_watch(merge_state="UNKNOWN", stale=False, run_in_flight=True)
-        self.wait_for(lambda: "compare" in self.read_log(self.log_path), "the first comparison")
-        time.sleep(0.08)
+        self.ticks(1)
         self.assertEqual(0, self.read_state()["updates"])
 
     def test_base_advance_after_handoff_triggers_update(self):
         """Catch a detached watch that checks currency only when it starts."""
         self.start_watch(merge_state="CLEAN", stale=False, run_in_flight=True)
-        self.wait_for(lambda: "compare" in self.read_log(self.log_path), "the initial comparison")
-        time.sleep(0.08)
+        self.ticks(1)
         state = self.read_state()
         state["stale"] = True
         state["base"] = "e" * 40
@@ -298,7 +319,7 @@ class KeepCurrentCommonTests:
         """An uncertain update result is not replayed against the same head."""
         self.start_watch(fail_update=True, run_in_flight=True)
         self.wait_for(lambda: "outcome uncertain" in self.read_log(self.output_path), "the failed update report")
-        time.sleep(0.4)
+        self.ticks(3)
         self.assertEqual(self.read_state()["updates"], 1)
 
     def test_denied_comparison_never_updates(self):
@@ -450,14 +471,16 @@ class KeepCurrentTests(KeepCurrentCommonTests, unittest.TestCase):
 
     def test_default_overlapping_watchers_issue_one_update(self):
         """Catch a second launch that observes or submits while the first holds admission."""
-        self.start_watch(update_effect=False, branch_delay=0.4)
-        self.wait_for(lambda: "branch" in self.read_log(self.log_path), "the first watcher observation")
+        gate = self.root / "release-first-branch-read"
+        self.start_watch(update_effect=False, branch_gate=str(gate))
+        self.wait_for(lambda: "branch_gate" not in self.read_state(), "the first watcher in the branch read")
         second_output = self.root / "second-watch.log"
+        second_log = self.root / "second-gh.log"
         with second_output.open("w", encoding="utf-8") as output:
             second = subprocess.Popen(
                 ["bash", str(SCRIPT), "25"],
                 cwd=self.checkout,
-                env=self.watch_environment(),
+                env=self.watch_environment(log_path=second_log),
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -466,12 +489,14 @@ class KeepCurrentTests(KeepCurrentCommonTests, unittest.TestCase):
         try:
             self.wait_for(lambda: "another watcher holds the local update lock" in second_output.read_text(),
                           "the lock-contention report")
+            gate.touch()
             self.wait_for(lambda: self.read_state()["updates"] == 1, "the single update")
             self.ticks(3)
             self.assertEqual(1, self.read_state()["updates"])
             self.wait_for(lambda: "retained update request has not settled" in second_output.read_text(),
                           "the second watcher's retained observation")
             self.assertEqual(1, self.read_state()["updates"])
+            self.assertNotIn("update", self.read_log(second_log).splitlines())
         finally:
             if second.poll() is None:
                 os.killpg(second.pid, signal.SIGTERM)
