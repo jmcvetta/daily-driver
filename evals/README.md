@@ -75,7 +75,10 @@ boundaries: settled versus unresolved task intent, bounded research and
 evidenced negative/inconclusive outcomes, interactive specifications, bugs
 without task metadata, non-executable proposals, safe human handoffs,
 automatic bug reports, and effective-kind edits that preserve evidence and
-provenance. Omp evaluation handoff cases cover independent subject and judge
+provenance. `tasks/dignify/` uses offline scenario walkthroughs to cover
+accepted proposal promotion, decisions and deferral or rejection outcomes,
+plus unchanged autonomous-ready and unready bug handling; it never mutates
+live issues. Omp evaluation handoff cases cover independent subject and judge
 selection for new and revised tasks, preservation of explicit judge choices,
 and authorized Claude judging. Provenance cases also cover repeated blocks,
 distinct field values, successive revisions, and attribution on separate

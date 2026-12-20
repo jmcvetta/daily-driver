@@ -1,13 +1,21 @@
 ---
 name: dignify
 description: >-
-  Use for `/dignify` to prepare named GitHub bug reports for handoff, alone or
-  in parallel, without starting implementation.
+  Use for `/dignify` to prepare one named GitHub bug report or proposal for
+  handoff or a decision, and bug reports in parallel, without starting
+  implementation.
 ---
 
-# Dignify bug reports
+# Dignify issues
 
-For one named report, prepare it for handoff using the
+For one named issue, read its current kind and use that kind's contract. A
+`bug` follows the existing behavior below. A `proposal` follows the proposal
+decision flow; it never enters the bug readiness or auto-filed-title path.
+Do not accept, defer, or reject a proposal for the operator.
+
+## Bug reports
+
+Prepare one report for handoff using the
 [`task` body contract](../issue-body/SKILL.md). Only after the task readiness
 test passes, publish the revised body on the same issue and replace its `bug`
 label with `task`. For an auto-filed report, preserve its exact original title
@@ -21,16 +29,52 @@ If a gap prevents readiness, report it and leave the issue unchanged. Do not
 assign, dispatch, or implement the task. A report that remains a bug keeps its
 exact original title.
 
-For both a single report and every batch conversion, read the issue back and
-verify the expected title, complete body, preserved evidence and provenance,
-and exactly one effective `task` kind before reporting success or dispatching.
-Report any failed title write as a partial conversion and do not dispatch it.
+## Proposal decisions
 
-Batches
-=======
+Investigate repository-answerable questions first. Preserve useful existing
+content, evidence, constraints, and provenance; proposals retain their title.
+Update any proposal body under the
+[`proposal` contract](../issue-body/references/kind-contracts.md#proposal),
+and keep unresolved decisions explicit. Ask the operator only for remaining
+acceptance, product, architecture, scope, or owner trade-off decisions. Give a
+recommendation when repository evidence supports one. The `/dignify` request
+and technical completeness are not acceptance.
 
-For a prompt naming multiple reports, normalize repeated references to the
-same issue before doing any work. Read each distinct report and check for
+Finish with one explicit outcome:
+
+- **Ready:** Use this only when acceptance is already recorded or the operator
+  accepts during the interaction, and the complete proposal fits one settled,
+  task-ready pull request. Rewrite the body under the task contract, swap
+  `proposal` for `task` in one label operation, then read the issue back.
+  Verify the unchanged title, complete body, preserved evidence and provenance,
+  and exactly one effective `task` kind before reporting conversion. If
+  acceptance requires research or decomposition, report the existing research
+  or epic handoff instead; do not force a task conversion.
+- **Needs decisions:** Ask precise questions for unresolved operator-owned
+  choices. Keep the issue a `proposal`; if its body changed, verify the
+  recorded proposal contract and exactly one `proposal` kind. Report this as
+  a completed dignification outcome, not a failed conversion.
+- **Deferred:** Only on an explicit operator deferral, record the rationale
+  under the proposal contract and retain the `proposal` kind. Verify the body
+  and kind. Deferral is not delivery.
+- **Declined:** Only on an explicit operator rejection, record its rationale
+  and use `issue`'s existing `not_planned` disposition route. Verify the
+  recorded disposition; do not represent rejection as implementation.
+
+Never create proposal or mixed-kind batches. Do not implement, assign, or
+dispatch the resulting work.
+
+For both a single bug report and every bug batch conversion, read the issue
+back and verify the expected title, complete body, preserved evidence and
+provenance, and exactly one effective `task` kind before reporting success or
+dispatching. Report any failed title write as a partial conversion and do not
+dispatch it.
+
+Bug batches
+===========
+
+For a prompt naming multiple bug reports, normalize repeated references to
+the same issue before doing any work. Read each distinct report and check for
 overlap with the other reports and existing canonical work. Group reports
 describing the same defect under one canonical task: reuse an existing
 canonical ready task when it covers the requested work; otherwise designate
