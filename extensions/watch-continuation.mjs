@@ -543,9 +543,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				continue;
 			}
 			try {
+				const stallDelivery = decision?.stalls ? { inputs: decision.inputs, digest: decision.digest, children: decision.stalls } :
+					record.pending && deliveredStalls.has(record.registrationId) ? record.stallDelivery : undefined;
 				included.push(persist(ctx, {
 					...record, pending: true, lastDeliveryTime: now(), lastDeliveryError: null,
-					stallDelivery: decision?.stalls ? { inputs: decision.inputs, digest: decision.digest, children: decision.stalls } : undefined,
+					stallDelivery,
 					deadline: now() + record.delaySeconds * 1000,
 				}, facts));
 			} catch (error) {
@@ -559,7 +561,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		try {
 			await sendWatchWake(pi, { registrations: included.map(record => ({ registrationId: record.registrationId, revision: record.revision, key: record.key })) });
 			for (const record of included) {
-				if (record.stallDelivery) deliveredStalls.set(record.registrationId, record.revision);
+				if (record.stallDelivery) deliveredStalls.set(record.registrationId, watchDigest(record.stallDelivery));
 				else deliveredStalls.delete(record.registrationId);
 			}
 		} catch (error) {
@@ -827,8 +829,8 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						prior.reconciled.every(key => typeof key === "string" && Object.hasOwn(quietBaseline.counters, key))
 						? prior.reconciled : [];
 					const delivered = existing.stallDelivery;
-					const children = deliveredStalls.get(existing.registrationId) === existing.revision &&
-						matching && delivered?.inputs === quietBaseline.inputs && delivered.digest === quietBaseline.digest &&
+					const children = delivered && deliveredStalls.get(existing.registrationId) === watchDigest(delivered) &&
+						matching && delivered.inputs === quietBaseline.inputs && delivered.digest === quietBaseline.digest &&
 						Array.isArray(delivered.children) && delivered.children.every(key =>
 							typeof key === "string" && Object.hasOwn(quietBaseline.counters, key)) ? delivered.children : [];
 					const combined = [...new Set([...reconciled, ...children])];
