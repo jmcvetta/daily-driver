@@ -534,6 +534,29 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 2);
 	});
 
+	watchCheck("a redelivered stall remains reconcilable after a slow investigation", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		const checkpoint = async () => {
+			const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		};
+		ok(await s.register(EPIC, state({ services: [] })));
+		await checkpoint();
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 1);
+		await s.fire("agent_end");
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 2);
+		await checkpoint();
+		await s.fire("agent_end");
+		await s.advance(600_000);
+		await s.advance(600_000);
+		assert.equal(s.sent.length, 2);
+	});
+
 	watchCheck("changed evidence after delivery cannot reconcile the earlier stall", async create => {
 		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
 			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: { number: 73 } },
