@@ -126,6 +126,63 @@ function parseExport(filePath: string, label: string): Record<string, any> {
 }
 
 /**
+ * loadModel validates and exports one self-contained LikeC4 model revision.
+ * It leaves the source untouched and removes its private scratch workspace on
+ * success or failure.
+ */
+export function loadModel(options: {
+  modelPath: string;
+}): Record<string, any> {
+  if (!existsSync(likec4Binary)) {
+    throw new Error(
+      "LikeC4 CLI is not installed; run: npm ci --prefix scripts/likec4-mermaid",
+    );
+  }
+  let modelBytes: Buffer;
+  try {
+    modelBytes = readFileSync(resolve(options.modelPath));
+  } catch (error) {
+    let code = "";
+    if (error !== null && typeof error === "object" && "code" in error) {
+      code = error.code === undefined ? "" : String(error.code);
+    }
+    throw new Error(
+      `cannot read model file '${options.modelPath}'${code ? ` (${code})` : ""}`,
+    );
+  }
+
+  const scratch = mkdtempSync(join(scratchRoot(), "likec4-mermaid-"));
+  try {
+    const modelDirectory = join(scratch, "model");
+    mkdirSync(modelDirectory, { mode: 0o700 });
+    writeFileSync(join(modelDirectory, "model.c4"), modelBytes);
+    runLikeC4(
+      ["validate", "--no-layout", "--no-use-dot", "."],
+      modelDirectory,
+      scratch,
+    );
+    const exportPath = join(scratch, "model.json");
+    runLikeC4(
+      [
+        "export",
+        "json",
+        "--skip-layout",
+        "--no-use-dot",
+        "--pretty",
+        "-o",
+        exportPath,
+        ".",
+      ],
+      modelDirectory,
+      scratch,
+    );
+    return { model: parseExport(exportPath, "model") };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
  * loadModelPair validates a self-contained LikeC4 model, exports its computed
  * model, applies the named diff in a separate copy, and returns both parsed
  * revisions. All scratch workspaces are removed before returning or throwing.
