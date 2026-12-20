@@ -557,6 +557,35 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 2);
 	});
 
+	for (const failure of ["failed-send", "resume-before-checkpoint"]) {
+		watchCheck(`stall remains reconcilable after ${failure}`, async create => {
+			const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+				{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+			] }, prs: [], services: [] };
+			let fail = failure === "failed-send";
+			const s = await create({ observe: async () => structuredClone(observation), sendMessage: async () => {
+				if (fail) throw new Error("delivery failed");
+			} });
+			const checkpoint = async () => {
+				const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+				ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+			};
+			ok(await s.register(EPIC, state({ services: [] })));
+			await checkpoint();
+			await s.advance(600_000);
+			assert.equal(s.sent.length, failure === "failed-send" ? 0 : 1);
+			fail = false;
+			if (failure === "resume-before-checkpoint") await s.fire("session_start");
+			await s.advance(600_000);
+			assert.equal(s.sent.length, failure === "failed-send" ? 1 : 2);
+			await checkpoint();
+			await s.fire("agent_end");
+			await s.advance(600_000);
+			await s.advance(600_000);
+			assert.equal(s.sent.length, failure === "failed-send" ? 1 : 2);
+		});
+	}
+
 	watchCheck("changed evidence after delivery cannot reconcile the earlier stall", async create => {
 		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
 			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: { number: 73 } },

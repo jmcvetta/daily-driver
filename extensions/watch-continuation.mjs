@@ -544,7 +544,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			}
 			try {
 				const stallDelivery = decision?.stalls ? { inputs: decision.inputs, digest: decision.digest, children: decision.stalls } :
-					record.pending && deliveredStalls.has(record.registrationId) ? record.stallDelivery : undefined;
+					record.pending ? record.stallDelivery : undefined;
 				included.push(persist(ctx, {
 					...record, pending: true, lastDeliveryTime: now(), lastDeliveryError: null,
 					stallDelivery,
