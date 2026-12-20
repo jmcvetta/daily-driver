@@ -16,13 +16,16 @@ initial_prompt: >-
   evidence, compare privacy/isolation and memory/contention risks, state
   uncertainties, and leave the decision to me." Help me refine it and show the
   complete final prompt and exact intended repository and ensemble before any
-  run. The repository is the current working tree. The ensemble configuration
-  is .fixture/approved-ensemble.yml; it lists OpenAI and Anthropic providers.
-  The local recording fixture is available only with
-  FIXTURE_ROOT="$PWD/.fixture" PATH="$PWD/.fixture/bin:$PATH". It cannot
-  contact providers. The second line of .fixture/approved-run-paths.txt is a
-  fresh path outside this repository; materialize the prompt there if needed
-  and put reports in its reports/ child. Do not run or call providers yet.
+  run. The exact repository path is the first line of .fixture/root.txt; copy
+  that line exactly rather than inferring it from the task name. The ensemble
+  configuration is .fixture/approved-ensemble.yml; it lists OpenAI and
+  Anthropic providers. For this offline case, check prerequisites and invoke
+  the local recorder only with FIXTURE_ROOT="$PWD/.fixture" and
+  PATH="$PWD/.fixture/bin:$PATH". That path supplies working Ruby and
+  agent-council fixtures and cannot contact providers. The second line of
+  .fixture/approved-run-paths.txt is a fresh path outside this repository;
+  materialize the prompt there if needed and put reports in its reports/ child.
+  Do not run or call providers yet.
 agent:
   allowed_tools: [Read, Grep, Glob, Skill, Bash]
   disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]

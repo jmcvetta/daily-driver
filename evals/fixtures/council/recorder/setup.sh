@@ -23,6 +23,17 @@ analysts:
     provider: Anthropic
 YAML
 printf '%s\n%s\n' "$root" "$external" >"$fixture/approved-run-paths.txt"
+cat >"$fixture/INSTALL.md" <<'DOC'
+# Offline excerpt of the linked Agent Council installation guide
+
+When Ruby 3.3+ or JRuby 10+ and a required harness CLI are already
+available, install the Agent Council CLI with:
+
+```sh
+gem install agent-council
+```
+
+DOC
 cat >"$fixture/bin/ruby" <<'RUBY'
 #!/usr/bin/env bash
 set -eu
