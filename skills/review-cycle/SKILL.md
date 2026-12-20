@@ -6,8 +6,8 @@ description: >-
   the CI wait on the pushed head, the review invocation and level, a durable
   review record, the finding response protocol, bounded independent fix-delta
   verification, and the test for whether a later push changes the full-review
-  scope. Not for opening or updating a pull request (`pr`) or marking a draft
-  ready, which is the caller's gate.
+  scope. Not for opening or updating a pull request (`pr`), maintaining its
+  base, or merging it.
 ---
 
 # Review cycle
@@ -18,8 +18,13 @@ waiting: [`claude.md`](references/claude.md), [`omp.md`](references/omp.md),
 [`codex.md`](references/codex.md), or
 [`antigravity.md`](references/antigravity.md).
 
-`pr` owns base maintenance; keep its watch active through review. `undertake`
-owns draft readiness and landing. For a specification-backed task, review the
+`pr` owns base maintenance; keep its watch active through review.
+`review-cycle` owns the final draft-to-ready transition after a successful
+review cycle, whether invoked directly or by `undertake`. Apply the shared
+[`readiness gate`](references/readiness.md) before writing. `undertake` retains
+its additional whole-head, issue-acceptance and first-readiness-report steps;
+its report must succeed or already exist before the transition. An explicit
+user hold on draft state still applies. For a specification-backed task, review the
 allocation and exclusions against the referenced requirement IDs at the exact
 recorded commit, and check the delivered revision and evidence in the PR body.
 A changed governing specification or mismatched allocation is a finding routed
@@ -28,9 +33,10 @@ to `epic`.
 ## Choose the entry point
 
 - Existing findings to answer enter at [Fix, answer, resolve, push](#2--fix-answer-resolve-push).
-- A new review enters at [Review the head](#1--review-the-head). A standalone
-  review ends there, after durable publication and reporting; it leaves fixes,
-  thread resolution, draft state, and merging to a separate request.
+- A new review enters at [Review the head](#1--review-the-head). After a
+  successful cycle, apply the shared readiness gate and mark an eligible draft
+  ready. A standalone cycle does not fix findings or resolve threads unless
+  requested. An explicit instruction to keep the PR draft still applies.
 - A question about an existing review calls for an answer, rather than a round.
 
 ## 1 — Review the head
@@ -146,3 +152,20 @@ A material change to review scope starts a new full round at
 a redesign, or a conflict resolution changing the PR's behavior. Comment
 reflow, a changelog line, and a clean base merge leave the scope unchanged.
 Classify by PR content, including after rewritten history.
+
+## 5 — Ready for review
+
+After a successful cycle, apply the shared
+[`readiness gate`](references/readiness.md) to the current PR head and mark an
+eligible draft ready. This final step belongs to `review-cycle` for both direct
+and undertaking runs. In an undertaking, use the issue context supplied by
+`undertake`; its first-readiness report must succeed or already exist before
+the ready write. A direct run has no issue claim or report requirement.
+
+An already-ready PR needs no write. Pending or failed CI, incomplete or stale
+review evidence, unresolved findings, an owed human action, a closed PR, a
+changed head without revalidated evidence, or an explicit instruction to keep
+the PR draft leaves it unchanged. Preserve the available continuation and
+report the unmet condition. A clean standalone review may proceed directly to
+this step without inventing a fix or fix-delta pass. Do not fix findings or
+resolve threads unless requested.

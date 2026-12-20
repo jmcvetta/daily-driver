@@ -106,7 +106,7 @@ The pull request
 | `The milestone` | Read the draft state and report head | `mcp__github__pull_request_read`, method `get` — `draft`, `head.sha` |
 | `The milestone` | Read the existing comments | `mcp__github__pull_request_read`, method `get_comments` |
 | `The milestone` | Post the report | `mcp__github__add_issue_comment` |
-| `Ready for review` | Take it out of draft | `mcp__github__update_pull_request`, `draft: false` |
+| `Ready for review` | Take it out of draft | `review-cycle` calls `mcp__github__update_pull_request` with `draft: false` after the milestone succeeds and the shared gate holds |
 | `Keep it current` | Invoke `pr`'s ongoing base maintenance | [`pr` route](../../pr/references/claude.md#keep-it-current) |
 | `Merge the pull request` | Gate and conditional squash | Use [`pr`'s shared landing contract](../../pr/references/land-the-pull-request.md) and its Claude landing route |
 | `A round after ready goes back to draft` | Return it to draft | `mcp__github__update_pull_request`, `draft: true` |

@@ -97,7 +97,7 @@ The pull request
 | `The milestone` | Read the draft state and report head | `gh pr view <number> --json isDraft,headRefOid` |
 | `The milestone` | Read the existing comments | `gh pr view <number> --json comments` |
 | `The milestone` | Post the report | `gh pr comment <number> --body-file <path>` |
-| `Ready for review` | Take it out of draft | `gh pr ready <number>` |
+| `Ready for review` | Take it out of draft | `review-cycle` runs `gh pr ready <number>` after the milestone succeeds and the shared gate holds |
 | `Ready for review` | Report the result | For ordinary undertaking, report the task, linked PR, ready outcome and material limitations once. In merge mode report completion only after observed merge |
 | `Ready for review` | Relay a child result | When child output reaches only its orchestrator, the orchestrator must visibly relay the report once to the user |
 | `Ready for review` | Report delivery failure | State the failure once through the available route; leave the PR ready and do not retry |

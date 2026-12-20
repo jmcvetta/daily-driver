@@ -12,7 +12,7 @@ description: >-
 
 # Undertake
 
-Take an issue to a pull request ready for review, or record a completed
+Take an issue through a pull request ready for review, or record a completed
 answer-only research result on the issue. Keep an open pull request current.
 Use `undertake N`, `undertake merge N`, `undertake retain N`, or
 `undertake retain merge N`. Plain undertaking stops at ready for review.
@@ -104,9 +104,11 @@ Use `review-cycle` for independent verification of each applicable fix batch.
 
 ## The gate
 
-Read [`readiness-gate.md`](references/readiness-gate.md) before marking ready, returning a
-PR from draft after a later round, or applying `Review evidence`. Apply its
-reads in order and mark ready when they hold.
+Read [`readiness-gate.md`](references/readiness-gate.md) before a readiness
+transition, returning a PR from draft after a later round, or applying
+`Review evidence`. Apply its undertaking-specific checks and the shared
+[`review-cycle` gate](../review-cycle/references/readiness.md). Then have
+`review-cycle` perform the ready write.
 
 ## The first readiness report
 
@@ -116,8 +118,8 @@ post the report on the pull request, then mark ready.
 
 ## Ready for review
 
-Apply the gate, publish the first readiness report, and use the harness client
-to mark the PR ready.
+Apply the gate, publish or find the first readiness report, then have
+`review-cycle` mark the PR ready through its active harness route.
 
 ## Keep it current
 
