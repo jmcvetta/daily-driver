@@ -235,7 +235,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	}
 
 	function quiet(record, observation, time) {
-		if (record.pending) return undefined;
+		if (record.state.workflow === "embark" && record.pending) return undefined;
 		const prior = record.quietBaseline;
 		if (!prior || prior.version !== 1 || typeof prior.digest !== "string" || !/^[0-9a-f]{64}$/u.test(prior.digest) ||
 			!prior.counters || typeof prior.counters !== "object") return undefined;
