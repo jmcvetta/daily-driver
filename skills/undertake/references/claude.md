@@ -210,9 +210,9 @@ posted. Do not wait for a post-ready `clean` read.
 with `mcp__github__issue_read`, method `get_comments` — the read `Read the issue
 and its edges` already makes — find the claim by its branch link plus `Model:`
 and `Session:` (a historical lowercase `session:` is the same field), and take
-`created_at`; where more than one comment carries that shape, the earliest is
-the start. An issue with no recoverable claim leaves the timing unavailable, per
-`the-milestone.md`.
+`created_at`; where more than one comment carries that shape, the earliest claim
+for the PR's head branch is the start. An issue with no recoverable claim leaves
+the timing unavailable, per `the-milestone.md`.
 
 **Post the report before marking ready.** Read the PR's comments with
 `mcp__github__pull_request_read`, method `get_comments`, and find the fixed

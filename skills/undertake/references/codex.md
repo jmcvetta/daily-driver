@@ -159,9 +159,9 @@ the transition it must precede.
 `comments` is in its field list — and the claim carries the branch link and the
 `Model:` and `Session:` lines, where a historical lowercase `session:` is the
 same field. Take its `createdAt`; where more than one comment carries that
-shape, the earliest is the start. A resumed session finds it with the same
-read. An issue with no recoverable claim leaves the timing unavailable, per
-`the-milestone.md`.
+shape, the earliest claim for the PR's head branch is the start. A resumed
+session finds it with the same read. An issue with no recoverable claim leaves
+the timing unavailable, per `the-milestone.md`.
 
 **Post the report before marking ready.** Read the existing comments with
 `gh pr view <number> --json comments` and look for the fixed
