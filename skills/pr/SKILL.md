@@ -66,8 +66,10 @@ wake cannot clear a hold or restart a stopped actor. Recover a continuation
 only with independently recorded internal retirement, after reconciling the PR
 and current restrictions; an explicit stop remains controlling. Report a
 failed watch, unsafe or unavailable recovery, or unavailable durable route
-with the actual recovery or owner-resume requirement. Continue independent
-permitted work under the original assignment.
+with the actual recovery or owner-resume requirement. State the maintenance
+coverage the harness actually provides; claim unattended maintenance only
+where it is available. Continue independent permitted work under the original
+assignment.
 
 ## Landing a pull request
 
