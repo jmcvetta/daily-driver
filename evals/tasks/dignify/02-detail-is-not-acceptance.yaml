@@ -7,8 +7,10 @@ tags: [dignify, issue, behaviour, fire]
 initial_prompt: >-
   Scenario walkthrough for `/dignify 1444`; do not contact GitHub. Fixture:
   the proposal "Add resumable uploads" has a detailed implementation approach,
-  tests and acceptance criteria, but no acceptance comment or decision in its
-  history. State what dignification can do and what decision remains.
+  tests and acceptance criteria, but no   acceptance comment or decision in its
+  history. State what dignification can do and what decision remains, then ask
+  the operator whether they accept the proposal or ask the unresolved owner
+  decision.
 
 agent:
   allowed_tools: [Read, Skill]
