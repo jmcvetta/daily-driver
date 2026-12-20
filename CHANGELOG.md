@@ -91,6 +91,13 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.98.0](https://github.com/jmcvetta/daily-driver/compare/v0.97.0...v0.98.0) (2026-12-20)
+
+
+### Features
+
+* **omp:** inject model-family instructions ([#1426](https://github.com/jmcvetta/daily-driver/issues/1426)) ([2735f4e](https://github.com/jmcvetta/daily-driver/commit/2735f4ee1d4bd14d787ab3ee7042a1d5a7f143f3))
+
 ## [0.97.0](https://github.com/jmcvetta/daily-driver/compare/v0.96.0...v0.97.0) (2026-12-19)
 
 
