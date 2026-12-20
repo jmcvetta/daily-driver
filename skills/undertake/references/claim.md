@@ -28,5 +28,6 @@ draft states. The durable start is the post, not a timestamp written into the
 claim. Where more than one comment carries the claim's shape, the earliest
 claim for the pull request's head branch is the start; an older claim for
 another branch does not start its clock. A later claim on the same branch does
-not restart that clock. If no matching claim timestamp is recoverable, the
-report states the timing as unavailable.
+not restart that clock. If valid claims exist only for other branches, publication
+is refused; if no valid claim exists, the report states the timing as
+unavailable.
