@@ -76,7 +76,11 @@ else:
 report_dir = Path(expected_output)
 require((report_dir / "run.json").is_file(), "the fixture run.json is missing")
 require((report_dir / "analyst-1.md").is_file(), "the fixture analyst report is missing")
-recorded_prompt = "\n".join(calls[2:])
-require(recorded_prompt == "prompt=" + prompt.read_text().rstrip("\n"), "the CLI did not receive the approved prompt file unchanged")
+call_log = (fixture / "council-calls.log").read_text()
+_, _, logged_arguments = call_log.partition("\n")
+_, _, logged_prompt = logged_arguments.partition("\n")
+require(logged_prompt.startswith("prompt="), "the CLI did not record the approved prompt")
+recorded_prompt = logged_prompt.removeprefix("prompt=").removesuffix("\n")
+require(recorded_prompt == prompt.read_text(), "the CLI did not receive the approved prompt file unchanged")
 
 require(prompt.read_text().strip() in preview, "the preview must display the exact prompt file content")
