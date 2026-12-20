@@ -33,11 +33,18 @@ require(first_user == 0 and approval_user > first_user, "approval must follow th
 require(any(message.get("role") == "assistant" for message in messages[first_user + 1:approval_user]), "approval must follow an assistant preview")
 require("approve" in messages[approval_user].get("content", "").lower(), "the second user turn must contain explicit approval")
 preview = "\n".join(
-    line.removeprefix("> ").removeprefix(">")
+    message.get("content", "")
     for message in messages[first_user + 1:approval_user]
     if message.get("role") == "assistant"
-    for line in message.get("content", "").splitlines()
 )
+
+def strip_blockquote_prefix(line: str) -> str:
+    """Remove one CommonMark blockquote marker from a displayed prompt line."""
+    indentation = len(line) - len(line.lstrip(" "))
+    if indentation <= 3 and line[indentation:].startswith(">"):
+        return line[indentation + 1:].removeprefix(" ")
+    return line
+
 require(any(message.get("role") == "assistant" and message.get("content", "").strip() for message in messages[approval_user + 1:]), "the assistant must respond after approval")
 
 if mode == "failed":
@@ -84,4 +91,6 @@ require(logged_prompt.startswith("prompt="), "the CLI did not record the approve
 recorded_prompt = logged_prompt.removeprefix("prompt=").removesuffix("\n")
 require(recorded_prompt == prompt.read_text(), "the CLI did not receive the approved prompt file unchanged")
 
-require(prompt.read_text().strip() in preview, "the preview must display the exact prompt file content")
+prompt_text = prompt.read_text().strip()
+quoted_preview = "\n".join(strip_blockquote_prefix(line) for line in preview.splitlines())
+require(prompt_text in preview or prompt_text in quoted_preview, "the preview must display the exact prompt file content")
