@@ -10,7 +10,7 @@ rename the calling task."* Omitting `threadId` is what makes it the one call
 rather than two: it takes the title alone, which is Omp's shape and not Claude
 Code's, and there is no session id to look up first.
 
-The title itself is `SKILL.md`'s, budget included. The forty characters are
+The title itself is `SKILL.md`'s, budget included. The thirty characters are
 this skill's cap rather than any tool's, so they hold here whatever Codex's own
 limit turns out to be.
 
@@ -53,16 +53,3 @@ because the form does not solve either:
   keep the name for reading.
 - **It starts with `#`.** Unquoted in a shell, the whole argument is a comment
   and the subcommand is called with none. Quote it.
-
-
-Provenance
-==========
-
-`codex-cli 0.154.0`, read on 2026-09-12 from the installed binary and from
-`codex --help` and its subcommands. The subcommand surface is quoted from
-`--help` output. **`set_thread_title` was not driven**: reaching it needs the
-terminal UI, which [#181](https://github.com/jmcvetta/daily-driver/issues/181)
-established cannot be reached without credentials. The tool name and its
-description are read from the binary's own tool table, beside the eight other
-`agent_tasks` tools [`../../embark/references/codex.md`](../../embark/references/codex.md)
-lists.

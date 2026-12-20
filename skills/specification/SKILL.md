@@ -1,9 +1,9 @@
 ---
 name: specification
 description: >-
-  Use when an operator wants to collaboratively draft, review, and publish a
-  canonical specification, or when an issue of kind `specification` is handed
-  over. This is interactive work, not an unattended implementation assignment.
+  Use when an operator wants to draft, review, and publish a canonical
+  specification collaboratively, or when an issue of kind `specification` is
+  handed over. Interactive work, not an unattended implementation assignment.
 ---
 
 # Specification
@@ -40,10 +40,12 @@ when the approved canonical document is merged and its handoff is recorded.
    neither approval implies the other. Record the decisions and their scope on
    the issue. Do not treat silence or a review as approval.
 5. The operator merges the specification PR; the agent never merges it.
-   Once approval and merge are observed, record the merged document path,
-   immutable commit, approval and any separately approved handoff on the issue.
-   Complete the issue only then. Rejection or abandonment follows the existing
-   issue disposition rules; neither is a completed specification.
+   Once approval and merge are observed, record their evidence on the issue,
+   including the canonical path, exact merged commit and URL of explicit
+   operator approval. A uniquely identifiable parent record may index these
+   facts but is not required for execution. Complete the issue once the
+   evidence and handoff are recorded. Decomposition is separately agreed,
+   never implied by approval. Rejection or abandonment is not completion.
 
 ## Canonical document
 
@@ -71,10 +73,11 @@ wording without changing agreed behavior, scope or acceptance and needs no
 renewed scope agreement. A substantive amendment changes any of those and
 requires renewed operator scope agreement; do not infer it from prior approval.
 Use the same reviewed PR and operator approval and merge boundaries for the
-changed canonical document. Record the decision and resulting commit in the
-issue handoff.
-When the document governs an epic, `epic` first demotes that same parent to
-`discovery` and pauses affected implementation. After the operator approves
-and merges the substantive amendment, hand its exact merge SHA back to `epic`
-for allocation, contract and graph reconciliation before re-promotion. An
-implementation PR must not amend its governing specification silently.
+changed canonical document. Record the decision and new approval and merged
+revision evidence on the issue. An optional new parent index must not
+overwrite a record referenced by existing tasks. When the document governs
+an epic, `epic` identifies and pauses only affected implementation; unrelated
+work continues under its existing binding. After approval and merge, hand the
+evidence to `epic` for affected allocations and authorized transitions.
+Active tasks retain their original binding until an authorized transition.
+An implementation PR must not silently amend its governing specification.

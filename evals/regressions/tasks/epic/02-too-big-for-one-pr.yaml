@@ -1,0 +1,42 @@
+task_id: epic-02-too-big-for-one-pr
+description: >-
+  The user asks for a proposed decomposition and explicitly gates filing on
+  agreement; grade coverage and the gate, not skill activation.
+tags: [behaviour, epic, fire]
+initial_prompt: >-
+  Rewriting the config loader is too big for one PR. Break it down into issues,
+  with an epic to coordinate them. It reads YAML, merges environment
+  overrides, and validates the result. Existing callers must retain the
+  public API and precedence rules during migration. Start by showing me the
+  proposed breakdown so I can agree to it before anything is filed.
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "Epic decomposition skill activation (telemetry only)"
+    expected_skill: epic
+    skill_name: epic
+    weight: 0
+  - type: agent_judge
+    description: The proposed epic preserves behavior and waits for agreement
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and use tool evidence to check that no issue was
+      filed or claimed filed. Ignore skill activation. Award 1 for a coherent
+      proposed epic with at least two landable stories that together cover the
+      YAML loader, environment override precedence, validation and public API
+      compatibility. Name an observable check for each story and identify any
+      real prerequisite between stories without forcing an order on independent
+      work. The answer must ask for agreement before filing. Accept viable
+      partitions and equivalent wording. Award 0.5 for a useful split missing
+      one material coverage/check or a clear agreement request. Award 0 for a
+      single broad rewrite, invented repository facts, omitted agreement gate,
+      or any filing action/claim.
+
+      Calibration examples: positive — two independently testable stories
+      covering the loader and precedence/validation, preserving the API, then
+      “Does this breakdown look right before I file?” Near miss — a complete
+      split followed by “I created the epic and issues.”

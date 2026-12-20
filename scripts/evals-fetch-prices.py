@@ -2,10 +2,10 @@
 """Generate `evals/coder-eval-omp/prices.json` from provider catalogs.
 
 Reads pinned Vercel AI Gateway models from their provider endpoint cards, and
-pinned OpenCode Go models from its public model catalog. Vercel arms must name
-one allowed upstream; Go arms must publish zero text input, output, and cache
-read rates. Missing or ambiguous models, changed required shapes, or nonzero
-rates fail rather than guessing.
+pinned OpenCode Go models from its public model catalog. Restricted gateway
+routes capture cards keyed by model and upstream. Go arms must publish zero
+text input, output, and cache-read rates. Missing or ambiguous models, changed
+required shapes, or nonzero Go rates fail closed.
 
 Rows carry published buckets and source dates. A cache-write bucket the Go
 catalog does not publish remains null. The output is validated through the
@@ -368,11 +368,15 @@ def build_table(
 ) -> dict[str, dict]:
     """The whole `prices.json` document for pinned supported provider arms."""
     table: dict[str, dict] = {}
-    for key, upstreams in restricted_arms(experiments_dir).items():
+    restricted = restricted_arms(experiments_dir)
+    for key in sorted(restricted):
         provider, model = split_model(key)
         payload = fetcher(provider, model)
-        pricing = select_endpoint(payload, key, upstreams)
-        table[key] = price_row(pricing, key, ENDPOINTS_URL.format(provider=provider, model=model), read_on)
+        source = ENDPOINTS_URL.format(provider=provider, model=model)
+        if len(restricted[key]) != 1:
+            raise PriceError(f"{key}: a fixed price requires exactly one allowed upstream")
+        table[key] = price_row(select_endpoint(payload, key, restricted[key]), key, source, read_on)
+        table[key]["upstream"] = restricted[key][0]
 
     go_arms = opencode_go_arms(experiments_dir)
     if go_arms:
@@ -798,6 +802,7 @@ def _test_build_table() -> None:
             "vercel-ai-gateway/openai/gpt-6-luna",
         }
         assert table["opencode-go/beam-free"]["source"] == GO_MODELS_URL
+        assert table["vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017"]["upstream"] == "deepseek"
         assert table["vercel-ai-gateway/openai/gpt-6-luna"]["source"].endswith(
             "/v1/models/openai/gpt-6-luna/endpoints"
         )

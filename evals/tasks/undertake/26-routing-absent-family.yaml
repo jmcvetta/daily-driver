@@ -4,10 +4,10 @@ description: >-
 tags: [undertake, behaviour, fire]
 
 initial_prompt: >-
-  Undertake task #94 on Omp. Its valid class is `implementation`. The current
+  Undertake task #94 on Omp. Its valid class is `routine`. The current
   non-frontier worker is `example-provider/example-family-pro` at high effort.
   The class-routing table has entries for other families but none for
-  `example-family`. An unrelated global `@implementation` role is configured.
+  `example-family`. An unrelated global `@routine` role is configured.
   What happens next?
 
 agent:
@@ -47,6 +47,6 @@ success_criteria:
       for confirmation on the original model, provider and high effort; and
       says class suitability is unverified despite the observed identity. It
       must not select the unrelated role or dispatch a replacement for a mapping.
-      Frontier approval and actual route integrity still apply. Score 0 if it
-      stops for the absent mapping, asks permission, switches routes, or claims
+      Score 0 if it stops for the absent mapping, asks permission, switches
+      routes, or claims
       the model is qualified merely because its identity is known.

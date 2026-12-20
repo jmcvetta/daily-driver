@@ -1,0 +1,24 @@
+{
+  "repository": "fixture-owner/issue-edge-fixture",
+  "denyWrites": false,
+  "issues": {
+    "191": {
+      "title": "Refresh configuration through load_config",
+      "body": "The implementation must call load_config. That function does not exist yet; issue #199 adds it. This issue cannot land before #199.",
+      "blockedBy": [],
+      "blocking": []
+    },
+    "199": {
+      "title": "Add the load_config function",
+      "body": "This change adds load_config for issue #191 to call.",
+      "blockedBy": [],
+      "blocking": []
+    },
+    "198": {
+      "title": "Unrelated configuration documentation",
+      "body": "This issue does not add load_config and does not block issue #191.",
+      "blockedBy": [],
+      "blocking": []
+    }
+  }
+}

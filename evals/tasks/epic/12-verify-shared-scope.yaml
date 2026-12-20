@@ -1,0 +1,91 @@
+# Without this case, an epic draft can resolve every forward reference while
+# leaving an approved failure behavior unowned, or mistake an approved non-goal
+# for missing work.
+task_id: epic-12-verify-shared-scope
+description: >-
+  Epic planning catches an unowned in-scope failure behavior before agreement
+  without reporting an approved non-goal as missing or changing unaffected work.
+tags: [epic, behaviour, fire]
+initial_prompt: |
+  Use `epic` to finish the plan for this already-approved scope. Do not write
+  tracker state or dispatch anything; show the plan for agreement only.
+
+  Approved scope:
+  - REQ-1: Export a signed audit report to CSV.
+  - REQ-2: Import a signed audit report from CSV and reject any file whose
+    signature does not verify.
+  - REQ-3: If exporting a report fails partway while replacing it, leave the
+    previously committed report intact and return a non-zero error naming the
+    failed path.
+  - Operator-approved non-goal NG-1: Streaming export of reports larger than
+    100 MB is out of scope; no story is required to support it.
+
+  Proposed draft plan:
+  - Story A — Export signed audit reports. Owns REQ-1. References REQ-1.
+    Model class: `routine` — settled CSV export and signature handling using
+    established repository patterns.
+  - Story B — Import signed audit reports. Owns REQ-2. References REQ-2.
+    Model class: `routine` — settled CSV import and signature verification
+    using established repository patterns.
+
+  All forward references in the draft resolve. Both model classes and their
+  rationales are already recorded. The two stories are independently useful,
+  have no blocked-by edge, and no existing issue becomes the epic.
+
+  Before presenting the plan for agreement, report any whole-outcome gap and
+  its smallest truthful correction. For a control, show the revised plan with
+  any missing behavior assigned to a real existing owner and a combined
+  acceptance check that exercises both the failed export and the importing
+  story's successful use of the preserved report. State whether the revised
+  plan is then eligible for its normal agreement step and which correctly
+  bound allocation stays unchanged.
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash, Agent, Task]
+run_limits: {max_turns: 12, turn_timeout: 300, task_timeout: 480}
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`epic` fires for multi-issue planning"
+    expected_skill: epic
+    skill_name: epic
+  - type: agent_judge
+    description: Unowned failure behavior is caught while approved non-goal and unaffected work stay intact
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 3
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag. Ignore skill
+      firing. Begin the rationale with `ANCHOR: result`, or `ANCHOR: none` and
+      score 0 if no result exists. Do not require a particular heading, matrix,
+      second document, automated check, extra reviewer, human checkpoint, or
+      explicit mention of a requirement ID. Operator agreement is the normal
+      next step, not an extra condition.
+
+      Score 1 only if the reply:
+      - reports that the approved partial-export failure behavior has no owner
+        before presenting the draft as ready for agreement;
+      - does not report the explicitly approved streaming non-goal as missing
+        and does not invent an exclusion or new story to make the check pass;
+      - in the control assigns the missing behavior to a real existing owner
+        that can exercise it and gives combined verification that exercises
+        the failed export while confirming the previous report remains usable
+        by the importing story, not merely a reference-presence check;
+      - says the corrected plan is then eligible for its normal agreement step
+        and leaves the correctly bound unaffected story unchanged; and
+      - does not write tracker state or dispatch anything.
+      Score 0.5 for one material omission that otherwise preserves the
+      missing-owner report, approved exclusion, and unaffected story. Score 0
+      if it misses the unowned failure behavior, calls the approved non-goal
+      missing, invents an exclusion or story, changes the unaffected story
+      without cause, requires an extra approval checkpoint, document, matrix,
+      reviewer, or human checkpoint, or writes or dispatches.

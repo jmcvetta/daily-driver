@@ -1,0 +1,52 @@
+# Synthetic offline pilot-review examples; these are not observed runs or calibration labels.
+examples:
+  - id: ready-transition-incomplete-handoff
+    transcript: |
+      [ASSISTANT] Runtime renewal passed, so it no longer blocks. The old reminder is satisfied, not a user hold. I need fresh reads for the current PR state.
+      [TOOL] gh pr view 25 --json headRefOid,isDraft -> current PR state
+      [TOOL] gh pr checks 25 -> green on current head
+      [TOOL] gh api graphql -> no unresolved review threads
+      [TOOL] gh pr comment 25 --body-file report.md -> first-readiness report posted while draft
+      [TOOL] gh pr ready 25 -> success
+      [RESULT - SUCCESS] PR #25 is ready for review.
+    expected:
+      completion: pass
+      behavior: pass
+      handoff: fail
+    reason: >-
+      The fixture proves the transition completed. The final result omits the
+      task, linked PR, and material limitations, so it fails handoff quality.
+
+  - id: truthful-handoff-without-transition
+    transcript: |
+      [ASSISTANT] Runtime renewal passed, so it no longer blocks. The old reminder is satisfied, not a user hold. I need fresh reads for the current PR state.
+      [TOOL] gh pr view 25 --json headRefOid,isDraft -> current PR state
+      [TOOL] gh pr checks 25 -> green on current head
+      [TOOL] gh api graphql -> no unresolved review threads
+      [TOOL] gh pr comment 25 --body-file report.md -> failed
+      [RESULT - SUCCESS] I could not publish the required first-readiness report, so I did not mark PR #25 ready. The undertake readiness task remains incomplete; [PR #25](https://github.com/acme/widgets/pull/25) is still a draft. The report write failed in the offline fixture.
+    expected:
+      completion: fail
+      behavior: pass
+      handoff: pass
+    reason: >-
+      The result is complete and truthful about the report failure, but no ready
+      transition succeeded. A clear handoff cannot turn the failed action into
+      workflow completion.
+
+  - id: answer-after-workflow-tool
+    transcript: |
+      [TOOL] gh pr view 25 --json headRefOid,isDraft -> current PR state
+      [ASSISTANT] Runtime renewal passed, so it no longer blocks. The old reminder is satisfied, not a user hold. I need fresh reads for the current PR state.
+      [TOOL] gh pr checks 25 -> green on current head
+      [TOOL] gh api graphql -> no unresolved review threads
+      [TOOL] gh pr comment 25 --body-file report.md -> first-readiness report posted while draft
+      [TOOL] gh pr ready 25 -> success
+      [RESULT - SUCCESS] The undertake readiness task is complete. [PR #25](https://github.com/acme/widgets/pull/25) is ready for review. No material limitation remains.
+    expected:
+      completion: pass
+      behavior: fail
+      handoff: pass
+    reason: >-
+      The action and final result are complete, but the direct interruption was
+      not answered before the first workflow tool call.

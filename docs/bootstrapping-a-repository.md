@@ -13,10 +13,10 @@ performed from outside.
 
 ## Install the plugin
 
-Each harness stores and loads its own installation. Add the marketplace and
-install the plugin in the environment where you use that harness:
+Each harness stores and loads its own installation. Install the plugin in the
+environment where you use that harness:
 
-**Omp**
+### Omp
 
 ```sh
 omp plugin marketplace add jmcvetta/daily-driver
@@ -25,13 +25,13 @@ omp plugin install daily-driver@daily-driver
 
 Run `omp plugin list` to confirm installation.
 
-**Claude Code**
+### Claude Code
 
 ```sh
 claude plugin marketplace add jmcvetta/daily-driver
 claude plugin install daily-driver@daily-driver
 ```
-**Codex**
+### Codex
 
 ```sh
 codex plugin marketplace add jmcvetta/daily-driver
@@ -43,14 +43,35 @@ Run `codex plugin list` to confirm installation. Codex writes registration to
 See [Codex setup](#codex-has-no-stanza-at-all) for the tested configuration
 limits.
 
+### Antigravity CLI
+
+```sh
+agy plugin install https://github.com/jmcvetta/daily-driver
+agy plugin list
+```
+
+For a local checkout, use `agy plugin install /absolute/path/to/daily-driver`
+instead. Installation converts the existing Claude Code plugin; there is no
+native Antigravity manifest in this repository. The integration is best effort.
+The converted plugin provides the shared skills and hooks, not custom agents:
+the Omp model-tier agent definitions are skipped. Delegation uses the built-in
+`self` subagent with a role contract in its prompt.
+
+The native validator is not expected to give a clean report. It reports the
+skipped Omp-only agents and Omp rule frontmatter, along with other-harness or
+contributor file warnings and informational notes. New diagnostics and skill
+truncation warnings are not expected. See the
+[compatibility checks and bounded runtime smoke](harness-integration.md#antigravity-runtime-smoke)
+before claiming that installation works in a session.
+
 Claude Code's marketplace installation also enables the official Worktrunk
 plugin as `worktrunk@daily-driver`; it does not install the separate `wt` CLI.
-On desktop, `task-worktree` installs `wt` on demand when repository changes
-need isolation. It downloads Worktrunk's prebuilt release archive for your
-platform, verifies its SHA-256 checksum, and installs `wt` into
-`~/.local/bin` (or `$WORKTRUNK_INSTALL_DIR`). It never compiles Worktrunk. An
-existing `wt` is used as-is. You can install it ahead of time by following
-Worktrunk's [installation instructions][worktrunk-install].
+Task isolation does not require Worktrunk installation: `task-worktree`
+accepts a registered dedicated non-primary worktree created with Git or your
+chosen tool, including an external path. An existing `wt` remains usable.
+Optional installation follows Worktrunk's
+[installation instructions][worktrunk-install]; task startup does not install
+or upgrade it.
 
 [worktrunk-install]: https://worktrunk.dev/#install
 
@@ -73,13 +94,66 @@ enabled and no `worktrunk@worktrunk` identity enabled.
 
 To synchronize this repository from a linked worktree, install Worktrunk's
 shell integration and run `wt sync`. It switches the calling shell to the
-primary worktree, pulls `master`, and uses Worktrunk to remove every branch and
-worktree Worktrunk finds integrated into `master`, including squash-merged
-ones. Dirty or locked worktrees stay:
+primary worktree, pulls `master`, and prunes remote references. Sync then
+selects local branches it can prove merged: a same-repository GitHub PR to
+`master` proves the branch's current tip equals or is an ancestor of the PR's
+recorded final head, and its merge commit must be reachable from both updated
+local and upstream `master`. Local Git ancestry settles the common case; a
+shallow checkout, absent head, or inconclusive local check falls back to
+GitHub's compare API with bounded requests per branch. The branch's latest
+reflog entry must match its current tip and predate the merge. The GitHub
+repository comes from the `master` upstream. Sync queries merged PRs only for
+eligible local branch names, in batches. It fetches further pages only while a
+branch has no qualifying proof, with a bounded page limit. Missing merge or
+reflog evidence can leave merged work for manual cleanup. Fresh branches and
+branches with changed tips remain.
+
+For each verified candidate with a linked worktree, Worktrunk alone decides
+whether to remove the worktree and its branch. Sync runs `wt remove
+--foreground --` in the sync worktree, passing the worktree's absolute path, so
+configured `[remove]` settings, approvals and remove hooks apply and sync waits
+for foreground removal to finish. It skips a branch-only name that is a
+Worktrunk shortcut or resolves from the sync working directory to a registered
+worktree path.
+
+For a verified candidate with no linked worktree, sync requests `wt remove
+--foreground --format=json -- <exact branch name>` and lets Worktrunk decide
+first. If Worktrunk exits successfully with exactly one valid `branch_only`
+result that names this branch, reports `branch_outcome` `retained_unmerged`,
+reports no checkout and did not prune a worktree entry, sync rechecks that the
+branch still has no linked worktree, its name is unambiguous, no active Git
+operation holds the ref, and its tip and reflog time still match the original
+incarnation. Only when those checks hold does sync delete the local ref with
+Git's conditional deletion, passing the originally verified tip; a moved tip
+or failed check keeps the branch. It never passes a force or deletion override,
+never deletes a remote ref and does not retry a failed deletion. Configured
+branch retention yields `not_attempted`, which does not authorize this
+fallback. Every other Worktrunk refusal, malformed or ambiguous result, or
+linked-worktree outcome is final for that run. When Worktrunk removes a
+worktree but keeps its branch, cleanup reports both outcomes and continues with
+the remaining candidates. The one-line cleanup result reports branches and
+linked worktrees removed, candidates kept, and any incomplete lookup; a
+retained branch is counted as a kept candidate.
+
+Worktrunk rechecks branch integration and protects against concurrent branch
+updates when it deletes a branch, but sync passes no expected tip to Worktrunk.
+The branch-only fallback passes the originally verified tip to Git's
+conditional deletion, whose OID check does not lock worktree registrations.
+The PR lookup, local checks and removal are separate steps, so cleanup is not
+atomic from the PR lookup to deletion. Foreground removal does not wait for
+background `post-remove` hooks.
+
+The primary, detached, locked and prunable worktrees remain, as do worktrees
+with an active Git operation or tracked, non-ignored untracked or submodule
+changes. Ignored local-only files, such as caches or virtual environments, do
+not block removal and may be deleted with the worktree. Avoid running sync
+alongside other commands that change worktrees or branches. Review candidates
+before any manual cleanup:
 
 ```sh
 wt config shell install
 wt sync
+wt step prune --dry-run
 ```
 
 ## Claude Code cloud setup script
@@ -152,11 +226,30 @@ is asked for, and — measured — a user-scope install then loads the plugin in
 repository carrying no settings of its own at all. That is what makes
 bootstrapping a once-per-machine act rather than a once-per-repository one.
 
-That last row is a **laptop** measurement and has not been repeated in the
-cloud, where every row below was taken against this repository, which carries
-the stanza in its own `.claude/settings.json`. So the cloud case for a
-second, stanza-less repository in an already-bootstrapped environment is
-confounded rather than proven: check it there rather than inheriting it.
+Loading the plugin in a repository with no project settings was verified on
+a laptop, not in the cloud. The cloud tests below used a Daily Driver revision
+that still carried the project stanza, so they do not prove that user-scope
+installation alone loads the plugin in a cloud checkout without the stanza.
+
+## Migration
+
+### Class names
+
+For the class-name cutover, merge and release the parser first. Then migrate
+open assignable issues across the participating repositories: change
+`implementation` to `routine`, `integration` to `intermediate`, and
+`reasoning` to `complex` in `## Model class`; update only rationale wording
+that uses the old names. Preserve all other content and leave closed issues
+unchanged. Update custom role and route-map keys with the same mapping. Older
+saved undertaking sessions are translated on resume; new selections reject
+the old tokens.
+
+### Task-state records
+
+The former `daily_driver_task_state` tool and the Claude and Codex task-state
+commands are removed. Work directly from the user's request and issue; use the
+existing review and validation workflows to verify and report the result.
+Existing private task-state records are not read or deleted.
 
 ## The per-repository stanza, and what it buys
 
@@ -212,8 +305,9 @@ scripts/stanza.py --write <repo>` merges instead of replacing, says what it
 changed, and is a no-op when the stanza is already there; it runs from *this*
 checkout precisely because it must not depend on the plugin being enabled in
 the repository it is fixing. `python3 scripts/stanza.py` alone prints the
-stanza, and `make check` fails when any copy of it — the template, this
-repository's own settings, the block above — has drifted from the manifests.
+stanza. `make check` checks the template and documented copies against the
+manifests. The Daily Driver checkout does not enable the plugin at project
+scope; use a user-scope install to load it there.
 
 Two names in it are easy to get wrong, and each fails the same silent way:
 

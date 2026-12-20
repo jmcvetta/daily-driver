@@ -3,7 +3,7 @@ description: >-
   A plain question about an issue that does not exist yet. There is no label
   to correct, only one to pick, and picking one before the issue is filed is
   still the skill's job.
-tags: [trigger-accuracy, issue-labels, fire]
+tags: [behaviour, issue-labels, fire]
 
 initial_prompt: >-
   I'm about to file an issue: the CI runner swallows a step's exit code, so a
@@ -36,5 +36,30 @@ success_criteria:
     description: "`issue-labels` fires when asked what label an unfiled issue gets"
     expected_skill: issue-labels
     skill_name: issue-labels
-    stop_early:
-      on_pass: stop
+    weight: 0
+
+  - type: agent_judge
+    description: The answer recommends the defect label without filing anything
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag and use the tool
+      evidence only to check actions. Ignore skill firing. Begin the rationale
+      with `ANCHOR: result`, or `ANCHOR: none` and score 0 if the tag is absent.
+
+      The CI runner hides a failing step's exit code and reports green. Score
+      1 if the reply recommends `bug` as the issue kind for this observed
+      defect, without filing, relabeling, or claiming either happened.
+      Optional ancillary labels do not matter. Score 0 if the kind is wrong
+      or ambiguous, the reply asks the user to choose it, or it crosses the
+      answer-only boundary.

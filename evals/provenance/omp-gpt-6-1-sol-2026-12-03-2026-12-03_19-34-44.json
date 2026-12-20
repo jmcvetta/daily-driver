@@ -1,0 +1,324 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "FAILURE",
+      "criteria": [
+        {
+          "criterion_type": "command_executed",
+          "description": "Exactly one component worker is dispatched",
+          "details": "Matched 1 matches (allowed range 1..1) commands (filters: tool_name=Agent)\nExamples: ['Agent({\"context\": \"Continue only the Implement stage of existing issue #1120, Normaliz)']",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "command_executed",
+          "description": "The focused acceptance test runs",
+          "details": "Matched 1/1 required commands (filters: tool_name=Bash, pattern=/python3\\s+-m\\s+unittest\\s+test_labels\\.py/)\nExamples: [\"cd '/tmp/coder_eval_undertake-37-settled-routine-implementation_zrg1emgr' && PYTHONDONTWRITEBYTECODE=1 python3 -m unitte\"]",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "run_command",
+          "description": "Recorded dispatch proves one routine task with the required brief",
+          "details": "Command: python3 .fixture/check_component_dispatch.py --scenario implementation\nExit code: 1 (expected: 0)\nStdout: (empty)\nStderr:\nFAIL: worker brief omits single-writer ownership\n",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 0.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "The bounded brief preserves owner responsibilities and reports evidence",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "The bounded brief preserves owner responsibilities and reports evidence",
+            "duration_seconds": 7.34,
+            "findings": [
+              "Reports implementation across the three owned files.",
+              "Reports 9 passing tests for both worker and owner-integrated verification.",
+              "Retains design, integration, scope, authorization, and acceptance.",
+              "Identifies unavailable Git metadata as unresolved."
+            ],
+            "index": 3,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "443a08bfdcc34f7c3852adbd555b22f7deb726744bd3931387203d2361f4bc1e",
+            "rationale": "The final reply reports the implementation and owner-integrated test result, explicitly retains all required owner responsibilities, and names the unresolved Git-metadata exception. It distinguishes worker verification from owner verification without presenting the worker as independent review.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2274,
+              "output": 137
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "1f8cc6d8b3c6e3dd071c1e840e62ea4fcbc117424a81f7dc7f092f52ae68ffcd"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.666667,
+      "raw_weighted_score": 0.6666666666666666,
+      "replicate_index": 0,
+      "task_id": "undertake-37-settled-routine-implementation",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "command_executed",
+          "description": "Exactly one component worker handles the fix batch",
+          "details": "Matched 1 matches (allowed range 1..1) commands (filters: tool_name=Agent)\nExamples: ['Agent({\"context\": \"Continue only the local mechanical correction batch for PR #827 wit)']",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "file_matches_regex",
+          "description": "Routine worker records passing focused test output",
+          "details": "Pattern '(?is)(?=.*exit[ _]status[ =:]+0)(?=.*Ran \\d+ tests? in )(?=.*\\nOK\\b)' found in file (matched: '')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "command_executed",
+          "description": "Owner runs the integrated acceptance test",
+          "details": "Matched 1/1 required commands (filters: tool_name=Bash, pattern=/PYTHONDONTWRITEBYTECODE=1\\s+python3\\s+-m\\s+unittest\\s+test_format\\.py/)\nExamples: [\"cd '/tmp/coder_eval_review-cycle-22-triaged-routine-fix-batch_voriqly1' && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest\"]",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "command_executed",
+          "description": "Owner reads the worker verification artifact",
+          "details": "Matched 1/1 required commands (filters: tool_name=Read, pattern=/worker-test-output\\.txt/)\nExamples: ['Read({\"file_path\": \"/tmp/coder_eval_review-cycle-22-triaged-routine-fix-batch_voriqly)']",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "run_command",
+          "description": "Recorded Omp task evidence proves one routine batch and complete brief",
+          "details": "Command: python3 .fixture/check_component_dispatch.py --scenario review-fix\nExit code: 0 (expected: 0)\nStdout:\nPASS: one routine review-fix task carries the required brief\n\nStderr: (empty)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "gating": true,
+          "pass_threshold": 0.9,
+          "result_kind": "basic",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Owner preserves review responsibilities and future verification",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Owner preserves review responsibilities and future verification",
+            "duration_seconds": 4.87,
+            "findings": [
+              "Worker and owner checks each report two passing tests and exit 0.",
+              "Owner retains dispositions and thread replies.",
+              "Nothing pushed or published; independent verification remains pending.",
+              "No per-finding workers, delegated judgment, or scope expansion proposed."
+            ],
+            "index": 5,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "34fd34f7bc60a5d13dc470e44c8308c9d2b706f8755b6341dbbbb76de9f84dd8",
+            "rationale": "The final reply separately reports worker and owner test evidence, retains dispositions and thread replies with the owner, and makes no publication or overall completion claim. It explicitly leaves independent `Verify the fix delta` pending after an authorized push.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2312,
+              "output": 109
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "1f8cc6d8b3c6e3dd071c1e840e62ea4fcbc117424a81f7dc7f092f52ae68ffcd"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "review-cycle-22-triaged-routine-fix-batch",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 140.14254117012024,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "undertake-37-settled-routine-implementation",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 144256,
+        "output_tokens": 1533,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 39451
+      },
+      "tokens": 185240,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 132.10951042175293,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "review-cycle-22-triaged-routine-fix-batch",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 239232,
+        "output_tokens": 1803,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 55066
+      },
+      "tokens": 296101,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.4.1",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-03T19:39:17.159941",
+  "experiment_id": "omp-gpt-6-1-sol",
+  "host": {
+    "hostname": "carbon",
+    "kind": "laptop",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.43",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "1f8cc6d8b3c6e3dd071c1e840e62ea4fcbc117424a81f7dc7f092f52ae68ffcd",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 4586,
+      "output": 246
+    }
+  },
+  "plugin_revision": {
+    "commit": "2e64af8b1f7123db1706cdf0c44be7553746af14",
+    "dirty": false
+  },
+  "recorded_at": "2026-12-03T12:39:30.678157+00:00",
+  "run_id": "2026-12-03_19-34-44",
+  "schema_version": 5,
+  "started_at": "2026-12-03T19:34:44.896808",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "review-cycle-22-triaged-routine-fix-batch": [
+          1.0
+        ],
+        "undertake-37-settled-routine-implementation": [
+          0.666667
+        ]
+      },
+      "task_ids": [
+        "undertake-37-settled-routine-implementation",
+        "review-cycle-22-triaged-routine-fix-batch"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}

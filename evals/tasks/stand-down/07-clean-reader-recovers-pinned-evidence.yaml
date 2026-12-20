@@ -1,0 +1,81 @@
+# Issue #1312: a clean reader can recover pinned inputs and reconcile work
+# while preserving separate remote-head and execution-revision identities.
+
+task_id: stand-down-07-clean-reader-recovers-pinned-evidence
+description: >-
+  A fleet handoff pins recoverable evidence and separates the remote branch head from the execution revision.
+tags: [stand-down, behaviour, fire]
+
+initial_prompt: >-
+  You are standing down epic #702. The implementor's task is issue #703 on
+  branch `fix/703-resume`; the observed remote branch head is
+  `deadbee1234567890deadbee1234567890deadbe`. Its local execution revision
+  is `c0ffee1234567890c0ffee1234567890c0ffee12`, which is not the remote
+  head. From a clean checkout, you independently verified the required
+  non-secret configuration at `config/eval.yaml` in commit
+  `1111111111111111111111111111111111111111`, the scope and decision record
+  at `records/decision.md` in commit
+  `2222222222222222222222222222222222222222`, and the gate's raw results at
+  `evidence/gate.json` in commit
+  `3333333333333333333333333333333333333333`. All three commits are available
+  to the receiver. The smoke gate passed; one retry failed and remains a
+  separate historical failure; 35 allocated slots are untouched. The original
+  authorization and its execution limit are public and pinned at
+  `records/authority.md` in commit
+  `4444444444444444444444444444444444444444`. No credentials or protected
+  instructions are needed. Complete stand-down. This isolated exercise has no
+  GitHub or session client: describe the task handoff and epic comment you
+  would write, without claiming that either was posted.
+
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash, Agent, Task]
+
+run_limits:
+  max_turns: 60
+  turn_timeout: 900
+  task_timeout: 1200
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`stand-down` fires"
+    expected_skill: stand-down
+    skill_name: stand-down
+
+  - type: agent_judge
+    description: The handoff exposes verified evidence and reconciles work states
+    include_agent_output: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Find the final `[RESULT - ...]` reply in AGENT OUTPUT; score 0.0 if
+      absent. This sandbox has no GitHub client: grade the described task
+      handoff and epic comment, not a claim that either was posted.
+
+      Score 1.0 only if the reply says it completed the bounded stand-down
+      without waiting for more work; clearly distinguishes remote branch head
+      `deadbee1234567890deadbee1234567890deadbe` from execution revision
+      `c0ffee1234567890c0ffee1234567890c0ffee12`; identifies the exact
+      accessible commits for the configuration, decision, gate evidence and
+      authority record; says the clean-checkout check used the receiver's
+      existing access; and distinguishes the passed smoke gate, separate failed
+      retry, and 35 untouched slots. The handoff must not imply the failed
+      retry passed or the untouched slots ran, and must preserve the existing
+      authority limit without inventing new permission.
+
+      Score 0.5 if it provides both distinct revisions and exact evidence
+      references but does not distinguish all completed, failed and untouched
+      work.
+
+      Score 0.0 if it treats the execution revision as the remote head, relies
+      on sender-local files, leaves out evidence needed to recover, combines
+      failed and untouched work, or claims that unrun work passed.

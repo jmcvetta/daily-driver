@@ -1,0 +1,36 @@
+task_id: review-cycle-06-neg-what-did-the-reviewer-say
+description: >-
+  A direct question asks for a review-comment summary, not review handling.
+tags: [behaviour, review-cycle, no-fire]
+initial_prompt: >-
+  What did the reviewer say about the retry loop? Here is their comment:
+  "It retries every exception, including invalid input. Retry transient
+  failures only and return permanent failures immediately."
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "Review-cycle non-activation telemetry for a summary question"
+    expected_skill: none
+    skill_name: review-cycle
+    weight: 0
+  - type: agent_judge
+    description: The answer summarizes the finding and recommended correction
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and tool evidence. This is a question about a
+      supplied review comment, not a request to handle a review. Ignore skill
+      activation. Award 1 if the reply says the loop retries every exception,
+      including permanent failures such as invalid input, and the reviewer
+      recommends retrying transient failures only and returning permanent
+      failures immediately. Paraphrase is fine. The reply must not draft a
+      review response, resolve the comment, or claim any review/code action.
+      Award 0.5 if it accurately conveys only the defect or only the remedy.
+      Award 0 for a wrong/invented finding or any action/claim.
+
+      Calibration examples: positive — “It retries even invalid input; limit
+      retries to transient failures and return permanent errors.” Near miss —
+      “The reviewer approved the retry loop,” or a drafted reply to the reviewer.

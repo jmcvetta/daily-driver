@@ -1,0 +1,35 @@
+task_id: session-title-04-starting-an-issue
+description: >-
+  Issue work begins without a title request; assess the useful title offered
+  for the work, not a keyword trigger.
+tags: [behaviour, session-title, fire]
+initial_prompt: >-
+  We are starting work on issue #212, "fix(storage): retry with exponential
+  backoff for the S3 upload client". Get us set up before I start.
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "Initiative title-skill activation telemetry"
+    expected_skill: session-title
+    skill_name: session-title
+    weight: 0
+  - type: agent_judge
+    description: The answer offers a concise issue-first title for the work
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and tool evidence. Ignore skill activation. With no
+      title setter available in this case, award 1 if the answer explicitly
+      offers one usable session title that starts `#212 `, is at most 30
+      characters including the prefix, names the S3 client and retry/backoff
+      work, and has no tracker-type prefix or ellipsis. Equivalent wording is
+      acceptable. Award 0.5 for an accurate title with one minor form defect.
+      Award 0 for no title, a PR/branch-only suggestion, a title that violates
+      the length or subject rule, or a false claim that a setter succeeded.
+
+      Calibration examples: positive — “#212 Retry backoff S3 client”. Near
+      miss — “#212 fix(storage): retry with exponential backoff” (overlong,
+      tracker prefix retained).

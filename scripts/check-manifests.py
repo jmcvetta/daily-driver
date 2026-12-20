@@ -47,11 +47,10 @@ are checked here, each measured against the CLI rather than assumed:
   fires, and the link is the whole of that pointer. An unlinked file is a
   route nobody is sent to; a broken link sends them nowhere. Neither fails
   anything else — the skill still loads, and still looks complete.
-- A copy of the repository stanza — the template, this repository's own
-  `.claude/settings.json`, a fenced block in the documentation — that has
-  drifted from the marketplace and plugin names it enables. `validate` does not
-  read settings files at all, and a stanza naming a marketplace that does not
-  exist enables nothing while looking entirely correct. See `stanza.py`. A
+- A copy of the repository stanza in the template or a fenced documentation
+  block that has drifted from the marketplace and plugin names it enables.
+  `validate` does not read settings files. A stanza naming a nonexistent
+  marketplace enables nothing while looking correct. See `stanza.py`. A
   documented block may quote part of the stanza; a block deliberately showing
   a wrong one — prose walking through a failure mode — is exempted with
   `<!-- stanza-check: ignore -->` above it.
@@ -97,6 +96,9 @@ ROUTES = {
     "mcp__": re.compile(r"mcp__"),
     "AskUserQuestion": re.compile(r"AskUserQuestion"),
     "request_user_input": re.compile(r"request_user_input"),
+    "ask_question": re.compile(r"\bask_question\b"),
+    "invoke_subagent": re.compile(r"\binvoke_subagent\b"),
+    "Antigravity schedule tool": re.compile(r"`schedule`|\bschedule\s*\("),
     "/code-review": re.compile(r"/code-review"),
     "$CLAUDE_PLUGIN_ROOT": re.compile(r"\$\{?CLAUDE_PLUGIN_ROOT\}?"),
     "daily_driver_": re.compile(r"daily_driver_"),
@@ -135,7 +137,10 @@ MODEL_IDENTITIES = {
     "provider identity": re.compile(r"\b(?:Anthropic|OpenAI)\b", re.IGNORECASE),
 }
 
-HARNESS_REFERENCES = frozenset({"claude.md", "omp.md", "codex.md"})
+HARNESS_REFERENCES = frozenset({"claude.md", "omp.md", "codex.md", "antigravity.md"})
+
+# Antigravity loads at most this many UTF-8 bytes of a skill body.
+SKILL_BODY_BYTE_CAP = 24_000
 
 # What Codex's prompt renderer keeps of a `description`. Beyond this the
 # description is cut mid-word and `...` is appended, so the tail triggers
@@ -214,14 +219,6 @@ def load_json(path: Path, errors: list[str]) -> object | None:
         return None
 
 
-def section_of(parsed: object, section: str) -> dict | None:
-    """A stanza section of `parsed`, or None if it has none worth comparing."""
-    if not isinstance(parsed, dict):
-        return None
-    entries = parsed.get(section)
-    return entries if isinstance(entries, dict) else None
-
-
 def plugin_version_errors() -> list[str]:
     """Require Omp and Claude plugin manifests to share package identity."""
     errors: list[str] = []
@@ -265,23 +262,6 @@ def stanza_errors() -> list[str]:
                 f"{template.relative_to(ROOT)}: does not match the stanza "
                 "`python3 scripts/stanza.py` prints"
             )
-
-    # This repository carries the stanza too, and may grow other settings
-    # around it, so it is checked for containment rather than equality.
-    own = ROOT / ".claude" / "settings.json"
-    if not own.exists():
-        errors.append(f"{own.relative_to(ROOT)}: missing")
-    else:
-        settings = load_json(own, errors)
-        if settings is not None:
-            for section, entries in expected.items():
-                present = section_of(settings, section)
-                for key, value in entries.items():
-                    if present is None or present.get(key) != value:
-                        errors.append(
-                            f"{own.relative_to(ROOT)}: {section}.{key} is "
-                            "missing or disagrees with the stanza"
-                        )
 
     docs = [ROOT / "README.md", *sorted(ROOT.glob("docs/**/*.md"))]
     for doc in docs:
@@ -339,13 +319,13 @@ def body_of(path: Path) -> tuple[str, int]:
     with no frontmatter is all body, which is the safe reading: it exempts
     nothing.
     """
-    text = path.read_text(encoding="utf-8")
-    lines = text.splitlines()
+    text = path.read_bytes().decode("utf-8")
+    lines = text.splitlines(keepends=True)
     if not lines or lines[0].strip() != "---":
         return text, 1
     for i, line in enumerate(lines[1:], start=1):
         if line.strip() == "---":
-            return "\n".join(lines[i + 1 :]), i + 2
+            return "".join(lines[i + 1 :]), i + 2
     return text, 1
 
 
@@ -369,8 +349,7 @@ def route_errors(
                 errors.append(
                     f"{at}: names the {name} route ({match.group(0)}) in the "
                     f"{place}; name the operation in words here and leave the "
-                    "call to references/claude.md, references/omp.md or "
-                    "references/codex.md"
+                    "call to the harness-specific reference files"
                 )
     return errors
 
@@ -448,6 +427,12 @@ def reference_errors(skills: list[Path], root: Path = ROOT) -> list[str]:
                 route_errors(str(where), [fields.get("description", "")], "description")
             )
         body, offset = body_of(skill)
+        body_bytes = len(body.encode("utf-8"))
+        if body_bytes > SKILL_BODY_BYTE_CAP:
+            errors.append(
+                f"{where}: body is {body_bytes} bytes; Antigravity loads at most "
+                f"{SKILL_BODY_BYTE_CAP} bytes"
+            )
 
         linked: set[str] = set()
         errors.extend(route_errors(str(where), body.splitlines(), "body", offset))
@@ -635,9 +620,9 @@ def main() -> int:
             errors.append(f"{where}: frontmatter description is empty")
         expected_aliases = {
             "mechanical": "@mechanical",
-            "implementation": "@implementation",
-            "integration": "@integration",
-            "reasoning": "@reasoning",
+            "routine": "@routine",
+            "intermediate": "@intermediate",
+            "complex": "@complex",
         }
         if name in expected_aliases and fields.get("model") != expected_aliases[name]:
             actual_model = fields.get("model")

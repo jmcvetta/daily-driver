@@ -16,13 +16,13 @@
  *    every time.
  *
  * 2. Block direct file mutations and the Git commands that rewrite a
- *    repository's primary working tree, plus file mutations in a detached
- *    worktree. The model-directed `task-worktree` workflow still chooses the
- *    task identity and establishes or reuses its dedicated worktree; this
- *    guard makes forgetting it fail before the user's checkout is changed.
+ *    repository's primary working tree. Detached non-primary worktrees may
+ *    be edited; the task-worktree workflow attaches a recoverable branch
+ *    before committing. This guard is not a filesystem sandbox and does not
+ *    contain arbitrary programs or other execution routes.
  *
- * 3. Provide runtime defaults for mechanical, implementation, integration,
- *    reasoning, and frontier model roles without overwriting operator
+ * 3. Provide runtime defaults for mechanical, routine, intermediate,
+ *    complex, and frontier model roles without overwriting operator
  *    assignments or writing configuration.
  *
  * 4. Provide session-title, scheduled-reminder, and session-info tools that
@@ -40,14 +40,22 @@ import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
-import { installModelClassDefaults, readModelClassRoutes } from "./role-default-helper.mjs";
+import { prepareCommitMessage } from "./commit-message.mjs";
+import { installModelClassDefaults } from "./role-default-helper.mjs";
 import {
 	createGitHubWriteRunner,
 	GITHUB_WRITE_BLOCK_REASON,
 	isGitHubBodyWrite,
 	isGitHubCommentWrite,
+	isGitHubReviewCreate,
 } from "./github-write.mjs";
+import { installNotificationPolicy } from "./notification-policy.mjs";
 import { installUndertakingRouting } from "./undertaking-routing.mjs";
+import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
+import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
+import { installPrConflictTool } from "./pr-conflict-tools.mjs";
+import { installWatchContinuations } from "./watch-continuation.mjs";
+import { getModelInstructions } from "./model-instructions.mjs";
 
 /**
  * What the model is told when it calls Omp's `ask` tool. Mirrors the wording
@@ -76,7 +84,11 @@ export const TITLE_BLOCK_REASON =
 	"This call is shut until the session is titled. A retry is denied the " +
 	"same way, so do not retry it.\n\n" +
 	"Set the title first. `daily_driver_get_session` answers this session's " +
-	"current name; `daily_driver_set_session_title({ title })` sets it.\n\n" +
+	"current name; `daily_driver_set_session_title({ title })` sets it from a " +
+	"direct tool call. A shell command takes one quoted plain title, " +
+	"`daily_driver_set_session_title '#52 Rotate the token'`, and JSON only " +
+	"through its `-j`/`--json` argument; a JSON argument object as the " +
+	"positional argument is rejected.\n\n" +
 	"The title takes one of two forms:\n\n" +
 	"    #{number} {shortened issue title}\n" +
 	"    ⛵ EPIC #{number} {shortened epic title}\n\n" +
@@ -110,13 +122,11 @@ export const UNANCHORED_PATH_BLOCK_REASON =
 
 /** What a command the guard could not read is told. */
 export const UNREADABLE_COMMAND_BLOCK_REASON =
-	"This command could not be read well enough to tell whether it changes " +
-	"the primary checkout, so it is refused rather than allowed unchecked. " +
-	"The guard enumerates the commands a shell call will run; a command it " +
-	"cannot enumerate is refused wherever it might be running in the primary " +
-	"checkout. Repeat the operation written literally \u2014 no `eval`, no " +
-	"executable named by a variable, no unterminated quote \u2014 from a " +
-	"working directory rooted in the task worktree.";
+	"This command could not be classified safely for primary-checkout " +
+	"protection. Opaque executables, eval and shell input are allowed in a verified " +
+	"non-primary task worktree, not in the primary or an unknown directory. " +
+	"Use the task-worktree path as cwd. Keep Git repository selectors literal " +
+	"and shell syntax complete so recognized primary rewrites remain checked.";
 
 /** What a mutation is told when Git itself could not be consulted. */
 export const GIT_UNAVAILABLE_BLOCK_REASON =
@@ -475,12 +485,37 @@ function normalizeEditPath(path) {
 		: trimmed;
 }
 
-/** Paths encoded inside hashline, apply-patch, or sloppy edit payloads. */
+/** Paths encoded inside active Omp or legacy textual edit payloads. */
 function textualEditPaths(input) {
 	if (typeof input !== "string") return [];
+	const lines = input.replace(/^\uFEFF/u, "").split(/\r?\n/u);
+	// Omp skips blank preamble rows, optionally including a begin marker.
+	// In this mode legacy-looking find and replacement rows are content.
+	let first = 0;
+	while (first < lines.length && !lines[first].trim()) first++;
+	if (lines[first] === "@@:begin") {
+		first++;
+		while (first < lines.length && !lines[first].trim()) first++;
+	}
+	if (/^@@:open /u.test(lines[first] ?? "")) {
+		return lines.flatMap((line) => {
+			const header = /^@@:open (.*)$/u.exec(line);
+			if (!header) return [];
+			const raw = header[1].trim();
+			if (raw.startsWith('"')) {
+				try {
+					const path = JSON.parse(raw);
+					return typeof path === "string" && path.length > 0 ? [path] : [];
+				} catch {
+					return [];
+				}
+			}
+			return raw && !/(?:^|\s)all$/iu.test(raw) ? [raw] : [];
+		});
+	}
 	const paths = [];
 	let hashlineSection = false;
-	for (const rawLine of input.replace(/^\uFEFF/u, "").split(/\r?\n/u)) {
+	for (const rawLine of lines) {
 		const hashline = /^\[(.+)#[0-9a-f]{4}\]$/iu.exec(rawLine);
 		if (hashline) {
 			paths.push(normalizeEditPath(hashline[1]));
@@ -622,11 +657,11 @@ const CONTROL_KEYWORDS = new Set([
  * One word of a command, and whether its text is the whole story. A word is
  * literal when nothing in it expands: no `$`, no backtick, no glob, no leading
  * `~`. Only a literal word may be read as a path, an executable name, or a Git
- * subcommand; anything else is a value the guard cannot know, and the caller
- * refuses rather than guesses.
+ * subcommand; anything else is opaque. Primary/unknown-directory invocations
+ * stay conservative, while verified feature worktrees may run opaque programs.
  */
-function shellWord(text, literal) {
-	return { text, literal };
+function shellWord(text, literal, redirection = false) {
+	return { text, literal, redirection };
 }
 
 /**
@@ -654,6 +689,7 @@ function shellSegments(command) {
 	let word = "";
 	let wordStarted = false;
 	let wordLiteral = true;
+	let wordRedirection = false;
 	let quote = null;
 	let backtick = false;
 	let heredocWord = false;
@@ -696,10 +732,11 @@ function shellSegments(command) {
 			}
 		}
 		heredocWord = false;
-		words.push(shellWord(word, wordLiteral));
+		words.push(shellWord(word, wordLiteral, wordRedirection));
 		word = "";
 		wordStarted = false;
 		wordLiteral = true;
+		wordRedirection = false;
 	};
 	const openGroup = (kind, separator, inWord = wordStarted) => {
 		// A substitution is a word of the command carrying it — `git -C "$(…)"
@@ -710,11 +747,12 @@ function shellSegments(command) {
 		// a command starts is a subshell, and that one does end the command
 		// before it.
 		if (inWord) {
-			wordStateStack.push({ words, word, wordLiteral });
+			wordStateStack.push({ words, word, wordLiteral, wordRedirection });
 			words = [];
 			word = "";
 			wordStarted = false;
 			wordLiteral = true;
+			wordRedirection = false;
 		} else {
 			finishSegment(separator);
 			wordStateStack.push(null);
@@ -740,6 +778,7 @@ function shellSegments(command) {
 		if (enclosing) {
 			words = enclosing.words;
 			word = enclosing.word;
+			wordRedirection = enclosing.wordRedirection;
 			wordStarted = true;
 			// Whatever the substitution produced, the word is no longer the
 			// guard's to read.
@@ -892,8 +931,40 @@ function shellSegments(command) {
 				// one. None of them is a stored brace body.
 				pendingFunctionBody = false;
 			}
-			if (char === "(") openGroup("command", char);
-			else closeGroup(char);
+			if (char === "(") {
+				// A plain `(` inside arithmetic groups the expression; it does
+				// not open a command. Only `$(` and a backtick substitution run
+				// commands there. The nested group must stay arithmetic at every
+				// depth, or its `<<` reads as a here-document and swallows the
+				// commands that follow the arithmetic.
+				const nestedArithmetic = groupKinds.at(-1) === "arithmetic" &&
+					command[index - 1] !== "$";
+				openGroup(nestedArithmetic ? "arithmetic" : "command", char);
+			} else {
+				closeGroup(char);
+			}
+			continue;
+		}
+		if (
+			(char === "<" || char === ">" || (char === "&" && command[index + 1] === ">")) &&
+			command[index + 1] !== "(" &&
+			// Within `((…))`, `<`, `>` and `<<` are comparisons and shifts. Read
+			// as redirections, a shift operand becomes a here-document delimiter
+			// and can swallow the commands that follow it.
+			groupKinds.at(-1) !== "arithmetic"
+		) {
+			// Operators are separate shell tokens even without spaces. Preserve
+			// quoted lookalikes and distinguish a descriptor from a quoted number.
+			if (!/^\d*$/u.test(word) || command.slice(index - word.length, index) !== word) {
+				finishWord();
+			}
+			const operator = command.slice(index).match(/^(?:&>>?|<<<|<<-|<<|>>|<>|[<>]&|>\||[<>])/u)[0];
+			word += operator;
+			wordStarted = true;
+			wordRedirection = true;
+			heredocWord = /^\d*<<-?$/u.test(word);
+			finishWord();
+			index += operator.length - 1;
 			continue;
 		}
 		if (char === ";" || char === "&" || char === "|") {
@@ -906,11 +977,6 @@ function shellSegments(command) {
 		if (char === "~" && !wordStarted) wordLiteral = false;
 		word += char;
 		wordStarted = true;
-		// `<<` outside quotes opens a here-document, with an optional file
-		// descriptor in front of it; `<<<` is a here-string and has no body.
-		// Only an unquoted operator counts, so `echo "<<EOF"` is the prose it
-		// looks like.
-		if (char === "<") heredocWord = /^\d*<<$/u.test(word);
 	}
 	finishSegment(null);
 
@@ -1695,14 +1761,10 @@ function directoryAfterChange(base, words) {
 }
 
 /**
- * A command that would rewrite the primary checkout's working tree, or one
- * unreadable enough that it might.
- *
- * The walk is the inversion this guard turns on: it does not look for proof
- * that a command is dangerous, it looks for proof that every command is
- * placed. A command whose executable, arguments, or working directory the
- * recognizer cannot read is refused where it could be running in the primary
- * checkout, rather than allowed because nothing matched a dangerous shape.
+ * A recognized primary working-tree rewrite or unclassifiable targeted Git
+ * operation. Verified feature worktrees may run opaque programs, but literal
+ * and later Git operations are still inspected. This is a targeted
+ * ordinary-accident backstop, not a filesystem boundary.
  */
 function rewritesPrimaryWorkingTree(event, cwd) {
 	if (event.toolName !== "bash" || typeof event.input?.command !== "string") {
@@ -1725,7 +1787,7 @@ function rewritesPrimaryWorkingTree(event, cwd) {
 const SHELL_FLAGS_WITHOUT_ARGUMENTS = new Set("BCEHPTefhiklmnptuvxs".split(""));
 
 /** Classify shell options and locate the script or command-string operand. */
-function shellInvocation(name, operands) {
+function shellInvocation(name, operands, redirectedInput = false) {
 	if (name === "eval") {
 		if (operands.length !== 1 || !operands[0].literal) {
 			throw new UnreadableCommandError("eval needs one literal command string");
@@ -1735,6 +1797,7 @@ function shellInvocation(name, operands) {
 
 	let position = 0;
 	let commandMode = false;
+	let stdinMode = false;
 	while (position < operands.length) {
 		const operand = operands[position];
 		if (!operand.literal) {
@@ -1761,6 +1824,7 @@ function shellInvocation(name, operands) {
 				commandMode = true;
 				continue;
 			}
+			if (flag === "s") stdinMode = true;
 			if (flag === "o") {
 				position++;
 				if (position >= operands.length || !operands[position].literal) {
@@ -1783,18 +1847,173 @@ function shellInvocation(name, operands) {
 		return { command };
 	}
 	const file = operands[position];
-	// A redirection where the script would stand — `<<EOF`, `<<<`, `< file`,
-	// `0<file` — feeds the interpreter commands from input the guard did not
-	// read. It is no script file.
-	if (file?.literal && /^\d*<+/u.test(file.text)) {
-		throw new UnreadableCommandError("a shell reads commands from redirected input");
+	if (stdinMode || file?.text === "-") {
+		throw new UnreadableCommandError("a shell reads commands from stdin");
 	}
 	if (!file?.literal) {
 		throw new UnreadableCommandError(
-			file ? "a shell script operand expands" : "a shell reads commands from stdin",
+			file ? "a shell script operand expands" : redirectedInput
+				? "a shell reads commands from redirected input"
+				: "a shell reads commands from stdin",
 		);
 	}
 	return { file };
+}
+
+/** Remove redirection operators and targets, not quoted lookalikes or commands. */
+function executionWords(words) {
+	const result = [];
+	for (let index = 0; index < words.length; index++) {
+		const word = words[index];
+		if (!word.redirection) {
+			result.push(word);
+		} else {
+			index++;
+		}
+	}
+	return result;
+}
+
+// These wrappers execute one operand. Each option contract keeps option values
+// (including interpreter names) out of executable positions. Unknown forms stay
+// opaque rather than guessing which later word is the program.
+const EXECUTION_WRAPPERS = new Map([
+	["builtin", { flags: "", values: "" }],
+	["command", { flags: "p", values: "", reports: "vV" }],
+	["exec", { flags: "cl", values: "a" }],
+	["env", {
+		flags: "iv", values: "uCaS",
+		longFlags: ["ignore-environment", "debug", "null", "list-signal-handling"],
+		longValues: ["unset", "chdir", "argv0", "split-string", "env0-from"],
+	}],
+	["timeout", {
+		flags: "v", values: "sk", skip: 1,
+		longFlags: ["preserve-status", "foreground", "verbose"],
+		longValues: ["signal", "kill-after"],
+	}],
+	["nohup", { flags: "", values: "" }],
+	["nice", { flags: "", values: "n", longValues: ["adjustment"] }],
+	["setsid", { flags: "cfw", values: "", longFlags: ["ctty", "fork", "wait"] }],
+	["sudo", {
+		flags: "AbEHnPS", values: "CDghpRrtTuU", optionalLongValues: ["preserve-env"],
+		longFlags: ["askpass", "background", "set-home", "stdin", "non-interactive",
+			"preserve-groups"],
+		longValues: ["close-from", "chdir", "group", "host", "prompt", "chroot",
+			"role", "type", "command-timeout", "user", "other-user"],
+	}],
+	["xargs", {
+		flags: "0prtx", values: "adEILnPs", optionalValues: "eil",
+		longFlags: ["null", "interactive", "no-run-if-empty", "verbose", "exit"],
+		optionalLongValues: ["eof", "replace", "max-lines"],
+		longValues: ["arg-file", "delimiter",
+			"max-args", "max-procs", "max-chars", "process-slot-var"],
+	}],
+]);
+
+/** Locate an interpreter only at the command or a supported wrapper's operand. */
+function shellExecution(words, cwd) {
+	let position = 0;
+	let replacement = null;
+	let inProcess = true;
+	const unreadable = (reason) => {
+		const error = new UnreadableCommandError(reason);
+		error.executionCwd = cwd;
+		error.changesShellDirectory = inProcess;
+		throw error;
+	};
+	while (position < words.length) {
+		while (isEnvironmentAssignment(words[position] ?? { text: "" })) position++;
+		const executable = words[position++];
+		if (executable === undefined) return null;
+		if (!executable.literal || (replacement !== null && executable.text.includes(replacement))) {
+			unreadable("a command names an executable that expands");
+		}
+		const name = basename(executable.text);
+		if (STRING_INTERPRETERS.has(name)) {
+			const operands = words.slice(position).map((word) =>
+				replacement !== null && word.text.includes(replacement)
+					? { ...word, literal: false }
+					: word,
+			);
+			return { name, operands, cwd, inProcess };
+		}
+		const wrapper = EXECUTION_WRAPPERS.get(name);
+		if (wrapper === undefined) return null;
+		if (name !== "command" && name !== "builtin") inProcess = false;
+		while (position < words.length) {
+			const option = words[position];
+			if (!option.literal || (replacement !== null && option.text.includes(replacement))) {
+				unreadable("a wrapper option or executable expands");
+			}
+			const text = option.text;
+			if (text === "--") {
+				position++;
+				break;
+			}
+			if (name === "env" && text === "-") {
+				position++;
+				continue;
+			}
+			if (!text.startsWith("-") || text === "-") break;
+			position++;
+			if (name === "nice" && /^-\d+$/u.test(text)) continue;
+			if (text === "--help" || text === "--version") return null;
+			const options = text.startsWith("--")
+				? [text.slice(2).split("=")[0]]
+				: [...text.slice(1)];
+			for (const flag of options) {
+				const long = text.startsWith("--");
+				if (!long && wrapper.reports?.includes(flag)) return null;
+				const optionalValue = long
+					? wrapper.optionalLongValues?.includes(flag)
+					: wrapper.optionalValues?.includes(flag);
+				const takesValue = optionalValue || (long
+					? wrapper.longValues?.includes(flag)
+					: wrapper.values.includes(flag));
+				if (!takesValue) {
+					if (long ? wrapper.longFlags?.includes(flag) : wrapper.flags.includes(flag)) continue;
+					unreadable("a wrapper uses an unclassified option");
+				}
+				const attached = long
+					? text.indexOf("=") + 1
+					: text.indexOf(flag) + 1;
+				const value = attached > (long ? 0 : 1) && (long || attached < text.length)
+					? { text: text.slice(attached), literal: option.literal }
+					: optionalValue
+						? { text: flag === "i" || flag === "replace" ? "{}" : "", literal: true }
+						: words[position++];
+				if (!value) unreadable("a wrapper option needs an argument");
+				if (name === "env" && (flag === "S" || flag === "split-string" || flag === "env0-from")) {
+					unreadable("a wrapper constructs its command from input");
+				}
+				// `env -C`/`--chdir` and `sudo -D`/`--chdir` place the child.
+				// `sudo -C` is close-from: its value names no directory.
+				const changesDirectory =
+					(name === "env" && (flag === "C" || flag === "chdir")) ||
+					(name === "sudo" && (flag === "D" || flag === "chdir"));
+				if (changesDirectory) {
+					cwd = value.literal ? resolveAgainst(cwd, value.text) : null;
+				}
+				if (name === "sudo" && ["R", "chroot"].includes(flag)) cwd = null;
+				if (name === "xargs" && ["I", "i", "replace"].includes(flag)) {
+					if (!value.literal || value.text === "") {
+						unreadable("a wrapper replacement token expands");
+					}
+					replacement = value.text;
+				}
+				break;
+			}
+		}
+		position += wrapper.skip ?? 0;
+	}
+	return null;
+}
+
+/** Permit opaque programs only from a verified non-primary worktree. */
+function permitsOpaqueShell(cwd) {
+	if (cwd === null) return false;
+	const state = worktreeState(".", cwd);
+	return state !== null && state.root !== state.primaryRoot;
 }
 
 /** Walk one command's segments, tracking the shell's working directory. */
@@ -1833,19 +2052,17 @@ function walkShellCommand(command, toolCwd) {
 		if (arithmeticStack.at(-1) === true) continue;
 
 		// The executable, once any leading environment assignments are past.
+		const words = executionWords(segment.words);
 		let position = 0;
 		while (
-			position < segment.words.length &&
-			isEnvironmentAssignment(segment.words[position])
+			position < words.length &&
+			isEnvironmentAssignment(words[position])
 		) {
 			position++;
 		}
-		const executable = segment.words[position];
+		const executable = words[position];
 		if (executable === undefined) continue;
-		if (!executable.literal) {
-			// Everywhere, not only in the primary checkout: the program a word
-			// expands to may be `git`, and `git -C <primary> switch` reaches the
-			// primary from any directory at all.
+		if (!executable.literal && !permitsOpaqueShell(shellCwd)) {
 			throw new UnreadableCommandError(
 				"a command names an executable that expands",
 			);
@@ -1858,8 +2075,8 @@ function walkShellCommand(command, toolCwd) {
 		// A shell function named ln does not establish that operand contract.
 		if (name === "ln" && !defined.has(name)) continue;
 
-		for (const start of gitWordIndices(segment.words)) {
-			const invocation = gitInvocation(segment.words, shellCwd, start, toolCwd);
+		for (const start of gitWordIndices(words)) {
+			const invocation = gitInvocation(words, shellCwd, start, toolCwd);
 			if (invocation === null || !rewritesWorkingTree(invocation)) continue;
 			if (invocation.unreadable) {
 				throw new UnreadableCommandError(
@@ -1898,25 +2115,40 @@ function walkShellCommand(command, toolCwd) {
 			}
 		}
 
-		// An interpreter is found at every literal word, the way `git` is, so a
-		// wrapper in front of it — `exec bash -c …`, `timeout 5 bash -c …`,
-		// `env bash -` — does not hide it. A word that only mentions an
-		// interpreter (`command -v bash`) has no operands to classify and is
-		// refused: the same visible false positive the guard takes for an
-		// executable that expands.
-		for (let index = position; index < segment.words.length; index++) {
-			const word = segment.words[index];
-			if (!word.literal) continue;
-			const interpreter = basename(word.text);
-			if (!STRING_INTERPRETERS.has(interpreter)) continue;
-			const invocation = shellInvocation(
-				interpreter,
-				segment.words.slice(index + 1),
-			);
-			if (invocation.file !== undefined) continue;
-			if (walkShellCommand(invocation.command.text, shellCwd)) return true;
-			if (interpreter === "eval") shellCwd = null;
+		// Only execution positions carry shell semantics. Script arguments,
+		// wrapper option values and ordinary command operands are data.
+		let execution;
+		try {
+			execution = shellExecution(words.slice(position), shellCwd);
+		} catch (err) {
+			if (!(err instanceof UnreadableCommandError) || !permitsOpaqueShell(err.executionCwd)) throw err;
+			if (err.changesShellDirectory) shellCwd = null;
 		}
+		if (execution !== null && execution !== undefined) {
+			const interpreter = execution.name;
+			let invocation;
+			try {
+				invocation = shellInvocation(
+					interpreter,
+					execution.operands,
+					segment.words.some((word) => word.redirection && /^\d*</u.test(word.text)),
+				);
+			} catch (err) {
+				if (!(err instanceof UnreadableCommandError) || !permitsOpaqueShell(execution.cwd)) {
+					throw err;
+				}
+				// An opaque eval can change this shell's directory. A child shell
+				// cannot, but neither route is an audit of the program it runs.
+				if (interpreter === "eval" && execution.inProcess) shellCwd = null;
+				continue;
+			}
+			if (invocation.file !== undefined) continue;
+			if (walkShellCommand(invocation.command.text, execution.cwd)) return true;
+			if (interpreter === "eval" && execution.inProcess) shellCwd = null;
+		}
+		// An expanded executable may name a shell function or eval. Do not
+		// assign a later Git rewrite the old cwd after an opaque invocation.
+		if (!executable.literal) shellCwd = null;
 		if (STRING_INTERPRETERS.has(name)) continue;
 
 		if (DIRECTORY_UNKNOWNS.has(name) || defined.has(name)) {
@@ -1947,7 +2179,7 @@ function walkShellCommand(command, toolCwd) {
 				shellCwd = null;
 				continue;
 			}
-			const moved = directoryAfterChange(shellCwd, segment.words.slice(position));
+			const moved = directoryAfterChange(shellCwd, words.slice(position));
 			// `cd x || y` may or may not have moved; either answer would be a
 			// guess, so the directory becomes unknown.
 			shellCwd = segment.separator === "||" ? null : moved;
@@ -1961,10 +2193,7 @@ function taskWorktreeViolation(event, cwd) {
 	if (rewritesPrimaryWorkingTree(event, cwd)) return { kind: "bash" };
 	for (const { path, cwdFallback } of mutationTargets(event, cwd)) {
 		const state = worktreeState(path, cwd, event.toolName === "edit");
-		if (
-			state &&
-			(state.root === state.primaryRoot || state.branch.length === 0)
-		) {
+		if (state && state.root === state.primaryRoot) {
 			return { kind: "file", path, cwd, cwdFallback, state };
 		}
 	}
@@ -1974,8 +2203,6 @@ function taskWorktreeViolation(event, cwd) {
 /** Explain the classified file target without changing the guard decision. */
 function fileMutationBlockReason(event, violation) {
 	const { path, cwd, cwdFallback, state } = violation;
-	const primary = state.root === state.primaryRoot;
-	const worktreeKind = primary ? "primary checkout" : "detached worktree";
 	const branch = state.branch
 		? `attached (${state.branch})`
 		: "detached (no branch attached)";
@@ -1986,22 +2213,17 @@ function fileMutationBlockReason(event, violation) {
 		typeof cwd === "string" && cwd.length > 0
 			? `Tool cwd: ${cwd}`
 			: "Tool cwd: not provided";
-	const recovery = primary
-		? "Use the verified task-worktree path in every write target or edit patch header and move destination. A previous bash cwd change does not change the file tool's cwd."
-		: "Attach the task branch to this worktree before editing. If this is not the intended task worktree, use the verified task-worktree path in every write target or edit patch header and move destination.";
-	const detached =
-		state.branch.length === 0
-			? "This worktree has no branch attached; attach the task branch here before editing."
-			: "";
+	const recovery =
+		"Use the verified task-worktree path in every write target or edit patch header and move destination. A previous bash cwd change does not change the file tool's cwd.";
 	return [
-		`Blocked ${event.toolName}: the target is in the ${worktreeKind}.`,
+		`Blocked ${event.toolName}: the target is in the primary checkout.`,
 		source,
 		`${cwdLine}.`,
 		`Resolved target: ${state.target}`,
 		`Containing worktree: ${state.root}`,
 		`Primary worktree: ${state.primaryRoot}`,
 		`Branch state: ${branch}.`,
-		detached,
+		state.branch.length === 0 ? "The primary checkout remains protected when detached." : "",
 		recovery,
 	]
 		.filter(Boolean)
@@ -2125,8 +2347,242 @@ function runsGitHubBodyWrite(command) {
 /** The dispatch tool `skills/embark/references/omp.md` opens its sessions with. */
 const DISPATCH_TOOL = "task";
 
+/**
+ * Commands that run one of their operands. Each option contract keeps option
+ * values out of executable positions, so an interpreter named as data is not
+ * mistaken for one that runs. An option the contract does not know leaves the
+ * command unreadable rather than guessed.
+ */
+const COMMAND_WRAPPERS = new Map([
+	["builtin", { flags: "", values: "" }],
+	["command", { flags: "p", values: "", reports: "vV" }],
+	["exec", { flags: "cl", values: "a" }],
+	["env", {
+		flags: "iv", values: "uCaS",
+		longFlags: ["ignore-environment", "debug", "null", "list-signal-handling"],
+		longValues: ["unset", "chdir", "argv0", "split-string", "env0-from"],
+	}],
+	["timeout", {
+		flags: "v", values: "sk", skip: 1,
+		longFlags: ["preserve-status", "foreground", "verbose"],
+		longValues: ["signal", "kill-after"],
+	}],
+	["nohup", { flags: "", values: "" }],
+	["nice", { flags: "", values: "n", longValues: ["adjustment"] }],
+	["setsid", { flags: "cfw", values: "", longFlags: ["ctty", "fork", "wait"] }],
+	["sudo", {
+		flags: "AbEHnPS", values: "CDghpRrtTuU", optionalLongValues: ["preserve-env"],
+		longFlags: ["askpass", "background", "set-home", "stdin", "non-interactive",
+			"preserve-groups"],
+		longValues: ["close-from", "chdir", "group", "host", "prompt", "chroot",
+			"role", "type", "command-timeout", "user", "other-user"],
+	}],
+	["xargs", {
+		flags: "0prtx", values: "adEILnPs", optionalValues: "eil",
+		longFlags: ["null", "interactive", "no-run-if-empty", "verbose", "exit"],
+		optionalLongValues: ["eof", "replace", "max-lines"],
+		longValues: ["arg-file", "delimiter",
+			"max-args", "max-procs", "max-chars", "process-slot-var"],
+	}],
+]);
+
+/**
+ * The command a shell segment runs after environment assignments and the
+ * supported wrappers, or null where it runs none this scan can name. An
+ * executable that expands is opaque rather than protected, but a wrapper
+ * option or interpreter operand the scan cannot read raises
+ * UnreadableCommandError: the command that runs may then hide behind it.
+ */
+function commandExecution(words, start = 0) {
+	let position = start;
+	let replacement = null;
+	const unreadable = (reason) => {
+		throw new UnreadableCommandError(reason);
+	};
+	while (position < words.length) {
+		// `--` at a command position ends no options: it is an executable the
+		// shell would reject, and skipping it reaches the command a wrapper
+		// option placed after its skipped operand.
+		while (
+			isEnvironmentAssignment(words[position] ?? { text: "" }) ||
+			words[position]?.text === "--"
+		) position++;
+		const executable = words[position];
+		if (executable === undefined) return null;
+		if (!executable.literal) return null;
+		const name = basename(executable.text);
+		if (STRING_INTERPRETERS.has(name)) {
+			const operands = words.slice(position + 1).map((word) =>
+				replacement !== null && word.text.includes(replacement)
+					? { ...word, literal: false }
+					: word,
+			);
+			return { name, index: position, operands };
+		}
+		const wrapper = COMMAND_WRAPPERS.get(name);
+		if (wrapper === undefined) return { name, index: position };
+		if (replacement !== null && executable.text.includes(replacement)) {
+			unreadable("a wrapper replacement token stands where its command does");
+		}
+		position++;
+		let skipLeft = wrapper.skip ?? 0;
+		while (position < words.length) {
+			const option = words[position];
+			if (!option.literal) unreadable("a wrapper option expands");
+			const text = option.text;
+			if (text === "--") {
+				position++;
+				if (skipLeft > 0) {
+					position += skipLeft;
+					skipLeft = 0;
+				}
+				break;
+			}
+			if (name === "env" && text === "-") {
+				position++;
+				continue;
+			}
+			if (!text.startsWith("-") || text === "-") {
+				// GNU getopt permutes options with a wrapper's skipped operand —
+				// `timeout 30 -k 5 command` still reads `-k` as timeout's.
+				if (skipLeft > 0) {
+					position += skipLeft;
+					skipLeft = 0;
+					continue;
+				}
+				break;
+			}
+			position++;
+			if (name === "nice" && /^-\d+$/u.test(text)) continue;
+			if (text === "--help" || text === "--version") return null;
+			const options = text.startsWith("--")
+				? [text.slice(2).split("=")[0]]
+				: [...text.slice(1)];
+			for (const flag of options) {
+				const long = text.startsWith("--");
+				if (!long && wrapper.reports?.includes(flag)) return null;
+				const optionalValue = long
+					? wrapper.optionalLongValues?.includes(flag)
+					: wrapper.optionalValues?.includes(flag);
+				const takesValue = optionalValue || (long
+					? wrapper.longValues?.includes(flag)
+					: wrapper.values.includes(flag));
+				if (!takesValue) {
+					if (long ? wrapper.longFlags?.includes(flag) : wrapper.flags.includes(flag)) continue;
+					unreadable("a wrapper uses an unclassified option");
+				}
+				const attached = long
+					? text.indexOf("=") + 1
+					: text.indexOf(flag) + 1;
+				const value = attached > (long ? 0 : 1) && (long || attached < text.length)
+					? { text: text.slice(attached), literal: option.literal }
+					: optionalValue
+						? { text: flag === "i" || flag === "replace" ? "{}" : "", literal: true }
+						: words[position++];
+				if (!value) unreadable("a wrapper option needs an argument");
+				if (name === "env" &&
+					(flag === "S" || flag === "split-string" || flag === "env0-from")) {
+					unreadable("a wrapper constructs its command from input");
+				}
+				if (name === "xargs" && ["I", "i", "replace"].includes(flag)) {
+					if (!value.literal || value.text === "") {
+						unreadable("a wrapper replacement token expands");
+					}
+					replacement = value.text;
+				}
+				break;
+			}
+		}
+		if (skipLeft > 0) return null;
+	}
+	return null;
+}
+
+/**
+ * Whether one command position runs dispatch or a provenance-wrapped claim
+ * write. An interpreter's literal command string is read in turn; one the
+ * scan cannot read is protected only where the caller refuses what it cannot
+ * enumerate, because the workflow it may run is then unknowable.
+ */
+function protectedExecution(words, execution, failClosed) {
+	if (execution === null) return false;
+	if (execution.name === "task") return true;
+	if (!STRING_INTERPRETERS.has(execution.name)) return false;
+	try {
+		const invocation = shellInvocation(
+			execution.name,
+			execution.operands ?? words.slice(execution.index + 1),
+		);
+		if (invocation.command &&
+			runsProtectedWorkflow(invocation.command.text, failClosed)) {
+			return true;
+		}
+	} catch (err) {
+		if (!(err instanceof UnreadableCommandError)) throw err;
+		return failClosed;
+	}
+	return false;
+}
+
+/**
+ * Whether one literal `daily_driver_gh_write` word carries a claim or comment
+ * write. The scan is positioned on the word rather than the command head, so
+ * a runner outside the wrapper table still exposes the write it is given.
+ */
+function protectedClaimWrite(words, index) {
+	const option = words[index + 1]?.text;
+	const value = words[index + 2];
+	if (!["-j", "--json"].includes(option) || !value?.literal) return true;
+	try {
+		return isGitHubCommentWrite(JSON.parse(value.text)?.args);
+	} catch {
+		return true;
+	}
+}
+
+/** Recognize shell dispatch and provenance-wrapped claim calls. */
+function runsProtectedWorkflow(command, failClosed = false) {
+	const { segments, unreadable } = shellSegments(command);
+	if (unreadable !== null) return true;
+	const arithmeticStack = [];
+	for (const segment of segments) {
+		if (segment.group === "open") {
+			arithmeticStack.push(segment.arithmetic === true);
+			continue;
+		}
+		if (segment.group === "close") {
+			arithmeticStack.pop();
+			continue;
+		}
+		if (arithmeticStack.at(-1) === true) continue;
+		const words = segment.words ?? [];
+		if (words.length === 0) continue;
+		// Claim writes are recognized wherever the word stands in the segment,
+		// because a runner outside the wrapper table still executes its operands.
+		for (let index = 0; index < words.length; index++) {
+			const word = words[index];
+			if (!word.literal || basename(word.text) !== "daily_driver_gh_write") continue;
+			if (protectedClaimWrite(words, index)) return true;
+		}
+		try {
+			if (protectedExecution(words, commandExecution(words), failClosed)) return true;
+			// `find -exec` and `-execdir` run the words after them as a command
+			// the segment head does not reach.
+			for (let index = 0; index < words.length; index++) {
+				const word = words[index];
+				if (!word.literal || !["-exec", "-execdir"].includes(word.text)) continue;
+				if (protectedExecution(words, commandExecution(words, index + 1), failClosed)) return true;
+			}
+		} catch (err) {
+			if (!(err instanceof UnreadableCommandError)) throw err;
+			if (failClosed) return true;
+		}
+	}
+	return runsGitHubComment(command);
+}
+
 /** Whether this call is one the title must precede. */
-function needsTitle(event) {
+function needsTitle(event, failClosed = false) {
 	if (event.toolName === DISPATCH_TOOL) return true;
 	if (event.toolName === "daily_driver_gh_write") {
 		return isGitHubCommentWrite(event.input?.args);
@@ -2134,53 +2590,20 @@ function needsTitle(event) {
 	return (
 		event.toolName === "bash" &&
 		typeof event.input?.command === "string" &&
-		runsGitHubComment(event.input.command)
+		runsProtectedWorkflow(event.input.command, failClosed)
 	);
 }
+/** Language-server actions that only read and cannot apply edits. */
+const READ_ONLY_LSP_ACTIONS = new Set([
+	"diagnostics", "definition", "references", "hover", "symbols",
+	"type_definition", "implementation", "status", "capabilities",
+]);
 
-/** Whether one plain `gh` invocation can only read GitHub data. */
-function isReadOnlyGitHubRead(command) {
-	const { segments, unreadable } = shellSegments(command);
-	if (unreadable !== null || segments.length !== 1) return false;
-	const words = segments[0].words ?? [];
-	if (segments[0].group || words.length === 0 ||
-		words.some((word) => !word.literal || /[;&|<>]/u.test(word.text)) ||
-		basename(words[0].text) !== "gh") return false;
-	const args = words.slice(1);
-	const operands = [];
-	for (let index = 0; index < args.length; index++) {
-		const text = args[index].text;
-		if (text === "-R" || text === "--repo" || text === "--hostname" || text === "--config") {
-			index++;
-		} else if (!text.startsWith("-")) {
-			operands.push(text);
-		}
-	}
-	const [group, verb] = operands;
-	if ((group === "issue" || group === "pr" || group === "repo") && verb === "view") return true;
-	if (group === "search" && verb === "issues") return true;
-	if (group !== "api") return false;
-	let method = null;
-	let sendsBody = false;
-	for (let index = 0; index < args.length; index++) {
-		const text = args[index].text;
-		if (text === "-X" || text === "--method") {
-			method = args[index + 1]?.text ?? null;
-		} else if (text.startsWith("--method=")) {
-			method = text.slice("--method=".length);
-		} else if (/^-X./u.test(text)) {
-			method = text.slice(2);
-		} else if (
-			GH_API_BODY_FLAGS.has(text) ||
-			/^--(field|raw-field|input)=/u.test(text)
-		) {
-			sendsBody = true;
-		}
-	}
-	return method
-		? method.toUpperCase() === "GET"
-		: !sendsBody;
+/** Whether this call is a language-server action that can mutate files. */
+function mutatingLanguageServer(event) {
+	return event.toolName === "lsp" && !READ_ONLY_LSP_ACTIONS.has(event.input?.action);
 }
+
 /**
  * State carried on the active session branch while an explicit Omp embark
  * request is being resolved and titled.
@@ -2188,8 +2611,8 @@ function isReadOnlyGitHubRead(command) {
 const EMBARK_TITLE_STATE = "daily-driver-embark-title";
 const EMBARK_TITLE_PREFIX = "⛵ EPIC #";
 const EMBARK_READ_REASON =
-	"Before dispatch, read the requested issue with `read` on its canonical " +
-	"single-issue `issue://` URL. Other reads do not certify that step.";
+	"Before dispatch, read the requested issue with `read` on its single-issue " +
+	"`issue://` URL or `gh issue view` with JSON number, title, URL and labels.";
 
 /** Parse an explicit embark command without treating quoted prose as one. */
 function explicitEmbarkTarget(prompt) {
@@ -2275,31 +2698,86 @@ function issueMetadata(content) {
 	};
 }
 
+/** Recognize a single literal gh JSON issue read with an explicit repository. */
+function embarkGhIssueRead(command, target) {
+	if (typeof command !== "string") return null;
+	const { segments, functions, unreadable } = shellSegments(command);
+	if (unreadable !== null || functions.length || segments.length !== 1 || segments[0].group) return null;
+	const words = segments[0].words ?? [];
+	if (words.some((word) => !word.literal || /[;&|<>]/u.test(word.text))) return null;
+	const args = words.map((word) => word.text);
+	if (args.length !== 8 || args[0] !== "gh" || args[1] !== "issue" || args[2] !== "view" ||
+		Number(args[3]) !== target.number || !/^\d+$/u.test(args[3])) return null;
+	const options = new Map([[args[4], args[5]], [args[6], args[7]]]);
+	const repository = options.get("--repo") ?? options.get("-R");
+	const fields = options.get("--json")?.split(",");
+	if (options.size !== 2 || !repository || !/^[^/]+\/[^/]+$/u.test(repository) ||
+		!fields || fields.length !== 4 || new Set(fields).size !== 4 ||
+		!["number", "title", "url", "labels"].every((field) => fields.includes(field))) return null;
+	const qualified = `github.com/${repository}`.toLowerCase();
+	if (target.repository && target.repository.toLowerCase() !== qualified) return null;
+	return qualified;
+}
+
+/** Parse only the structured gh issue-view response. */
+function ghIssueMetadata(content) {
+	try {
+		const text = content.filter((part) => part?.type === "text").map((part) => part.text).join("\n");
+		const issue = JSON.parse(text);
+		const url = new URL(issue.url);
+		const match = /^\/([^/]+)\/([^/]+)\/issues\/(\d+)\/?$/u.exec(url.pathname);
+		if (url.protocol !== "https:" || !match || !Number.isSafeInteger(issue.number) ||
+			issue.number !== Number(match[3]) || typeof issue.title !== "string" || !issue.title.trim() ||
+			!Array.isArray(issue.labels) || issue.labels.some((label) => typeof label?.name !== "string")) return null;
+		return { number: issue.number, title: issue.title.trim(), url: issue.url,
+			repository: `${url.host}/${match[1]}/${match[2]}`.toLowerCase(),
+			labels: issue.labels.map((label) => label.name) };
+	} catch {
+		return null;
+	}
+}
+
 /** Whether a title names the active epic and has a nonblank suffix. */
 function matchesEpicTitle(name, number) {
 	return typeof name === "string" &&
 		new RegExp(`^⛵ EPIC #${number} \\S`, "u").test(name);
 }
 
-/** Resolve only exact title-recovery tool and device routes. */
-function embarkTitleRecoveryRoute(event, state) {
-	if (event.toolName === "daily_driver_get_session" || event.toolName === "daily_driver_set_session_title") {
-		return true;
+/**
+ * Whether a submitted title is a serialized JSON object or array.
+ *
+ * A model that copies the shell command's `-j` payload into the positional
+ * argument, or into this tool's `title` as text, would otherwise name the
+ * session with the raw braces. Only a complete JSON object or array counts:
+ * prose that merely contains braces or brackets stays a valid title.
+ */
+function serializedTitleArgument(title) {
+	const text = title.trim();
+	if (!text.startsWith("{") && !text.startsWith("[")) return null;
+	try {
+		const parsed = JSON.parse(text);
+		return parsed !== null && typeof parsed === "object" ? parsed : null;
+	} catch {
+		return null;
 	}
-	const input = event.input ?? {};
-	if (event.toolName === "read") {
-		const path = input.path;
-		if (path === "skill://session-title" || path === "skill://session-title/references/omp.md") return true;
-		if (path === "xd://daily_driver_get_session" || path === "xd://daily_driver_set_session_title") return true;
-		const target = parseEmbarkReference(path);
-		return target?.number === state.target.number &&
-			(!state.target.requestedRepository ||
-				target.repository?.toLowerCase() === state.target.requestedRepository.toLowerCase()) &&
-			(!target.repository || target.repository.toLowerCase() === state.target.repository.toLowerCase());
-	}
-	if (event.toolName === "write" && input.path === "xd://daily_driver_set_session_title") return true;
-	return false;
 }
+
+/** Actionable text for a title submitted as a serialized JSON argument. */
+function serializedTitleReason(kind) {
+	return (
+		`Title rejected. The submitted title is a serialized JSON ${kind}, not ` +
+		"plain text; the session name and the title gate were left unchanged.\n\n" +
+		"Pass the title as one plain string. Direct tool calls take it as the " +
+		"`title` field:\n\n" +
+		`    daily_driver_set_session_title({ title: "#123 Short title" })\n\n` +
+		"A shell command takes it as one quoted positional argument:\n\n" +
+		`    daily_driver_set_session_title '#123 Short title'\n\n` +
+		"JSON belongs only in the shell command's `-j`/`--json` argument:\n\n" +
+		`    daily_driver_set_session_title -j '{"title":"#123 Short title"}'\n\n` +
+		"Do not pass a JSON argument object as the positional argument."
+	);
+}
+
 
 /** Identify workflow commands that replace an explicit embark request. */
 function supersedingWorkflow(prompt) {
@@ -2347,9 +2825,13 @@ function persistEmbarkState(pi, ctx, state) {
 /** Return actionable startup denial text for the active state. */
 function embarkTitleReason(state) {
 	const target = state.target;
+	const reporting = "\nFor a harness defect report use `report_issue 'message'`. " +
+		"For an attributed bug use `daily_driver_gh_write -j " +
+		`'{"args":["issue","create","--repo","jmcvetta/daily-driver","--label","bug","--title","title","--body","body"]}'` +
+		" (or the same direct tool arguments). Reporting does not release the gate.";
 	if (state.status === "awaiting") {
 		return `${EMBARK_READ_REASON}\nRequested issue: #${target.number}` +
-			(target.repository ? ` (${target.repository})` : "");
+			(target.repository ? ` (${target.repository})` : "") + reporting;
 	}
 	return (
 		`The requested epic is #${target.number}: ${JSON.stringify(target.title)}. ` +
@@ -2357,8 +2839,13 @@ function embarkTitleReason(state) {
 		`${EMBARK_TITLE_PREFIX}${target.number} <shortened epic title>.\n\n` +
 		"Use the `session-title` skill for the existing shortening rules. " +
 		"Allowed recovery: `daily_driver_get_session` and " +
-		"`daily_driver_set_session_title({ title })`, or `write xd://daily_driver_set_session_title`. " +
-		"Reads of `session-title`, its Omp reference, the title-tool documentation, and the same issue are allowed."
+		"`daily_driver_set_session_title({ title })`, with the title as plain " +
+		"text; in a shell command quote that title as the positional argument " +
+		"or use `-j`, never a positional JSON argument object. " +
+		"Eval JavaScript may call `await tool.daily_driver_set_session_title({title: '⛵ EPIC #" +
+		`${target.number} Short title'});` + "`. " +
+		"Independent work remains available under its ordinary guards." +
+		reporting
 	);
 }
 
@@ -2376,10 +2863,238 @@ function newTriggerId() {
 }
 
 /** The `daily-driver` Omp extension factory. */
-export default function dailyDriverExtension(pi, { modelTagsSetting, githubWriteDependencies } = {}) {
- 	const z = pi.zod;
-	const runGitHubWrite = createGitHubWriteRunner(githubWriteDependencies);
+export default function dailyDriverExtension(pi, {
+	modelTagsSetting,
+	githubWriteDependencies,
+	notificationDependencies,
+	firstReadinessDependencies = {},
+} = {}) {
+	const firstReadinessQueues = new Map();
+	const z = pi.zod;
+	const runGitHubWrite = firstReadinessDependencies.runGitHubWrite ?? createGitHubWriteRunner(githubWriteDependencies);
+	const runFirstReadinessProcess = firstReadinessDependencies.execFileSync ?? execFileSync;
  	const initializedSettings = new WeakSet();
+	function readGitHubJson(args, ctx) {
+		return JSON.parse(runFirstReadinessProcess("gh", args, {
+			encoding: "utf8",
+			cwd: ctx.cwd,
+			env: { ...process.env, GH_PAGER: "cat", PAGER: "cat" },
+		}));
+	}
+	function readinessDuration(seconds) {
+		const units = [
+			["day", 86_400],
+			["hour", 3_600],
+			["minute", 60],
+			["second", 1],
+		];
+		let remaining = seconds;
+		const parts = [];
+		for (const [unit, size] of units) {
+			const count = Math.floor(remaining / size);
+			if (count || (unit === "second" && parts.length === 0)) {
+				parts.push(`${count} ${unit}${count === 1 ? "" : "s"}`);
+				remaining %= size;
+			}
+		}
+		return parts.join(" ");
+	}
+	function claimBranchesForPullRequest(body) {
+		const branches = [];
+		const links = /\[[^\]]*\]\(https?:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/tree\/(.+?)\)(?=[.,!?;:]?(?:[ \t]|\r?$))/gmu;
+		for (const link of body.matchAll(links)) {
+			let branch = link[1];
+			try {
+				branch = decodeURIComponent(branch);
+			} catch (error) {
+				if (!(error instanceof URIError)) throw error;
+			}
+			branches.push(branch);
+		}
+		return branches;
+	}
+
+	async function firstReadiness(params, signal, ctx, target) {
+		const repository = target.host.toLowerCase() === "github.com" ? target.repository : `${target.host}/${target.repository}`;
+		const pullRequest = readGitHubJson([
+		"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName,comments",
+		], ctx);
+		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
+		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
+			throw new Error(`Pull request #${params.pr} did not return a valid head SHA.`);
+		}
+		const matchingReport = comments => (comments ?? []).find(comment =>
+			/^# First-readiness report 🎉(?:\r?\n|$)/u.test(comment.body) ||
+			/^First-readiness report(?:\r?\n|$)/u.test(comment.body),
+		);
+		const reportResult = (status, body) => ({
+			status,
+			head: body.match(/^Head: ([0-9a-f]{40,64})$/mu)?.[1] ?? null,
+			timing: body.match(/^Elapsed: .+$/mu)?.[0] ?? null,
+		});
+		const existing = matchingReport(pullRequest.comments);
+		if (existing) return reportResult("existing", existing.body);
+		const issue = readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx);
+		const claims = (issue.comments ?? []).map(comment => ({
+			comment,
+			branches: claimBranchesForPullRequest(comment.body),
+			timestamp: Date.parse(comment.createdAt),
+		})).filter(claim =>
+			claim.branches.length > 0 &&
+			/^Model: \S+/mu.test(claim.comment.body) &&
+			/^[Ss]ession: \S+/mu.test(claim.comment.body) &&
+			Number.isFinite(claim.timestamp),
+		).sort((left, right) => left.timestamp - right.timestamp);
+		const claim = claims.find(candidate => candidate.branches.includes(pullRequest.headRefName));
+		if (!claim && claims.length > 0) {
+			const branch = claims[0].branches[0];
+			throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
+		}
+		const postState = readGitHubJson([
+			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName",
+		], ctx);
+		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
+			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
+		}
+		const reportHead = postState.headRefOid;
+		const readyAt = new Date();
+		const readyAtIso = readyAt.toISOString();
+		const elapsed = claim
+			? `Elapsed: ${readinessDuration(Math.max(0, Math.floor((readyAt.getTime() - claim.timestamp) / 1000)))}, from claim (${new Date(claim.timestamp).toISOString()}) to first ready-for-review gate (${readyAtIso}).`
+			: "Elapsed: unavailable (claim timestamp not recoverable).";
+		const body = [
+			"# First-readiness report 🎉",
+			"",
+			`Head: ${reportHead}`,
+			elapsed,
+			...claim ? [] : [`Ready at: ${readyAtIso}`],
+			"",
+			"This report records readiness for review, not merge readiness.",
+		].join("\n");
+		const result = await runGitHubWrite(
+			["pr", "comment", String(params.pr), "--repo", repository, "--body", body],
+			undefined,
+			ctx,
+			signal,
+		);
+		if (result.code !== 0 || !/^https?:\/\//u.test(result.stdout.trim())) {
+			const writeError = new Error(result.code !== 0
+				? `Readiness report write failed: ${result.stderr || result.stdout || `exit ${result.code}`}`
+				: "Readiness report write returned no comment URL; the result is ambiguous.");
+			try {
+				const comments = readGitHubJson([
+					"pr", "view", String(params.pr), "--repo", repository, "--json", "comments",
+				], ctx);
+				const reconciled = matchingReport(comments.comments);
+				if (reconciled) return reportResult("existing", reconciled.body);
+			} catch {
+				// Preserve the write failure; publication remains unconfirmed.
+			}
+			throw writeError;
+		}
+		return { status: "published", head: reportHead, timing: elapsed };
+	}
+	const reviewCommitId = /^[0-9a-f]{40,64}$/iu;
+	function reviewError(code, message) {
+		const error = new Error(message);
+		error.code = code;
+		return error;
+	}
+	function reviewComment(comment, index) {
+		if (comment === null || typeof comment !== "object" || Array.isArray(comment)) {
+			throw reviewError("invalid_comments", `comments[${index}] must be a review comment object.`);
+		}
+		const { path, side, line, startLine, startSide, body } = comment;
+		if (typeof path !== "string" || path.trim() === "") {
+			throw reviewError("invalid_comments", `comments[${index}].path must be a non-empty file path.`);
+		}
+		if (side !== "LEFT" && side !== "RIGHT") {
+			throw reviewError("invalid_comments", `comments[${index}].side must be LEFT or RIGHT.`);
+		}
+		if (!Number.isInteger(line) || line < 1) {
+			throw reviewError("invalid_comments", `comments[${index}].line must be a positive integer.`);
+		}
+		if (typeof body !== "string" || body.trim() === "") {
+			throw reviewError("invalid_comments", `comments[${index}].body must be non-empty.`);
+		}
+		const mapped = { path, side, line, body };
+		if (startLine !== undefined) {
+			if (!Number.isInteger(startLine) || startLine < 1) {
+				throw reviewError("invalid_comments", `comments[${index}].startLine must be a positive integer.`);
+			}
+			mapped.start_line = startLine;
+		}
+		if (startSide !== undefined) {
+			if (startSide !== "LEFT" && startSide !== "RIGHT") {
+				throw reviewError("invalid_comments", `comments[${index}].startSide must be LEFT or RIGHT.`);
+			}
+			mapped.start_side = startSide;
+		}
+		return mapped;
+	}
+	async function postReview(params, signal, ctx) {
+		if (typeof params.commitId !== "string" || !reviewCommitId.test(params.commitId)) {
+			throw reviewError("invalid_commit_id", "commitId must be a 40–64 character hexadecimal SHA.");
+		}
+		if (typeof params.body !== "string" || params.body.trim() === "") {
+			throw reviewError("empty_body", "body must be a non-empty review summary.");
+		}
+		if (params.comments !== undefined && !Array.isArray(params.comments)) {
+			throw reviewError("invalid_comments", "comments must be an array when supplied.");
+		}
+		const comments = (params.comments ?? []).map(reviewComment);
+		const reference = String(params.pr ?? "").trim();
+		if (!/^\d+$/u.test(reference) && !/^https?:\/\/\S+$/u.test(reference)) {
+			throw reviewError("invalid_pr", "pr must be a pull request URL or a pull request number.");
+		}
+		const pullRequest = readGitHubJson(
+			["pr", "view", reference, "--json", "headRefOid,url"],
+			ctx,
+		);
+		const identity = /^https?:\/\/([^/]+)\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/u.exec(pullRequest.url ?? "");
+		if (!identity) {
+			throw reviewError("invalid_pr", "The pull request read returned no canonical pull request URL.");
+		}
+		const [, host, owner, repository, number] = identity;
+		if (typeof pullRequest.headRefOid !== "string" ||
+			pullRequest.headRefOid.toLowerCase() !== params.commitId.toLowerCase()) {
+			throw reviewError(
+				"head_moved",
+				`head moved: pull request head is ${pullRequest.headRefOid ?? "unknown"}, not ${params.commitId}. ` +
+				"Inspect the new head before retrying.",
+			);
+		}
+		const payload = {
+			event: "COMMENT",
+			commit_id: params.commitId,
+			body: params.body,
+			...(comments.length > 0 ? { comments } : {}),
+		};
+		const result = await runGitHubWrite(
+			["api", "--hostname", host, "--method", "POST", `repos/${owner}/${repository}/pulls/${number}/reviews`, "--input", "-"],
+			JSON.stringify(payload),
+			ctx,
+			signal,
+		);
+		if (result.code !== 0) {
+			throw reviewError("submission_failed", `Review submission failed: ${result.stderr || result.stdout || `exit ${result.code}`}`);
+		}
+		let review;
+		try {
+			review = JSON.parse(result.stdout);
+		} catch {
+			throw reviewError("ambiguous_result", "Review submission returned no review object; the result is ambiguous. Read the pull request's reviews before retrying.");
+		}
+		if (!review || typeof review !== "object" || review.id === undefined ||
+			typeof review.html_url !== "string" || !/^https?:\/\//u.test(review.html_url)) {
+			throw reviewError("ambiguous_result", "Review submission returned no review URL; the result is ambiguous. Read the pull request's reviews before retrying.");
+		}
+		return {
+			reviewId: review.id,
+			htmlUrl: review.html_url,
+			commitId: typeof review.commit_id === "string" ? review.commit_id : params.commitId,
+		};
+	}
 	const routingSettings = new Map();
 	function settingsFor(ctx) {
 		// Use the handler's live settings scope, including CLI overlays and child snapshots.
@@ -2391,7 +3106,33 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		));
 		return routingSettings.get(ctx.cwd);
 	}
-	const undertakingRouting = installUndertakingRouting(pi, settingsFor, async ctx => readModelClassRoutes(await settingsFor(ctx)));
+	const notificationPolicy = installNotificationPolicy(pi, settingsFor, notificationDependencies);
+	const watchContinuations = installWatchContinuations(pi, { supervisor: async record => {
+		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
+		const { host, repository, number } = record.state;
+		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
+	}, drainPr: identity => conflictTool.drain(identity) });
+	const undertakingRouting = installUndertakingRouting(
+		pi,
+		settingsFor,
+		async (ctx, issue) => {
+			watchContinuations.stopOwnerNonPr(ctx, issue);
+			const result = await notificationPolicy.notify(ctx, {
+				reason: "work_complete",
+				key: `undertaking-${issue}-complete`,
+				message: `Undertaking #${issue} is complete.`,
+				workIdentity: `undertaking:${issue}`,
+			});
+			if (result.suppressed === "delivery-failed") {
+				throw new Error(`Completion notification was not delivered: ${result.error ?? "unknown transport error"}`);
+			}
+		},
+		async (ctx, issue) => {
+			try { watchContinuations.stopOwner(ctx, issue); }
+			finally { await conflictTool.drainIssue(issue); }
+		},
+		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
+	);
 	pi.on("session_start", async (_event, ctx) => {
 		invalidateStartupState();
 		if (typeof ctx?.cwd !== "string") return;
@@ -2408,9 +3149,9 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 	// dropped wholesale on shutdown.
 	const TRIGGERS = new Map();
 
-	// Whether this session titled itself on purpose: `daily_driver_set_session_title`
-	// ran. Per-session state, so it lives in the factory closure like TRIGGERS.
-	let titleSet = false;
+	// Sessions titled through `daily_driver_set_session_title` retain admission
+	// only for their own session id across switches.
+	const titledSessions = new Set();
 	let startupSessionId;
 	let startupStateLoaded = false;
 	let cachedStartupState;
@@ -2458,7 +3199,8 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 	 * session is the worse failure, so the call is allowed and the operator told.
 	 */
 	function titleGateAllows(ctx) {
-		if (titleSet) return true;
+		const sessionId = ctx?.sessionManager?.getSessionId?.();
+		if (typeof sessionId === "string" && sessionId && titledSessions.has(sessionId)) return true;
 		const sessionManager = ctx?.sessionManager;
 		if (typeof sessionManager?.getSessionName !== "function") {
 			console.error(
@@ -2492,6 +3234,173 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		return true;
 	}
 
+	const legacyRetries = new Map();
+	let legacyLifecycle = 0;
+
+	function cancelLegacyRetry(identity, token) {
+		const entry = legacyRetries.get(identity);
+		if (!entry || token && entry.token !== token) return;
+		entry.ctx.clearTimer(entry.handle);
+		legacyRetries.delete(identity);
+	}
+
+	function dispatchLegacyWake(ctx, delivery) {
+		if (delivery.authorized || delivery.pending) {
+			const identity = delivery.identity;
+			const existing = legacyRetries.get(identity);
+			if (!existing || existing.token !== delivery.token) {
+				cancelLegacyRetry(identity);
+				const lifecycle = legacyLifecycle;
+				const session = ctx.sessionManager.getSessionId();
+				const handle = ctx.setTimeout(async () => {
+					if (legacyRetries.get(identity)?.handle !== handle) return;
+					legacyRetries.delete(identity);
+					if (lifecycle !== legacyLifecycle || ctx.sessionManager.getSessionId() !== session) return;
+					const retry = await prSupervisor.legacyWake(identity,"retry",delivery.token,delivery.epoch);
+					if (lifecycle !== legacyLifecycle || ctx.sessionManager.getSessionId() !== session) return;
+					dispatchLegacyWake(ctx,retry);
+				}, Math.max(1,Math.ceil(delivery.deadline*1000-Date.now())));
+				legacyRetries.set(identity,{ctx,handle,token:delivery.token});
+			}
+		}
+		if (delivery.authorized) {
+			pi.sendUserMessage(`DAILY_DRIVER_PR_LEGACY ${delivery.identity} ${delivery.epoch} ${delivery.token}\n${delivery.context.message}`,
+				{deliverAs:"followUp",attribution:"agent"});
+		} else if (delivery.error) {
+			console.error("daily-driver: legacy PR wake retry limit reached; owner recovery required");
+		}
+	}
+
+	function scheduleReminder(ctx, params) {
+		const triggerId = newTriggerId();
+		const dueAt = Date.now() + params.delaySeconds * 1000;
+		const lifecycle = legacyLifecycle;
+		const handle = ctx.setTimeout(async () => {
+			TRIGGERS.delete(triggerId);
+			if (params.identity && prSupervisor) {
+				const session = ctx.sessionManager.getSessionId();
+				const admitted = await prSupervisor.legacyWake(params.identity,"admit",undefined,undefined,
+					{message:params.message,delaySeconds:params.delaySeconds});
+				if (lifecycle === legacyLifecycle && ctx.sessionManager.getSessionId() === session) dispatchLegacyWake(ctx,admitted);
+				return;
+			}
+			pi.sendMessage({customType: REMINDER_CUSTOM_TYPE, content:params.message,
+				display:true, attribution:"user"}, {deliverAs:"followUp",triggerTurn:true});
+		}, params.delaySeconds * 1000);
+		TRIGGERS.set(triggerId, {ctx,handle,params,dueAt,message:params.message,delaySeconds:params.delaySeconds,identity:params.identity});
+		return triggerId;
+	}
+	const prSupervisor = installPrSupervisorTools(pi, {
+		currentIssue(ctx) {
+			const issue = undertakingRouting.describe(ctx).undertaking?.issue;
+			return undertakingRouting.ownsIssue(ctx, issue) ? issue : null;
+		},
+		authorizesIssue: (ctx, issue) => undertakingRouting.ownsIssue(ctx, issue),
+		inspectWatches: (ctx,identity) => watchContinuations.inspectPr(ctx,identity),
+		prTimers(ctx, identity) {
+			// Tagged reminders are this PR's; an untagged one naming the PR may be.
+			const [host, owner, repository, number] = identity.split("/");
+			const escape = value => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+			// The number ends at a non-digit, so PR #1 does not match #12.
+			const names = new RegExp(`(?:${[identity, `${host}/${owner}/${repository}/pull/${number}`,
+				`${owner}/${repository}#${number}`].map(escape).join("|")})(?![0-9])`, "u");
+			const session = ctx.sessionManager.getSessionId();
+			const tagged = [], possible = [];
+			for (const [id, entry] of TRIGGERS) {
+				if (entry.ctx.sessionManager.getSessionId() !== session) continue;
+				if (entry.params.identity === identity || entry.params.pr === identity) tagged.push(id);
+				else if (!entry.params.identity && names.test(String(entry.message ?? "").toLowerCase())) possible.push(id);
+			}
+			return {tagged, possible};
+		},
+		stopWatches: (ctx,identity) => {
+			cancelLegacyRetry(identity);
+			return watchContinuations.stopPr(ctx,identity);
+		},
+		restoreWatches: (ctx,watches) => watchContinuations.restorePr(ctx,watches),
+		takeTimers(ids, ctx, {cancel = true, identity} = {}) {
+			const entries = ids.map(id => {
+				const entry = TRIGGERS.get(id);
+				if (!entry || entry.ctx.sessionManager.getSessionId() !== ctx.sessionManager.getSessionId()) {
+					throw new Error("A legacy reminder is unknown or queued; drain it before transfer");
+				}
+				if (identity) entry.params.identity = identity;
+				return {id,message:entry.message,delaySeconds:entry.delaySeconds,dueAt:entry.dueAt};
+			});
+			if (cancel) for (const entry of entries) cancelTrigger(entry.id);
+			return entries;
+		},
+		restoreTimers(timers, ctx) {
+			return timers.map(params => {
+				const existing = [...TRIGGERS].find(([,entry]) =>
+					entry.ctx.sessionManager.getSessionId() === ctx.sessionManager.getSessionId() &&
+					entry.params.identity === params.identity && entry.params.message === params.message &&
+					entry.params.dueAt === params.dueAt);
+				return existing?.[0] ?? scheduleReminder(ctx, {...params,
+					delaySeconds:params.dueAt ? Math.max(1,Math.ceil((params.dueAt-Date.now())/1000)) : params.delaySeconds});
+			});
+		},
+	});
+	if (prSupervisor) installPrSupervisionInbox(pi, prSupervisor);
+	const conflictTool = installPrConflictTool(pi, {
+		async ownerFor(ctx, identity, signal) {
+			const session = ctx.sessionManager.getSessionId();
+			if (prSupervisor) return prSupervisor.conflictOwner(identity, ctx, signal);
+			const {active, suspended} = watchContinuations.inspectPr(ctx, identity);
+			if (suspended.length || active.length !== 1) return undefined;
+			const [{state, registrationId}] = active;
+			if (state.holds.length || !undertakingRouting.ownsIssue(ctx, state.ownerIssue)) return undefined;
+			return {session, registrationId, issue:state.ownerIssue, worktree:state.worktree, branch:state.branch};
+		},
+	});
+	let legacyWakeToken;
+	function clearLegacyRetries() {
+		legacyLifecycle++;
+		for (const identity of legacyRetries.keys()) cancelLegacyRetry(identity);
+		legacyWakeToken = undefined;
+	}
+	for (const event of ["session_start","session_switch","session_branch","session_tree"]) {
+		pi.on(event, (_event,ctx) => {
+			clearLegacyRetries();
+			if (!prSupervisor) return;
+			const lifecycle = legacyLifecycle;
+			const session = ctx.sessionManager.getSessionId();
+			return prSupervisor.recoverLegacy(session).then(deliveries => {
+				if (lifecycle !== legacyLifecycle || ctx.sessionManager.getSessionId() !== session) return;
+				for (const delivery of deliveries) dispatchLegacyWake(ctx,{...delivery,pending:true,authorized:false});
+			});
+		});
+	}
+	pi.on("session_shutdown",clearLegacyRetries);
+	pi.on("before_agent_start", (event, ctx) => {
+		const match = event.prompt?.match(/DAILY_DRIVER_PR_LEGACY (\S+) (\d+) (\S+)/);
+		legacyWakeToken = match ? {identity:match[1],epoch:Number(match[2]),token:match[3]} : undefined;
+		if (!legacyWakeToken || !prSupervisor) return;
+		const {identity,token,epoch} = legacyWakeToken;
+		return prSupervisor.legacyWake(identity,"start",token,epoch).then(result => {
+			if (result.authorized) cancelLegacyRetry(identity,token);
+			if (!result.authorized) return ctx.abort();
+		});
+	});
+	pi.on("before_agent_start", (event, ctx) => {
+		const instructions = getModelInstructions(ctx.model?.id);
+		if (!instructions || !Array.isArray(event.systemPrompt) || event.systemPrompt.includes(instructions)) return;
+		return {systemPrompt:[...event.systemPrompt,instructions]};
+	});
+	pi.on("tool_call", () => {
+		if (!legacyWakeToken || !prSupervisor) return;
+		const {identity,token,epoch} = legacyWakeToken;
+		return prSupervisor.legacyWake(identity,"check",token,epoch).then(result => {
+			if (!result.authorized) return {block:true,reason:result.reason ?? "Legacy PR wake was stopped or transferred; do no work"};
+		});
+	});
+	pi.on("agent_end", event => {
+		if (event.willContinue || !legacyWakeToken || !prSupervisor) return;
+		const {identity,token,epoch} = legacyWakeToken;
+		legacyWakeToken = undefined;
+		return prSupervisor.legacyWake(identity,"finish",token,epoch);
+	});
+
 	// Extension state is read from the active branch for each event. This keeps
 	// a resumed session recoverable without sharing a process-global target.
 	const pendingIssueReads = new Map();
@@ -2521,10 +3430,10 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 
 	pi.on("tool_result", (event, ctx) => {
 		const expected = pendingIssueReads.get(event.toolCallId);
-		if (!expected || event.toolName !== "read") return;
+		if (!expected || event.toolName !== expected.toolName) return;
 		pendingIssueReads.delete(event.toolCallId);
-		if (event.input?.path !== expected.path) return;
-		if (event.isError) return;
+		if (expected.toolName === "read" ? event.input?.path !== expected.path : event.input?.command !== expected.command) return;
+		if (event.isError || (expected.toolName === "bash" && event.details?.exitCode !== 0)) return;
 		const state = startupState(ctx);
 		if (!state || state.status !== "awaiting") return;
 		const text = Array.isArray(event.content)
@@ -2541,15 +3450,16 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 				],
 			};
 		}
-		const metadata = issueMetadata(event.content);
+		const metadata = expected.toolName === "read" ? issueMetadata(event.content) : ghIssueMetadata(event.content);
 		if (!metadata || metadata.number !== state.target.number ||
+			(expected.repository && metadata.repository !== expected.repository) ||
 			(state.target.repository && metadata.repository !== state.target.repository.toLowerCase())) {
 			return {
 				content: [
 					...event.content,
 					{
 						type: "text",
-						text: "\nThis result does not contain matching, complete metadata for the requested issue. Read the requested issue with the canonical issue:// URL before dispatch.",
+						text: "\nThis result does not contain matching, complete metadata for the requested issue. Read the requested issue before dispatch.",
 					},
 				],
 			};
@@ -2577,7 +3487,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 					...event.content,
 					{
 						type: "text",
-						text: `\nSet this session's title now to \`${EMBARK_TITLE_PREFIX}${metadata.number} <shortened epic title>\` before any unrelated tool call. Use \`session-title\`; the issue title is ${JSON.stringify(metadata.title)}.`,
+						text: `\nSet this session's title to \`${EMBARK_TITLE_PREFIX}${metadata.number} <shortened epic title>\` before dispatch or claims. Use \`session-title\`; the issue title is ${JSON.stringify(metadata.title)}.`,
 					},
 				],
 			};
@@ -2630,15 +3540,19 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 			if (target?.number === startup.target.number &&
 				readRepository === requestedRepository &&
 				typeof event.toolCallId === "string") {
-				pendingIssueReads.set(event.toolCallId, { path });
+				pendingIssueReads.set(event.toolCallId, { toolName: "read", path });
 				return undefined;
 			}
-			if (["read", "grep", "glob", "daily_driver_get_session"].includes(event.toolName) ||
-				(event.toolName === "bash" &&
-					typeof event.input?.command === "string" &&
-					isReadOnlyGitHubRead(event.input.command))) {
+			const repository = event.toolName === "bash"
+				? embarkGhIssueRead(event.input?.command, startup.target) : null;
+			if (repository && typeof event.toolCallId === "string") {
+				pendingIssueReads.set(event.toolCallId, { toolName: "bash", command: event.input.command, repository });
 				return undefined;
 			}
+		}
+		if (startup?.status === "awaiting" &&
+			(event.toolName === "daily_driver_set_session_title" ||
+				(event.toolName === "write" && event.input?.path === "xd://daily_driver_set_session_title"))) {
 			return { block: true, reason: embarkTitleReason(startup) };
 		}
 		if (startup?.status === "required" &&
@@ -2654,7 +3568,8 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 				return { block: true, reason: embarkTitleReason(startup) };
 			}
 		}
-		if (startup?.status === "required" && !embarkTitleRecoveryRoute(event, startup)) {
+		if (["awaiting", "required"].includes(startup?.status) &&
+			(needsTitle(event, true) || mutatingLanguageServer(event))) {
 			return { block: true, reason: embarkTitleReason(startup) };
 		}
 		// After the worktree check: the session's first issue comment and first
@@ -2681,13 +3596,40 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 		parameters: z.object({
 			args: z.array(z.string()).min(1).describe("Arguments passed to `gh`, excluding the `gh` executable"),
 			stdin: z.string().optional().describe("Optional standard input, used when a supported body source is `-`"),
+			cwd: z.string().optional().describe("Absolute working directory for body-file resolution and the `gh` process"),
+			reviewerModel: z.string().optional().describe("Observed reviewer model, or unreported when unknown"),
+			reviewerProvider: z.string().optional().describe("Observed reviewer provider, when known"),
+			reviewerSession: z.string().optional().describe("Observed reviewer session, when known"),
 		}),
 		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
 			try {
-				const result = await runGitHubWrite(params.args, params.stdin, ctx, signal);
+				if (isGitHubReviewCreate(params.args)) {
+					throw new Error(
+						"Review creation through `daily_driver_gh_write` is blocked. " +
+						"Call `daily_driver_post_review` with `pr`, `commitId`, `body`, and optional `comments`.",
+					);
+				}
+				const reviewer = params.reviewerModel === undefined ? undefined : {
+					model: params.reviewerModel, provider: params.reviewerProvider, session: params.reviewerSession,
+				};
+				const result = await runGitHubWrite(params.args, params.stdin, ctx, signal, reviewer, params.cwd);
+				let supervisionError;
+				let registration;
+				if (result.code === 0 && prSupervisor) {
+					try {
+						const url = await prSupervisor.afterWrite(params.args, result.stdout, ctx, signal);
+						if (url) registration = {url, registered:true};
+					} catch (error) {
+						// The external write completed; only registration is retried, never the write.
+						registration = {url:error.url, registered:false};
+						supervisionError = `PR write succeeded${error.url ? ` (${error.url})` : ""}, but supervision registration failed. ` +
+							"Retry registration only with daily_driver_pr_supervise and the exact PR URL; do not repeat the write.";
+					}
+				}
 				const content = [];
 				if (result.stdout) content.push({ type: "text", text: result.stdout });
 				if (result.stderr) content.push({ type: "text", text: result.stderr });
+				if (supervisionError) content.push({type:"text",text:supervisionError});
 				return {
 					content,
 					details: {
@@ -2695,6 +3637,7 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 						signal: result.signal,
 						stdout: result.stdout,
 						stderr: result.stderr,
+						...(registration ? { supervision: registration } : {}),
 					},
 					...(result.code === 0 ? {} : { isError: true }),
 				};
@@ -2708,16 +3651,129 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 	});
 
 	pi.registerTool({
+		name: "daily_driver_post_review",
+		label: "Post a pull request review",
+		description:
+			"Submit one GitHub `COMMENT` review on a pull request, with inline findings. " +
+			"The reviewed `commitId` must still be the pull request head; a moved head is rejected. " +
+			"The tool adds this session's provenance to the review body and every inline comment.",
+		parameters: z.object({
+			pr: z.string().describe("Pull request URL, or a number resolved in the current repository"),
+			commitId: z.string().describe("Reviewed head commit SHA, 40–64 hexadecimal characters"),
+			body: z.string().describe("Review summary recording verdict, scope, and coverage limits"),
+			comments: z.array(z.object({
+				path: z.string().describe("Changed file path in the pull request diff"),
+				side: z.string().describe("Diff side for the finding: LEFT or RIGHT"),
+				line: z.number().int().min(1).describe("Line in the reviewed commit"),
+				startLine: z.number().int().min(1).optional().describe("First line of a multi-line finding"),
+				startSide: z.string().optional().describe("Diff side for startLine: LEFT or RIGHT"),
+				body: z.string().describe("Inline finding text"),
+			})).optional().describe("Line-specific findings anchored to the diff"),
+		}),
+		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
+			try {
+				const review = await postReview(params, signal, ctx);
+				return {
+					content: [{ type: "text", text: review.htmlUrl }],
+					details: review,
+				};
+			} catch (error) {
+				return {
+					content: [{ type: "text", text: `Review submission failed: ${error.message}` }],
+					details: { code: typeof error.code === "string" ? error.code : "review_failed" },
+					isError: true,
+				};
+			}
+		},
+	});
+
+	pi.registerTool({
+		name: "daily_driver_first_readiness",
+		label: "Publish first readiness report",
+		description:
+			"Publish or find the first readiness report for a draft pull request. " +
+			"This tool does not assess the readiness gate or mark the pull request ready.",
+		parameters: z.object({
+			issue: z.number().int().min(1).describe("Issue number for the undertaking"),
+			pr: z.number().int().min(1).describe("Pull request number receiving the report"),
+		}),
+		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
+			try {
+				const resolved = readGitHubJson(["pr", "view", String(params.pr), "--json", "url"], ctx);
+				const target = pullRequestIdentity(resolved.url);
+				if (target.number !== params.pr) throw new Error(`Pull request identity returned #${target.number}, expected #${params.pr}.`);
+				const key = JSON.stringify([target.identity, params.issue]);
+				const previous = firstReadinessQueues.get(key) ?? Promise.resolve();
+				const operation = previous.then(() => firstReadiness(params, signal, ctx, target));
+				const tail = operation.then(() => {}, () => {});
+				firstReadinessQueues.set(key, tail);
+				let result;
+				try { result = await operation; }
+				finally { if (firstReadinessQueues.get(key) === tail) firstReadinessQueues.delete(key); }
+				return {
+					content: [{ type: "text", text: `First-readiness report ${result.status}.` }],
+					details: result,
+				};
+			} catch (error) {
+				return {
+					content: [{ type: "text", text: `First-readiness report failed: ${error.message}` }],
+					isError: true,
+				};
+			}
+		},
+	});
+
+	pi.registerTool({
+		name: "daily_driver_commit_message",
+		label: "Prepare commit attribution",
+		description:
+			"Prepare a commit body with distinct Git attribution trailers, using the live Omp session. " +
+			"Return details.body for native selective commits, local merge completion, or an explicit squash body. " +
+			"This tool does not stage, commit, push, merge, or change settings.",
+		parameters: z.object({
+			body: z.string().describe("Substantive commit body, including any existing trailers"),
+			sourceMessages: z.array(z.string()).optional().describe("Complete source commit messages in source order for squash attribution"),
+			coAuthor: z.string().optional().describe("Verbatim Name <address> identity positively verified in the user's Omp configuration; omit when unavailable"),
+		}),
+		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
+			const prepared = prepareCommitMessage(params, ctx);
+			return {
+				content: [{ type: "text", text: prepared.body }],
+				details: prepared,
+			};
+		},
+	});
+
+	pi.registerTool({
 		name: "daily_driver_set_session_title",
 		label: "Set session title",
 		description:
 			"Set the title of the current session. Use it to keep the session " +
 			"name meaningful while work is under way, so the session list shows " +
-			"what this session is for.",
+			"what this session is for. `title` is plain text, never a serialized " +
+			"JSON argument object: pass the title itself here, quote it as one " +
+			"plain positional argument in a shell command, and use `-j`/`--json` " +
+			"only to supply the shell command's JSON argument object.",
 		parameters: z.object({
-			title: z.string().describe("The new session title"),
+			title: z.string().describe(
+				"The new session title as plain text; a serialized JSON object or " +
+				"array is rejected",
+			),
 		}),
 		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
+			const serialized = serializedTitleArgument(params.title);
+			if (serialized) {
+				return {
+					content: [
+						{
+							type: "text",
+							text: serializedTitleReason(Array.isArray(serialized) ? "array" : "object"),
+						},
+					],
+					details: { titled: null, rejected: true },
+					isError: true,
+				};
+			}
 			const startup = ctx?.agent?.kind === "main" ? startupState(ctx) : null;
 			if (startup?.status === "required" && !matchesEpicTitle(params.title, startup.target.number)) {
 				return {
@@ -2737,7 +3793,18 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 					saveStartupState(ctx, { ...startup, status: "satisfied" });
 				}
 			} else {
-				titleSet = true;
+				const manager = ctx?.sessionManager;
+				const applied = manager?.getSessionName?.();
+				const sessionId = manager?.getSessionId?.();
+				if (applied === params.title) {
+					if (typeof sessionId === "string" && sessionId) titledSessions.add(sessionId);
+				} else {
+					return {
+						content: [{ type: "text", text: `Title rejected. The session name did not change to \`${params.title}\`; the session was not admitted.` }],
+						details: { titled: null, rejected: true },
+						isError: true,
+					};
+				}
 			}
 			return {
 				content: [{ type: "text", text: `Session titled: ${params.title}` }],
@@ -2795,29 +3862,13 @@ export default function dailyDriverExtension(pi, { modelTagsSetting, githubWrite
 				.max(86400)
 				.describe("Seconds until the reminder fires, 1 to 86400"),
 			message: z.string().describe("The reminder text to deliver"),
+			prUrl: z.string().optional().describe("Exact PR URL this reminder maintains, so a supervision handoff can account for it"),
 		}),
 		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
-			const triggerId = newTriggerId();
-			const handle = ctx.setTimeout(
-				() => {
-					// Firing removes the trigger first so a cancel racing the
-					// expiry is a clean false, never a double-send.
-					TRIGGERS.delete(triggerId);
-					pi.sendMessage(
-						{
-							customType: REMINDER_CUSTOM_TYPE,
-							content: params.message,
-							display: true,
-							// User-attributed, the way the operator would have
-							// typed it, rather than a tool the model ran.
-							attribution: "user",
-						},
-						{ deliverAs: "followUp", triggerTurn: true },
-					);
-				},
-				params.delaySeconds * 1000,
-			);
-			TRIGGERS.set(triggerId, { ctx, handle });
+			const {prUrl, ...reminder} = params;
+			// The binding only identifies the reminder; it does not change how it fires.
+			if (prUrl !== undefined) reminder.pr = pullRequestIdentity(prUrl).identity;
+			const triggerId = scheduleReminder(ctx, reminder);
 			return {
 				content: [
 					{

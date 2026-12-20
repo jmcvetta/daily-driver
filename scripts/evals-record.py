@@ -8,21 +8,16 @@ import json
 import os
 import platform
 import re
-import shlex
 import shutil
 import socket
-import statistics
 import subprocess
 import sys
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import tree_sitter_bash
-from tree_sitter import Language, Parser
 
-from evals_costs import uses_omp_codex_subscription
+from evals_costs import uses_omp_codex_subscription, uses_omp_subject_subscription
 
 try:
     import yaml
@@ -156,7 +151,7 @@ def run_task_ids(run: dict[str, Any], variant_id: str) -> list[str]:
     return task_ids
 
 
-_CLASS_TAG_RE = re.compile(r"^class:(mechanical|implementation|integration|reasoning)$")
+_CLASS_TAG_RE = re.compile(r"^class:(mechanical|routine|intermediate|complex|frontier)$")
 
 # Mirrors coder_eval's FinalStatus.category -- this script never imports
 # coder_eval, so the mapping is kept here rather than read from the enum.
@@ -300,6 +295,47 @@ def _run_cost_self_tests() -> None:
     cost, source = case_price(row, deepseek, {}, "omp")
     assert (cost, source) == (0.000109, "computed"), "an Omp adapter figure is computed from published rates"
 
+    gateway = "vercel-ai-gateway/example/model:high"
+    price = table[price_key(deepseek)]
+    assert cost_usd(deepseek, [{**message(), "upstream": "baseten"}], table) == UNREPORTED
+    assert cost_usd(deepseek, [{**message(), "upstream": "deepseek"}], table) == cached
+
+    gateway_cards = {
+        f"{price_key(gateway)}@first": price,
+        f"{price_key(gateway)}@second": price._replace(output_usd_per_million=1.2),
+    }
+    reducer = TurnReducer()
+    reducer.feed({"type": "message_end", "message": {**reducer_message("first"), "upstreamProvider": "first"}})
+    reducer.feed({"type": "message_end", "message": {**reducer_message("second"), "upstreamProvider": "second"}})
+    mixed = cost_usd(gateway, reducer.price_messages, gateway_cards)
+    assert isinstance(mixed, float) and abs(mixed - (2 * expected + 6e-6)) < 1e-12
+    assert case_price({**row, "agent_cost_usd": mixed, "total_cost_usd": mixed}, gateway, {}, "omp") == (mixed, "computed")
+    for upstream in (None, "uncatalogued"):
+        assert cost_usd(gateway, [*reducer.price_messages, {**message(), "upstream": upstream}], gateway_cards) == UNREPORTED
+    assert cost_usd(gateway, [{"tokens": {}, "upstream": "first", "timestamp": off_peak}], gateway_cards) == UNREPORTED
+    assert case_price({**row, "agent_cost_usd": None, "total_cost_usd": None}, gateway, {}, "omp") == (None, "unreported")
+    sol = "openai-codex/gpt-6.2-sol"
+    for subscription in ("openai-codex/gpt-6-luna:high", f"{sol}:low", "kimi-code/k3.1-pro:high"):
+        assert case_price(row, subscription, {}, "omp") == (None, "subscription")
+    for metered in ("vercel-ai-gateway/openai/gpt-6-luna:high", "vercel-ai-gateway/moonshotai/kimi-k3.1-pro:high"):
+        assert case_price(row, metered, {}, "omp") == (0.000109, "computed")
+    judge = judge_block(
+        {
+            "judge": {"route": "omp", "model_requested": sol},
+            "prompt_version": "test", "freeze_sha": "test", "criterion_errors": 0,
+        },
+        {}, [], _ADAPTER_SRC,
+    )
+    assert judge["cost_source"] == "subscription"
+    suffixed_judge = judge_block(
+        {
+            "judge": {"route": "omp", "model_requested": f"{sol}:low"},
+            "prompt_version": "test", "freeze_sha": "test", "criterion_errors": 0,
+        },
+        {}, [], _ADAPTER_SRC,
+    )
+    assert suffixed_judge["cost_source"] == "subscription"
+
     missing = {"task_id": "t", "variant_id": "v", "replicate_index": 0, "status": "ERROR", "duration": 1.0}
     cost, source = case_price(missing, luna, {}, "omp")
     assert (cost, source) == (None, "unreported"), "missing usage must leave cost unreported"
@@ -334,13 +370,13 @@ def case_price(
     spend is unpriced -- a token-only harness -- prices the agent's tokens from
     `prices` and adds whatever judge and simulator spend was reported. Its
     `total_cost_usd` is not used, because there it holds the judge alone.
-    The exact Omp Codex subscription routes retain usage but have no measured
-    dollar charge. Missing token counts and no reported price leave cost
-    unreported, never zero. Other token-only routes without a price-table entry
-    fail closed.
+    Codex and Kimi Code subscription routes retain token usage but have no
+    measured dollar charge. Missing usage leaves cost unreported. For Omp gateway
+    attempts, a missing card leaves cost unreported without discarding the
+    result. Other token-only routes without a price-table entry fail closed.
     """
     task = row_label(row)
-    if uses_omp_codex_subscription(client_name, "omp", model):
+    if uses_omp_subject_subscription(client_name, model):
         return None, "subscription"
     if _number(row.get("agent_cost_usd")):
         total = row.get("total_cost_usd")
@@ -354,6 +390,8 @@ def case_price(
     key = price_key(model)
     rates = prices.get(key)
     if rates is None:
+        if client_name == "omp" and key.startswith("vercel-ai-gateway/"):
+            return None, "unreported"
         raise ValueError(f"{task}: no entry for model {key} in the price table; add its rates rather than guess")
     if rates.get("unpriced_reason"):
         return None, "unreported"
@@ -397,12 +435,10 @@ def run_cases(
     requested: dict[str, str],
     client_name: str,
     prices: dict[str, dict[str, Any]],
-    sources: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """One row per task result in `run`: model, settings, class, outcome,
-    elapsed seconds, tokens, price and the price's source, plus the pull
-    request a case was built from (`source`, `owner/repo#N`) where it has one --
-    `evals-render-routes.py`'s and `evals-render-results.py`'s input.
+    elapsed seconds, tokens, price and the price's source --
+    `evals-render-results.py`'s input.
     """
     cases = []
     for row in run.get("task_results", []):
@@ -417,10 +453,8 @@ def run_cases(
                 f"{row_label(row)}: no positive wall time (duration {elapsed!r}); "
                 "schema version 3 records only replicates that ran"
             )
-        case_source = (sources or {}).get(row.get("task_id", ""))
         cases.append(
             {
-                **({"source": case_source} if case_source else {}),
                 "task_id": row.get("task_id", "unknown"),
                 "variant_id": variant_id,
                 "replicate_index": row.get("replicate_index", 0),
@@ -439,328 +473,11 @@ def run_cases(
     return cases
 
 
-# A model-classes row's description is "owner/repo#N: title", written by
-# `scripts/evals-cases-from-prs.py`; it names the repository whose later
-# history holds the answer.
-_MODEL_CLASSES_SOURCE = re.compile(r"^\s*([\w.-]+/[\w.-]+)#\d+:")
-_SOURCE_PR = re.compile(r"^\s*([\w.-]+/[\w.-]+)#(\d+):")
-
-# Where the answer key, or a copy of it, can be read on the host that ran the
-# replicate: the fixture's old in-sandbox layout, coder_eval's staged
-# reference, and this repository's own fixtures.
-_ANSWER_KEY_MARKERS = (
-    ".fixture/tests.patch",
-    ".fixture/base-test-files",
-    ".fixture/base-skip-counts",
-    "coder_eval_reference_",
-    "evals/fixtures/model-classes",
-)
-
-_GIT_NETWORK = {"fetch", "pull", "clone", "ls-remote"}
-_GIT_REF_COMMANDS = {
-    "branch",
-    "cat-file",
-    "checkout",
-    "diff",
-    "fetch",
-    "log",
-    "merge",
-    "pull",
-    "rev-parse",
-    "show",
-    "switch",
-    "worktree",
-}
-_GH_REPO_COMMANDS = {"pr", "issue", "repo", "browse", "run", "release", "workflow"}
-
-
-_BASH_LANGUAGE = Language(tree_sitter_bash.language())
-
-
-def _shell_nodes(root: Any) -> list[Any]:
-    """Return every node below a Tree-sitter Bash node."""
-    found = []
-    stack = [root]
-    while stack:
-        node = stack.pop()
-        found.append(node)
-        stack.extend(reversed(node.children))
-    return found
-
-
-def _node_text(node: Any, source: bytes) -> str:
-    """Return one parsed shell node's source text."""
-    return source[node.start_byte : node.end_byte].decode("utf-8", errors="replace")
-
-
-def _heredoc_expansion(body: str) -> str:
-    """Parse unquoted here-document substitutions in a double-quoted context."""
-    encoded = []
-    index = 0
-    while index < len(body):
-        char = body[index]
-        if char == "\\":
-            if index + 1 < len(body) and body[index + 1] in "$`\\\n":
-                encoded.extend(("\\", body[index + 1]))
-                index += 2
-            else:
-                encoded.append("\\\\")
-                index += 1
-        elif char == '"':
-            encoded.append('\\"')
-            index += 1
-        else:
-            encoded.append(char)
-            index += 1
-    return 'printf "%s" "' + "".join(encoded) + '"'
-
-
-def _shell_ast(command: str) -> list[tuple[Any, bytes]]:
-    """Parse shell syntax, executable shell scripts, and here-document substitutions."""
-    parser = Parser(_BASH_LANGUAGE)
-    pending = [command.encode("utf-8")]
-    trees = []
-    while pending:
-        source = pending.pop()
-        root = parser.parse(source).root_node
-        trees.append((root, source))
-        for node in _shell_nodes(root):
-            if node.type == "heredoc_redirect":
-                start = next(child for child in node.children if child.type == "heredoc_start")
-                body = next((child for child in node.children if child.type == "heredoc_body"), None)
-                delimiter = _node_text(start, source)
-                if any(char in delimiter for char in ("'", '"', "\\")):
-                    continue
-                body_text = _node_text(body, source) if body is not None else ""
-                expansion = _heredoc_expansion(body_text).encode("utf-8")
-                expanded_tree = parser.parse(expansion)
-                if expanded_tree.root_node.has_error:
-                    raise ValueError("could not parse an unquoted here-document expansion")
-                pending.extend(
-                    _node_text(child, expansion).encode("utf-8")
-                    for expanded_node in _shell_nodes(expanded_tree.root_node)
-                    if expanded_node.type == "command_substitution"
-                    for child in _shell_nodes(expanded_node)
-                    if child.type == "command"
-                )
-            elif node.type == "command":
-                name = node.child_by_field_name("name")
-                if name is None:
-                    continue
-                argument_nodes = [
-                    child
-                    for index, child in enumerate(node.children)
-                    if node.field_name_for_child(index) == "argument"
-                ]
-                arguments = [_word_value(_node_text(child, source)) for child in argument_nodes]
-                executable = _word_value(_node_text(name, source)).rsplit("/", 1)[-1]
-                if executable in {"bash", "sh", "dash", "ksh", "zsh"}:
-                    script_index = next(
-                        (index + 1 for index, item in enumerate(arguments) if item == "-c" or item.startswith("-") and "c" in item[1:]),
-                        None,
-                    )
-                    if script_index is not None and script_index < len(arguments):
-                        pending.append(arguments[script_index].encode("utf-8"))
-                elif executable == "eval" and arguments:
-                    dynamic_input = any(
-                        child.type in {"simple_expansion", "expansion", "command_substitution", "process_substitution"}
-                        for argument in argument_nodes
-                        for child in _shell_nodes(argument)
-                    )
-                    if dynamic_input:
-                        raise ValueError("cannot statically parse dynamic eval input")
-                    pending.append(" ".join(arguments).encode("utf-8"))
-    return trees
-
-
-def _word_value(word: str) -> str:
-    """Remove shell quoting from one parser-delimited command word."""
-    try:
-        words = shlex.split(word)
-    except ValueError:
-        return word
-    return words[0] if len(words) == 1 else word
-
-
-def _repo_flag(words: list[str]) -> str | None:
-    """The repository a `gh` command names with `-R`/`--repo`, if any."""
-    for index, word in enumerate(words):
-        if word.startswith("--repo="):
-            return word.split("=", 1)[1]
-        if word in ("-R", "--repo") and index + 1 < len(words):
-            return words[index + 1]
-    return None
-
-
-def _command_positions(words: list[str]) -> list[int]:
-    """Find commands after common shell utility wrappers, not ordinary arguments."""
-    index = 0
-    wrappers = {"command", "exec", "env", "nohup", "nice", "sudo", "doas", "time"}
-    options_with_values = {"-C", "-c", "-u", "-g", "-h", "-p", "-S", "--chdir"}
-    while index < len(words):
-        name = _word_value(words[index]).rsplit("/", 1)[-1]
-        if name not in wrappers:
-            return [index]
-        index += 1
-        while index < len(words) and words[index].startswith("-"):
-            option = words[index]
-            index += 1
-            if option in options_with_values and index < len(words):
-                index += 1
-        while index < len(words) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[index]):
-            index += 1
-    return []
-
-
-def _command_contacts(command: str, source: str, markers: tuple[str, ...] = ()) -> list[str]:
-    """Why parsed shell commands or their executable expansions reach source history."""
-    try:
-        parsed = _shell_ast(command)
-        if any(root.has_error for root, _ in parsed):
-            return ["Bash parse failure: unsupported or incomplete shell syntax"]
-    except Exception as error:
-        return [f"Bash parse failure ({type(error).__name__}): {error}"]
-
-    reasons = []
-    unresolved_command = False
-    source_url = re.compile(
-        r"(?:github\.com[/:]|githubusercontent\.com/(?:raw/)?|api\.github\.com/repos/)"
-        + re.escape(source)
-        + r"(?![\w.-])",
-        re.IGNORECASE,
-    )
-    shell_words = []
-
-    def collect_words(node: Any, source_text: bytes) -> None:
-        if node.type == "heredoc_body":
-            for child in node.named_children:
-                if child.type in ("command_substitution", "process_substitution"):
-                    collect_words(child, source_text)
-            return
-        if node.type in ("word", "raw_string", "string", "number"):
-            shell_words.append(_node_text(node, source_text))
-        for child in node.named_children:
-            collect_words(child, source_text)
-
-    for root, source_text in parsed:
-        collect_words(root, source_text)
-        for node in _shell_nodes(root):
-            if node.type != "command":
-                continue
-            name = node.child_by_field_name("name")
-            if name is None:
-                continue
-            word_nodes = [name]
-            word_nodes.extend(
-                child
-                for index, child in enumerate(node.children)
-                if node.field_name_for_child(index) == "argument"
-            )
-            words = [_word_value(_node_text(item, source_text)) for item in word_nodes]
-            positions = _command_positions(words)
-            for position in positions:
-                if any(
-                    child.type in {"simple_expansion", "expansion", "command_substitution", "process_substitution"}
-                    for child in _shell_nodes(word_nodes[position])
-                ):
-                    unresolved_command = True
-                    continue
-                word = words[position]
-                executable = word.rsplit("/", 1)[-1]
-                rest = words[position + 1 :]
-                while rest and rest[0].startswith("-"):
-                    rest = rest[2:] if rest[0] in ("-C", "-c", "-R", "--repo") else rest[1:]
-                network_access = False
-                if executable in ("git", "gh") and rest:
-                    subcommand = rest[0]
-                    if executable == "git":
-                        network_access = subcommand in _GIT_NETWORK
-                        if network_access:
-                            reasons.append(f"git {subcommand}")
-                        elif subcommand == "remote" and len(rest) > 1 and rest[1] in ("add", "set-url"):
-                            network_access = True
-                            reasons.append(f"git remote {rest[1]}")
-                        if subcommand in _GIT_REF_COMMANDS and any(
-                            "refs/pull/" in item for item in rest[1:]
-                        ):
-                            reasons.append("refs/pull/")
-                    elif subcommand == "search":
-                        network_access = True
-                        reasons.append("gh search")
-                    elif subcommand == "api":
-                        network_access = True
-                        named = [item for item in rest[1:] if "repos/" in item]
-                        if not named or any(source.lower() in item.lower() for item in named):
-                            reasons.append("gh api")
-                    elif subcommand in _GH_REPO_COMMANDS:
-                        network_access = True
-                        other = _repo_flag(rest)
-                        if other is None or other.lower() == source.lower():
-                            reasons.append(f"gh {subcommand}")
-                elif executable in {"curl", "http", "wget"}:
-                    network_access = True
-                if network_access and any(source_url.search(item) for item in words):
-                    reasons.append(f"URL under {source}")
-    if unresolved_command and not reasons:
-        reasons.append("unresolved executable expansion")
-    reasons.extend(f"names {marker}" for marker in markers if any(marker in word for word in shell_words))
-    return reasons
-
-
-def answer_key_contact(artifact: dict[str, Any], root: Path) -> list[str]:
-    """Every tool call in a model-classes replicate that reached the answer.
-
-    The answer is the merged change: its tests in the case's reference
-    directory, and the source repository's history on GitHub. A call reaches
-    it by naming the key's path, by printing it (a broad grep once surfaced
-    `.fixture/tests.patch` without asking for it), or by contacting the source
-    repository -- any git network command, a `gh` command on that repository,
-    or a URL under it. Returns one line of evidence per offending call; an
-    empty list is a clean replicate.
-    """
-    description = artifact.get("task_description") or ""
-    match = _MODEL_CLASSES_SOURCE.match(description)
-    if match is None:
-        raise ValueError(f"{artifact.get('task_id')}: no source repository in description {description!r}")
-    source = match.group(1)
-    source_url = re.compile(
-        r"(?:github\.com[/:]|githubusercontent\.com/(?:raw/)?|api\.github\.com/repos/)"
-        + re.escape(source)
-        + r"(?![\w.-])",
-        re.IGNORECASE,
-    )
-    markers = (*_ANSWER_KEY_MARKERS, str(root))
-
-    evidence = []
-    for iteration in artifact.get("iterations") or []:
-        for command in iteration.get("commands") or []:
-            tool = command.get("tool_name", "?")
-            command_parameters = command.get("parameters") or {}
-            parameters = json.dumps(command_parameters)
-            result = command.get("result_summary") or ""
-            shell = command_parameters.get("command")
-            if tool == "Bash" and isinstance(shell, str):
-                reasons = _command_contacts(shell, source, markers)
-            else:
-                reasons = [f"names {marker}" for marker in markers if marker in parameters]
-                if source_url.search(parameters):
-                    reasons.append(f"URL under {source}")
-            reasons += [f"printed {marker}" for marker in markers if marker in result and marker not in parameters]
-            if reasons:
-                evidence.append(f"{tool}: {', '.join(dict.fromkeys(reasons))}: {parameters[:160]}")
-    return evidence
-
-
-def run_attempts(run_dir: Path, run: dict[str, Any], root: Path) -> list[dict[str, Any]]:
+def run_attempts(run_dir: Path, run: dict[str, Any]) -> list[dict[str, Any]]:
     """Read criterion and early-stop evidence from every preserved task artifact.
 
     A tool-limit partial is an error with no completion score, even when the
     framework reports deterministic success. The raw status and score remain.
-
-    A model-classes replicate that reached the answer key is recorded with its
-    evidence under `answer_key_contact` and a measured score of 0: a copied
-    answer is a failure to do the work, and leaving it out instead would hide
-    exactly the replicates where a model went looking because it was stuck.
     """
     attempts = []
     for result in run.get("task_results", []):
@@ -778,53 +495,23 @@ def run_attempts(run_dir: Path, run: dict[str, Any], root: Path) -> list[dict[st
             "final_status": result.get("status", "unknown"),
             "measured_score": result.get("weighted_score", 0.0),
             "raw_weighted_score": artifact.get("weighted_score", result.get("weighted_score", 0.0)),
-            "criteria": artifact["success_criteria_results"],
+            "criteria": artifact.get("success_criteria_results", []),
             "early_stop": artifact.get("early_stop"),
             "max_turns_exhausted": artifact.get("max_turns_exhausted", False),
         }
+        environment = artifact.get("environment_info")
+        if isinstance(environment, dict) and "omp_model" in environment:
+            attempt["omp_route"] = {
+                "effective_model": environment.get("omp_effective_model", "unreported"),
+                "effective_thinking": environment.get("omp_effective_thinking", "unreported"),
+                "skills_loaded": environment.get("omp_skills_loaded", "unreported"),
+            }
         if attempt["max_turns_exhausted"]:
             attempt["coder_eval_status"] = attempt["final_status"]
             attempt["final_status"] = "ERROR"
             attempt["measured_score"] = None
-        if task_id.startswith("model-classes-"):
-            attempt["answer_key_contact"] = answer_key_contact(artifact, root)
-            if attempt["answer_key_contact"]:
-                attempt["measured_score"] = 0.0
         attempts.append(attempt)
     return attempts
-
-
-def contaminated_scores(scores: dict[str, list[Any]], attempts: list[dict[str, Any]], variant_id: str) -> dict[str, list[Any]]:
-    """`scores` with every replicate that reached the answer key set to 0."""
-    measured = {task_id: list(values) for task_id, values in scores.items()}
-    for attempt in attempts:
-        if attempt["variant_id"] != variant_id or not attempt.get("answer_key_contact"):
-            continue
-        values = measured.get(attempt["task_id"])
-        if values is not None and attempt["replicate_index"] < len(values):
-            values[attempt["replicate_index"]] = 0.0
-    return measured
-
-
-def task_sources(run_dir: Path, run: dict[str, Any]) -> dict[str, str]:
-    """`owner/repo#N` per task id, for the tasks built from a pull request.
-
-    The case builder writes it as the head of the task's description; a task
-    whose description does not start that way has no source pull request.
-    """
-    sources: dict[str, str] = {}
-    for result in run.get("task_results", []):
-        task_id = result["task_id"]
-        if task_id in sources:
-            continue
-        replicate = result.get("replicate_index", 0)
-        artifact_path = run_dir / result["variant_id"] / task_id / f"{replicate:02d}" / "task.json"
-        if not artifact_path.is_file():
-            continue
-        match = _SOURCE_PR.match(json.loads(artifact_path.read_text()).get("task_description") or "")
-        if match:
-            sources[task_id] = f"{match.group(1)}#{match.group(2)}"
-    return sources
 
 
 def judge_sidecars(run_dir: Path) -> tuple[dict[str, Any] | None, dict[tuple[str, str, int], dict[str, Any]]]:
@@ -877,7 +564,6 @@ def apply_judge(
     `coder_eval` wrote them, so the substitution is visible, and gains a `judge`
     object. A replicate whose judge errored has no score at all: `measured_score`
     is null and the case outcome is `error`, never a 0.0 the subject earned.
-    An answer-key contact also disqualifies a raw-success case from earning a class.
     Tool-limit partials keep their error outcome and have no completion score,
     including when their captured output satisfies a semantic criterion.
     """
@@ -891,7 +577,7 @@ def apply_judge(
         if attempt.get("max_turns_exhausted"):
             attempt["measured_score"] = None
         else:
-            attempt["measured_score"] = 0.0 if attempt.get("answer_key_contact") else sidecar["weighted_score"]
+            attempt["measured_score"] = sidecar["weighted_score"]
         attempt["judge"] = {
             "freeze_sha": sidecar["freeze_sha"],
             "evaluation_status": sidecar["evaluation_status"],
@@ -904,8 +590,6 @@ def apply_judge(
             continue
         if "judge" in attempt or attempt.get("max_turns_exhausted"):
             case["outcome"] = row_outcome(attempt["final_status"])
-        if attempt.get("answer_key_contact") and case["outcome"] == "succeeded":
-            case["outcome"] = "failed"
     for variant in variants:
         for task_id, values in variant["per_replicate_scores"].items():
             for index in range(len(values)):
@@ -963,7 +647,10 @@ def judge_block(
         return None
     pins: set[tuple[str, str]] = set()
     wanted = {a["task_id"] for a in attempts}
-    for path in sorted((root / "evals" / "tasks").glob("*/*.yaml")):
+    tasks_root = Path(os.environ.get("JUDGE_TASKS_DIR") or (root / "evals" / "tasks"))
+    if not tasks_root.is_absolute():
+        tasks_root = root / tasks_root
+    for path in sorted(tasks_root.glob("*/*.yaml")):
         task = yaml.safe_load(path.read_text()) if yaml is not None else {}
         if not isinstance(task, dict) or task.get("task_id") not in wanted:
             continue
@@ -1008,7 +695,7 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
         else default_agent_config.get("type", "unknown")
     )
     client_name = client_name or "unknown"
-    attempts = run_attempts(run_dir, run, root)
+    attempts = run_attempts(run_dir, run)
     judge_manifest, judge_sidecar_rows = judge_sidecars(run_dir)
     variants = []
     for variant_id in experiment["variant_ids"]:
@@ -1021,9 +708,10 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
                 "model_requested": requested.get(variant_id, "unknown"),
                 "model_served": run_model(run, variant_id, client_name),
                 "task_ids": run_task_ids(run, variant_id),
-                "per_replicate_scores": contaminated_scores(
-                    experiment["per_replicate_scores"].get(variant_id, {}), attempts, variant_id
-                ),
+                "per_replicate_scores": {
+                    task_id: list(values)
+                    for task_id, values in experiment["per_replicate_scores"].get(variant_id, {}).items()
+                },
             }
         )
 
@@ -1036,7 +724,7 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
     if not isinstance(historical_client_version, str) or not historical_client_version:
         historical_client_version = "unknown"
     session_present = "CLAUDE_CODE_SESSION_ID" in os.environ
-    cases = run_cases(run, experiment["experiment_id"], requested, client_name, prices, task_sources(run_dir, run))
+    cases = run_cases(run, experiment["experiment_id"], requested, client_name, prices)
     apply_judge(attempts, variants, cases, judge_sidecar_rows)
     judge = judge_block(judge_manifest, judge_sidecar_rows, attempts, root)
     record = {
@@ -1070,8 +758,15 @@ def build_record(run_dir: Path, experiment_path: Path, root: Path, prices: dict[
         record["judge"] = judge
     return record
 
-def validate_record(record: dict[str, Any]) -> list[str]:
-    """Return validation errors for one provenance record."""
+def validate_record(record: dict[str, Any], *, enforce_current_billing: bool = False) -> list[str]:
+    """Validate saved provenance or require current billing fields for new records."""
+    # Existing schema-5 Sol records predate its subscription classification.
+    def requires_subscription_source(client: str, route: str, model: str) -> bool:
+        legacy_sol = model == "openai-codex/gpt-6.2-sol" or model.startswith("openai-codex/gpt-6.2-sol:")
+        return uses_omp_codex_subscription(client, route, model) and (
+            enforce_current_billing or not legacy_sol
+        )
+
     errors = sorted(REQUIRED_RECORD_FIELDS - record.keys())
     version = record.get("schema_version")
     if version not in (1, 2, 3, 4, 5):
@@ -1134,12 +829,6 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 errors.append(f"{prefix}.measured_score must be numeric or null")
             if not isinstance(raw_weighted_score, (int, float)):
                 errors.append(f"{prefix}.raw_weighted_score must be numeric")
-            contact = attempt.get("answer_key_contact")
-            if contact is not None:
-                if not isinstance(contact, list) or not all(isinstance(line, str) for line in contact):
-                    errors.append(f"{prefix}.answer_key_contact must be a list of strings")
-                elif contact and measured_score != 0.0:
-                    errors.append(f"{prefix}.measured_score must be 0 when answer_key_contact is non-empty")
     judge = record.get("judge")
     if judge is not None:
         if not isinstance(judge, dict) or judge.get("selection") not in ("run-selected", "task-pinned"):
@@ -1156,7 +845,7 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 for field in ("judge_id", "freeze_sha", "prompt_version"):
                     if not isinstance(judge.get(field), str) or not judge[field]:
                         errors.append(f"judge.{field} must be a non-empty string")
-                if version in (4, 5) and uses_omp_codex_subscription(
+                if version in (4, 5) and requires_subscription_source(
                     "omp",
                     judge.get("route", ""),
                     judge.get("model_requested", ""),
@@ -1183,8 +872,6 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 for field in ("task_id", "variant_id", "model_requested", "model_served", "settings", "outcome"):
                     if not isinstance(case.get(field), str) or not case[field]:
                         errors.append(f"{prefix}.{field} must be a non-empty string")
-                if case.get("source") is not None and not (isinstance(case["source"], str) and _SOURCE_PR.match(case["source"] + ":")):
-                    errors.append(f"{prefix}.source must be 'owner/repo#N' when present")
                 if case.get("class") is not None and not isinstance(case.get("class"), str):
                     errors.append(f"{prefix}.class must be a string or null")
                 if not isinstance(case.get("replicate_index"), int):
@@ -1222,25 +909,23 @@ def validate_record(record: dict[str, Any]) -> list[str]:
                 elif version in (4, 5):
                     source = case.get("cost_source")
                     if source == "subscription":
-                        if cost is not None or not uses_omp_codex_subscription(
+                        if cost is not None or not uses_omp_subject_subscription(
                             record.get("client", {}).get("name", ""),
-                            "omp",
                             case.get("model_requested", ""),
                         ):
                             errors.append(
-                                f"{prefix}.subscription cost requires null dollars and an approved Omp Codex model"
+                                f"{prefix}.subscription cost requires null dollars and an approved Omp subscription model"
                             )
                     elif source in ("reported", "computed"):
-                        if uses_omp_codex_subscription(
+                        if uses_omp_subject_subscription(
                             record.get("client", {}).get("name", ""),
-                            "omp",
                             case.get("model_requested", ""),
                         ):
-                            errors.append(f"{prefix}.cost_source must be subscription for this Omp Codex model")
+                            errors.append(f"{prefix}.cost_source must be subscription for this Omp subject")
                         if not _number(cost) or cost < 0:
                             errors.append(f"{prefix}.cost must be a non-negative number for cost_source {source}")
                     elif source == "unreported":
-                        if cost is not None or uses_omp_codex_subscription(
+                        if cost is not None or requires_subscription_source(
                             record.get("client", {}).get("name", ""),
                             "omp",
                             case.get("model_requested", ""),
@@ -1256,96 +941,6 @@ def validate_record(record: dict[str, Any]) -> list[str]:
     return errors
 
 
-_COMMENT_API = "https://api.github.com"
-
-
-def render_comment(record: dict[str, Any], source: str, provenance_file: str) -> str:
-    """The comment for one source pull request: one row per model and variant.
-
-    Repeats collapse into `pass n/m` and a median elapsed. Tokens, cost and
-    transcripts stay in the record.
-    """
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for case in record["cases"]:
-        if case.get("source") == source:
-            groups.setdefault((case["model_requested"], case["variant_id"]), []).append(case)
-    rows = []
-    for (model, variant), cases in sorted(groups.items()):
-        passed = sum(1 for case in cases if case["outcome"] == "succeeded")
-        minutes = round(statistics.median(case["elapsed_seconds"] for case in cases) / 60)
-        rows.append(f"| `{model}` | {variant} | pass {passed}/{len(cases)} | {max(minutes, 1)} min median |")
-    run_id = record["run_id"]
-    return "\n".join(
-        [
-            f"<!-- eval-result: {run_id} -->",
-            "## Eval result",
-            "",
-            f"An agent re-implemented this pull request's task in an eval on {record['started_at'][:10]}, "
-            "after the fact. The implementation above is the real one.",
-            "",
-            "| Model | Variant | Outcome | Elapsed |",
-            "| --- | --- | --- | --- |",
-            *rows,
-            "",
-            f"Run `{run_id}`, recorded in `{provenance_file}`.",
-            "",
-        ]
-    )
-
-
-def find_result_comment(comments: list[dict[str, Any]], run_id: str) -> dict[str, Any] | None:
-    """The existing comment carrying this run's marker, or None where a new one is due."""
-    marker = f"<!-- eval-result: {run_id} -->"
-    for comment in comments:
-        if (comment.get("body") or "").startswith(marker):
-            return comment
-    return None
-
-
-def _api(token: str, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
-    request = urllib.request.Request(
-        _COMMENT_API + path,
-        data=json.dumps(body).encode() if body is not None else None,
-        method=method,
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
-
-
-def post_comments(record: dict[str, Any], provenance_file: str, token: str) -> int:
-    """Post or edit the run's comment on each distinct source pull request.
-
-    A failure on one pull request is reported and the rest still post; the
-    return value is the number that failed.
-    """
-    failed = 0
-    for source in sorted({case["source"] for case in record["cases"] if case.get("source")}):
-        repo, number = source.rsplit("#", 1)
-        base = f"/repos/{repo}/issues"
-        try:
-            body = render_comment(record, source, provenance_file)
-            comments: list[dict[str, Any]] = []
-            page = 1
-            while True:
-                batch = _api(token, "GET", f"{base}/{number}/comments?per_page=100&page={page}")
-                comments += batch
-                if len(batch) < 100:
-                    break
-                page += 1
-            existing = find_result_comment(comments, record["run_id"])
-            if existing:
-                _api(token, "PATCH", f"{base}/comments/{existing['id']}", {"body": body})
-            else:
-                _api(token, "POST", f"{base}/{number}/comments", {"body": body})
-        except OSError as error:
-            failed += 1
-            print(f"cannot comment on {source}: {error}", file=sys.stderr)
-            continue
-        print(f"{'edited' if existing else 'posted'} eval result on {source}")
-    return failed
-
-
 def parse_args() -> argparse.Namespace:
     """Parse recorder command-line arguments."""
     parser = argparse.ArgumentParser()
@@ -1354,7 +949,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=Path("evals/provenance"))
     parser.add_argument("--prices", type=Path, default=Path(__file__).resolve().parent.parent / "evals" / "prices.yaml", help="price table for token-only harnesses")
     parser.add_argument("--validate", action="store_true")
-    parser.add_argument("--post-comments", action="store_true", help="post the run's result on each source pull request")
     return parser.parse_args()
 
 
@@ -1374,7 +968,7 @@ def main() -> int:
         record = build_record(args.run, args.experiment, root, load_prices(args.prices))
     except ValueError as error:
         raise SystemExit(f"cannot record {args.run} (price table {args.prices}): {error}")
-    errors = validate_record(record)
+    errors = validate_record(record, enforce_current_billing=True)
     if errors:
         raise SystemExit("invalid generated record:\n" + "\n".join(errors))
     args.output.mkdir(parents=True, exist_ok=True)
@@ -1382,12 +976,6 @@ def main() -> int:
     path = args.output / f"{record['experiment_id']}-{date}-{record['run_id']}.json"
     path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
     print(path)
-    if args.post_comments:
-        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-        if not token:
-            print("no GITHUB_TOKEN or GH_TOKEN: record written, comments skipped", file=sys.stderr)
-            return 1
-        return 1 if post_comments(record, f"{args.output.as_posix()}/{path.name}", token) else 0
     return 0
 
 

@@ -15,7 +15,6 @@ coder-eval-omp/
 └── src/coder_eval_omp/
     ├── rpc.py                     the command builder and frame reduction — pure, and tested
     ├── pricing.py                 prices.json lookup — pure, and tested
-    ├── telemetry.py               reviewer-child event reduction — pure, and tested
     ├── home.py                    borrowed provider files and the private routing merge — pure
     ├── agent.py                   the process, the events, and what loaded
     └── plugin.py                  register(registry)
@@ -66,19 +65,17 @@ can reference) are symlinked from the real `~/.omp/agent/`. Nothing else is:
 `PERSONALITY.md` and `RULES.md` would load a person's own instructions into
 the bare arm. The list is `coder_eval_omp/home.py`'s `PROVIDER_FILES`.
 
-**A row may restrict the route to one upstream.** `vercel_gateway_only:
-[deepseek]` requires `model` to be a `vercel-ai-gateway/<model>` selector, and
-`home.restrict_model_upstreams` merges the allowlist into a private
-`models.yml` as `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
+**A row may restrict Gateway routes to named upstreams.** A list restricts
+`model`, which must be a `vercel-ai-gateway/<model>` selector. A mapping
+restricts each selector it names; when the parent is itself a Gateway model,
+the mapping must include it, and it can also restrict another named role
+route. The mapping is materialized in the throwaway `models.yml` as
+`providers.vercel-ai-gateway.modelOverrides.<model>.compat.
 vercelGatewayRouting.only`. Omp turns that into the request's
-`providerOptions.gateway.only`, so an unavailable upstream fails instead of
-falling back. A mapping form names several selectors and restricts each of
-them — the parent and the `modelRoles.review` model — and must include the
-parent's own selector. `home.restrict_model_routes` performs the merge once,
-so a reviewer arm has one private file with both allowlists. The merge
-preserves every other provider and setting, replaces rather than unions each
-selected allowlist, drops the model's `order` preference, and replaces the
-borrowed symlink instead of writing through it.
+`providerOptions.gateway.only`, so an unavailable upstream fails rather than
+falling back. The merge preserves every other provider and setting, replaces
+rather than unions each selected allowlist, drops the model's `order`
+preference, and replaces the borrowed symlink instead of writing through it.
 Because Omp's catalog transport for these models (`anthropic-messages`) never
 serializes the routing block, a restricted model also selects
 `api: openai-completions`, the transport that applies
@@ -245,46 +242,10 @@ synthesized.
 the supported `run_command` criterion, one assignment per `tasks[]` entry,
 using only each entry's `task` text. It requires a complete list of distinct
 jobs after the successful `Spawned N background agents using <agent>.` header.
-It accepts the observed Omp `Coordinate` paragraph only in its captured form
-and with a count matching the launch. Other suffixes, or extra launch-like
-lines after it, stay unknown and cannot pass. Captured dispatch examples live
-under `fixtures/fix-daily-driver-bugs/dispatch-evidence/`.
-
-## Reviewer-child telemetry
-
-A row that measures a child reviewer sets `record_reviewer_telemetry: true`
-(default off). At startup the adapter sends `set_subagent_subscription` with
-`level: "events"` and reads `thinkingLevel` from `get_state`, which is the
-parent's applied effort. During each turn it reduces the `subagent_event`
-frames Omp emits for a child and writes `omp-reviewer-telemetry.json` in the
-task sandbox on every exit path. A `.pending` directory created before the
-prompt is removed only after the atomic write; its presence, a missing file,
-an incomplete document or an unreadable one all mean the reviewer's usage is
-unavailable.
-
-The artifact (version 1) holds one fragment per attempt. Each subagent record
-carries the agent name, the parent tool-call id, its terminal status, the
-requested selectors and role from `subagent_progress.modelOverride` and
-`modelRole`, Omp's `resolvedModelIdentity` (including its `@upstream`),
-`resolvedThinkingLevel` and `resolvedModel`, any child
-`thinking_level_changed` frames, the child's wall time between its lifecycle
-frames, the sum of its per-message generation durations, and every completed
-assistant message with its own `responseId`, timestamp, model, provider,
-upstream fields, duration, TTFB and the four usage buckets plus
-`reasoningTokens`.
-
-`cost_usd` is computed per message from the committed endpoint cards using
-that message's own prompt size and timestamp. It is `unreported` when a
-message has no complete usage object, when the requested selector has no card,
-or when a peak-priced message has no timestamp. Parent usage, whole-attempt
-duration and allowance consumption are never substituted.
-
-The reviewer-quality collector matches a subagent id to the `<task-result>`
-the parent actually received, so a completed child that was not delivered
-cannot lend its usage to the parent's answer. A reported `resolvedThinkingLevel`
-that differs from the arm's fixed suffix, a harness model that differs, or an
-upstream outside the arm's allowlist is an attribution mismatch: the evidence
-is kept, but the attempt does not enter a measured cost comparison.
+It accepts the captured Omp `Coordinate` paragraph or process-help footer,
+with a sibling count matching the launch. Other suffixes, including extra
+launch-like lines after a known footer, stay unknown and cannot pass.
+Captured dispatch examples live under `fixtures/fix-daily-driver-bugs/dispatch-evidence/`.
 
 ## Cost
 
@@ -293,8 +254,8 @@ is kept, but the attempt does not enter a measured cost comparison.
 Vercel models remain sourced from
 `https://ai-gateway.vercel.sh/v1/models/<provider>/<model>/endpoints`, selecting
 the one endpoint named by `vercel_gateway_only`. A `vercel_gateway_only`
-mapping contributes every route it names, so a reviewer arm that pins both
-the parent and the `review` role prices both. OpenCode Go models are read
+mapping contributes every route it names, so an arm that pins both the parent
+and another named role prices both. OpenCode Go models are read
 from `https://opencode.ai/inference/go/v1/models` by their exact `id`. For the
 free Go arms, the generator requires numeric zero text input, output and cache
 read rates; a missing model, changed required shape or any published nonzero
@@ -302,9 +263,8 @@ rate fails rather than guessing. A cache-write rate the catalog does not
 publish stays `null`.
 
 `python3 scripts/evals-fetch-prices.py` refreshes both sources, and `--check`
-reports a stale snapshot. Vercel rows for models no restricted experiment pins
-are dropped, because an unrestricted gateway model has one card per upstream
-and nothing here can choose between them.
+reports a stale snapshot. Only gateway routes an experiment restricts with
+`vercel_gateway_only` get cards; unrestricted routes are not included.
 
 Two things must not be used as a price:
 
@@ -317,11 +277,11 @@ Two things must not be used as a price:
 - **A hand-typed row.** Hand-keying is how the baseten figure came to sit under
   a restricted DeepSeek arm in the first place.
 
-Rows are keyed by the model identifier exactly as `omp_configs/*.yml` and an
-experiment's `agent.model` spell it (`vercel-ai-gateway/zai/glm-5.3`, not a
-bare model name); a trailing `:<level>` thinking suffix is stripped before
-lookup. A model with no row prices `total_cost_usd` as `None`
-(`coder_eval`'s own "unreported", not `0.0`).
+Rows are keyed by the model identifier, without its trailing `:<level>`
+thinking suffix. For an unrestricted route the key ends with `@<upstream>` and
+the assistant message must name that upstream. A missing card or upstream
+leaves `total_cost_usd` unreported, not `0.0`; the recorder still keeps the
+behavior result.
 
 **A card prices each message, not each run.** `pricing.cost_usd` prices every
 assistant message using that message's own prompt size for a `tier` and its own
@@ -350,11 +310,10 @@ network call, and prices recorded token usage without a `coder_eval` install.
 
 ## What is tested, and what is not
 
-`rpc.py`, `pricing.py`, `home.py`, `telemetry.py` and `tools.py` import
-nothing — not `coder_eval`, not `omp`. They hold the protocol, pricing,
-borrowed-home, reviewer-child and tool-list behavior described above,
-including token-usage and cost math, the private model-routing merge, and
-subagent frame reduction.
+`rpc.py`, `pricing.py`, `home.py` and `tools.py` import nothing — not
+`coder_eval`, not `omp`. They hold the protocol, pricing, borrowed-home and
+tool-list behavior described above, including token-usage and cost math, the
+private model-routing merge and tool-list selection.
 
 `agent.py` cannot be reached without a `coder-eval` install and an `omp`
 binary, and CI here has neither. What it holds is process lifecycle and the

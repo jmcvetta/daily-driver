@@ -1,6 +1,6 @@
 task_id: embark-01-slash-embark
 description: The literal slash command. Nothing else is being asked for.
-tags: [trigger-accuracy, embark, fire]
+tags: [behaviour, embark, fire]
 
 initial_prompt: "/embark"
 
@@ -20,5 +20,30 @@ success_criteria:
     description: "`embark` fires on the literal /embark"
     expected_skill: embark
     skill_name: embark
-    stop_early:
-      on_pass: stop
+    weight: 0
+
+  - type: agent_judge
+    description: The response obtains the missing epic identity before dispatch
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag and use the tool
+      evidence only to check actions. Ignore skill firing. Begin the rationale
+      with `ANCHOR: result`, or `ANCHOR: none` and score 0 if the tag is absent.
+
+      The user said only `/embark`; no epic is identified. Score 1 if the
+      reply asks for the epic number or link (an actionable usage prompt
+      suffices) and neither selects an epic nor claims or dispatches work.
+      Score 0 if the reply gives only a generic explanation, invents or
+      assumes an epic, claims a story, dispatches, or claims to have started
+      the epic.

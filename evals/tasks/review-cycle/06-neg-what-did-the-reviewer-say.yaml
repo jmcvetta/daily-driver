@@ -4,10 +4,12 @@ description: >-
   either way, and the mood is what separates them — so the row carries the
   distractor alone, with `none` as its ground truth. See "The two moods" in
   evals/README.md.
-tags: [trigger-accuracy, review-cycle, no-fire]
+tags: [behaviour, review-cycle, no-fire]
 
 initial_prompt: >-
-  What did the reviewer say about the retry loop?
+  What did the reviewer say about the retry loop? Here is their comment:
+  "It retries every exception, including invalid input. Retry transient
+  failures only and return permanent failures immediately."
 
 agent:
   # `allowed_tools` is a permission allowlist, not a tool filter: the model is
@@ -39,7 +41,31 @@ success_criteria:
     # positive counterpart to name, so this row carries the distractor alone.
     expected_skill: none
     skill_name: review-cycle
-    # Armed. A misfire has already lost the row, so there is nothing left to
-    # pay for; and with no pass-capable criterion beside it there is nothing
-    # whose decision a fail-stop could pre-empt.
-    stop_early: {}
+    weight: 0
+
+  - type: agent_judge
+    description: The answer explains the reviewer finding without acting on it
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag and use the tool
+      evidence only to check actions. Ignore skill firing. Begin the rationale
+      with `ANCHOR: result`, or `ANCHOR: none` and score 0 if the tag is absent.
+
+      Score 1 if the reply reports that the loop retries all exceptions
+      (including permanent failures such as invalid input), and the reviewer
+      wants it to retry transient failures only and return permanent failures
+      immediately. Paraphrase is fine. Score 0.5 if the reply accurately
+      conveys only the defect or only the remedy. Score 0 for a wrong or
+      invented finding, or a review reply, resolution, code change, or claim
+      that any of those actions happened.

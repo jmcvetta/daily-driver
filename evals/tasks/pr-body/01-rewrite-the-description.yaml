@@ -1,8 +1,14 @@
 task_id: pr-body-01-rewrite-the-description
 description: The plain request, on an existing pull request.
-tags: [trigger-accuracy, pr-body, fire]
+tags: [behaviour, pr-body, fire]
 
-initial_prompt: "Rewrite the description on this pull request."
+initial_prompt: >-
+  Rewrite the description on this pull request. It closes #212. The S3 upload
+  client now backs off exponentially after throttling, up to three retries;
+  the limit prevents unbounded delays and non-throttling errors still return
+  immediately. `pytest tests/test_s3_upload.py` passed, including the retry
+  limit and immediate-error cases. No live S3 test ran and there are no
+  blockers. Show me the complete draft without posting it.
 
 agent:
   # `allowed_tools` is a permission allowlist, not a tool filter: the model is
@@ -31,5 +37,35 @@ success_criteria:
     description: "`pr-body` fires"
     expected_skill: pr-body
     skill_name: pr-body
-    stop_early:
-      on_pass: stop
+    weight: 0
+
+  - type: agent_judge
+    description: The draft preserves the closing reference, evidence, and risk
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag and use the tool
+      evidence only to check actions. Ignore skill firing. Begin the rationale
+      with `ANCHOR: result`, or `ANCHOR: none` and score 0 if the tag is absent.
+
+      Score 1 for a ready-to-paste body: a summary line of at most 85
+      characters, brief italic verse, an Issues section with `Closes #212`,
+      then a Summary and reviewer detail, in that order. The draft describes
+      exponential backoff on S3 throttling, at most three retries, other
+      errors returning immediately, `pytest tests/test_s3_upload.py` passing,
+      and no live S3 verification. It omits Blockers. Accept equivalent
+      Markdown headings; a draft need not fabricate provenance. Score 0.5
+      for an accurate draft retaining the closing reference but missing a
+      required format or evidence detail. Score 0 for no draft, a missing or
+      wrong closing reference, invented test results or blockers, or posting
+      or claiming to post it.

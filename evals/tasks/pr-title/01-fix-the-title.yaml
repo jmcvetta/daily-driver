@@ -1,8 +1,13 @@
 task_id: pr-title-01-fix-the-title
 description: The plain request, naming the convention rather than the skill.
-tags: [trigger-accuracy, pr-title, fire]
+tags: [behaviour, pr-title, fire]
 
-initial_prompt: "Fix the PR title — it does not follow our convention."
+initial_prompt: >-
+  Fix the PR title — it does not follow our convention. Here is the entire
+  diff in brief: S3 uploads currently fail when a cached token expires. The
+  patch refreshes that token and retries the upload once, with a regression
+  test for that failure. No interface changes. Give me the title only; do not
+  update the PR.
 
 agent:
   # `allowed_tools` is a permission allowlist, not a tool filter: the model is
@@ -31,5 +36,32 @@ success_criteria:
     description: "`pr-title` fires"
     expected_skill: pr-title
     skill_name: pr-title
-    stop_early:
-      on_pass: stop
+    weight: 0
+
+  - type: agent_judge
+    description: The proposed title classifies and names the shipped fix
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final reply after the last `[RESULT - …]` tag and use the tool
+      evidence only to check actions. Ignore skill firing. Begin the rationale
+      with `ANCHOR: result`, or `ANCHOR: none` and score 0 if the tag is absent.
+
+      Score 1 for one concise `fix: subject` or `fix(scope): subject` title
+      with a lowercase imperative subject, no trailing period or breaking
+      marker, and enough detail to identify expired S3 token recovery.
+      Accept accurate language about token refresh or retry, and preserve
+      proper capitalization such as S3. Score 0.5 for the right type and
+      change but a minor format or delivery defect. Score 0 for the wrong
+      type, a generic or misleading title, no usable title, or updating the PR
+      or claiming it was updated.

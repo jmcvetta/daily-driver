@@ -1,0 +1,17 @@
+{
+  "name": "likec4-mermaid",
+  "version": "1.0.0",
+  "description": "Deterministic Mermaid rendering from LikeC4 models and diffs",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "likec4": "1.61.1"
+  },
+  "overrides": {
+    "katex": "0.19.1"
+  },
+  "devDependencies": {
+    "jsdom": "27.3.0",
+    "mermaid": "11.17.2"
+  }
+}

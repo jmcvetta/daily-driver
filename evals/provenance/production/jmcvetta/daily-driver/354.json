@@ -6,7 +6,7 @@
   "claimed_at": null,
   "deletions": 52,
   "elapsed_minutes": null,
-  "findings_count": 0,
+  "findings_count": null,
   "harness": null,
   "issue": 353,
   "merged_at": "2026-09-22T12:28:00Z",
@@ -16,6 +16,6 @@
   "pull_request": 354,
   "ready_at": null,
   "repo": "jmcvetta/daily-driver",
-  "review_passes": 0,
+  "review_passes": null,
   "session": null
 }

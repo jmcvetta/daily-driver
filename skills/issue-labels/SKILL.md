@@ -1,16 +1,11 @@
 ---
 name: issue-labels
 description: >-
-  This skill should be used whenever a GitHub issue is being labelled, or a
-  label on one is being read as a statement about the work — including when
-  the user says "/issue-labels", "label this issue", "what label does this
-  get?", "is this an epic or a task?", "that label is wrong", or "which issue
-  kinds are eligible for agent work?", and whenever the agent sets a label on
-  an issue. It also fires when `undertake` opens an issue or reads one it is
-  about to start on. Supplies the eight issue kinds and the supplemental story
-  marker, including their write rules.
-  The kind determines work eligibility; body readiness is `issue-body`'s.
-  Not for pull request labels or graph writes, which are `issue-deps`'.
+  Use for `/issue-labels` when a GitHub issue is labelled, or a label is read
+  as a statement about the work: which of the eight kinds it is, its agent
+  eligibility, or the story marker. The kind decides eligibility; body
+  readiness is `issue-body`'s. Not for pull request labels or graph writes
+  (`issue-deps`).
 ---
 
 # Issue labels
@@ -34,6 +29,7 @@ or discovery visible in a list. It is not an issue kind or readiness proof.
 label and writing one are named in words here and resolved to a route there:
 [`references/claude.md`](references/claude.md) for Claude Code,
 [`references/omp.md`](references/omp.md) for Oh My Pi,
+[`references/antigravity.md`](references/antigravity.md) for Antigravity CLI,
 [`references/codex.md`](references/codex.md) for Codex. Read the one for the
 harness in use before writing a label.
 
@@ -56,25 +52,27 @@ harness in use before writing a label.
 | ----- | ----------- | ------- |
 | `story` | A focused piece of work within an epic or discovery | Visual marker only; no readiness effect |
 
-The descriptions are the ones GitHub shows, verbatim. They live twice — here
-and in `infra/github/labels.tf` — and `scripts/check-labels.py` fails
-`make check` when either table disagrees.
+The descriptions are the ones GitHub shows, verbatim.
 
 
 Picking one
 ===========
 
-For a user request to create, open, or file an issue without a specified kind,
-select `task`. A description of broken behavior does not by itself request a
-bug report. Prepare the task through `issue-body`, including its readiness
-test; ask for unresolved user-owned decisions rather than inventing them or
-silently changing the kind. Do not ask which kind the user wants solely
-because the request omitted it.
+Classify an unspecified issue request by its purpose, not by the act of filing it.
+A request to report observed broken behavior, with no correction supplied or
+requested, selects `bug`, even when the report does not specify a cause or fix.
+A request to implement a settled outcome selects `task`; an evidence-seeking
+question selects `research`; an open capability selects `proposal`. A request
+that states the change to make — "skip unchanged artifacts" — is an
+implementation request even when it also describes the fault; the fault does
+not turn it into a bug report. Use the existing ordered questions below to
+distinguish these purposes. Do not ask which kind the user wants when the
+supplied purpose answers it, and do not infer implementation authorization
+from filing a report.
 
 An explicitly requested kind takes precedence. Automatic Daily Driver bug
-reports retain `issue`'s separate bug-report route. This creation default does
-not change the classification of existing issues or explicit epic workflows.
-The questions below apply to those other classification decisions.
+reports retain `issue`'s separate bug-report route. This purpose-based
+classification does not change existing issues or explicit epic workflows.
 
 Ask the question in this order. The first answer that holds is the label.
 
@@ -91,7 +89,9 @@ Ask the question in this order. The first answer that holds is the label.
    A `proposal` is also discussion rather than a reserved person-only action.
    This question precedes `bug`, `research` and `task`, which promise an agent
    may start the work.
-3. **Is it a bug report?** Then `bug`. Nothing here defines the word.
+3. **Is the request to report broken behavior, with no correction supplied or
+   requested?** Then `bug`. Where the request also tells the agent what change
+   to make, its purpose is implementation and this question does not hold.
 4. **Does it close on an answer rather than on a change?** A question to
    settle, an option to compare, a spike to run — `research`. What the answer
    produces is not fixed: a note under `docs/`, a set of task issues and an
@@ -171,22 +171,24 @@ bites instead: see `Where the standard is declared`.
 Maintaining the story marker
 ============================
 
-`issue-deps` owns parent edges. After it creates, changes, removes, or reads a
-parent edge, it invokes this policy. Read the child's direct parent and read
-that parent's labels. Add `story` only when the confirmed parent carries
-`epic` or `discovery`; remove it when the parent is absent or neither kind.
-Closing a child does not change its qualifying edge.
+`issue-deps` owns parent edges. A parent-relationship read never invokes this
+policy and never writes a label. After a confirmed membership change, read the
+child's direct parent and that parent's labels, then reconcile: add `story`
+only when the confirmed parent carries `epic` or `discovery`; remove it when
+the parent is absent or neither kind. Closing a child does not change its
+qualifying edge.
 
-For `epic`, implementation candidates must pass the assignable-story gate;
-closed specification and research lineage retained after promotion is valid.
+Check implementation candidates at dispatch, not when maintaining the marker.
+Unready children and closed specification or research lineage remain visible.
 A discovery may contain its one active interactive `specification` child and,
 after specification merge, staged implementation tasks; neither is
-dispatchable research. Preserve markers on all confirmed children. Report
-genuine readiness defects without hiding edges or changing the child's kind.
+dispatchable research. Preserve markers on all confirmed children and report
+readiness defects without hiding edges or changing the child's kind.
 
-A swap between `epic` and `discovery` preserves the marker because both
-qualify. Any swap to another kind requires reading direct children and
-reconciling their markers. A failed child read preserves labels and is reported.
+A confirmed change to a parent's kind requires reading its direct children and
+reconciling their markers. A swap between `epic` and `discovery` preserves the
+marker because both qualify. A failed child read preserves labels and is
+reported.
 
 A failed or unavailable graph read is not evidence that a parent is absent.
 Preserve the marker and report the limitation. Never create, change, or remove
@@ -245,31 +247,9 @@ checking the body. Read it whenever an issue body is written or revised,
 alongside the kind picked here.
 
 
-Where the standard is declared
-==============================
+Setting up the labels
+=====================
 
-`infra/github/labels.tf` declares eight issue kinds and the supplemental `story`
-`github_issue_label` resource. The names, colours and descriptions
-come from a file under review rather than from whoever clicked last. OpenTofu
-owns only what it declares, so stock labels survive an apply untouched.
-
-Three consequences worth knowing:
-
-- **A label that already exists must be imported before the first apply.**
-  Creating one GitHub already has fails the apply rather than adopting it.
-  `infra/github/import.sh` carries the import for `bug`, which every
-  repository ships with. If somebody created `story` before the managed apply,
-  import it too.
-- **Applying is a person's job.** `make check-infra` validates the stack
-  without credentials, and CI runs it; the apply needs a token with admin
-  rights and is not something a session does on its own.
-- **A label applied to an issue before that apply creates itself.** GitHub
-  makes a missing label the moment one is set on an issue, with a colour
-  nobody chose — and the label then exists, so the first apply fails on it
-  exactly as it would on `bug`. Import it rather than reading the failure as a
-  broken stack.
-
-Applying the standard to a repository that does not run this Tofu stack means
-copying `labels.tf`, or creating the eight kinds and `story` by hand with the
-descriptions in the tables above. The descriptions are what a person hovering
-a label reads.
+A repository that lacks these labels gets them by creating the eight kinds
+and `story` with the descriptions in the tables above. Daily Driver's own
+`infra/github/labels.tf` declares the same set and can be copied.

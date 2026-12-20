@@ -47,4 +47,4 @@ packages = ["src/coder_eval_omp"]
 # key is `pyproject.toml` alone. `uv run --with ./evals/coder-eval-omp` would
 # otherwise reuse a build made before `src/` or `prices.json` changed.
 [tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }, { file = "prices.json" }]
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }, { file = "src/**/*.js" }, { file = "prices.json" }]

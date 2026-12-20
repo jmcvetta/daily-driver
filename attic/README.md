@@ -8,13 +8,6 @@ is pointed at the two live directories, and `scripts/check-manifests.py`
 globs `skills/*/SKILL.md`, so a component moved here stops being part of the
 plugin the moment it lands.
 
-`agents/` is currently empty, and the two checks that read it are written to
-survive that. `make check-agents` validates the directory only when it holds
-a component, because `claude plugin validate` handed an empty directory looks
-for a manifest instead and fails; `check-manifests.py` treats zero agents as
-a valid count, unlike zero skills. Both are what make the revival below a
-`git mv` and nothing else.
-
 The point of the attic is that the move is cheap in both directions. A skill
 whose usefulness has run out does not have to be deleted to stop shipping,
 and one that turns out to have been retired early comes back with a `git mv`

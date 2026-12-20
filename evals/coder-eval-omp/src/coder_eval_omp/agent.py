@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -83,8 +84,6 @@ from .dispatch import EVIDENCE_FILENAME as DISPATCH_EVIDENCE_FILENAME
 from .dispatch import EvidenceTooLarge, error_document, evidence_document, task_call_records
 from .home import inherited_files, restrict_model_routes
 from .pricing import UNREPORTED, cost_usd, price_key as price_selector
-from .telemetry import EVIDENCE_FILENAME as REVIEWER_EVIDENCE_FILENAME
-from .telemetry import ReviewerTelemetry, artifact_document
 from .rpc import (
     AgentFinished,
     ExtensionFailed,
@@ -98,7 +97,6 @@ from .rpc import (
 )
 from .launch import OMP_CONFIG, child_env, reject_tool_flags, rpc_argv
 from .tools import ToolSelection, UnenforceableToolList, select_tools
-
 
 logger = logging.getLogger(__name__)
 
@@ -254,24 +252,15 @@ class OmpAgentConfig(BaseAgentConfig):
     telemetry is untouched.
     """
 
-    record_reviewer_telemetry: bool = False
-    """Write `omp-reviewer-telemetry.json` from Omp subagent event frames.
-
-    Off by default. On, the adapter subscribes to subagent events, keeps each
-    child's requested role route, resolved model and thinking level, per-
-    assistant-message usage and duration, and the child's elapsed wall time,
-    then prices the child's own messages. The artifact is written on every exit
-    path; a missing artifact and a `.pending` guard both mean unavailable
-    evidence, never zero.
-    """
-
     vercel_gateway_only: list[str] | dict[str, list[str]] | None = None
     """Allowed upstream provider slugs for Vercel AI Gateway models.
 
-    A list restricts only `model`, the parent route. A mapping restricts every
-    selector it names, which is how a reviewer arm also pins the model behind
-    `modelRoles.review`; the parent's own selector must be one of the keys, so
-    a mapping can never leave the subject unrestricted.
+    A list applies the same allowed upstreams to every named selector. A
+    mapping names each selector it covers, including another named role route.
+    A mapping requires a
+    provider-qualified parent model. When that parent is itself a Vercel
+    Gateway model, its selector must also be in the mapping; a non-Gateway
+    parent is left alone while the mapped Gateway routes stay restricted.
 
     The adapter writes each allowlist into the throwaway home's `models.yml` as
     `providers.vercel-ai-gateway.modelOverrides.<model>.compat.
@@ -280,10 +269,10 @@ class OmpAgentConfig(BaseAgentConfig):
     fails instead of falling back to another provider, and a model id that
     begins with `deepseek/` is not evidence of which upstream served it.
 
-    `None` leaves routing as the caller configured it. Every supplied model
-    must be a `vercel-ai-gateway/<model>` selector and every allowlist must be
-    non-empty and hold provider slugs; anything else is refused rather than
-    silently running unrestricted.
+    `None` leaves routing as the caller configured it. Every supplied mapping
+    route must be a `vercel-ai-gateway/<model>` selector and every allowlist
+    must be non-empty and hold provider slugs; anything else is refused rather
+    than silently running unrestricted.
     """
 
     @model_validator(mode="after")
@@ -294,21 +283,33 @@ class OmpAgentConfig(BaseAgentConfig):
             return self
         if isinstance(restriction, dict):
             if not restriction:
-                raise ValueError("vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted")
+                raise ValueError(
+                    "vercel_gateway_only must name at least one model route; omit it to leave routing unrestricted"
+                )
             routes = list(restriction.items())
-            parent = model_commands(self.model or "")[0]
-            parent_key = f"{parent.get('provider', '')}/{parent.get('modelId', '')}"
-            if parent.get("provider") != VERCEL_GATEWAY_PROVIDER or not parent.get("modelId"):
+            parent_model = self.model
+            if (
+                not isinstance(parent_model, str)
+                or any(not part for part in parent_model.split("/"))
+                or "/" not in parent_model
+            ):
                 raise ValueError(
-                    "vercel_gateway_only requires model to be a "
-                    f"{VERCEL_GATEWAY_PROVIDER}/<model> selector"
+                    "vercel_gateway_only mapping requires a provider-qualified parent model"
                 )
-            selected = {price_selector(key) for key, _ in routes}
-            if price_selector(self.model or "") not in selected:
-                raise ValueError(
-                    "vercel_gateway_only mapping must restrict the parent model "
-                    f"{parent_key!r} as well as every role route"
-                )
+            parent = model_commands(parent_model)[0]
+            if parent.get("provider") == VERCEL_GATEWAY_PROVIDER:
+                if not parent.get("modelId"):
+                    raise ValueError(
+                        f"vercel_gateway_only requires model to be a "
+                        f"{VERCEL_GATEWAY_PROVIDER}/<model> selector"
+                    )
+                parent_key = f"{parent['provider']}/{parent['modelId']}"
+                selected = {price_selector(key) for key, _ in routes}
+                if price_selector(parent_model) not in selected:
+                    raise ValueError(
+                        "vercel_gateway_only mapping must restrict the parent model "
+                        f"{parent_key!r} as well as every role route"
+                    )
         else:
             if not restriction:
                 raise ValueError(
@@ -381,6 +382,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._home: tempfile.TemporaryDirectory[str] | None = None
         self._request_id = 0
         self._session_id: str | None = None
+        self._effective_model: str | None = None
+        self._effective_thinking: str | None = None
         self._loaded_commands: list[str] = []
         self._loaded_skills: list[str] = []
         self._linked_plugins: list[str] = []
@@ -389,10 +392,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._cancelled_subagents: list[str] = []
         self._dispatch_calls: list[dict[str, Any]] = []
         self._dispatch_guard: Path | None = None
-        self._reviewer: ReviewerTelemetry | None = None
-        self._reviewer_attempts: list[dict[str, Any]] = []
-        self._reviewer_guard: Path | None = None
-        self._parent_thinking_level: str | None = None
         self._attempts: list[dict[str, Any]] = []
         self._attempt_overflow = 0
         self._attempt: dict[str, Any] | None = None
@@ -420,10 +419,11 @@ class OmpAgent(Agent[OmpAgentConfig]):
             self.config.binary if Path(self.config.binary).is_absolute() else None
         )
         if binary is None:
-            raise RuntimeError(
+            message = (
                 f"The {self.config.binary!r} binary was not found on PATH. "
                 "Install Omp with `curl -fsSL https://omp.sh/install | sh`."
             )
+            raise RuntimeError(message)
 
         # Before anything is built: a list this arm cannot enforce fails the
         # task here, rather than after a run with every tool on.
@@ -455,13 +455,12 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._env_path_prepend = list(env_path_prepend or [])
         self._home = tempfile.TemporaryDirectory(prefix="coder-eval-omp-")
         home = Path(self._home.name)
-        self._prepare_home(home)
         try:
+            self._prepare_home(home)
             await self._link_plugins(binary, home)
             await self._spawn(binary, home)
-            await self._record_what_loaded()
             await self._apply_model()
-            await self._subscribe_reviewer_events()
+            await self._record_what_loaded()
         except Exception:
             # A half-built session must not survive the failure. `coder_eval`
             # retries a start that raises, so an RPC process left running here
@@ -520,6 +519,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
         info: dict[str, Any] = {
             **super().get_environment_info(),
             "omp_model": self.config.model,
+            "omp_effective_model": self._effective_model or "unreported",
+            "omp_effective_thinking": self._effective_thinking or "unreported",
             "omp_linked_plugins": list(self._linked_plugins),
             "omp_skills_loaded": list(self._loaded_skills),
             "omp_extension_errors": list(self._extension_errors),
@@ -527,8 +528,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         }
         if self._session_id:
             info["omp_session_id"] = self._session_id
-        if self._parent_thinking_level:
-            info["omp_thinking_level"] = self._parent_thinking_level
         return info
 
     def _write_protocol_evidence(self) -> None:
@@ -684,47 +683,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
         self._dispatch_guard.rmdir()
         self._dispatch_guard = None
 
-    def _begin_reviewer_evidence(self) -> None:
-        """Open this attempt's child-telemetry guard before the prompt."""
-        if not self.config.record_reviewer_telemetry or self.working_directory is None:
-            return
-        if self._reviewer_guard is not None:
-            raise RuntimeError("a previous reviewer-telemetry update did not finish")
-        guard = Path(self.working_directory) / f"{REVIEWER_EVIDENCE_FILENAME}.pending"
-        # Exclusive creation rejects an interrupted prior adapter: its child
-        # frames may be lost, and a fresh adapter must not seal over that gap.
-        guard.mkdir()
-        self._reviewer_guard = guard
-        self._reviewer = ReviewerTelemetry()
-
-    def _record_reviewer_telemetry(self, attempt: int, iteration: int) -> None:
-        """Append this attempt's subagent evidence, publish it, then clear the guard.
-
-        A failure leaves the guard in place and is logged by the caller. The
-        collector treats the guard and a missing file alike: usage and cost are
-        unavailable, never the parent's aggregate and never zero.
-        """
-        if not self.config.record_reviewer_telemetry or self.working_directory is None:
-            return
-        if self._reviewer_guard is None or self._reviewer is None:
-            raise RuntimeError("reviewer telemetry was not guarded before the prompt")
-        destination = Path(self.working_directory) / REVIEWER_EVIDENCE_FILENAME
-        self._reviewer_attempts.append(
-            self._reviewer.document(attempt, iteration, self.config.model)
-        )
-        temporary = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
-        try:
-            temporary.write_text(
-                artifact_document(self._reviewer_attempts, complete=True), encoding="utf-8"
-            )
-            temporary.replace(destination)
-        finally:
-            with contextlib.suppress(FileNotFoundError):
-                temporary.unlink()
-        self._reviewer_guard.rmdir()
-        self._reviewer_guard = None
-        self._reviewer = None
-
     # --- the turn ----------------------------------------------------------
 
     async def communicate(
@@ -740,8 +698,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
         if proc is None or self.working_directory is None:
             raise RuntimeError("OmpAgent.start() must be called before communicate()")
 
+        prompt = user_input
+        model = self.config.model
         self._begin_dispatch_evidence()
-        self._begin_reviewer_evidence()
         self._begin_turn()
         collector = EventCollector()
         scripted_user_followups = self.config.scripted_user_followups
@@ -815,11 +774,11 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         tokens=None,
                     )
                 )
-            if self.config.model:
+            if model:
                 # Per-message, because prompt tiers and peak-hour windows are
                 # properties of each request; the aggregate token counts in the
                 # record cannot recover them.
-                cost = cost_usd(self.config.model, reducer.price_messages)
+                cost = cost_usd(model, reducer.price_messages)
             else:
                 cost = UNREPORTED
             emit(
@@ -845,7 +804,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         else user_input
                     ),
                     agent_output=reducer.agent_output(is_error=crashed),
-                    model_used=self.config.model,
+                    model_used=model,
                     assistant_turn_count=reducer.turn_count,
                     num_turns=reducer.turn_count,
                     max_turns_exhausted=max_turns_exhausted,
@@ -863,9 +822,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
         emit(
             AgentStartEvent(
                 task_id=self.task_id,
-                prompt=user_input,
+                prompt=prompt,
                 iteration=self._iteration,
-                model=self.config.model,
+                model=model,
             )
         )
 
@@ -874,7 +833,8 @@ class OmpAgent(Agent[OmpAgentConfig]):
             if dialogue is not None:
                 self._write_scripted_dialogue()
             request_id = self._next_request_id()
-            await self._send({"id": request_id, "type": "prompt", "message": user_input})
+            command = {"id": request_id, "type": "prompt", "message": prompt}
+            await self._send(command)
             if dialogue is not None:
                 dialogue["messages"].append({"role": "user", "content": user_input})
                 self._write_scripted_dialogue()
@@ -904,7 +864,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
                         TurnStartEvent(
                             task_id=self.task_id,
                             turn_id=current_turn_id,
-                            model=self.config.model,
+                            model=model,
                         )
                     )
                 elif isinstance(action, TurnFinished):
@@ -990,8 +950,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
                 if frame is None:
                     continue
 
-                if self._reviewer is not None:
-                    self._reviewer.ingest(frame)
                 for action in reducer.feed(frame):
                     if dispatch(action):
                         settled = True
@@ -1022,10 +980,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
                     continue
                 if max_turns is not None and reducer.turn_count > max_turns:
                     max_turns_exhausted = True
-                    await self._abort_and_settle(reducer, dispatch)
-                    break
-                if should_stop is not None and should_stop():
+                elif should_stop is not None and should_stop():
                     stopped_early = True
+                if max_turns_exhausted or stopped_early:
                     await self._abort_and_settle(reducer, dispatch)
                     break
 
@@ -1124,14 +1081,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
             except Exception as error:
                 logger.error("omp: could not write %s: %s", DISPATCH_EVIDENCE_FILENAME, error)
                 raise
-            if self._reviewer is not None:
-                # Child telemetry is evidence, not a grading gate: a failed
-                # write leaves the guard in place so the collector reports
-                # unavailable usage instead of pricing an unverified attempt.
-                try:
-                    self._record_reviewer_telemetry(attempt["attempt"], attempt["iteration"])
-                except Exception as error:
-                    logger.error("omp: could not write %s: %s", REVIEWER_EVIDENCE_FILENAME, error)
 
     async def _cancel_background_subagents(self, counts: dict[str, int]) -> list[str]:
         """Cancel every running background subagent; return the ids cancelled.
@@ -1211,9 +1160,9 @@ class OmpAgent(Agent[OmpAgentConfig]):
     def _restriction_routes(self) -> list[tuple[str, str, list[str]]]:
         """The `(provider, model_id, upstreams)` triples this arm pins.
 
-        The list form restricts the parent only. The mapping form names both the
-        parent and the role route (the reviewer), so one private `models.yml`
-        carries every allowlist the arm's comparison depends on.
+        The list form restricts the parent only. The mapping form restricts
+        each named Gateway selector, which lets a mixed route keep a
+        non-Gateway parent while restricting another named Gateway route.
         """
         restriction = self.config.vercel_gateway_only
         if restriction is None:
@@ -1297,6 +1246,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
         extra_args = self.config.extra_args
         if not any(arg.split("=", 1)[0] == "--session-dir" for arg in extra_args):
             extra_args = ["--session-dir", str(home / ".omp" / "agent" / "sessions"), *extra_args]
+        env = self._child_env(home)
         argv = rpc_argv(binary, self._tools, extra_args)
         self._process = await asyncio.create_subprocess_exec(
             *argv,
@@ -1304,7 +1254,7 @@ class OmpAgent(Agent[OmpAgentConfig]):
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             cwd=self.working_directory,
-            env=self._child_env(home),
+            env=env,
             limit=_STDOUT_LINE_LIMIT,
         )
         await self._await_frame(lambda frame: frame.get("type") == "ready", "the ready frame")
@@ -1330,27 +1280,32 @@ class OmpAgent(Agent[OmpAgentConfig]):
             )
 
         state = await self._request("get_state")
+        offline_edge_hash = os.environ.get("CODER_EVAL_OMP_OFFLINE_ISSUE_EDGE_SHA256")
+        if offline_edge_hash is not None:
+            tools = state.get("dumpTools")
+            bash = [entry for entry in tools or [] if isinstance(entry, dict) and entry.get("name") == "bash"]
+            if (self._extension_errors or len(bash) != 1 or bash[0].get("description") !=
+                    "Run one offline issue-edge fixture gh command; no shell or network access."):
+                raise AgentConfigError("omp: offline issue-edge bash override is not active")
+            if not re.fullmatch(r"[0-9a-f]{64}", offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture digest is missing")
+            if not all(shutil.which(name, path="/usr/bin:/bin") for name in ("env", "python3")):
+                raise AgentConfigError("omp: offline issue-edge fixture interpreter is unavailable")
+            fixture = Path(self.working_directory or "") / ".fixture/bin/gh"
+            if (fixture.is_symlink() or not fixture.is_file() or
+                    hashlib.sha256(fixture.read_bytes()).hexdigest() != offline_edge_hash):
+                raise AgentConfigError("omp: offline issue-edge fixture executable does not match its pin")
         session_id = state.get("sessionId")
         if isinstance(session_id, str):
             self._session_id = session_id
-
-    async def _subscribe_reviewer_events(self) -> None:
-        """Turn on child frames and record the parent's applied route.
-
-        `set_subagent_subscription` is off by default in Omp's RPC mode, so a
-        reviewer arm that skipped it would see no child `message_end` frames and
-        could only report the parent's aggregate. The state read after
-        `set_model`/`set_thinking_level` is the parent's evidence that the arm's
-        effort was applied; the child's own resolved level rides on its progress
-        frames.
-        """
-        if not self.config.record_reviewer_telemetry:
-            return
-        await self._request("set_subagent_subscription", level="events")
-        state = await self._request("get_state")
-        level = state.get("thinkingLevel")
-        if isinstance(level, str):
-            self._parent_thinking_level = level
+        model = state.get("model")
+        if isinstance(model, dict):
+            provider, model_id = model.get("provider"), model.get("id")
+            if isinstance(provider, str) and isinstance(model_id, str):
+                self._effective_model = f"{provider}/{model_id}"
+        thinking = state.get("thinkingLevel")
+        if isinstance(thinking, str):
+            self._effective_thinking = thinking
 
     async def _apply_model(self) -> None:
         """Pin the task's model and thinking level, where the task named one.
@@ -1482,8 +1437,6 @@ class OmpAgent(Agent[OmpAgentConfig]):
             frame = _parse(line)
             if frame is None:
                 continue
-            if self._reviewer is not None:
-                self._reviewer.ingest(frame)
             for action in reducer.feed(frame):
                 if dispatch(action):
                     return

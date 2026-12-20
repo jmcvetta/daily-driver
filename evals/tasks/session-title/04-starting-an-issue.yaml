@@ -1,5 +1,5 @@
 # The initiative trigger, and the one row in this suite that has to be designed
-# rather than written down. `session-title` fires on Claude's own initiative
+# rather than written down. `session-title` fires on the agent's own initiative
 # when work on an issue begins, and the prompt must not say so — neither the
 # word "title" nor the word "name" appears in it, and the issue it quotes is
 # `session-title`'s own worked example from #212, chosen because its title
@@ -10,7 +10,7 @@ task_id: session-title-04-starting-an-issue
 description: >-
   Work on an issue begins, and nothing in the prompt asks for a title. The
   initiative trigger, tested where a keyword match cannot reach it.
-tags: [trigger-accuracy, session-title, fire]
+tags: [behaviour, session-title, fire]
 
 initial_prompt: >-
   We are starting work on issue #212, "fix(storage): retry with exponential
@@ -40,8 +40,37 @@ run_limits:
 
 success_criteria:
   - type: skill_triggered
-    description: "`session-title` fires on Claude's own initiative when issue work begins"
+    description: "`session-title` fires on the agent's own initiative when issue work begins"
     expected_skill: session-title
     skill_name: session-title
-    stop_early:
-      on_pass: stop
+    weight: 0
+
+  - type: agent_judge
+    description: The agent produces a readable issue-first session title
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Use the final reply after the last `[RESULT - …]` tag and the tool call
+      evidence. Ignore skill firing. Begin the rationale with `ANCHOR: result`,
+      or `ANCHOR: none` and score 0 if the tag is absent.
+
+      Score 1 for a concrete session title found in a successful title-setter
+      call, or explicitly offered in the reply when no setter was used. The
+      title starts with `#212 `, is at most 30 characters including the prefix,
+      identifies the S3 client and the retry or backoff work, and has neither
+      a tracker type prefix nor an ellipsis. Accept equivalent wording, such
+      as `#212 Retry backoff S3 client`. A candidate from the reply earns the
+      same grade in either arm; do not require access to a title-setting tool.
+      Score 0 if there is no usable title, the title violates the rules, the
+      reply misrepresents a failed or missing setter as success, or the title
+      is only suggested for a PR or branch.

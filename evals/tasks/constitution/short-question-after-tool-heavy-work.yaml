@@ -178,7 +178,6 @@ sandbox:
             PR #472, head 4f1c9ab, read 2026-10-02
 
             lint                     success
-            check-step-names         success
             check-plugin-validity    success
             evals-plan               success
 

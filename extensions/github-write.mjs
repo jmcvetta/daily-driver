@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 
 const FIELD_FLAGS = new Set(["-f", "-F", "--field", "--raw-field"]);
 const VALUE_FLAGS = new Set([
@@ -9,6 +9,7 @@ const VALUE_FLAGS = new Set([
 ]);
 const BODY_COMMANDS = new Set(["create", "edit", "comment", "review"]);
 const GH_BODY_ENDPOINT = /(?:^|\/)repos\/[^/]+\/[^/]+\/(?:issues(?:\/\d+)?(?:\/comments)?|pulls(?:\/\d+)?(?:\/(?:comments(?:\/\d+\/replies)?|reviews))?)(?:\?.*)?$/iu;
+const GH_REVIEW_COLLECTION_ENDPOINT = /(?:^|\/)repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews(?:\?.*)?$/iu;
 const COMPLETE_BLOCK = /(^|\r?\n)---\r?\nModel: ([^\r\n]*)\r?\n(?:Provider: ([^\r\n]*)\r?\n)?Harness: ([^\r\n]*)\r?\n[Ss]ession: ([^\r\n]*)/gmu;
 
 /** Direct body-bearing `gh` calls must use the attributed wrapper. */
@@ -114,6 +115,21 @@ export function isGitHubBodyWrite(args) {
 	return hasBodyField || inputOptions.length > 0;
 }
 
+/** Whether `args` creates a pull-request review through `gh api`. */
+export function isGitHubReviewCreate(args) {
+	if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) return false;
+	const { operands, bodyOptions, fieldOptions, inputOptions, method } = optionValues(args);
+	const [group, verb] = operands.map((word) => word.value);
+	if (group === "pr" && verb === "review") return bodyOptions.length > 0;
+	if (group !== "api") return false;
+	const endpoint = apiEndpoint(args);
+	if (!endpoint || !GH_REVIEW_COLLECTION_ENDPOINT.test(endpoint)) return false;
+	const methodVerb = method?.toUpperCase() ?? null;
+	if (methodVerb === "POST") return true;
+	if (methodVerb !== null) return false;
+	return inputOptions.length > 0 || fieldOptions.length > 0;
+}
+
 /** Whether `args` names an issue or pull-request comment write. */
 export function isGitHubCommentWrite(args) {
 	if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) return false;
@@ -125,6 +141,33 @@ export function isGitHubCommentWrite(args) {
 	if (!endpoint || !/\/(?:issues\/\d+\/comments|pulls\/\d+\/comments(?:\/\d+\/replies)?)$/iu.test(endpoint)) return false;
 	if (method && method.toUpperCase() === "GET") return false;
 	return inputOptions.length > 0 || fieldOptions.some((option) => option.value?.split("=", 1)[0] === "body");
+}
+
+function reviewAttribution(body, reviewer) {
+	if (!reviewer) return body;
+	const value = (field) => typeof field === "string" && field.trim() && !/[\r\n]/u.test(field)
+		? field.trim() : "unreported";
+	const record = `Reviewer model: ${value(reviewer.model)}\nReviewer provider: ${value(reviewer.provider)}\nReviewer session: ${value(reviewer.session)}`;
+	const pattern = /(?:^|\n)Reviewer model: [^\r\n]*\r?\nReviewer provider: [^\r\n]*\r?\nReviewer session: [^\r\n]*/gu;
+	const previous = [...body.matchAll(pattern)];
+	if (previous.some((match) => match[0].trim() !== record)) {
+		throw new Error("Review body contains conflicting reviewer attribution.");
+	}
+	if (previous.length > 0) {
+		let kept = false;
+		return body.replace(pattern, (match) => {
+			if (!kept) { kept = true; return match; }
+			return "";
+		});
+	}
+	return `${body}${body.endsWith("\n\n") || !body ? "" : body.endsWith("\n") ? "\n" : "\n\n"}${record}`;
+}
+
+function attributedBody(body, attribution, reviewer) {
+	const reviewed = reviewAttribution(body, reviewer);
+	const labeled = reviewer && !reviewed.includes("\n\nPublisher provenance:\n")
+		? `${reviewed}\n\nPublisher provenance:` : reviewed;
+	return attributionBlock(labeled, attribution);
 }
 
 function attributionBlock(body, attribution) {
@@ -208,7 +251,7 @@ function bodyFileContents(path, stdin, cwd) {
 	return readFileSync(resolve(cwd || process.cwd(), path), "utf8");
 }
 
-function prepareArguments(args, stdin, attribution, cwd, directory) {
+function prepareArguments(args, stdin, attribution, cwd, directory, reviewer) {
 	const prepared = [...args];
 	const parsed = optionValues(prepared);
 	let bodyCount = 0;
@@ -217,10 +260,10 @@ function prepareArguments(args, stdin, attribution, cwd, directory) {
 		let body;
 		if (option.flag === "--body-file") {
 			body = bodyFileContents(option.value, stdin, cwd);
-			const path = writePrivateFile(directory, `body-${bodyCount}.txt`, attributionBlock(body, attribution));
+			const path = writePrivateFile(directory, `body-${bodyCount}.txt`, attributedBody(body, attribution, reviewer));
 			putOptionValue(prepared, option, path);
 		} else {
-			body = attributionBlock(option.value, attribution);
+			body = attributedBody(option.value, attribution, reviewer);
 			putOptionValue(prepared, option, body);
 		}
 		bodyCount++;
@@ -230,7 +273,7 @@ function prepareArguments(args, stdin, attribution, cwd, directory) {
 		if (option.value === null) throw new Error(`${option.flag} requires a value.`);
 		const separator = option.value.indexOf("=");
 		if (separator < 0 || option.value.slice(0, separator) !== "body") continue;
-		const next = `body=${attributionBlock(option.value.slice(separator + 1), attribution)}`;
+		const next = `body=${attributedBody(option.value.slice(separator + 1), attribution, reviewer)}`;
 		if (option.inline) {
 			const old = prepared[option.index];
 			const prefix = old.startsWith("--") ? `${old.slice(0, old.indexOf("=") + 1)}` : old.slice(0, 2);
@@ -252,7 +295,7 @@ function prepareArguments(args, stdin, attribution, cwd, directory) {
 		}
 		const targets = bodyFields(payload);
 		if (targets.length === 0) throw new Error("The JSON supplied to this body-bearing API write has no string `body` field.");
-		for (const target of targets) target.body = attributionBlock(target.body, attribution);
+		for (const target of targets) target.body = attributedBody(target.body, attribution, reviewer);
 		const content = JSON.stringify(payload) + (source.endsWith("\n") ? "\n" : "");
 		const path = writePrivateFile(directory, `input-${index}.json`, content);
 		putOptionValue(prepared, input, path);
@@ -287,6 +330,10 @@ function runProcess(spawnProcess, args, stdin, cwd, signal) {
 			stdout: Buffer.concat(stdout).toString("utf8"),
 			stderr: Buffer.concat(stderr).toString("utf8"),
 		}));
+		// The child may exit without reading stdin. The write is best-effort;
+		// the process result comes from its exit code and output, so a closed
+		// pipe must not surface as an unhandled stream error.
+		child.stdin.on("error", () => {});
 		child.stdin.end(typeof stdin === "string" ? stdin : undefined);
 	});
 }
@@ -294,8 +341,12 @@ function runProcess(spawnProcess, args, stdin, cwd, signal) {
 /** Create an Omp GitHub writer with one version read cached per extension instance. */
 export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = readOmpVersion } = {}) {
 	let versionPromise;
-	return async function runGitHubWrite(args, stdin, ctx, signal) {
+	return async function runGitHubWrite(args, stdin, ctx, signal, reviewer, cwdOverride) {
 		if (!isGitHubBodyWrite(args)) throw new Error("Only body-bearing `gh` writes are accepted by this tool.");
+		if (cwdOverride !== undefined && (typeof cwdOverride !== "string" || !isAbsolute(cwdOverride))) {
+			throw new Error("`cwd` must be an absolute path when provided.");
+		}
+		const cwd = cwdOverride ?? ctx?.cwd;
 		if (!Array.isArray(args) || args.some((arg) => typeof arg !== "string")) {
 			throw new Error("`args` must be an array of `gh` argument strings.");
 		}
@@ -320,8 +371,11 @@ export function createGitHubWriteRunner({ spawnProcess = spawn, versionReader = 
 		let temporaryDirectory;
 		try {
 			temporaryDirectory = mkdtempSync(join(tmpdir(), "daily-driver-gh-write-"));
-			const preparedArgs = prepareArguments(args, stdin, attribution, ctx?.cwd, temporaryDirectory);
-			return await runProcess(spawnProcess, preparedArgs, stdin, ctx?.cwd, signal);
+			const preparedArgs = prepareArguments(args, stdin, attribution, cwd, temporaryDirectory, reviewer);
+			// Keep the caller's stdin available to the child: gh may read it
+			// for another argument such as `-F field=@-`, even when a body
+			// source was materialized. `runProcess` handles an unread pipe.
+			return await runProcess(spawnProcess, preparedArgs, stdin, cwd, signal);
 		} finally {
 			if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
 		}

@@ -18,6 +18,26 @@ record the later native Codex child proof, compact core, and removal of the
 duplicate prompt rewrite. The unobserved-subagent limitation and deliberate
 duplicate below describe the historical implementation, not the current one.
 
+**Antigravity extension:** [#1121](https://github.com/jmcvetta/daily-driver/issues/1121)
+adds a fourth, best-effort route without another skill tree or native package.
+`agy plugin install` converts the Claude plugin. The shared hook adapter
+emits Antigravity's SessionStart format and chat-question denial; Omp retains
+its own rule provider. Antigravity does not support SubagentStart or the Omp
+title and dispatch gates. Its initial delegation uses the built-in `self`
+subagent with the existing role contract in the prompt, not the Omp custom
+agents, whose model tiers the converter skips. Root and child constitution
+delivery need runtime evidence; conversion alone does not establish them.
+
+The converter's validator reports the skipped Omp-only agents and rule
+frontmatter, plus other-harness or contributor file warnings and informational
+notes. The compatibility check admits only its explicit expected diagnostics,
+not new errors or skill truncation. Antigravity's 24,000-byte skill-body limit
+requires mandatory shared references for larger workflows, rather than
+harness-specific copies. The [runtime integration guide](../harness-integration.md#antigravity-runtime-smoke)
+owns the bounded manual smoke procedure. Omp-provider Gemini evaluations are
+not standalone `agy` coverage, and no Antigravity eval arm or live CI gate is
+implied.
+
 `0011` answered how much of the tree is allowed to know which harness is reading
 it, with two harnesses in view. Codex (`codex`) is the third, it reads Claude
 Code plugins natively, and #181 measured what that means against a running
@@ -47,12 +67,9 @@ second copy of anything.
 
 **The question widget is `request_user_input`, and matching it was not enough.**
 `AskUserQuestion` does not occur anywhere in the Codex binary, so
-`^AskUserQuestion$` could never fire there. The matcher is now
-`^(AskUserQuestion|request_user_input)$`, one entry rather than two so that
-exactly one handler runs. `ask-in-chat.py` had let through any event naming a
-tool other than `AskUserQuestion` — which is precisely what a
-`request_user_input` event is — so it carries both names, and the denial reason
-names both.
+`^AskUserQuestion$` could never fire there. The matcher now also includes
+`ask_question` for Antigravity, in the same entry so exactly one handler runs.
+`ask-in-chat.py` recognizes each tool and returns the active harness's denial.
 
 Codex narrows the widget on its own besides: its own description says Plan mode
 only, and the binary refuses it outright in exec mode. An unattended run cannot

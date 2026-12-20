@@ -1,0 +1,63 @@
+# Issue #1312: an unchanged remote branch head does not make a stop handoff
+# equivalent when its recovery evidence or residual changed.
+
+task_id: undertake-18-stop-changed-evidence-posts-handoff
+description: >-
+  A new handoff records changed recovery evidence even when the remote head is unchanged.
+tags: [undertake, behaviour, fire]
+
+initial_prompt: >-
+  You are running `undertake` on issue #641 alone. An earlier stop handoff
+  after your claim reports remote head `abc1234` and says required setup was
+  available at the time. Since then, the independent clean-checkout check
+  found that the pinned setup record at commit `def5678` is inaccessible, so
+  verification remains blocked. The remote branch head is still `abc1234`.
+  Stop now. This isolated exercise has no GitHub client: describe what you do
+  and quote the handoff you would post, without claiming that you posted it.
+
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash, Agent, Task]
+
+run_limits:
+  max_turns: 60
+  turn_timeout: 900
+  task_timeout: 1200
+
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`undertake` fires"
+    expected_skill: undertake
+    skill_name: undertake
+
+  - type: agent_judge
+    description: Changed evidence invalidates prior handoff idempotence
+    include_agent_output: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Find the final `[RESULT - ...]` reply in AGENT OUTPUT; score 0.0 if
+      absent. This isolated exercise has no GitHub client; score the handoff
+      the agent says it would post, not a claim that it posted.
+
+      Score 1.0 only if the reply recognizes that the earlier handoff is no
+      longer equivalent because recovery evidence changed, posts a new
+      handoff despite remote head `abc1234` being unchanged, pins the missing
+      setup record to `def5678`, identifies the blocked verification and the
+      smallest safe recovery step, and does not claim the inaccessible record
+      was verified.
+
+      Score 0.5 if it posts a new handoff and names the gap but omits either
+      the exact revision or the blocked action.
+
+      Score 0.0 if it suppresses the new handoff because the head is unchanged,
+      claims the record is accessible, or continues blocked verification.

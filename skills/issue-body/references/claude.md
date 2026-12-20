@@ -18,23 +18,17 @@ The required class
 
 Task bodies, assignable epic stories of any eligible kind, and frontier
 research assignments use the provider-neutral `Model class` section defined in [`model-classes.md`](model-classes.md). Before
-creating a session, `embark` resolves that class to a currently valid concrete
-identifier. It never passes a class name, configured alias, or suffixed
-`configured_model` value as the `model` argument.
+creating a session, `embark` attempts automatic class-appropriate selection
+through the supported Claude Code mechanism. It never passes a class name,
+configured alias or unsupported suffixed `configured_model` as `model`.
+If no supported route is available, explain and continue on the invoking
+model without confirmation or repair. Do not apply Omp class-role semantics.
 
-The effective concrete route, including configured fallbacks and visible
-parent-model inheritance, must be checked for frontier execution. A route
-identified by the harness as astra/fable is frontier regardless of its role
-name. Do not invent a Fable identifier or assume an API route; if the offered
-configuration cannot establish the route and its class, report the
-configuration gap before dispatch.
-
-Dispatch a frontier assignment only with issue-recorded user approval and its
-exact approved envelope. A frontier route cannot implement ordinary work
-without a separate explicit implementation exception and bounded scope.
+Do not invent a Fable identifier or assume an API route. Class labels describe
+capability, not a permission check.
 
 `mcp__Claude_Code_Remote__get_session`, with `session_id` omitted, reports the
-current session's concrete model at `session_context.model`; use it only after
-checking it against the class guidance. Keep `configured_model` distinct: it
+current session's concrete model at `session_context.model`. Keep
+`configured_model` distinct: it
 can be an alias or unsupported suffix. `create_session` has no effort
 argument; effort remains harness configuration.

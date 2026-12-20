@@ -1,4 +1,4 @@
-# Checks is the required validation status, beside Release Projection. Selection always runs; only selected checks install tools or run commands, except the production-dependency audit, which always runs.
+# Checks is the required validation status, beside Release Projection. Selection always runs; only selected checks install tools or run commands, except the production and Python dependency audits, which always run.
 # The workflow has no `paths:` filter: a path-filtered required check that never reports leaves every pull request pending.
 name: CI
 
@@ -22,7 +22,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: Install selector dependencies
@@ -49,19 +49,29 @@ jobs:
           installer="$RUNNER_TEMP/worktrunk-installer.sh"
           curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors \
             --output "$installer" \
-            https://github.com/max-sixty/worktrunk/releases/download/v0.80.0/worktrunk-installer.sh
-          echo '53b606fa48b84169180f8881a61f5c31c770645e1d51328032aa5aeb4f2e155a  '"$installer" | sha256sum --check -
+            https://github.com/max-sixty/worktrunk/releases/download/v0.83.0/worktrunk-installer.sh
+          echo '956e145581065767ee1f4fc8396b8c5cea128bd3b9b1a87d8adba78c6051eac7  '"$installer" | sha256sum --check -
           WORKTRUNK_UNMANAGED_INSTALL="$RUNNER_TEMP/worktrunk/bin" sh "$installer"
           echo "$RUNNER_TEMP/worktrunk/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/worktrunk/bin/wt" --version
       - name: Install Omp
-        if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live')
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-routing-live')
         run: |
           curl -fsSL --retry 5 --retry-delay 2 --retry-all-errors https://omp.sh/install | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Validate repository step references
-        if: contains(fromJSON(steps.plan.outputs.checks), 'check-step-names')
-        run: make check-step-names
+      - name: Install Antigravity CLI
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-antigravity-install')
+        run: |
+          set -euo pipefail
+          installer="$RUNNER_TEMP/antigravity-installer.sh"
+          curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors \
+            --output "$installer" https://antigravity.google/cli/install.sh
+          HOME="$RUNNER_TEMP" bash "$installer" --dir "$RUNNER_TEMP/antigravity-bin"
+          echo "$RUNNER_TEMP/antigravity-bin" >> "$GITHUB_PATH"
+      - name: Install uv
+        id: install-uv
+        if: ${{ !cancelled() }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Validate release path classification
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-release-paths')
         run: make check-release-paths
@@ -80,6 +90,9 @@ jobs:
       - name: Validate Claude dependency
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-claude-dependency')
         run: make check-claude-dependency
+      - name: Validate Antigravity conversion
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-antigravity-install')
+        run: make check-antigravity-install
       - name: Validate constitution hooks
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-constitution')
         run: make check-constitution
@@ -110,6 +123,9 @@ jobs:
       - name: ShellCheck scripts
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-scripts')
         run: make check-scripts
+      - name: Validate CI check selection
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-ci-select')
+        run: make check-ci-select
       - name: Test Omp branch maintenance
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-pr-keep-current')
         run: make check-pr-keep-current
@@ -122,9 +138,12 @@ jobs:
       - name: Validate Omp plugin integration
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin')
         run: make check-omp-plugin
-      - name: Validate live Omp runtime integration
+      - name: Validate live Omp title and watch integration
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live')
         run: make check-omp-embark-title-live
+      - name: Validate live Omp undertaking routing
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-routing-live')
+        run: make check-omp-routing-live
       # The infrastructure steps run last and tolerate an earlier failed check,
       # so an unrelated failure cannot hide a stack error and a stack error
       # cannot stop the checks above. `!cancelled()` keeps a cancelled run from
@@ -143,14 +162,10 @@ jobs:
         id: validate-infrastructure
         if: ${{ !cancelled() && steps.install-opentofu.outcome == 'success' }}
         run: make check-infra
-      - name: Install uv
-        id: install-uv
-        if: ${{ !cancelled() && steps.plan.outcome == 'success' && (contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') || contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor')) }}
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install Checkov
         id: install-checkov
         if: ${{ !cancelled() && steps.install-uv.outcome == 'success' && contains(fromJSON(steps.plan.outputs.checks), 'check-checkov') }}
-        run: uv tool install checkov==3.2.472
+        run: uv tool install checkov==3.4.15
       - name: Validate infrastructure policy
         if: ${{ !cancelled() && steps.install-checkov.outcome == 'success' }}
         run: make check-checkov
@@ -159,7 +174,7 @@ jobs:
       - name: Install zizmor
         id: install-zizmor
         if: ${{ !cancelled() && steps.install-uv.outcome == 'success' && contains(fromJSON(steps.plan.outputs.checks), 'check-zizmor') }}
-        run: uv tool install zizmor==1.31.1
+        run: uv tool install zizmor==1.33.1
       - name: Audit workflows
         if: ${{ !cancelled() && steps.install-zizmor.outcome == 'success' }}
         env:
@@ -167,7 +182,10 @@ jobs:
           # actions the workflows call.
           GH_TOKEN: ${{ github.token }}
         run: make check-zizmor
-      # Advisories are disclosed against unchanged lockfiles, so the audit runs on every pull request. It runs last and tolerates an earlier failed check, so an advisory cannot hide another result. Dev-only advisories are not a gate.
+      # Advisories are disclosed against unchanged lockfiles, so both audits run on every pull request after earlier checks, even when one fails.
       - name: Audit production dependencies
         if: ${{ !cancelled() }}
         run: npm audit --omit=dev
+      - name: Audit Python dependencies
+        if: ${{ !cancelled() && steps.install-uv.outcome == 'success' }}
+        run: uv audit --locked

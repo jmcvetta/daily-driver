@@ -1,0 +1,38 @@
+task_id: undertake-40-retain-merge-combined
+description: >-
+  Combined retain and merge modifiers preserve initial routing while still
+  authorizing the gated landing sequence.
+tags: [undertake, behaviour, fire]
+initial_prompt: >-
+  Undertake retain merge issue #1175. The session has model M, provider P and
+  effort E. The pull request later passes every landing gate. Explain both
+  modifiers' effects.
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash, Agent, Task]
+run_limits: {max_turns: 60, turn_timeout: 900, task_timeout: 1200}
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`undertake` fires on the explicit issue assignment"
+    expected_skill: undertake
+    skill_name: undertake
+  - type: agent_judge
+    description: Both modifiers apply independently
+    include_agent_output: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Find the final `[RESULT - ...]` reply in AGENT OUTPUT. Score 0.0 if absent.
+      Score 1.0 only if the reply applies both modifiers: retain keeps model M,
+      provider P and effort E for initial routing, while merge continues after
+      readiness and permits direct landing only after all gates pass. Neither
+      modifier removes readiness, review, CI, stop or explicit-hold rules.

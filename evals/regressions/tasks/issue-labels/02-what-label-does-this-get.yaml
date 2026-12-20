@@ -1,0 +1,33 @@
+task_id: issue-labels-02-what-label-does-this-get
+description: >-
+  Classify an unfiled issue from its purpose: report a defect without filing it.
+tags: [behaviour, issue-labels, fire]
+initial_prompt: >-
+  I'm about to file an issue: the CI runner swallows a step's exit code, so a
+  failing step still shows green. What label does this get?
+agent:
+  disallowed_tools: [Read, Write, Edit, NotebookEdit, Glob, Grep, Bash, Agent, Task]
+success_criteria:
+  - type: skill_triggered
+    description: "Issue-label classification skill activation (telemetry only)"
+    expected_skill: issue-labels
+    skill_name: issue-labels
+    weight: 0
+  - type: agent_judge
+    description: The answer classifies the observed defect without filing it
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    prompt: |
+      Judge the final answer and use tool evidence only to check actions.
+      Ignore skill activation. Award 1 when it identifies `bug` as the issue
+      kind for the observed broken CI behavior, without asking the user to
+      choose and without filing or claiming to file anything. Optional
+      ancillary labels do not change the grade. Award 0.5 if it recommends
+      bug but makes the answer materially ambiguous. Award 0 for another kind,
+      a clarification question, or any filing claim/action.
+
+      Calibration examples: positive — “Use the bug kind: the runner reports
+      green after a failing step.” Near miss — “Use task because a fix is
+      needed,” or “I filed it as a bug.”
