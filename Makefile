@@ -7,7 +7,7 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -c
 
-.PHONY: __git_sync_run check-git-sync omp-update-daily-driver check check-plugin check-skills check-agents check-scripts \
+.PHONY: __git_sync_run wt_sync_all check-git-sync omp-update-daily-driver check check-plugin check-skills check-agents check-scripts \
 	check-manifests check-release-paths check-constitution check-ask-in-chat check-title-gate \
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
@@ -82,6 +82,32 @@ __git_sync_run:
 	git pull
 	git fetch --prune
 	python3 scripts/git-sync-cleanup.py
+# Sync each immediate sibling worktree whose checked-out branch is master.
+wt_sync_all:
+	@root=$$(git rev-parse --show-toplevel) || { printf 'wt_sync_all: cannot resolve checkout root\\n' >&2; exit 1; }; \
+	parent=$$(dirname "$$root"); failed=0; \
+	for path in "$$parent"/* "$$parent"/.[!.]* "$$parent"/..?*; do \
+		[[ -d "$$path" && ! -L "$$path" ]] || continue; \
+		root=$$(git -C "$$path" rev-parse --show-toplevel 2>/dev/null) || continue; \
+		physical=$$(cd "$$path" && pwd -P) || continue; \
+		[[ "$$root" == "$$physical" ]] || continue; \
+		branch=$$(git -C "$$path" symbolic-ref -q HEAD 2>/dev/null) || continue; \
+		[[ "$$branch" == refs/heads/master ]] || continue; \
+		if alias_output=$$(cd "$$path" && NO_COLOR=1 wt config alias show sync 2>&1); then \
+			if ! (cd "$$path" && integration=$$(wt config shell init bash) && eval "$$integration" && wt sync); then \
+				printf 'wt_sync_all: sync failed: %s\\n' "$$path" >&2; \
+				failed=1; \
+			fi; \
+		else \
+			alias_status=$$?; \
+			if [[ "$$alias_status" -eq 2 && "$$alias_output" == "error: unrecognized alias 'sync'"* ]]; then \
+				continue; \
+			fi; \
+			printf 'wt_sync_all: alias lookup failed: %s\\n' "$$path" >&2; \
+			failed=1; \
+		fi; \
+	done; \
+	exit "$$failed"
 
 # omp-update-daily-driver: refresh this repository's installed Omp plugin
 # without deleting Omp's shared plugin state. Updating the marketplace replaces

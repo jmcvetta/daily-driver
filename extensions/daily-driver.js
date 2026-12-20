@@ -55,6 +55,7 @@ import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
 import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
+import { getModelInstructions } from "./model-instructions.mjs";
 
 /**
  * What the model is told when it calls Omp's `ask` tool. Mirrors the wording
@@ -3380,6 +3381,11 @@ export default function dailyDriverExtension(pi, {
 			if (result.authorized) cancelLegacyRetry(identity,token);
 			if (!result.authorized) return ctx.abort();
 		});
+	});
+	pi.on("before_agent_start", (event, ctx) => {
+		const instructions = getModelInstructions(ctx.model?.id);
+		if (!instructions || !Array.isArray(event.systemPrompt) || event.systemPrompt.includes(instructions)) return;
+		return {systemPrompt:[...event.systemPrompt,instructions]};
 	});
 	pi.on("tool_call", () => {
 		if (!legacyWakeToken || !prSupervisor) return;
