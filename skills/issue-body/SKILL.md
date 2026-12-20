@@ -185,6 +185,18 @@ stays authoritative for execution ordering. Where a diagram and the text
 disagree, the text wins and the diagram is corrected in the same turn. No
 decorative or duplicate diagrams, no progress checklists, and no second
 hand-maintained dependency record.
+A LikeC4-backed diagram may show the smallest relevant system, container or
+component view. Label it **Current** or **Proposed**. For a checked-in model,
+name its view ID and link to that model at the exact commit SHA, then use the
+installed Daily Driver converter and put its successful stdout verbatim in a
+Mermaid fence. For a proposed view without a checked-in model, use a
+self-contained temporary LikeC4 source grounded in the issue evidence; never
+present it as current architecture. Use prose if the view cannot be grounded
+or rendered faithfully. Ordinary Mermaid remains available for flows and
+state transitions. Omit diagrams for trivial work. Text stays authoritative
+for requirements and acceptance; GitHub edges stay authoritative for
+dependencies. Do not install dependencies in the consumer repository.
+
 
 The class is implementation metadata, not authoring, review, judging, effort,
 or concrete-model provenance. A task body has no trailing `Model:` or
