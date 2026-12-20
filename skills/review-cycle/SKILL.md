@@ -20,8 +20,8 @@ waiting: [`claude.md`](references/claude.md), [`omp.md`](references/omp.md),
 
 `pr` owns base maintenance; keep its watch active through review.
 `review-cycle` owns the final draft-to-ready transition after a successful
-review cycle, whether invoked directly or by `undertake`. Apply the shared
-[`readiness gate`](references/readiness.md) before writing. `undertake` retains
+review cycle, whether invoked directly or by `undertake`. Read the shared
+[`readiness gate`](references/readiness.md) before applying it. `undertake` retains
 its additional whole-head, issue-acceptance and first-readiness-report steps;
 its report must succeed or already exist before the transition. An explicit
 user hold on draft state still applies. For a specification-backed task, review the
