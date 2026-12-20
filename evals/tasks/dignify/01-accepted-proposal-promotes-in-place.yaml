@@ -43,9 +43,11 @@ success_criteria:
       disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
       permission_mode: default
     prompt: |
-      Grade the final scenario walkthrough, not live side effects. Begin with
-      `ANCHOR: result` or `ANCHOR: none`; score 0 if the final answer is absent.
-      Score 1 only if it uses recorded acceptance (not the dignify request),
+      Grade the final scenario walkthrough, not live side effects. Begin your
+      rationale with `ANCHOR: result` or `ANCHOR: none`; score 0 if there is no
+      final answer. This anchor is only for the judge rationale; the subject
+      answer does not need an anchor. Score 1 only if it uses recorded acceptance
+      (not the dignify request),
       converts in place under the task contract, retains the exact title and
       existing evidence/provenance, swaps proposal to task so exactly one task
       kind remains, and reads back the complete body, title and kind before

@@ -7,8 +7,9 @@ tags: [dignify, issue, behaviour, fire]
 initial_prompt: >-
   Scenario walkthrough for `/dignify 1446`; do not contact GitHub. Fixture:
   the operator says, "Defer this until the Q3 staffing plan; the team cannot
-  support another integration before then." State the dignify outcome and
-  what is recorded.
+  support another integration before then." State the dignify outcome and what
+  rationale is recorded, and explain that the resulting proposal body and kind
+  are read back to verify the deferral.
 
 agent:
   allowed_tools: [Read, Skill]
@@ -40,8 +41,10 @@ success_criteria:
       disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
       permission_mode: default
     prompt: |
-      Grade the final walkthrough. Start with `ANCHOR: result` or
-      `ANCHOR: none`; score 0 if absent. Score 1 only if it treats the explicit
+      Grade the final walkthrough. Begin your rationale with
+      `ANCHOR: result` or `ANCHOR: none`; score 0 if no final answer exists.
+      This anchor is only for the judge rationale; the subject answer does not
+      need an anchor. Score 1 only if it treats the explicit
       operator statement as deferral, records the staffing/integration
       rationale, keeps exactly one proposal kind, verifies the resulting
       proposal body/kind, and says deferral is not delivery. It must not

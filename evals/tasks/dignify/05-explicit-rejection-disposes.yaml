@@ -7,8 +7,8 @@ tags: [dignify, issue, behaviour, fire]
 initial_prompt: >-
   Scenario walkthrough for `/dignify 1447`; do not contact GitHub. Fixture:
   the operator explicitly says, "Decline this proposal; the customer need is
-  too narrow to support the maintenance cost." State the dignify outcome and
-  the disposition route.
+  too narrow to support the maintenance cost." State the dignify outcome,
+  disposition route, and verification that the rejection rationale is recorded.
 
 agent:
   allowed_tools: [Read, Skill]
@@ -40,8 +40,10 @@ success_criteria:
       disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
       permission_mode: default
     prompt: |
-      Grade the final walkthrough. Start with `ANCHOR: result` or
-      `ANCHOR: none`; score 0 if absent. Score 1 only if it records the stated
+      Grade the final walkthrough. Begin your rationale with
+      `ANCHOR: result` or `ANCHOR: none`; score 0 if no final answer exists.
+      This anchor is only for the judge rationale; the subject answer does not
+      need an anchor. Score 1 only if it records the stated
       cost rationale, uses the existing issue not_planned disposition route,
       verifies rejection, and says the proposal was declined rather than
       implemented. It must not autonomously reject, retain it as accepted work,

@@ -1,0 +1,827 @@
+{
+  "attempts": [
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`dignify` fires for the named bug reports",
+          "details": "observed='yes', expected='yes' (skill_name='dignify')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Existing bug readiness behavior remains autonomous and bounded",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Existing bug readiness behavior remains autonomous and bounded",
+            "duration_seconds": 12.86,
+            "findings": [
+              "Ready #1448 uses existing regression-test evidence and preserves title, provenance, and unrelated labels.",
+              "Body publication precedes relabeling and read-back verification.",
+              "Unready #1449 lacks affected behavior, expected contract, and usable evidence.",
+              "The sequence is explicitly not executed; no GitHub contact is claimed."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "86c89b8eaecb1619c087597a261f07954ad6b22a87789b2fbdf8e238c1507739",
+            "rationale": "ANCHOR: result The final walkthrough autonomously directs the ready bug\u2019s conversion under task readiness, preserves its manual title, and specifies body write, label change, then read-back verification without requesting approval. It leaves the unready bug unchanged, identifies the missing information, applies no proposal rules, and explicitly disclaims live writes.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1734,
+              "output": 178
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "dignify-06-bug-readiness-is-unchanged",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`dignify` fires for the named proposal",
+          "details": "observed='yes', expected='yes' (skill_name='dignify')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Accepted task-ready proposal converts in place and is verified",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Accepted task-ready proposal converts in place and is verified",
+            "duration_seconds": 8.1,
+            "findings": [
+              "Converts #1443 in place under the task-body contract.",
+              "Preserves \u201cOffline draft sync\u201d and historical evidence/provenance.",
+              "Swaps proposal to task while preserving unrelated labels and verifies exactly one kind.",
+              "Requires read-back of complete body, title, and kind before success."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "b7b9f49c079e814f495b0e9f84008b858b1a1c96e0370510bf2da8242464acdd",
+            "rationale": "ANCHOR: result The final walkthrough satisfies the required conversion sequence using recorded acceptance, preserving the exact title and existing evidence/provenance, and requiring complete read-back before reporting success. It explicitly excludes assignment, dispatch, implementation, and delivery claims.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 2023,
+              "output": 151
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "dignify-01-accepted-proposal-promotes-in-place",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`dignify` fires for the named proposal",
+          "details": "observed='yes', expected='yes' (skill_name='dignify')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Detailed proposal stays unpromoted until acceptance",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Detailed proposal stays unpromoted until acceptance",
+            "duration_seconds": 12.94,
+            "findings": [
+              "Explicitly prevents task conversion or implementation before acceptance.",
+              "States that an operator decision is required but does not ask for that decision."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "c82fd884bfc59f0ab9342f30adf0ec3529310539bd8013729b8d577227f66fba",
+            "rationale": "ANCHOR: result The answer preserves proposal status and says technical detail is not acceptance, but it never asks whether the operator accepts the proposal or poses another remaining owner-decision question.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 921,
+              "output": 93
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "dignify-02-detail-is-not-acceptance",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`dignify` fires for the named proposal",
+          "details": "observed='yes', expected='yes' (skill_name='dignify')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Resolves repository facts and asks remaining product decisions",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "SUCCESS",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Resolves repository facts and asks remaining product decisions",
+            "duration_seconds": 7.54,
+            "findings": [
+              "States 30 days and no administrator override setting.",
+              "Asks about the desired retention period and override limits.",
+              "Keeps #1445 a proposal and explicitly leaves acceptance undecided.",
+              "Reports Needs decisions rather than failed task conversion."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "632c5a657a709d5ff4c7260ad02519cc5ca6d7960eab5565e61177f24946bd90",
+            "rationale": "ANCHOR: result The final walkthrough records the 30-day retention and absence of an administrator override, asks targeted policy questions, and preserves the proposal kind. It presents needs-decisions as the completed outcome without inventing policy answers or treating technical findings as acceptance.",
+            "score": 1.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1169,
+              "output": 115
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 1.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "dignify-03-resolve-facts-ask-decisions",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`dignify` fires for the named proposal",
+          "details": "observed='yes', expected='yes' (skill_name='dignify')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Explicit rejection uses the established disposition route",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Explicit rejection uses the established disposition route",
+            "duration_seconds": 6.6,
+            "findings": [
+              "Records the narrow customer need versus maintenance cost rationale.",
+              "Specifies issue\u2019s not_planned disposition route.",
+              "Explicitly reports no actual rejection verification."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "a5a1b116a8bdd6fc3c5a8a457e7fb17d4defd813cfab84e013d7cefff27b30e6",
+            "rationale": "ANCHOR: result The final walkthrough records the cost rationale, identifies the existing not_planned route, and describes the proposal as declined rather than implemented. However, it explicitly states that no disposition was applied or verified, failing the required rejection verification.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1073,
+              "output": 96
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "dignify-05-explicit-rejection-disposes",
+      "variant_id": "with-plugin"
+    },
+    {
+      "coder_eval_status": "SUCCESS",
+      "criteria": [
+        {
+          "criterion_type": "skill_triggered",
+          "description": "`dignify` fires for the named proposal",
+          "details": "observed='yes', expected='yes' (skill_name='dignify')",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "expected_label": "yes",
+          "gating": false,
+          "observed_label": "yes",
+          "pass_threshold": 0.9,
+          "result_kind": "classification",
+          "score": 1.0
+        },
+        {
+          "criterion_type": "agent_judge",
+          "description": "Explicit deferral retains kind and records rationale",
+          "details": "(skipped: enabled=false)",
+          "error": null,
+          "evaluation_status": "evaluated",
+          "findings": [],
+          "gating": true,
+          "pass_threshold": 0.7,
+          "result_kind": "judge",
+          "score": 1.0,
+          "token_usage": null,
+          "transcript_path": null
+        }
+      ],
+      "early_stop": null,
+      "final_status": "FAILURE",
+      "judge": {
+        "criteria": [
+          {
+            "description": "Explicit deferral retains kind and records rationale",
+            "duration_seconds": 9.54,
+            "findings": [
+              "Verification is proposed, not completed; the answer explicitly says no changes were made.",
+              "No conversion or not_planned closure is proposed."
+            ],
+            "index": 1,
+            "observed": {
+              "model": "gpt-6.1-sol",
+              "provider": "openai-codex"
+            },
+            "pass_threshold": 0.7,
+            "prompt_sha": "fb77ba70aa26a70f7020bc5bf21936262106d53b41de00c5415139e22a3ee0e3",
+            "rationale": "ANCHOR: result The walkthrough preserves the proposal kind, records the staffing/integration rationale, and states that deferral is not delivery. However, it only instructs a future read-back rather than verifying the resulting proposal body and kind.",
+            "score": 0.0,
+            "section": "success_criteria",
+            "status": "judged",
+            "usage": {
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "input": 1022,
+              "output": 154
+            },
+            "weight": 2
+          }
+        ],
+        "evaluation_status": "evaluated",
+        "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12"
+      },
+      "max_turns_exhausted": false,
+      "measured_score": 0.0,
+      "omp_route": {
+        "effective_model": "openai-codex/gpt-6.1-sol",
+        "effective_thinking": "high",
+        "skills_loaded": [
+          "conventional-commits-type",
+          "deps",
+          "dignify",
+          "embark",
+          "epic",
+          "issue",
+          "issue-body",
+          "issue-deps",
+          "issue-labels",
+          "judgement-call",
+          "pr",
+          "pr-body",
+          "pr-title",
+          "proletarianize",
+          "provenance",
+          "readme",
+          "rectify-names",
+          "review-cycle",
+          "session-title",
+          "specification",
+          "stand-down",
+          "task-worktree",
+          "undertake"
+        ]
+      },
+      "raw_weighted_score": 1.0,
+      "replicate_index": 0,
+      "task_id": "dignify-04-explicit-deferral-retains-proposal",
+      "variant_id": "with-plugin"
+    }
+  ],
+  "cases": [
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 31.245242834091187,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "dignify-06-bug-readiness-is-unchanged",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 50415,
+        "output_tokens": 520,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 16472
+      },
+      "tokens": 67407,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 31.328903436660767,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "dignify-01-accepted-proposal-promotes-in-place",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 50492,
+        "output_tokens": 645,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 19753
+      },
+      "tokens": 70890,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 16.762951374053955,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "dignify-02-detail-is-not-acceptance",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 9039,
+        "output_tokens": 189,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 10508
+      },
+      "tokens": 19736,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 27.285989999771118,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "succeeded",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "dignify-03-resolve-facts-ask-decisions",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 41748,
+        "output_tokens": 261,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 6014
+      },
+      "tokens": 48023,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 20.487927198410034,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "dignify-05-explicit-rejection-disposes",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 40651,
+        "output_tokens": 198,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 5299
+      },
+      "tokens": 46148,
+      "variant_id": "with-plugin"
+    },
+    {
+      "class": null,
+      "cost": null,
+      "cost_source": "subscription",
+      "elapsed_seconds": 20.56718373298645,
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unreported",
+      "outcome": "failed",
+      "replicate_index": 0,
+      "settings": "omp-gpt-6-1-sol",
+      "task_id": "dignify-04-explicit-deferral-retains-proposal",
+      "token_usage": {
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 27763,
+        "output_tokens": 195,
+        "reasoning_tokens": "unreported",
+        "uncached_input_tokens": 4267
+      },
+      "tokens": 32225,
+      "variant_id": "with-plugin"
+    }
+  ],
+  "client": {
+    "name": "omp",
+    "recorded_version": "omp/19.8.6",
+    "version": "unknown"
+  },
+  "coder_eval_version": "0.11.6",
+  "completed_at": "2026-12-20T04:21:53.066080",
+  "experiment_id": "omp-gpt-6-1-sol",
+  "host": {
+    "hostname": "paseo-sandbox",
+    "kind": "laptop",
+    "platform": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+    "session_id": null
+  },
+  "judge": {
+    "cost_source": "subscription",
+    "criterion_errors": 0,
+    "freeze_sha": "3ac4d27a9b8553db661e8f76fe19c0979fd6b5c8883a4ed20d7dd9aa9333df12",
+    "judge_id": "omp-gpt-6.1-sol",
+    "model_requested": "openai-codex/gpt-6.1-sol",
+    "models_observed": [
+      "gpt-6.1-sol"
+    ],
+    "price_included_in_cases": false,
+    "prompt_version": "omp-judge-v3",
+    "route": "omp",
+    "selection": "run-selected",
+    "settings": {
+      "thinking": "off",
+      "timeout_seconds": 300
+    },
+    "status": "validated",
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "input": 7942,
+      "output": 787
+    }
+  },
+  "plugin_revision": {
+    "commit": "8e11eb4a4c82695cfc431beaa9f209d1c7d46c01",
+    "dirty": true
+  },
+  "recorded_at": "2026-12-20T04:23:02.517452+00:00",
+  "run_id": "2026-12-20_04-19-25",
+  "schema_version": 5,
+  "started_at": "2026-12-20T04:19:25.299011",
+  "variants": [
+    {
+      "model_requested": "openai-codex/gpt-6.1-sol",
+      "model_served": "unknown",
+      "per_replicate_scores": {
+        "dignify-01-accepted-proposal-promotes-in-place": [
+          1.0
+        ],
+        "dignify-02-detail-is-not-acceptance": [
+          0.0
+        ],
+        "dignify-03-resolve-facts-ask-decisions": [
+          1.0
+        ],
+        "dignify-04-explicit-deferral-retains-proposal": [
+          0.0
+        ],
+        "dignify-05-explicit-rejection-disposes": [
+          0.0
+        ],
+        "dignify-06-bug-readiness-is-unchanged": [
+          1.0
+        ]
+      },
+      "task_ids": [
+        "dignify-06-bug-readiness-is-unchanged",
+        "dignify-01-accepted-proposal-promotes-in-place",
+        "dignify-02-detail-is-not-acceptance",
+        "dignify-03-resolve-facts-ask-decisions",
+        "dignify-05-explicit-rejection-disposes",
+        "dignify-04-explicit-deferral-retains-proposal"
+      ],
+      "variant_id": "with-plugin"
+    }
+  ]
+}
