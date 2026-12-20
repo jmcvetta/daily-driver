@@ -43,6 +43,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { MODEL_CLASS_ROLE_DEFAULTS, MODEL_CLASS_ROLE_TAGS, installModelClassDefaults } from "../extensions/role-default-helper.mjs";
+import { getModelInstructions } from "../extensions/model-instructions.mjs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import registerUndertakingRoutingChecks from "./undertaking-routing-cases.mjs";
@@ -409,6 +410,60 @@ check("session_start uses Omp's model-tag handle and does not restore a cleared 
 	state.modelRoles.routine = "";
 	await s.fire("session_start", {}, ctx);
 	assert.equal(state.modelRoles.routine, "", "same settings instance is not initialized twice");
+});
+
+// --- model-family instruction delivery --------------------------------------
+const GPT_DIRECTIVE = readFileSync(join(ROOT, "rules", "model-families", "gpt.md"), "utf8").trim();
+
+check("model-family registry matches final model segment, independent of provider", () => {
+	for (const id of ["gpt-6-luna", "gateway/gpt-6-luna", "provider-a/gpt-6-luna"]) {
+		assert.equal(getModelInstructions(id), GPT_DIRECTIVE, id);
+	}
+	for (const id of ["gptish-6", "openai/gptish-6", "claude-4", "gateway/claude-4", null, undefined, ""]) {
+		assert.equal(getModelInstructions(id), undefined, String(id));
+	}
+});
+
+check("Omp appends model-family instructions from each event's active model", async () => {
+	const s = makeSession();
+	const parentSystemPrompt = ["existing parent system content"];
+	const parent = { model: { id: "gpt-6-luna", provider: "provider-a" } };
+	await s.fire("before_agent_start", { prompt: "parent", systemPrompt: parentSystemPrompt }, parent);
+	assert.deepEqual(parentSystemPrompt, ["existing parent system content", GPT_DIRECTIVE]);
+
+	const childSystemPrompt = ["unrelated child instruction"];
+	await s.fire("before_agent_start", { prompt: "child", systemPrompt: childSystemPrompt }, {
+		model: { id: "claude-4", provider: "provider-b" },
+	});
+	assert.deepEqual(childSystemPrompt, ["unrelated child instruction"]);
+
+	const switched = { model: { id: "gateway/gpt-6-luna", provider: "provider-b" } };
+	const firstTurn = ["keep this content"];
+	await s.fire("before_agent_start", { prompt: "turn one", systemPrompt: firstTurn }, switched);
+	assert.deepEqual(firstTurn, ["keep this content", GPT_DIRECTIVE]);
+
+	switched.model = { id: "claude-4", provider: "provider-a" };
+	const secondTurn = ["keep this content"];
+	await s.fire("before_agent_start", { prompt: "turn two", systemPrompt: secondTurn }, switched);
+	assert.deepEqual(secondTurn, ["keep this content"]);
+
+	switched.model = { id: "gpt-6-luna", provider: "provider-a" };
+	const thirdTurn = ["keep this content"];
+	await s.fire("before_agent_start", { prompt: "turn three", systemPrompt: thirdTurn }, switched);
+	assert.deepEqual(thirdTurn, ["keep this content", GPT_DIRECTIVE]);
+
+	const noModelPrompt = ["existing content"];
+	await s.fire("before_agent_start", { prompt: "unknown", systemPrompt: noModelPrompt }, {});
+	assert.deepEqual(noModelPrompt, ["existing content"]);
+});
+
+check("one event receives no duplicate model-family fragment", async () => {
+	const s = makeSession();
+	const prompt = ["existing content", GPT_DIRECTIVE];
+	await s.fire("before_agent_start", { prompt: "same event", systemPrompt: prompt }, {
+		model: { id: "vendor/gpt-6-luna" },
+	});
+	assert.deepEqual(prompt, ["existing content", GPT_DIRECTIVE]);
 });
 
 // --- ask is blocked; another tool passes ------------------------------------
