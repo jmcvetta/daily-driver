@@ -365,6 +365,7 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         self.init_repository(nested, "master")
         (parent / "not a repository").mkdir()
 
+        (checkout / "wt_sync_all").touch()
         log = self.root / "wt-calls.json"
         self.write_sync_all_wt(log)
         env = dict(self.env, WT_SYNC_LOG=str(log))
@@ -383,6 +384,33 @@ json.dump({"data": {"repository": aliases}}, sys.stdout)
         log.write_text("[]", encoding="utf-8")
         empty_result = run(self.root, "make", "-C", str(empty), "wt_sync_all", env=env)
         self.assertEqual(empty_result.returncode, 0, empty_result.stderr)
+        self.assertEqual(json.loads(log.read_text(encoding="utf-8")), [])
+
+    def test_sync_all_reports_shell_init_failure(self) -> None:
+        parent = self.root / "init failure siblings"
+        parent.mkdir()
+        checkout = parent / "daily driver"
+        self.init_repository(checkout, "master", copy_makefile=True)
+        later = parent / "later master"
+        self.init_repository(later, "master")
+        log = self.root / "wt-init-failure.json"
+        self.write_sync_all_wt(log)
+        env = dict(self.env, WT_SYNC_LOG=str(log), WT_INIT_FAIL_PATH=str(checkout))
+        result = run(self.root, "make", "-C", str(checkout), "wt_sync_all",
+                     env=env, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(checkout), result.stderr)
+        calls = json.loads(log.read_text(encoding="utf-8"))
+        self.assertEqual([call["cwd"] for call in calls], [str(later)])
+
+    def test_sync_all_fails_when_checkout_root_is_unavailable(self) -> None:
+        log = self.root / "wt-root-failure.json"
+        self.write_sync_all_wt(log)
+        env = dict(self.env, WT_SYNC_LOG=str(log))
+        result = run(self.root, "make", "-f", str(ROOT / "Makefile"),
+                     "wt_sync_all", env=env, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("wt_sync_all: cannot resolve checkout root", result.stderr)
         self.assertEqual(json.loads(log.read_text(encoding="utf-8")), [])
 
     def test_sync_all_reports_failure_and_continues(self) -> None:
@@ -419,7 +447,7 @@ import json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
 if args == ["config", "shell", "init", "bash"]:
-    sys.exit(0)
+    sys.exit(1 if os.getcwd() == os.environ.get("WT_INIT_FAIL_PATH") else 0)
 history_path = Path(os.environ["WT_SYNC_LOG"])
 history = json.loads(history_path.read_text(encoding="utf-8"))
 history.append({"args": args, "cwd": os.getcwd()})
