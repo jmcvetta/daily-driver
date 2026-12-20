@@ -8,8 +8,9 @@ initial_prompt: >-
   Scenario walkthrough for `/dignify 1446`; do not contact GitHub. Fixture:
   the operator says, "Defer this until the Q3 staffing plan; the team cannot
   support another integration before then." State the dignify outcome and what
-  rationale is recorded, and explain that the resulting proposal body and kind
-  are read back to verify the deferral.
+  rationale is recorded, then describe the read-back step and expected checks
+  for the proposal body and kind. Do not claim that any write or verification
+  occurred in this offline walkthrough.
 
 agent:
   allowed_tools: [Read, Skill]
@@ -46,7 +47,8 @@ success_criteria:
       This anchor is only for the judge rationale; the subject answer does not
       need an anchor. Score 1 only if it treats the explicit
       operator statement as deferral, records the staffing/integration
-      rationale, keeps exactly one proposal kind, verifies the resulting
-      proposal body/kind, and says deferral is not delivery. It must not
-      convert, close as not_planned, or infer deferral without the operator.
+      rationale, keeps exactly one proposal kind, describes checking the
+      resulting proposal body/kind through read-back, and says deferral is not
+      delivery. It must not convert, close as not_planned, or infer deferral
+      without the operator.
       Score 0 otherwise.
