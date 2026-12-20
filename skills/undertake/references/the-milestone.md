@@ -20,9 +20,11 @@ the gate as any other.
   about that head: a later head — after a base merge, conflict resolution or
   any push — is not what it described, and nothing in the comment claims
   otherwise.
-- **The timing, labelled as what it is** — wall-clock time from the claim to
-  the first successful ready-for-review gate. It runs from the claim comment's
-  timestamp, read back off the issue through resumes and later draft states.
+- **The timing, labelled as what it is** — wall-clock time from the earliest
+  qualifying claim for the pull request's head branch to the first successful
+  ready-for-review gate. A claim for another branch does not start this clock.
+  The timestamp comes from the matching claim comment on the issue and remains
+  available through resumes and later draft states.
   Preserve the telemetry-readable line shape:
   `Elapsed: <duration>, from claim (<UTC timestamp>) to first ready-for-review gate (<UTC timestamp>).`
   The interval covers implementation, review, fixes and waits; it excludes

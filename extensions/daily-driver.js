@@ -2935,20 +2935,20 @@ export default function dailyDriverExtension(pi, {
 		const existing = matchingReport(pullRequest.comments);
 		if (existing) return reportResult("existing", existing.body);
 		const issue = readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx);
-		const claims = (issue.comments ?? []).filter(comment =>
-			claimBranchesForPullRequest(comment.body).length > 0 &&
-			/^Model: \S+/mu.test(comment.body) &&
-			/^[Ss]ession: \S+/mu.test(comment.body),
-		).map(comment => ({ comment, timestamp: Date.parse(comment.createdAt) }))
-			.filter(claim => Number.isFinite(claim.timestamp))
-			.sort((left, right) => left.timestamp - right.timestamp);
-		const claim = claims[0];
-		if (claim) {
-			const branches = claimBranchesForPullRequest(claim.comment.body);
-			const branch = branches.find(candidate => candidate === pullRequest.headRefName) ?? branches[0];
-			if (branch !== pullRequest.headRefName) {
-				throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
-			}
+		const claims = (issue.comments ?? []).map(comment => ({
+			comment,
+			branches: claimBranchesForPullRequest(comment.body),
+			timestamp: Date.parse(comment.createdAt),
+		})).filter(claim =>
+			claim.branches.length > 0 &&
+			/^Model: \S+/mu.test(claim.comment.body) &&
+			/^[Ss]ession: \S+/mu.test(claim.comment.body) &&
+			Number.isFinite(claim.timestamp),
+		).sort((left, right) => left.timestamp - right.timestamp);
+		const claim = claims.find(candidate => candidate.branches.includes(pullRequest.headRefName));
+		if (!claim && claims.length > 0) {
+			const branch = claims[0].branches[0];
+			throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
 		}
 		const postState = readGitHubJson([
 			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName",
