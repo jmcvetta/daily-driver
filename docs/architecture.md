@@ -139,7 +139,9 @@ flowchart TB
 
 ## C4 level 3: shared instruction components
 
-The constitution has one canonical body but two delivery mechanisms. Skills stay
+The constitution has one canonical body but two delivery mechanisms. Omp also
+appends model-family fragments on each `before_agent_start` event; this
+Omp-only path is separate from unconditional shared-rule delivery. Skills stay
 shared until a workflow needs an executable tool route; the active harness's
 reference file owns that route.
 
@@ -154,6 +156,8 @@ flowchart TB
   Question["ask-in-chat.py<br/>Deny question widgets"]
   Title["title-gate.py<br/>Cloud title gate and small session record"]
   RuleProvider["Omp rule provider<br/>alwaysApply delivery"]
+  ModelInstructions["model-instructions.mjs<br/>Per-event model-family selection"]
+  ModelFragments["rules/model-families/*.md<br/>Omp-only prompt fragments"]
   Registry["hooks.json<br/>Event registration"]
 
   Harness -->|"SessionStart and SubagentStart"| Registry
@@ -162,7 +166,10 @@ flowchart TB
   Inject -->|"additionalContext or injectSteps"| Harness
   Harness -->|"alwaysApply rules"| RuleProvider
   RuleProvider -->|"Reads canonical body"| Constitution
-  RuleProvider -->|"Injects standing rules"| Harness
+  RuleProvider -->|"Injects shared standing rules"| Harness
+  Harness -->|"before_agent_start: active model ID"| ModelInstructions
+  ModelInstructions -->|"Appends matching Omp-only fragment"| Harness
+  ModelInstructions -->|"Loads matching fragment"| ModelFragments
   Harness -->|"Matches task intent"| Catalog
   Catalog --> Skills
   Skills -->|"Loads only the active harness route"| Routes
