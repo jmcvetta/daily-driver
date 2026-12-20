@@ -3384,9 +3384,8 @@ export default function dailyDriverExtension(pi, {
 	});
 	pi.on("before_agent_start", (event, ctx) => {
 		const instructions = getModelInstructions(ctx.model?.id);
-		if (instructions && Array.isArray(event.systemPrompt) && !event.systemPrompt.includes(instructions)) {
-			event.systemPrompt.push(instructions);
-		}
+		if (!instructions || !Array.isArray(event.systemPrompt) || event.systemPrompt.includes(instructions)) return;
+		return {systemPrompt:[...event.systemPrompt,instructions]};
 	});
 	pi.on("tool_call", () => {
 		if (!legacyWakeToken || !prSupervisor) return;

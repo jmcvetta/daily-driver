@@ -428,29 +428,34 @@ check("Omp appends model-family instructions from each event's active model", as
 	const s = makeSession();
 	const parentSystemPrompt = ["existing parent system content"];
 	const parent = { model: { id: "gpt-6-luna", provider: "provider-a" } };
-	await s.fire("before_agent_start", { prompt: "parent", systemPrompt: parentSystemPrompt }, parent);
-	assert.deepEqual(parentSystemPrompt, ["existing parent system content", GPT_DIRECTIVE]);
+	const parentResult = await s.fire("before_agent_start", { prompt: "parent", systemPrompt: parentSystemPrompt }, parent);
+	assert.deepEqual(parentSystemPrompt, ["existing parent system content"]);
+	assert.deepEqual(parentResult, { systemPrompt: ["existing parent system content", GPT_DIRECTIVE] });
 
 	const childSystemPrompt = ["unrelated child instruction"];
-	await s.fire("before_agent_start", { prompt: "child", systemPrompt: childSystemPrompt }, {
+	const childResult = await s.fire("before_agent_start", { prompt: "child", systemPrompt: childSystemPrompt }, {
 		model: { id: "claude-4", provider: "provider-b" },
 	});
 	assert.deepEqual(childSystemPrompt, ["unrelated child instruction"]);
+	assert.equal(childResult, undefined);
 
 	const switched = { model: { id: "gateway/gpt-6-luna", provider: "provider-b" } };
 	const firstTurn = ["keep this content"];
-	await s.fire("before_agent_start", { prompt: "turn one", systemPrompt: firstTurn }, switched);
-	assert.deepEqual(firstTurn, ["keep this content", GPT_DIRECTIVE]);
+	const firstResult = await s.fire("before_agent_start", { prompt: "turn one", systemPrompt: firstTurn }, switched);
+	assert.deepEqual(firstTurn, ["keep this content"]);
+	assert.deepEqual(firstResult, { systemPrompt: ["keep this content", GPT_DIRECTIVE] });
 
 	switched.model = { id: "claude-4", provider: "provider-a" };
 	const secondTurn = ["keep this content"];
-	await s.fire("before_agent_start", { prompt: "turn two", systemPrompt: secondTurn }, switched);
+	const secondResult = await s.fire("before_agent_start", { prompt: "turn two", systemPrompt: secondTurn }, switched);
 	assert.deepEqual(secondTurn, ["keep this content"]);
+	assert.equal(secondResult, undefined);
 
 	switched.model = { id: "gpt-6-luna", provider: "provider-a" };
 	const thirdTurn = ["keep this content"];
-	await s.fire("before_agent_start", { prompt: "turn three", systemPrompt: thirdTurn }, switched);
-	assert.deepEqual(thirdTurn, ["keep this content", GPT_DIRECTIVE]);
+	const thirdResult = await s.fire("before_agent_start", { prompt: "turn three", systemPrompt: thirdTurn }, switched);
+	assert.deepEqual(thirdTurn, ["keep this content"]);
+	assert.deepEqual(thirdResult, { systemPrompt: ["keep this content", GPT_DIRECTIVE] });
 
 	const noModelPrompt = ["existing content"];
 	await s.fire("before_agent_start", { prompt: "unknown", systemPrompt: noModelPrompt }, {});
@@ -460,10 +465,11 @@ check("Omp appends model-family instructions from each event's active model", as
 check("one event receives no duplicate model-family fragment", async () => {
 	const s = makeSession();
 	const prompt = ["existing content", GPT_DIRECTIVE];
-	await s.fire("before_agent_start", { prompt: "same event", systemPrompt: prompt }, {
+	const result = await s.fire("before_agent_start", { prompt: "same event", systemPrompt: prompt }, {
 		model: { id: "vendor/gpt-6-luna" },
 	});
 	assert.deepEqual(prompt, ["existing content", GPT_DIRECTIVE]);
+	assert.equal(result, undefined);
 });
 
 // --- ask is blocked; another tool passes ------------------------------------
