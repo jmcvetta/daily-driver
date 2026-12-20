@@ -170,8 +170,9 @@ the gate holds, write the report as a pull-request comment:
 
     gh pr comment <number> --body-file <path>
 
-Only after that write succeeds, run `gh pr ready <number>`. A failed report
-write leaves the PR draft. A failed ready write preserves the report; on retry,
+Only after that write succeeds, `review-cycle` runs `gh pr ready <number>`
+after its final shared-gate recheck. A failed report write leaves the PR draft
+with no ready attempt. A failed ready write preserves the report; on retry,
 revalidate the current gate and do not duplicate or rewrite the existing report.
 
 **The provenance** is `provenance`'s block, read the way its
