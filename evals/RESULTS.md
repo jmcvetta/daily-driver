@@ -212,3 +212,4 @@ One row per committed record, oldest first.
 | 2026-12-20 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 6 | 3/6 | subscription | subscription | 2m 27s |
 | 2026-12-20 | omp-gpt-6-1-sol | omp | openai-codex/gpt-6.1-sol (requested) | omp-gpt-6.1-sol (run-selected) | 6 | 6/6 | subscription | subscription | 2m 16s |
 | 2026-12-21 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-glm-5.3 (run-selected) | 12 | 5/12 | subscription | subscription | 24m 19s |
+| 2026-12-21 | omp-gpt-6-luna | omp | openai-codex/gpt-6-luna (requested) | omp-glm-5.3 (run-selected) | 6 | 4/6 | subscription | subscription | 18m 04s |
