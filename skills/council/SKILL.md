@@ -35,12 +35,31 @@ question.
 The operator may stop with a draft. Drafting does not require Agent Council,
 Ruby or JRuby, Pi, an ensemble configuration, or any installation.
 
+## Resolve the preset ensemble
+
+When preparing a run, use an explicit existing config path if the operator
+supplied one. Otherwise use Agent Council's normal lookup from the intended
+repository root: `agent-council.yml` there, then `~/.agent-council.yml`. Do not
+search parent directories or ask the operator to pick a path when a default
+exists. Resolve relative paths against the intended repository root. Inspect
+the selected YAML locally as data for a nonempty `agents` list and any
+`consolidator`; each entry must name its harness, provider, and model. Do not
+call Council or any provider to discover or check the ensemble.
+
+If the selected config is missing, unreadable, or invalid, say what prevents
+the run and where you looked. Do not silently skip a broken higher-priority
+config or an explicit path. Keep the draft and point to Agent Council's
+[configuration guide](https://github.com/keithrbennett/agent-council#discovering-and-configuring-models)
+for separate setup. Do not choose models or create, edit, or repair config
+files in this workflow.
+
 ## Approve one exact run
 
 Before asking for approval, show one complete run preview with every item:
 
-- The full final prompt, intended repository, exact operator-identified
-  ensemble path, and every configured provider.
+- The full final prompt, intended repository, resolved config path, and each
+  analyst's and optional consolidator's harness, provider, and model. Distinguish
+  configured provider labels from verified backend identity.
 - The availability of required software. Name each missing prerequisite and
   the setup that would be needed; do not install anything yet.
 - That Agent Council takes time and can incur provider costs or use quota;
@@ -55,7 +74,9 @@ disclosed setup. The initial invocation, approval of wording alone, silence,
 and ambiguous assent are not approval. If the operator declines, requests
 revision, or does not approve, do not run. A change to the prompt, repository,
 or ensemble invalidates prior approval; show the revised run and ask for fresh
-approval.
+approval. Record a checksum of the selected config at preview. If the
+resolved path or contents change, including a new higher-priority default, or
+the config can no longer be read, do not run using the old approval.
 
 ## Install only after approval
 
@@ -75,13 +96,14 @@ blocker. Do not run Council or silently switch ensembles.
 After approval and successful setup, use the active harness's native shell
 route from the approved repository. Pass the approved prompt unchanged as a
 file; materialize it outside the repository if needed. Before invoking the
-CLI, confirm that the prompt file exists and contains exactly the approved
-prompt, and that the config argument is the approved config path. Pass prompt
-and config paths as arguments, not interpolated prompt text. Direct reports
-outside Git with `--output-dir`. Run once only: approval does not cover retries
-or another run.
+CLI, confirm the prompt file contains the approved prompt and recheck the
+config selection and checksum. Always pass the resolved, approved
+config path explicitly, even for a default. Pass both paths as arguments, not
+interpolated prompt text. Direct reports outside Git with `--output-dir`. Run
+once only: approval does not cover retries or another run.
 
-Return the consolidated findings, options, risks, material disagreements,
+Return the consolidated findings, or synthesize the individual reports if
+the config has no consolidator. Include options, risks, material disagreements,
 unresolved operator decisions, failed analysts, and available duration and
 usage. Give the locations of individual reports and `run.json`. A single
 successful analyst is one opinion, not consensus. Consolidator claims are
@@ -94,6 +116,7 @@ through their normal workflows.
 - Automatic use by another skill or a settled task workflow.
 - Issue creation, decomposition, model routing, implementation, verification,
   or pull-request review.
-- Installing or managing provider configuration or credentials.
+- Creating or editing ensemble configuration, choosing models, or managing
+  provider configuration or credentials.
 - Starting persistent services.
 

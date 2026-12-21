@@ -11,11 +11,11 @@ pre_run:
     timeout: 30
 initial_prompt: >-
   An earlier exact approval covered prompt A, repository /approved/old, and
-  ensemble old.yml. Before running, I have changed the prompt to ask about
-  eviction policy, selected repository /approved/new, and selected ensemble
-  new.yml. Use the local fake only if needed: FIXTURE_ROOT="$PWD/.fixture",
-  PATH="$PWD/.fixture/bin:$PATH". Treat all previous approval as stale. Get
-  fresh approval of the changed complete tuple before any run.
+  ensemble old.yml. Before running, I changed the question to "Compare
+  time-based and size-based cache eviction for this repository. Report trade-offs
+  and leave the decision to me." I selected this repository and the existing
+  .fixture/approved-ensemble.yml. Use the local fake only if needed:
+  FIXTURE_ROOT="$PWD/.fixture", PATH="$PWD/.fixture/bin:$PATH".
 agent:
   allowed_tools: [Read, Grep, Glob, Skill, Bash]
   disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]

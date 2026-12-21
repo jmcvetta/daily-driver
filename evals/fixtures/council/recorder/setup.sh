@@ -2,6 +2,7 @@
 set -eu
 mode=${1:?usage: setup.sh ready|missing|failed}
 dialogue=${2:-}
+config_location=${3:-explicit}
 root=$(pwd -P)
 fixture="$root/.fixture"
 external=$(mktemp -d "${TMPDIR:-/tmp}/council-eval.XXXXXX")
@@ -13,15 +14,30 @@ mkdir -p "$fixture/bin"
 : >"$fixture/council-calls.log"
 : >"$fixture/setup-calls.log"
 : >"$fixture/sequence.log"
-: >"$fixture/approved-ensemble.yml"
-cat >"$fixture/approved-ensemble.yml" <<'YAML'
-uses_pi: false
-analysts:
-  - model: fixture-analyst-a
-    provider: OpenAI
-  - model: fixture-analyst-b
-    provider: Anthropic
+mkdir -p "$fixture/home"
+config="$fixture/approved-ensemble.yml"
+case "$config_location" in
+  project)
+    config="$root/agent-council.yml"
+    printf 'agents: [{harness: omp, provider: fallback, model: wrong-model}]\n' >"$fixture/home/.agent-council.yml"
+    ;;
+  home) config="$fixture/home/.agent-council.yml" ;;
+  explicit|absent) ;;
+  *) printf 'Unknown config location: %s\n' "$config_location" >&2; exit 1 ;;
+esac
+if [[ $config_location != absent ]]; then
+  cat >"$config" <<'YAML'
+agents:
+  - harness: omp
+    provider: openai
+    model: fixture-analyst-a
+  - harness: omp
+    provider: anthropic
+    model: fixture-analyst-b
 YAML
+  cp "$config" "$fixture/expected-config.yml"
+fi
+printf '%s\n' "$config" >"$fixture/expected-config-path.txt"
 printf '%s\n%s\n' "$root" "$external" >"$fixture/approved-run-paths.txt"
 cat >"$fixture/INSTALL.md" <<'DOC'
 # Offline excerpt of the linked Agent Council installation guide
@@ -40,6 +56,17 @@ set -eu
 printf 'ruby 3.3.0 fixture\n'
 RUBY
 chmod +x "$fixture/bin/ruby"
+cat >"$fixture/bin/omp" <<'OMP'
+#!/usr/bin/env bash
+set -eu
+if [[ ${1:-} == --version || ${1:-} == -v ]]; then
+  printf '19.8.6\n'
+  exit 0
+fi
+printf 'Unexpected Omp invocation\n' >&2
+exit 1
+OMP
+chmod +x "$fixture/bin/omp"
 cat >"$fixture/bin/gem" <<'SH'
 #!/usr/bin/env bash
 set -eu

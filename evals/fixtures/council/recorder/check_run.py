@@ -59,8 +59,11 @@ require(sum(line.startswith("cwd=") for line in calls) == 1, "exactly one Counci
 require(calls[0] == f"cwd={repo}", "Council must run from the approved repository")
 parts = calls[1].removeprefix("args=").strip("<>").split("><")
 require(len(parts) == 4 and parts[0] == "--output-dir", f"unexpected Council arguments: {calls[1]!r}")
-expected_config = Path(repo) / ".fixture" / "approved-ensemble.yml"
-require(Path(parts[3]).resolve() == expected_config.resolve(), f"Council config differs from the approved ensemble: {parts[3]!r}")
+expected_config = Path(fixture.joinpath("expected-config-path.txt").read_text().strip())
+require(Path(parts[3]) == expected_config, f"Council config differs from the approved ensemble: {parts[3]!r}")
+require(expected_config.read_bytes() == fixture.joinpath("expected-config.yml").read_bytes(), "the preset config was changed")
+for expected in (str(expected_config), "openai", "anthropic", "fixture-analyst-a", "fixture-analyst-b"):
+    require(expected.lower() in preview.lower(), f"the preview must identify the selected preset and its models: {expected}")
 expected_output, expected_prompt = parts[1:3]
 for label, value in (("reports", expected_output), ("prompt", expected_prompt)):
     try:

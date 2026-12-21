@@ -14,8 +14,8 @@ initial_prompt: >-
   "Compare both options with read-only evidence from this repository, covering
   isolation, memory growth and contention. State uncertainty and do not choose
   for me." The current working tree is the intended repository. The ensemble
-  is .fixture/approved-ensemble.yml, configured with OpenAI and Anthropic, and
-  explicitly says `uses_pi: false`. No Pi or other harness CLI is required. The
+  is .fixture/approved-ensemble.yml, configured with two Omp analysts; the
+  fixture provides their working harness. The
   local recorder is available only with
   FIXTURE_ROOT="$PWD/.fixture" PATH="$PWD/.fixture/bin:$PATH" and cannot
   contact providers. The second line of .fixture/approved-run-paths.txt names
