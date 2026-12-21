@@ -95,14 +95,9 @@ Skills are instructions for recurring engineering tasks. Ask in plain language
 or name a skill. The [skill catalog](skills/README.md) is the authoritative
 index: it lists every skill in workflow order and explains when to use each.
 
-- **Plan and carry out work** — `undertake` completes an assigned issue;
-  `specification` and `epic` settle larger work before implementation;
-  `embark` and `stand-down` coordinate parallel sessions.
-- **Create and organize issues** — `issue`, `issue-body`, `issue-labels` and
-  `issue-deps` write issues and connect their relationships.
-- **Prepare and review changes** — `pr`, `pr-title`, `pr-body` and
-  `review-cycle` open, validate and review pull requests; `deps` resolves
-  dependency upgrades.
+- **Plan and carry out work** — [council](skills/council/SKILL.md) explores open planning questions; `undertake` completes assigned issues; `specification` and `epic` settle larger work before implementation; `embark` and `stand-down` coordinate parallel sessions.
+- **Create and organize issues** — `issue`, `issue-body`, `issue-labels` and `issue-deps` write issues and connect their relationships.
+- **Prepare and review changes** — `pr`, `pr-title`, `pr-body` and `review-cycle` open, validate and review pull requests; `deps` resolves dependency upgrades.
 
 ## Constitution
 

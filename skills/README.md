@@ -18,6 +18,7 @@ limits; a shared skill does not imply identical capabilities on every harness.
 
 | Skill | When to use it |
 | ----- | -------------- |
+| [council](council/SKILL.md) | Compare options, risks, open questions, and disagreement for an explicitly requested planning question; stop before execution. |
 | [specification](specification/SKILL.md) | Collaborate on a canonical specification and publish it through an operator-approved, reviewed PR. |
 | [epic](epic/SKILL.md) | Coordinate discovery and specification-backed promotion, or break settled work into issues with dependencies and completion criteria. |
 | [rectify-names](rectify-names/SKILL.md) | Examine naming within a scope, then take a bounded internal correction through its ordinary issue-backed PR or keep durable candidates and coordinated compatibility review for a broad, public or stateful audit. |

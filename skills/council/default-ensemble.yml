@@ -1,0 +1,20 @@
+agents:
+  - harness: omp
+    provider: kimi-code
+    model: k3.1-pro
+  - harness: omp
+    provider: openai-codex
+    model: gpt-6.2-sol
+  - harness: omp
+    provider: vercel-ai-gateway
+    model: minimax/minimax-m4
+  - harness: omp
+    provider: vercel-ai-gateway
+    model: deepseek/deepseek-v4.1-flash-1214
+  - harness: omp
+    provider: vercel-ai-gateway
+    model: alibaba/qwen4-max
+consolidator:
+  harness: omp
+  provider: openai-codex
+  model: gpt-6.2-sol

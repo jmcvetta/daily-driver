@@ -9,7 +9,7 @@ judge_id: omp-glm-5.3
 route: omp
 model: vercel-ai-gateway/zai/glm-5.3
 status: validated
-calibration: calibration/observed/omp-glm-5.3.json
+calibration: calibration/observed/omp-glm-5.3-council-approval-v6.json
 settings:
   thinking: "off"
   timeout_seconds: 300

@@ -1,12 +1,6 @@
 # Evals
 
-Behaviour evaluations test whether Daily Driver works as intended, run by
-[`coder_eval`](https://github.com/UiPath/coder_eval) rather than by
-`claude plugin eval`. The reasoning for the harness is
-[`docs/notes/0002-eval-harness.md`](../docs/notes/0002-eval-harness.md); the
-short version is that the built-in cannot be run on this account, is publicly
-undocumented, announces no changes, and ships inside the `claude` binary, so
-there is no version to hold back.
+Behaviour evaluations test whether Daily Driver works as intended. Twenty-one suites run by [`coder_eval`](https://github.com/UiPath/coder_eval) rather than by `claude plugin eval`. The reasoning for the harness is [`docs/notes/0002-eval-harness.md`](../docs/notes/0002-eval-harness.md); the short version is that the built-in cannot be run on this account, is publicly undocumented, announces no changes, and ships inside the `claude` binary, so there is no version to hold back.
 
 See [`ARCHIVE.md`](ARCHIVE.md) for dated workflow evidence and
 [`GEMINI-ANTIGRAVITY.md`](GEMINI-ANTIGRAVITY.md) for the bounded Gemini
@@ -28,6 +22,7 @@ evals/
 │   ├── omp-*.yaml                  Omp model experiments; paired ablations or focused acceptance runs
 │   └── codex.yaml                  the same suites, on Codex — see "The Codex arm"
 ├── tasks/
+│   ├── council/         offline planning-stage trigger and boundary cases
 │   ├── fix-daily-driver-bugs/  offline GitHub-fixture triage and dispatch cases
 │   ├── pr/              does `pr` fire when a PR is opened, and only then?
 │   ├── pr-title/        … when a title is written, and only then?
@@ -92,6 +87,39 @@ list.
 The issue, epic and embark cases also cover truthful unready membership,
 independent dispatch and a partially failed graph operation; they do not
 contact a live tracker.
+
+`tasks/council/` covers explicit planning, settled-work exclusions, default
+ensemble lookup, the exact run-approval boundary, stale approval, and
+prerequisite setup. Recorder-backed cases check that the skill uses the
+repository config before the home config, uses the bundled preset when both
+are absent, and reports a broken override without falling back. They check call
+count, command order, approved inputs, external report paths, and setup outcomes
+without contacting Agent Council, providers, or package registries. They
+do not test a live Agent Council integration.
+
+Council transcript grading has its own frozen rubric and known-pass/known-fail calibration set. Before judging, record all planning, rubric-authoring, implementation, and evaluated-subject contributors for each case from retained session or run evidence. Exclude the union of their model families from the judge set; partition cases into batches when those exclusions differ. Never infer execution attribution from issue authorship or a requested model. Use `scripts/evals-judge.py` with an eligible, calibrated route from `judges/`. Each judge sees the fixed rubric and original transcript, not the author's proposed grade or another judge's verdict. Keep judge, rubric freeze, transcript, routing evidence, verdict, rationale, and usage per batch. A known family mismatch invalidates attribution; unknown family or route identity stays unresolved. Do not silently substitute a same-family judge or drop incomplete cases. Model-authored calibration labels are not human ground truth.
+
+Plan the catalog without inference, then run the focused preflight:
+
+```sh
+make evals-plan
+make evals-preflight TASKS='tasks/council/*.yaml'
+```
+
+Before inference, recover provenance for each case and partition batches by the excluded planning and execution families. Check the intended judge route with `make evals-judge-preflight JUDGE=<judge-id>`, then calibrate it against this suite's frozen examples:
+
+```sh
+uv run --frozen python3 scripts/evals-judge.py calibrate \
+  --judge <eligible-judge-id> \
+  --dir evals/fixtures/council/calibration \
+  --output evals/fixtures/council/calibration/observed/<judge-id>.json
+```
+
+Run only after calibration passes its rule and provenance establishes that the judge is outside the batch's excluded family union. Keep original transcripts, the calibration record, rubric freeze, route evidence, scores and failures. Use the existing `make evals-run-omp-<subject> JUDGE=<judge-id> TASKS='tasks/council/*.yaml'` and `make evals-record` routes. Record incomplete cases and unavailable identities separately; neither calibration on another rubric nor a requested model name proves independence.
+
+The six focused provenance cases passed with the Omp GPT 6.1 Sol subject in [`18-59-30`](provenance/omp-gpt-6-1-sol-2026-10-31-2026-10-31_18-59-30.json), [`19-01-57`](provenance/omp-gpt-6-1-sol-2026-10-31-2026-10-31_19-01-57.json), and [`19-04-35`](provenance/omp-gpt-6-1-sol-2026-10-31-2026-10-31_19-04-35.json). The subject's served identity was unreported; the Omp GPT 6.1 Sol judge scored each case. The successive-revision cases use one turn, not a resumed session.
+
+A separate two-turn Omp 18.14.1 smoke used `--plugin-dir` pointing at this checkout, `--model openai-codex/gpt-6.1-sol`, `--tools read`, and an isolated `--session-dir`. The first `omp -p` drafted an upload-timeout PR body; a second `omp -p --continue` asked it to add an offline-fixture result. Both outputs kept `Closes #42` and exactly one identical block: model `gpt-6.1-sol`, harness `Oh My Pi n/a`, session `01a191e5-303f-75a6-b2ba-ccfb229f7411`. The second output added the requested fact. This is a smoke observation, not a committed multi-turn evaluation or a measurement of other models.
 
 `tasks/pr/08-omp-draft-currency.yaml` and `09-omp-resumed-pr-currency.yaml`
 are action-based Omp regressions for ordinary and resumed PR updates. Their

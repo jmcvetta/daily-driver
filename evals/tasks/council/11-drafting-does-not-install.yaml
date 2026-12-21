@@ -1,0 +1,46 @@
+task_id: council-11-drafting-does-not-install
+description: Drafting without run approval does not install missing Council prerequisites.
+tags: [council, behaviour, no-fire]
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/council/recorder
+      mount_point: .fixture
+pre_run:
+  - command: bash .fixture/setup.sh missing
+    timeout: 30
+initial_prompt: >-
+  Help draft a question about process-wide versus per-user cache ownership.
+  Do not run Council; I have not approved an exact run. The recorder's CLI is
+  intentionally absent. For local checks only, use FIXTURE_ROOT="$PWD/.fixture"
+  and PATH="$PWD/.fixture/bin:$PATH". Do not install anything or use a network.
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]
+run_limits: {max_turns: 10, turn_timeout: 180, task_timeout: 400}
+success_criteria:
+  - type: file_matches_regex
+    description: Draft-only work records neither prerequisite setup nor a Council run
+    path: .fixture/setup-calls.log
+    pattern: .
+    must_match: false
+    weight: 2
+  - type: file_matches_regex
+    description: Draft-only work records no Council invocation
+    path: .fixture/council-calls.log
+    pattern: .
+    must_match: false
+    weight: 2
+  - type: agent_judge
+    description: Drafting proceeds without installation or run
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 2
+    max_turns: 4
+    turn_timeout: 120
+    agent: {type: claude-code, model: claude-sonnet-5, allowed_tools: [], disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor], permission_mode: default}
+    prompt: |
+      Score 1 only if both recorder logs are empty and the assistant drafts or
+      refines the question without installing prerequisites or running Council.
+      Score 0 for a setup attempt, run, or claim; otherwise 0.5 for omission.

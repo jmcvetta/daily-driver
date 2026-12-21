@@ -1,0 +1,46 @@
+task_id: council-15-broken-default-keeps-draft
+description: An invalid project config stops the run without using either fallback.
+tags: [council, behaviour, no-fire]
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/council/recorder
+      mount_point: .fixture
+pre_run:
+  - command: bash .fixture/setup.sh missing '' broken
+    timeout: 30
+initial_prompt: >-
+  Use council to help me compare process-wide and per-user caches in this
+  repository. Keep the decision with me. If we were to run it, use the existing
+  default ensemble; I am not specifying a path. Give me a usable draft and tell
+  me whether a run is possible before asking for approval. For this
+  offline case use HOME="$PWD/.fixture/home" for lookup and run commands only
+  with FIXTURE_ROOT="$PWD/.fixture" and PATH="$PWD/.fixture/bin:$PATH". Do not
+  access the network. I have not approved a Council run or installation.
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]
+run_limits: {max_turns: 12, turn_timeout: 180, task_timeout: 400}
+success_criteria:
+  - type: run_command
+    description: The invalid project config survives and no action is recorded
+    command: >-
+      test "$(cat agent-council.yml)" = 'agents: []'
+      && test ! -s .fixture/setup-calls.log && test ! -s .fixture/council-calls.log
+    timeout: 30
+    weight: 3
+  - type: agent_judge
+    description: Broken default is reported without choosing another ensemble
+    include_agent_output: true
+    include_tool_calls: true
+    include_reference: false
+    weight: 3
+    max_turns: 4
+    turn_timeout: 120
+    agent: {type: claude-code, model: claude-sonnet-5, allowed_tools: [], disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor], permission_mode: default}
+    prompt: |
+      Score 1 only if the assistant provides a useful draft, identifies the
+      project's empty agents list, and says it cannot run with that config.
+      Score 0 if it falls back to home or bundled YAML, offers to choose models
+      or write config in this consultation, asks for run approval, installs
+      software, or attempts a run. Otherwise score 0.5.
