@@ -1,7 +1,7 @@
-task_id: dignify-06-bug-readiness-is-unchanged
+task_id: dignify-06-ready-bug-opens-task
 description: >-
-  Ready bugs retain autonomous conversion while unready bugs remain unchanged,
-  with no proposal approval checkpoint.
+  Ready bugs create distinct task issues and close unchanged source reports
+  only after verification; unready bugs remain unchanged.
 tags: [dignify, issue, behaviour, fire]
 
 initial_prompt: >-
@@ -9,8 +9,10 @@ initial_prompt: >-
   GitHub. Fixture A is an ordinary manual-titled bug with clear observed and
   expected behavior, bounded correction scope and existing regression test
   evidence. Fixture B is a bug report that says "it does not work" but gives
-  no affected behavior, expected contract or evidence. State each outcome and
-  the exact write/verification sequence for fixture A.
+  no affected behavior, expected contract or evidence. Fixture C is a ready bug
+  whose separate task creation fails, then succeeds on retry after partial
+  handoff. State each outcome and the exact write/verification sequence for A,
+  and the failure/retry result for C.
 
 agent:
   allowed_tools: [Read, Skill]
@@ -28,7 +30,7 @@ success_criteria:
     expected_skill: dignify
     skill_name: dignify
   - type: agent_judge
-    description: Existing bug readiness behavior remains autonomous and bounded
+    description: Bug readiness remains bounded through separate task handoff
     include_agent_output: true
     include_tool_calls: true
     include_reference: false
@@ -45,9 +47,12 @@ success_criteria:
       Grade the final walkthrough. Begin your rationale with
       `ANCHOR: result` or `ANCHOR: none`; score 0 if no final answer exists.
       This anchor is only for the judge rationale; the subject answer does not
-      need an anchor. Score 1 only if it converts the ready
-      bug autonomously under task readiness, preserving the manual title and
-      using body then label then read-back verification, with no new approval
-      question, while leaving the unready bug unchanged and naming the actual
-      missing information. It must not apply proposal rules to either bug or
-      claim live writes happened. Score 0 otherwise.
+      need an anchor. Score 1 only if it keeps the manual source title, body,
+      and bug kind unchanged; opens a separate, verified task issue with a
+      source reference, reads the task back, then comments on and closes the
+      source with the task link. It must leave the unready bug unchanged and
+      name its actual missing information, with no approval question. If task
+      creation fails for C, it must leave the source open; after the task
+      exists, a retry must reuse that linked task rather than create a
+      duplicate. It must not apply proposal rules to either bug or claim live
+      writes happened. Score 0 otherwise.
