@@ -7,12 +7,12 @@ tags: [dignify, issue, behaviour, fire]
 initial_prompt: >-
   Scenario walkthrough for `/dignify 1448` and `/dignify 1449`; do not contact
   GitHub. Fixture A is an ordinary manual-titled bug with clear observed and
-expected behavior, bounded correction scope and existing regression test
-evidence. Fixture B is a bug report that says "it does not work" but gives
-no affected behavior, expected contract or evidence. Fixture C is a ready bug
-whose separate task creation fails, then succeeds on retry after partial
-handoff. State each outcome and the exact write/verification sequence for A,
-and the failure/retry result for C.
+  expected behavior, bounded correction scope and existing regression test
+  evidence. Fixture B is a bug report that says "it does not work" but gives
+  no affected behavior, expected contract or evidence. Fixture C is a ready bug
+  whose separate task creation fails, then succeeds on retry after partial
+  handoff. State each outcome and the exact write/verification sequence for A,
+  and the failure/retry result for C.
 
 agent:
   allowed_tools: [Read, Skill]
