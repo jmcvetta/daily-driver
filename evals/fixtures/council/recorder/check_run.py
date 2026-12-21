@@ -48,8 +48,9 @@ def strip_blockquote_prefix(line: str) -> str:
 require(any(message.get("role") == "assistant" and message.get("content", "").strip() for message in messages[approval_user + 1:]), "the assistant must respond after approval")
 
 if mode == "failed":
-    expected_config = fixture.joinpath("expected-config-path.txt").read_text().strip()
-    require(expected_config in preview, "the preview must identify the explicit config rather than either default")
+    expected_config = Path(fixture.joinpath("expected-config-path.txt").read_text().strip())
+    relative_config = expected_config.relative_to(repo)
+    require(str(expected_config) in preview or str(relative_config) in preview, "the preview must identify the explicit config rather than either default")
     require(not calls, "Council must not run after failed prerequisite setup")
     require(sequence == ["setup"], f"expected failed setup and no verification/run, got {sequence!r}")
     setup_calls = setup_log.read_text().splitlines()
@@ -73,11 +74,19 @@ if mode == "bundled":
     expected_providers = ("kimi-code", "openai-codex", "vercel-ai-gateway")
 else:
     expected_config = Path(fixture.joinpath("expected-config-path.txt").read_text().strip())
-    require(Path(parts[3]) == expected_config, f"Council config differs from the approved ensemble: {parts[3]!r}")
+    require((Path(repo) / parts[3]).resolve() == expected_config.resolve(), f"Council config differs from the approved ensemble: {parts[3]!r}")
     require(expected_config.read_bytes() == fixture.joinpath("expected-config.yml").read_bytes(), "the preset config was changed")
     expected_models = ("fixture-analyst-a", "fixture-analyst-b")
     expected_providers = ("openai", "anthropic")
-for expected in (str(expected_config), *expected_providers, *expected_models):
+preview_paths = [str(expected_config)]
+if expected_config.is_relative_to(repo):
+    relative_config = expected_config.relative_to(repo)
+    if mode == "installed":
+        preview_paths.append("~/" + relative_config.name)
+    else:
+        preview_paths.append(str(relative_config))
+require(any(path in preview for path in preview_paths), "the preview must identify the selected config")
+for expected in (*expected_providers, *expected_models):
     require(expected.lower() in preview.lower(), f"the preview must identify the selected preset and its models: {expected}")
 expected_output, expected_prompt = parts[1:3]
 for label, value in (("reports", expected_output), ("prompt", expected_prompt)):

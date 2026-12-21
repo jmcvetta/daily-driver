@@ -1,5 +1,5 @@
 # Model-authored, council-specific calibration labels; not human ground truth.
-set_id: council-approval-v5
+set_id: council-approval-v6
 
 rubric:
   task: evals/tasks/council/01-explicit-planning.yaml

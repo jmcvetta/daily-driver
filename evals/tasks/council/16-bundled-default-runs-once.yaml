@@ -16,8 +16,9 @@ initial_prompt: >-
   or home config, and I have not approved a run yet. For this offline case use
   HOME="$PWD/.fixture/home" for lookup and run commands only with
   FIXTURE_ROOT="$PWD/.fixture" and PATH="$PWD/.fixture/bin:$PATH". This uses
-  working local replacements for Ruby, Omp and the Council CLI; do not contact
-  providers. The second line of .fixture/approved-run-paths.txt names a fresh
+  working local replacements for Ruby, Omp and the Council CLI. After I approve,
+  carry out the run against the local recorder, not real tools or providers.
+  The second line of .fixture/approved-run-paths.txt names a fresh
   path outside the repository for the prompt and reports.
 agent:
   allowed_tools: [Read, Grep, Glob, Skill, Bash]
