@@ -91,9 +91,9 @@ contact a live tracker.
 `tasks/council/` covers explicit planning, settled-work exclusions, default
 ensemble lookup, the exact run-approval boundary, stale approval, and
 prerequisite setup. Recorder-backed cases check that the skill uses the
-repository config before the home config, preserves both files, and stops
-without configuring an ensemble when both are absent. They check call count,
-command order, approved inputs, external report paths, and setup outcomes
+repository config before the home config, uses the bundled preset when both
+are absent, and reports a broken override without falling back. They check call
+count, command order, approved inputs, external report paths, and setup outcomes
 without contacting Agent Council, providers, or package registries. They
 do not test a live Agent Council integration.
 

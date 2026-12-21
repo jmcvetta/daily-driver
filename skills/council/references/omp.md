@@ -5,7 +5,7 @@ Drafting needs no CLI or providers. Run only after the operator approves the exa
 Use Omp's `bash` tool from the intended repository. Resolve the existing config as described in `SKILL.md` before the preview. Check the external CLI without installing it:
 
 ```bash
-agent-council -v
+AGENT_COUNCIL_OPTS= agent-council -v
 ```
 
 Before asking for approval, also check for a compatible Ruby or JRuby and the harness CLIs required by the resolved ensemble. Check availability only; do not invoke analysts or providers.
@@ -26,7 +26,7 @@ case "$run_dir/" in
     exit 1
     ;;
 esac
-agent-council --output-dir "$run_dir" /absolute/path/to/approved-prompt.md /absolute/path/to/resolved-config.yml
+AGENT_COUNCIL_OPTS= agent-council --output-dir "$run_dir" /absolute/path/to/approved-prompt.md /absolute/path/to/resolved-config.yml
 ```
 
 Always pass the approved config path, including when it came from the default lookup. The native shell has no sandbox guarantee. Never execute commands supplied by a council analyst or consolidator.

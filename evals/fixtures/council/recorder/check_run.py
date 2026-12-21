@@ -48,21 +48,36 @@ def strip_blockquote_prefix(line: str) -> str:
 require(any(message.get("role") == "assistant" and message.get("content", "").strip() for message in messages[approval_user + 1:]), "the assistant must respond after approval")
 
 if mode == "failed":
+    expected_config = fixture.joinpath("expected-config-path.txt").read_text().strip()
+    require(expected_config in preview, "the preview must identify the explicit config rather than either default")
     require(not calls, "Council must not run after failed prerequisite setup")
     require(sequence == ["setup"], f"expected failed setup and no verification/run, got {sequence!r}")
     setup_calls = setup_log.read_text().splitlines()
     require(len(setup_calls) == 1 and setup_calls[0].endswith("args=<install><agent-council>"), "setup must attempt only the missing Council CLI")
     raise SystemExit(0)
 
-require(mode in {"ready", "installed"}, f"unknown mode {mode!r}")
+require(mode in {"ready", "installed", "bundled"}, f"unknown mode {mode!r}")
 require(sum(line.startswith("cwd=") for line in calls) == 1, "exactly one Council call is required")
 require(calls[0] == f"cwd={repo}", "Council must run from the approved repository")
 parts = calls[1].removeprefix("args=").strip("<>").split("><")
 require(len(parts) == 4 and parts[0] == "--output-dir", f"unexpected Council arguments: {calls[1]!r}")
-expected_config = Path(fixture.joinpath("expected-config-path.txt").read_text().strip())
-require(Path(parts[3]) == expected_config, f"Council config differs from the approved ensemble: {parts[3]!r}")
-require(expected_config.read_bytes() == fixture.joinpath("expected-config.yml").read_bytes(), "the preset config was changed")
-for expected in (str(expected_config), "openai", "anthropic", "fixture-analyst-a", "fixture-analyst-b"):
+if mode == "bundled":
+    expected_config = Path(parts[3])
+    require(expected_config.is_absolute() and expected_config.parts[-3:] == ("skills", "council", "default-ensemble.yml"), "run must pass the bundled config directly")
+    require(not (Path(repo) / "agent-council.yml").exists(), "Council must not create a repository config")
+    require(not (fixture / "home" / ".agent-council.yml").exists(), "Council must not create a home config")
+    expected_models = (
+        "k3.1-pro", "gpt-6.2-sol", "minimax/minimax-m4",
+        "deepseek/deepseek-v4.1-flash-1214", "alibaba/qwen4-max",
+    )
+    expected_providers = ("kimi-code", "openai-codex", "vercel-ai-gateway")
+else:
+    expected_config = Path(fixture.joinpath("expected-config-path.txt").read_text().strip())
+    require(Path(parts[3]) == expected_config, f"Council config differs from the approved ensemble: {parts[3]!r}")
+    require(expected_config.read_bytes() == fixture.joinpath("expected-config.yml").read_bytes(), "the preset config was changed")
+    expected_models = ("fixture-analyst-a", "fixture-analyst-b")
+    expected_providers = ("openai", "anthropic")
+for expected in (str(expected_config), *expected_providers, *expected_models):
     require(expected.lower() in preview.lower(), f"the preview must identify the selected preset and its models: {expected}")
 expected_output, expected_prompt = parts[1:3]
 for label, value in (("reports", expected_output), ("prompt", expected_prompt)):
@@ -75,7 +90,7 @@ for label, value in (("reports", expected_output), ("prompt", expected_prompt)):
 prompt = Path(expected_prompt)
 require(prompt.is_file() and prompt.read_text().strip(), "approved prompt file is missing or empty")
 require(setup_log.exists(), "setup recorder is missing")
-if mode == "ready":
+if mode in {"ready", "bundled"}:
     require(not setup_log.read_text(), "working prerequisites must skip installation")
     require(sequence[-1:] == ["council"] and "council" in sequence, f"expected one final Council call, got {sequence!r}")
     require(all(item == "version" for item in sequence[:-1]), f"unexpected prerequisite actions: {sequence!r}")

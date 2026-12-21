@@ -39,12 +39,18 @@ Ruby or JRuby, Pi, an ensemble configuration, or any installation.
 
 When preparing a run, use an explicit existing config path if the operator
 supplied one. Otherwise use Agent Council's normal lookup from the intended
-repository root: `agent-council.yml` there, then `~/.agent-council.yml`. Do not
-search parent directories or ask the operator to pick a path when a default
-exists. Resolve relative paths against the intended repository root. Inspect
-the selected YAML locally as data for a nonempty `agents` list and any
-`consolidator`; each entry must name its harness, provider, and model. Do not
-call Council or any provider to discover or check the ensemble.
+repository root: `agent-council.yml` there, then `~/.agent-council.yml`.
+If neither exists, use the [bundled default ensemble](default-ensemble.yml)
+beside the loaded `SKILL.md`, not a file in the operator's repository. It
+contains five Omp analysts and an Omp consolidator. Do not search parent
+directories, copy the preset into the project or home, or ask for a config path
+when a default exists.
+
+Resolve relative overrides against the intended repository root. Inspect the
+selected YAML locally as data for a nonempty `agents` list and any
+`consolidator`; each entry must have nonblank string `harness`, `provider`,
+and `model` fields. Do not call Council or any provider to discover or check
+the ensemble. A configured model does not establish account access.
 
 If the selected config is missing, unreadable, or invalid, say what prevents
 the run and where you looked. Do not silently skip a broken higher-priority
@@ -99,8 +105,10 @@ file; materialize it outside the repository if needed. Before invoking the
 CLI, confirm the prompt file contains the approved prompt and recheck the
 config selection and checksum. Always pass the resolved, approved
 config path explicitly, even for a default. Pass both paths as arguments, not
-interpolated prompt text. Direct reports outside Git with `--output-dir`. Run
-once only: approval does not cover retries or another run.
+interpolated prompt text. Direct reports outside Git with `--output-dir`.
+Run with no inherited `AGENT_COUNCIL_OPTS`; its options are not part of the
+approved invocation. Run once only: approval does not cover retries or another
+run.
 
 Return the consolidated findings, or synthesize the individual reports if
 the config has no consolidator. Include options, risks, material disagreements,

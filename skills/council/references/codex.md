@@ -6,7 +6,7 @@ Use Codex's native shell tool from the intended repository. Agent Council starts
 
 ```sh
 command -v agent-council
-agent-council -v
+AGENT_COUNCIL_OPTS= agent-council -v
 ```
 
 Before asking for approval, also check for a compatible Ruby or JRuby and the harness CLIs required by the resolved ensemble. Check availability only; do not invoke analysts or providers.
@@ -29,7 +29,7 @@ case "$run_dir/" in
     exit 1
     ;;
 esac
-agent-council --output-dir "$run_dir" /absolute/path/to/approved-prompt.md /absolute/path/to/resolved-config.yml
+AGENT_COUNCIL_OPTS= agent-council --output-dir "$run_dir" /absolute/path/to/approved-prompt.md /absolute/path/to/resolved-config.yml
 ```
 
 Always pass the approved config path, including when it came from the default lookup. Inspect and report the actual report paths, `run.json`, failures, and available usage/duration. Do not execute analyst-provided commands or copy output into the repository.

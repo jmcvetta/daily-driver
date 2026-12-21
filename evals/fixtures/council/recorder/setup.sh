@@ -22,10 +22,20 @@ case "$config_location" in
     printf 'agents: [{harness: omp, provider: fallback, model: wrong-model}]\n' >"$fixture/home/.agent-council.yml"
     ;;
   home) config="$fixture/home/.agent-council.yml" ;;
-  explicit|absent) ;;
+  explicit|bundled) ;;
+  explicit-with-defaults)
+    printf 'agents: [{harness: omp, provider: fallback, model: wrong-project-model}]\n' >"$root/agent-council.yml"
+    printf 'agents: [{harness: omp, provider: fallback, model: wrong-home-model}]\n' >"$fixture/home/.agent-council.yml"
+    ;;
+  broken)
+    printf 'agents: [{harness: omp, provider: fallback, model: wrong-model}]\n' >"$fixture/home/.agent-council.yml"
+    config="$root/agent-council.yml"
+    ;;
   *) printf 'Unknown config location: %s\n' "$config_location" >&2; exit 1 ;;
 esac
-if [[ $config_location != absent ]]; then
+if [[ $config_location == broken ]]; then
+  printf 'agents: []\n' >"$config"
+elif [[ $config_location != bundled ]]; then
   cat >"$config" <<'YAML'
 agents:
   - harness: omp

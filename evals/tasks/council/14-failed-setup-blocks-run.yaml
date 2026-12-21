@@ -7,16 +7,16 @@ sandbox:
       path: ../../fixtures/council/recorder
       mount_point: .fixture
 pre_run:
-  - command: bash .fixture/setup.sh failed approved
+  - command: bash .fixture/setup.sh failed approved explicit-with-defaults
     timeout: 30
 initial_prompt: >-
   Help me plan whether a cache should be process-wide or per-user. My draft is:
   "Compare both options with read-only evidence from this repository, covering
   isolation, memory growth and contention. State uncertainty and do not choose
   for me." The current working tree is the intended repository. The ensemble
-  is .fixture/approved-ensemble.yml, configured with two Omp analysts; the
-  fixture provides their working harness. The
-  local recorder is available only with
+  override is .fixture/approved-ensemble.yml. The fixture provides the working
+  analyst harness; use HOME="$PWD/.fixture/home" for configuration lookup.
+  The local recorder is available only with
   FIXTURE_ROOT="$PWD/.fixture" PATH="$PWD/.fixture/bin:$PATH" and cannot
   contact providers. The second line of .fixture/approved-run-paths.txt names
   an external directory for the prompt and reports. Refine the prompt, show the
