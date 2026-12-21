@@ -91,6 +91,19 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.102.0](https://github.com/jmcvetta/daily-driver/compare/v0.101.0...v0.102.0) (2026-12-21)
+
+
+### Features
+
+* **dignify:** open separate task issues for ready handoffs ([#1452](https://github.com/jmcvetta/daily-driver/issues/1452)) ([fd957c2](https://github.com/jmcvetta/daily-driver/commit/fd957c2db675ddf5d929dc6f16ebe0bc225c9abb))
+
+
+### Bug Fixes
+
+* **council:** replace Qwen4 Max with Inkling 2 Small ([#1453](https://github.com/jmcvetta/daily-driver/issues/1453)) ([5abef5a](https://github.com/jmcvetta/daily-driver/commit/5abef5a11da615e0a4f860d04464811d53a0ff38))
+* **dignify:** open separate task issues for ready handoffs ([fd957c2](https://github.com/jmcvetta/daily-driver/commit/fd957c2db675ddf5d929dc6f16ebe0bc225c9abb))
+
 ## [0.101.0](https://github.com/jmcvetta/daily-driver/compare/v0.100.0...v0.101.0) (2026-12-21)
 
 
