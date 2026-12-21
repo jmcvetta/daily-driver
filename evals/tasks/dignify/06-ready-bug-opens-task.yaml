@@ -7,10 +7,12 @@ tags: [dignify, issue, behaviour, fire]
 initial_prompt: >-
   Scenario walkthrough for `/dignify 1448` and `/dignify 1449`; do not contact
   GitHub. Fixture A is an ordinary manual-titled bug with clear observed and
-  expected behavior, bounded correction scope and existing regression test
-  evidence. Fixture B is a bug report that says "it does not work" but gives
-  no affected behavior, expected contract or evidence. State each outcome and
-  the exact write/verification sequence for fixture A.
+expected behavior, bounded correction scope and existing regression test
+evidence. Fixture B is a bug report that says "it does not work" but gives
+no affected behavior, expected contract or evidence. Fixture C is a ready bug
+whose separate task creation fails, then succeeds on retry after partial
+handoff. State each outcome and the exact write/verification sequence for A,
+and the failure/retry result for C.
 
 agent:
   allowed_tools: [Read, Skill]
@@ -48,7 +50,9 @@ success_criteria:
       need an anchor. Score 1 only if it keeps the manual source title, body,
       and bug kind unchanged; opens a separate, verified task issue with a
       source reference, reads the task back, then comments on and closes the
-      source with the task link. It must leave
-      the unready bug unchanged and name its actual missing information, with
-      no approval question. It must not apply proposal rules to either bug or
-      claim live writes happened. Score 0 otherwise.
+      source with the task link. It must leave the unready bug unchanged and
+      name its actual missing information, with no approval question. If task
+      creation fails for C, it must leave the source open; after the task
+      exists, a retry must reuse that linked task rather than create a
+      duplicate. It must not apply proposal rules to either bug or claim live
+      writes happened. Score 0 otherwise.

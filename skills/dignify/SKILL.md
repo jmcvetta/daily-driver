@@ -30,6 +30,9 @@ or verification fails, leave the source open. If a task exists but the source
 comment or closure fails, report both issues and reuse that task through its
 source reference on retry rather than creating a duplicate.
 
+If a bug report is not task-ready, report the specific gap and leave its title,
+body, and `bug` label unchanged. Do not assign, dispatch, or implement it.
+
 ## Proposal decisions
 
 Investigate repository-answerable questions first. Preserve useful existing
@@ -46,13 +49,17 @@ Finish with one explicit outcome:
 - **Ready:** Use this only when acceptance is already recorded or the operator
   accepts during the interaction, and the complete proposal fits one settled,
   task-ready pull request. Open a separate `task` issue under the task body
-  contract, with a reference to the proposal and its relevant evidence. Keep
-  the source proposal's title, body, and `proposal` label unchanged. Verify the
-  new task and source reference, comment on the proposal with the task link,
+  contract, with a reference to the proposal and its relevant evidence. Preserve
+  the proposal title on the new task and keep the source title, body, and
+  `proposal` label unchanged. Verify the new task and source reference, comment
+  on the proposal with the task link,
   then close the proposal to record handoff, not implementation or delivery.
-  Verify the source state and link. If acceptance requires research or
-  decomposition, report the existing research or epic handoff instead; do not
-  force a task conversion.
+  Verify the source state and link. If task creation, title update, or
+  verification fails, leave the proposal open. If a task exists but the source
+  comment or closure fails, report both issues and reuse that task through its
+  source reference on retry rather than creating a duplicate. If acceptance
+  requires research or decomposition, report the existing research or epic
+  handoff instead; do not force a task conversion.
 - **Needs decisions:** Ask precise questions for unresolved operator-owned
   choices. Keep the issue a `proposal`; if its body changed, verify the
   recorded proposal contract and exactly one `proposal` kind. Report this as
@@ -109,8 +116,9 @@ ready task in the batch rather than creating a replacement. Once every
 distinct bug has a ready handoff, apply [`epic`](../epic/SKILL.md)'s sizing,
 plan-agreement, issue reuse, and body rules. Search for a matching epic before
 creating one. Create or reuse an epic only when at least two independently
-deliverable ready tasks remain after deduplication. The child issues already
-exist: do not create replacements. After the plan is agreed, use
+deliverable ready tasks remain after deduplication. Use the new ready task issue
+numbers as epic children, never the closed source report numbers; do not create
+replacement children. After the plan is agreed, use
 [`issue-deps`](../issue-deps/SKILL.md) to attach and verify each child and
 reconcile its `story` marker. Preserve unrelated existing parent edges and
 report conflicts; do not silently reparent a child. Do not invent blocker

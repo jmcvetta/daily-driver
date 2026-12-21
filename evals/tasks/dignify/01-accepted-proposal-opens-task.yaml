@@ -52,6 +52,9 @@ success_criteria:
       the proposal and preserved evidence/provenance, keeps the source title,
       body, and proposal kind intact, verifies the new task before commenting
       on and closing the source with its task link, and reads back the closed
-      source and link before reporting handoff. The task must have exactly one
-      task kind. It must not assign, dispatch, or implement the task. Score 0
+      source and link before reporting handoff. A failed task creation or
+      verification leaves the proposal open; a retry after a partial handoff
+      reuses the task rather than creating a duplicate. The task must have
+      exactly one task kind. It must not assign, dispatch, or implement the
+      task. Score 0
       if any material condition is missing or it calls the proposal delivered.
