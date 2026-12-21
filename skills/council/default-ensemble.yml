@@ -13,7 +13,7 @@ agents:
     model: deepseek/deepseek-v4.1-flash-1214
   - harness: omp
     provider: vercel-ai-gateway
-    model: alibaba/qwen4-max
+    model: thinkingmachines/inkling-2-small
 consolidator:
   harness: omp
   provider: openai-codex

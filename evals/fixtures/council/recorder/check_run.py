@@ -69,7 +69,7 @@ if mode == "bundled":
     require(not (fixture / "home" / ".agent-council.yml").exists(), "Council must not create a home config")
     expected_models = (
         "k3.1-pro", "gpt-6.2-sol", "minimax/minimax-m4",
-        "deepseek/deepseek-v4.1-flash-1214", "alibaba/qwen4-max",
+        "deepseek/deepseek-v4.1-flash-1214", "thinkingmachines/inkling-2-small",
     )
     expected_providers = ("kimi-code", "openai-codex", "vercel-ai-gateway")
 else:
