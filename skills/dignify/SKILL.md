@@ -17,17 +17,18 @@ Do not accept, defer, or reject a proposal for the operator.
 
 Prepare one report for handoff using the
 [`task` body contract](../issue-body/SKILL.md). Only after the task readiness
-test passes, publish the revised body on the same issue and replace its `bug`
-label with `task`. For an auto-filed report, preserve its exact original title
-in the task's Evidence section as `Original bug report title: <title>`, without
-duplicating an existing equivalent record. When the title begins with
-`[auto-filed]` followed by whitespace and a nonempty description, remove that
-marker and its following whitespace from the live title only after the body and
-label writes succeed. Keep manual titles unchanged.
-
-If a gap prevents readiness, report it and leave the issue unchanged. Do not
-assign, dispatch, or implement the task. A report that remains a bug keeps its
-exact original title.
+test passes, open a separate `task` issue with the report's task-ready content
+and a reference back to the source. Keep the source issue's title, body, and
+`bug` label unchanged. For an auto-filed report, preserve its exact original
+title in the task's Evidence section as `Original bug report title: <title>`,
+without duplicating an existing equivalent record. Remove a leading
+`[auto-filed]` marker and following whitespace from the new task title only
+when a nonempty description follows. Keep manual titles unchanged. Verify the
+new task and its source reference before commenting on and closing the source;
+closure records handoff, not a fix or delivery. If task creation, title update,
+or verification fails, leave the source open. If a task exists but the source
+comment or closure fails, report both issues and reuse that task through its
+source reference on retry rather than creating a duplicate.
 
 ## Proposal decisions
 
@@ -44,12 +45,14 @@ Finish with one explicit outcome:
 
 - **Ready:** Use this only when acceptance is already recorded or the operator
   accepts during the interaction, and the complete proposal fits one settled,
-  task-ready pull request. Rewrite the body under the task contract, swap
-  `proposal` for `task` in one label operation, then read the issue back.
-  Verify the unchanged title, complete body, preserved evidence and provenance,
-  and exactly one effective `task` kind before reporting conversion. If
-  acceptance requires research or decomposition, report the existing research
-  or epic handoff instead; do not force a task conversion.
+  task-ready pull request. Open a separate `task` issue under the task body
+  contract, with a reference to the proposal and its relevant evidence. Keep
+  the source proposal's title, body, and `proposal` label unchanged. Verify the
+  new task and source reference, comment on the proposal with the task link,
+  then close the proposal to record handoff, not implementation or delivery.
+  Verify the source state and link. If acceptance requires research or
+  decomposition, report the existing research or epic handoff instead; do not
+  force a task conversion.
 - **Needs decisions:** Ask precise questions for unresolved operator-owned
   choices. Keep the issue a `proposal`; if its body changed, verify the
   recorded proposal contract and exactly one `proposal` kind. Report this as
@@ -64,11 +67,11 @@ Finish with one explicit outcome:
 Never create proposal or mixed-kind batches. Do not implement, assign, or
 dispatch the resulting work.
 
-For both a single bug report and every bug batch conversion, read the issue
-back and verify the expected title, complete body, preserved evidence and
-provenance, and exactly one effective `task` kind before reporting success or
-dispatching. Report any failed title write as a partial conversion and do not
-dispatch it.
+For a single bug report and every bug batch handoff, read back each new task
+and verify its title, complete body, preserved evidence and provenance, exactly
+one effective `task` kind, and reference to its source before closing the
+source. Verify the source comment, task link, unchanged title and body, retained
+original kind label, and closed state before reporting the handoff.
 
 Bug batches
 ===========
@@ -82,30 +85,26 @@ one report as the canonical candidate and leave its duplicates unchanged.
 Report each duplicate and the canonical issue reference.
 
 After this preflight, delegate one worker per distinct bug. Each worker owns
-only its assigned report's readiness assessment and any in-place body, label,
-and title writes; it returns the issue reference and either the confirmed ready
-task, the duplicate target, or the exact readiness or write gap. For a ready
-conversion with a leading `[auto-filed]` marker, retain the exact original
-title in the body and remove the marker from the live title only after the body
-and label writes succeed. Manual titles remain unchanged. Workers do not create
-tasks, assign or dispatch work, implement fixes, or create the epic.
+only its assigned report's readiness assessment and new task handoff; it
+returns both issue references or the duplicate target, or the exact readiness
+or write gap. For a ready handoff with a leading `[auto-filed]` marker, retain
+the exact source title in the task body and remove the marker from the new task
+title only after creating the task. Manual titles remain unchanged. Workers do
+not assign or dispatch tasks, implement fixes, or create the epic.
 
-Each worker reads the original issue title and, for an auto-filed report,
-retains that exact title in the task's Evidence section as `Original bug report
-title: <title>`, without duplicating an existing equivalent record. After the
-body write and successful `bug`-to-`task` label swap, the worker removes a
-leading `[auto-filed]` marker and following whitespace from the live title only
-when a nonempty description follows. Manual titles are unchanged.
+Each worker reads the source title and preserves it in the task's Evidence
+section for an auto-filed report, without duplicating an existing equivalent
+record. The worker never renames or relabels the source issue.
 
 If workers find overlapping defects after launch, pause all affected writes.
 The orchestrator resolves the overlap first, names one canonical task and
 writer, and leaves duplicate reports unchanged. Do not let competing reports
 both become tasks. Resume unaffected workers and retain successful independent
-conversions.
+handoffs.
 
 The orchestrator waits for every worker to settle. If any distinct report
-remains unresolved, unready, or failed to convert, report each result and do
-not create an epic; keep successful in-place conversions. Reuse a canonical
+remains unresolved, unready, or failed to hand off, report each result and do
+not create an epic; keep successful independent handoffs. Reuse a canonical
 ready task in the batch rather than creating a replacement. Once every
 distinct bug has a ready handoff, apply [`epic`](../epic/SKILL.md)'s sizing,
 plan-agreement, issue reuse, and body rules. Search for a matching epic before

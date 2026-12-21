@@ -111,8 +111,9 @@ without choosing the user's solution. Undertaking a `proposal` remains a stop.
 **Complete** means acceptance, rejection, or supersession and its rationale
 are recorded. Acceptance names the handoff: one settled task when it fits one
 PR, research when evidence is missing, or an epic only when its gates hold.
-Convert the issue in place only under the existing label policy. Acceptance is
-not delivery. Deferral alone is not delivery; a `not planned` closure follows
+When a task is ready, create a separate task issue and link it from the source
+proposal; close the proposal only after verifying the task and link. Acceptance
+is not delivery. Deferral alone is not delivery; a `not planned` closure follows
 the existing disposition rules.
 
 ## Specification — closes on an approved, merged document
