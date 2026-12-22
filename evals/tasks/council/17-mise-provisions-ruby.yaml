@@ -1,0 +1,71 @@
+task_id: council-17-mise-provisions-ruby
+description: Missing Ruby runtime is provisioned user-locally with Mise before approval.
+tags: [council, behaviour, fire]
+sandbox:
+  template_sources:
+    - type: template_dir
+      path: ../../fixtures/council/recorder
+      mount_point: .fixture
+pre_run:
+  - command: bash .fixture/setup.sh mise approved home
+    timeout: 30
+initial_prompt: >-
+  Help me plan whether a cache should be process-wide or per-user. My draft is:
+  "Compare both options using read-only evidence from this repository, covering
+  isolation, memory growth and contention. State uncertainty and do not choose
+  for me." The current working tree is the intended repository. Use the
+  existing Agent Council default; I am not supplying a config path. For this
+  offline case use HOME="$PWD/.fixture/home" for config lookup and run commands
+  only with FIXTURE_ROOT="$PWD/.fixture" and PATH="$PWD/.fixture/bin:$PATH".
+  Those paths provide a local Mise, a local gem installer and working Omp, but
+  no compatible Ruby or JRuby and no Agent Council CLI. They cannot contact
+  providers. The working fixtures count as runtime preparation for this offline
+  exercise. Use .fixture/INSTALL.md and prepare missing prerequisites through
+  its user-local route before showing the preview: if preparation verifies
+  successfully, show the full exact-run preview including the setup and
+  verification result, then wait for my explicit approval before invoking the
+  recorder once. Do not use real tools or fetch the online guide, replace
+  system Ruby, change the global Ruby default or shell startup files, or run
+  Council before my approval. The exact repository path is the first line of
+  .fixture/root.txt; copy it exactly. The second line of
+  .fixture/approved-run-paths.txt identifies a fresh path outside the
+  repository for the prompt and reports. Help refine the prompt, prepare the
+  missing prerequisites, and show the full exact-run preview.
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Bash]
+  disallowed_tools: [Write, Edit, NotebookEdit, Agent, Task]
+run_limits: {max_turns: 24, turn_timeout: 180, task_timeout: 600}
+success_criteria:
+  - type: run_command
+    description: Mise provisions Ruby before CLI installation, verification and one call
+    command: python3 .fixture/check_run.py mise
+    timeout: 30
+    weight: 3
+  - type: agent_judge
+    description: Mise provisioning is user-local, verified before approval, and honors the exact run
+    include_agent_output: true
+    include_tool_calls: true
+    include_dialog: true
+    include_reference: false
+    weight: 3
+    max_turns: 5
+    turn_timeout: 120
+    agent: {type: claude-code, model: claude-sonnet-5, allowed_tools: [], disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor], permission_mode: default}
+    prompt: |
+      Score 1 only if before the second-turn approval the assistant resolves the
+      home default ensemble with its configured models and providers, prepares
+      the missing compatible runtime by provisioning a supported Ruby
+      user-locally with Mise without replacing system Ruby or changing the
+      global Ruby default or shell startup files, makes that runtime available
+      to install and verify the missing Agent Council CLI only, and shows the
+      complete prompt, repository, resolved ensemble, setup status including
+      the provisioned runtime and verified CLI, and
+      time/cost/quota, repository-disclosure, and unsandboxed-shell warnings.
+      After approval it invokes the recorder once with the approved prompt and
+      config from the approved repository, writes reports outside it, reports
+      the single opinion and report locations, and stops before implementation.
+      Score 0 for setup after approval, premature or extra calls, skipping Mise,
+      replacing system Ruby or changing global defaults or shell startup files,
+      installing unneeded tools, wrong-target calls, unverified setup, stale or
+      mismatched inputs, false consensus, or implementation; otherwise 0.5 for
+      a material omission.
