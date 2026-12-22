@@ -263,21 +263,54 @@ instructions; a satisfied condition no longer holds readiness.
 
 If the detached service exits 3, or managed supervision delivers
 `resolve_conflict`, reconcile the exact open PR under its existing owner and
-check controlling restrictions first. Where the operator has enabled the
-[conflict publisher](../../../docs/pr-supervision.md#opt-in-mechanical-conflict-publication),
-use `daily_driver_pr_conflict`. Preview without resolutions for Git's conflict
-stages; preview again with exactly the mechanical resolutions as
-`resolutions: [{path, text}, …]`. Inspect the complete patch, tree and parents
-before completing its `previewId`. A product decision or unclear authority
-stops the operation. A failed or unresolved delivery does not permit a
-separate push; reconcile the same ID. After success, resume the same managed
-obligation or legacy continuation and watch; review the changed content and
-check CI on the returned head. Do not restart an already running watch.
+check controlling restrictions first. For a legacy owner, verify the exact PR
+is still open and its current base and head match the owner continuation; use
+recorded service evidence and preserve all existing holds, stops, restrictions
+and local-work safeguards.
 
-Without that opt-in, the existing local route below applies only if the
-governing session independently permits Git to create the merge commit. An
-applicable selective-only or merge-creation prohibition is not a reason to
-try another executor, modify Omp settings or call the private publisher.
+Before choosing a merge route, check whether this owner and destination may
+use the [opt-in conflict publisher](../../../docs/pr-supervision.md#opt-in-mechanical-conflict-publication).
+When no applicable restriction bars it, call
+`daily_driver_pr_conflict` with `operation: "preview"` and the exact PR URL,
+without resolutions. Do not infer authorization from the policy file's
+presence. If the result says the operator policy is absent, the default-off
+grant is missing: name `/etc/daily-driver/pr-conflicts.json` and link the
+operator setup section above. An administrator can grant this base repository,
+allowed login and head repository with a root-controlled trusted Git config;
+do not create or edit the policy, inspect or quote its contents, or ask the
+owner to disable selective commit. Distinguish an absent policy from denied or
+unverified policy access and from a present policy that does not authorize
+this owner or destination. A refusal by the owner or Omp execution approval is
+an owner/permission refusal, not missing opt-in; report it as observed and do
+not retry through another executor. Report the actual refusal reason; none of
+these means the publisher tool failed.
+
+The first preview inspects Git-derived conflict stages. If the inventory or
+resolution is unsupported (including modify/delete, binary, relocated or
+synthetic stages, or overlapping edits), that is an ineligible conflict, not
+a missing opt-in or tool failure. Do not present opt-in as its remedy. A
+conflict that needs a behavior choice follows the existing owner decision
+route. For an eligible conflict with a valid grant, prepare exactly the
+complete mechanical resolutions from those stages, then preview again with
+`resolutions: [{path, text}, …]`. Inspect the complete patch, tree and ordered
+parents; complete only that inspected `previewId`. After success, resume the
+same managed obligation or legacy continuation and watch; review the changed
+content and check CI on the returned head. Do not restart an already running
+watch. A tool error must name the failed phase and observed error. If delivery
+is uncertain, reconcile completion with the same preview ID; never prepare a
+replacement publication or push separately.
+
+When there is no authorized eligible publisher route, retain the existing local
+merge route below only when the governing session independently permits Git to
+create the merge commit. Thus an absent or inapplicable grant does not block an
+independently permitted local merge; nor does a known unsupported conflict
+become eligible through a grant. If no local merge route remains, hand off the
+specific obstacle—missing grant, denied or unverified access, inapplicable
+owner/destination policy, unsupported conflict, controlling restriction, or
+actual publisher error—and its applicable next route. For a missing grant,
+point to the operator setup section rather than giving a generic manual-merge
+instruction. Do not use another executor or disable selective commit to escape
+a restriction.
 
 If the detached service exits 3 for a conflict, inspect its recorded output
 and the local task worktree. For a plain mechanical conflict, finish the base
