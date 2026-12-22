@@ -21,8 +21,8 @@ that count when overlap analysis or handoff changes the resulting task count.
 For one named issue, read its current kind and use that kind's contract.
 `bug` follows the existing behavior below. A `proposal` follows the proposal
 decision flow; it never enters the bug readiness or auto-filed-title path.
-*** End Patch Patch
 Do not accept, defer, or reject a proposal for the operator.
+*** End Patch Patch
 
 ## Bug reports
 
