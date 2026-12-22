@@ -8,7 +8,18 @@ description: >-
 
 # Dignify issues
 
-For one named issue, read its current kind and use that kind's contract. A
+When the source issue is known, set the
+[temple-prefixed dignify title](../session-title/SKILL.md#dignifying-an-issue)
+before the first GitHub write or worker dispatch. Keep it for the entire
+dignify session, including after creating a separate task.
+
+For a bug batch, normalize repeated references first, then use the distinct
+source issue count in the
+[bug-batch title](../session-title/SKILL.md#dignifying-an-issue). Do not change
+that count when overlap analysis or handoff changes the resulting task count.
+
+For one named issue, read its current kind and use that kind's contract.
+*** End Patch Patch A
 `bug` follows the existing behavior below. A `proposal` follows the proposal
 decision flow; it never enters the bug readiness or auto-filed-title path.
 Do not accept, defer, or reject a proposal for the operator.

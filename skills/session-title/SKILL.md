@@ -37,6 +37,31 @@ that harness's own limit is.
   reads as a title that failed.
 
 
+Dignifying an issue
+===================
+
+A dignify session prepares a bug report or proposal for handoff or decision; it
+does not implement the source issue. Use a distinct temple-prefixed title:
+
+    🏛️ Dignify #{number} {shortened issue title}
+
+Set it as soon as the source issue is known, before the first GitHub write or
+worker dispatch. Keep the source issue number even when a separate task is
+created. Leave the title in place for the dignify session; do not replace it
+with the handoff task number.
+
+For a bug batch, first normalize repeated source references, then set:
+
+    🏛️ Dignify {count} bug reports
+
+Count distinct source issue references, not resulting tasks. Do not rename the
+session if overlap analysis or handoff changes the number of resulting tasks.
+
+The 30-character budget and no-ellipsis rule above still apply. Shorten only
+the issue subject using the existing deletion order; keep the temple prefix
+and source number unchanged. The undertaking title remains
+`#{number} {shortened issue title}` and the embark title remains unchanged.
+
 Working on an issue
 ===================
 
