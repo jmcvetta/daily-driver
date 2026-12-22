@@ -125,8 +125,10 @@ export const UNREADABLE_COMMAND_BLOCK_REASON =
 	"This command could not be classified safely for primary-checkout " +
 	"protection. Opaque executables, eval and shell input are allowed in a verified " +
 	"non-primary task worktree, not in the primary or an unknown directory. " +
-	"Use the task-worktree path as cwd. Keep Git repository selectors literal " +
-	"and shell syntax complete so recognized primary rewrites remain checked.";
+	"Start a finite Bash call with a literal `cd -- '/absolute/task-worktree' && (...)`, " +
+	"or set the task-worktree cwd if the adapter supports that field. " +
+	"Keep Git repository selectors literal and shell syntax complete so recognized " +
+	"primary rewrites remain checked.";
 
 /** What a mutation is told when Git itself could not be consulted. */
 export const GIT_UNAVAILABLE_BLOCK_REASON =
