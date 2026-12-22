@@ -8,6 +8,7 @@ check-plugin:
   - 'CLAUDE.md'
   - '.claude/CLAUDE.md'
 check-skills:
+  - 'scripts/check-skills.py'
   - 'skills/**'
 check-agents:
   - 'agents/**'

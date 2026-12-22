@@ -34,7 +34,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: node scripts/ci-select.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
       - name: Install Claude Code CLI
-        if: contains(fromJSON(steps.plan.outputs.checks), 'check-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-skills') || contains(fromJSON(steps.plan.outputs.checks), 'check-agents') || contains(fromJSON(steps.plan.outputs.checks), 'check-claude-dependency')
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-agents') || contains(fromJSON(steps.plan.outputs.checks), 'check-claude-dependency')
         # The newest CLI is the point: these checks validate the plugin against
         # the Claude Code that users run, so a pin would hide a break. That is
         # why zizmor's adhoc-packages finding is ignored here.

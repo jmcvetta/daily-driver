@@ -45,7 +45,7 @@ export function selectChecksForFilterMap(paths, filterText) {
 }
 
 const workflowToolConsumers = {
-  'Install Claude Code CLI': ['check-plugin', 'check-skills', 'check-agents', 'check-claude-dependency'],
+  'Install Claude Code CLI': ['check-plugin', 'check-agents', 'check-claude-dependency'],
   'Ensure ShellCheck': ['check-scripts'],
   'Install Worktrunk': ['check-git-sync', 'check-worktrunk-install'],
   'Install OpenTofu': ['check-infra'],
