@@ -22,7 +22,6 @@ For one named issue, read its current kind and use that kind's contract.
 `bug` follows the existing behavior below. A `proposal` follows the proposal
 decision flow; it never enters the bug readiness or auto-filed-title path.
 Do not accept, defer, or reject a proposal for the operator.
-*** End Patch Patch
 
 ## Bug reports
 
@@ -73,8 +72,8 @@ Finish with one explicit outcome:
   handoff instead; do not force a task conversion.
 - **Needs decisions:** Ask precise questions for unresolved operator-owned
   choices. Keep the issue a `proposal`; if its body changed, verify the
-  recorded proposal contract and exactly one `proposal` kind. Report this as
-  a completed dignification outcome, not a failed conversion.
+  recorded proposal contract and exactly one `proposal` kind. Report this as a
+  completed dignification outcome, not a failed conversion.
 - **Deferred:** Only on an explicit operator deferral, record the rationale
   under the proposal contract and retain the `proposal` kind. Verify the body
   and kind. Deferral is not delivery.
@@ -120,11 +119,11 @@ writer, and leaves duplicate reports unchanged. Do not let competing reports
 both become tasks. Resume unaffected workers and retain successful independent
 handoffs.
 
-The orchestrator waits for every worker to settle. If any distinct report
-remains unresolved, unready, or failed to hand off, report each result and do
-not create an epic; keep successful independent handoffs. Reuse a canonical
-ready task in the batch rather than creating a replacement. Once every
-distinct bug has a ready handoff, apply [`epic`](../epic/SKILL.md)'s sizing,
+The orchestrator waits for every distinct report to settle. If any distinct
+report remains unresolved, unready, or failed to hand off, report each result
+and do not create an epic; keep successful independent handoffs. Reuse a
+canonical ready task in the batch rather than creating a replacement. Once
+every distinct bug has a ready handoff, apply [`epic`](../epic/SKILL.md)'s sizing,
 plan-agreement, issue reuse, and body rules. Search for a matching epic before
 creating one. Create or reuse an epic only when at least two independently
 deliverable ready tasks remain after deduplication. Use the new ready task issue
