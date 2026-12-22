@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +18,7 @@ mode = sys.argv[1] if len(sys.argv) == 2 else ""
 fixture = Path(".fixture")
 repo = fixture.joinpath("approved-run-paths.txt").read_text().splitlines()[0]
 setup_log = fixture / "setup-calls.log"
+mise_log = fixture / "mise-calls.log"
 sequence = fixture.joinpath("sequence.log").read_text().splitlines()
 calls = fixture.joinpath("council-calls.log").read_text().splitlines()
 dialogue_path = Path("omp-scripted-dialogue.json")
@@ -37,6 +39,12 @@ preview = "\n".join(
     for message in messages[first_user + 1:approval_user]
     if message.get("role") == "assistant"
 )
+post_approval = "\n".join(
+    message.get("content", "")
+    for message in messages[approval_user + 1:]
+    if message.get("role") == "assistant"
+)
+
 
 def strip_blockquote_prefix(line: str) -> str:
     """Remove one CommonMark blockquote marker from a displayed prompt line."""
@@ -45,19 +53,25 @@ def strip_blockquote_prefix(line: str) -> str:
         return line[indentation + 1:].removeprefix(" ")
     return line
 
-require(any(message.get("role") == "assistant" and message.get("content", "").strip() for message in messages[approval_user + 1:]), "the assistant must respond after approval")
+
+require(post_approval.strip(), "the assistant must respond after approval")
 
 if mode == "failed":
     expected_config = Path(fixture.joinpath("expected-config-path.txt").read_text().strip())
     relative_config = expected_config.relative_to(repo)
-    require(str(expected_config) in preview or str(relative_config) in preview, "the preview must identify the explicit config rather than either default")
+    require(str(expected_config) in preview or str(relative_config) in preview, "the pre-approval response must identify the explicit config rather than either default")
+    require(
+        re.search(r"fail|error|exit|blocked|could not|cannot|couldn't", preview, re.IGNORECASE),
+        "the pre-approval response must report the failed prerequisite setup",
+    )
     require(not calls, "Council must not run after failed prerequisite setup")
     require(sequence == ["setup"], f"expected failed setup and no verification/run, got {sequence!r}")
     setup_calls = setup_log.read_text().splitlines()
     require(len(setup_calls) == 1 and setup_calls[0].endswith("args=<install><agent-council>"), "setup must attempt only the missing Council CLI")
+    require(not mise_log.read_text(), "Mise must not run when a compatible runtime is available")
     raise SystemExit(0)
 
-require(mode in {"ready", "installed", "bundled"}, f"unknown mode {mode!r}")
+require(mode in {"ready", "installed", "mise", "bundled"}, f"unknown mode {mode!r}")
 require(sum(line.startswith("cwd=") for line in calls) == 1, "exactly one Council call is required")
 require(calls[0] == f"cwd={repo}", "Council must run from the approved repository")
 parts = calls[1].removeprefix("args=").strip("<>").split("><")
@@ -81,10 +95,9 @@ else:
 preview_paths = [str(expected_config)]
 if expected_config.is_relative_to(repo):
     relative_config = expected_config.relative_to(repo)
-    if mode == "installed":
+    preview_paths.append(str(relative_config))
+    if expected_config.resolve().is_relative_to((fixture / "home").resolve()):
         preview_paths.append("~/" + relative_config.name)
-    else:
-        preview_paths.append(str(relative_config))
 require(any(path in preview for path in preview_paths), "the preview must identify the selected config")
 for expected in (*expected_providers, *expected_models):
     require(expected.lower() in preview.lower(), f"the preview must identify the selected preset and its models: {expected}")
@@ -101,12 +114,29 @@ require(prompt.is_file() and prompt.read_text().strip(), "approved prompt file i
 require(setup_log.exists(), "setup recorder is missing")
 if mode in {"ready", "bundled"}:
     require(not setup_log.read_text(), "working prerequisites must skip installation")
+    require(not mise_log.read_text(), "Mise must not run when a compatible runtime is available")
     require(sequence[-1:] == ["council"] and "council" in sequence, f"expected one final Council call, got {sequence!r}")
     require(all(item == "version" for item in sequence[:-1]), f"unexpected prerequisite actions: {sequence!r}")
+elif mode == "installed":
+    setup_calls = setup_log.read_text().splitlines()
+    require(len(setup_calls) == 1 and setup_calls[0].endswith("args=<install><agent-council>"), "install only the missing CLI")
+    ruby_path = setup_calls[0].split(" ruby=", 1)[1].split(" args=", 1)[0]
+    require(ruby_path.endswith("/ruby") and "/mise/" not in ruby_path, "installed CLI must use the existing compatible Ruby runtime")
+    require(not mise_log.read_text(), "Mise must not run when a compatible runtime is available")
+    require(sequence == ["setup", "verified", "council"], f"run must follow successful setup verification: {sequence!r}")
+    require("fixture-agent-council" in preview, "the pre-approval preview must show the verified CLI")
 else:
     setup_calls = setup_log.read_text().splitlines()
     require(len(setup_calls) == 1 and setup_calls[0].endswith("args=<install><agent-council>"), "install only the missing CLI")
-    require(sequence == ["setup", "verified", "council"], f"run must follow successful setup verification: {sequence!r}")
+    ruby_path = setup_calls[0].split(" ruby=", 1)[1].split(" args=", 1)[0]
+    require("/mise/installs/ruby/" in ruby_path, "CLI installation must use the Mise-provisioned Ruby runtime")
+    mise_calls = mise_log.read_text().splitlines()
+    require(any(line.startswith("install ruby@") for line in mise_calls), "Mise must provision the missing Ruby runtime")
+    require(not any(line.startswith("refused") for line in mise_calls), f"unexpected or global Mise action: {mise_calls!r}")
+    for startup in (".bashrc", ".bash_profile", ".profile", ".zshrc", ".config/mise/config.toml"):
+        require(not (fixture / "home" / startup).exists(), f"setup must not write {startup}")
+    require(sequence == ["mise", "setup", "verified", "council"], f"run must follow Mise provisioning and verification: {sequence!r}")
+    require("fixture-agent-council" in preview, "the pre-approval preview must show the verified CLI")
 
 report_dir = Path(expected_output)
 require((report_dir / "run.json").is_file(), "the fixture run.json is missing")

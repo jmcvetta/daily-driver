@@ -1,19 +1,32 @@
 # Claude Code routes — council
 
-Drafting needs no CLI or providers. Run only after the operator approves the exact prompt, repository, and ensemble after the disclosure in `SKILL.md`. Check prerequisites without installing anything; when one is missing, consult the linked installation guide only after approval. Do not configure providers or credentials.
+Drafting needs no CLI or providers and installs nothing. When the operator proceeds to run preparation, check the resolved ensemble's prerequisites and prepare and verify only the missing ones through documented user-local routes before the approval preview in `SKILL.md`. Skip setup while drafting, when the operator restricts it, or when every required tool already works. Consult the linked installation guide only when a required tool is missing. Do not configure providers or credentials.
 
-Use Claude Code's native `Bash` tool in the intended repository. Agent Council does not sandbox child processes. Resolve the existing config as described in `SKILL.md` before the preview. Check the external prerequisite without installing it:
+Reuse a compatible Ruby 3.3+ or JRuby 10+ runtime. If neither is available, install a supported Ruby with Mise through its documented user-local route, without replacing system Ruby, changing the global Ruby default, or editing shell startup files, and keep that runtime available to installation, verification, and the run. If Mise itself is absent, install it through its documented user-local installer without editing shell startup files and invoke it directly or on that command's PATH. A local version check is not a Council run. If setup needs administrator action, has no supported user-local route, or fails verification, report the exact blocker and failed step and keep the draft.
+
+Use Claude Code's native `Bash` tool in the intended repository. Agent Council does not sandbox child processes. Resolve the existing config as described in `SKILL.md` before the preview. Check availability without invoking analysts or providers:
 
 ```bash
+ruby -v   # 3.3 or newer
+jruby -v  # 10 or newer
 command -v agent-council
 AGENT_COUNCIL_OPTS= agent-council -v
 ```
 
-Before asking for approval, also check for a compatible Ruby or JRuby and the harness CLIs required by the resolved ensemble. Check availability only; do not invoke analysts or providers.
+Check only harness CLIs named by the resolved ensemble. When Ruby or JRuby is missing, install a supported Ruby with Mise and make it available to the commands that install, verify, and run Council, without changing the global Ruby default or shell startup files, for example:
+
+```bash
+mise install ruby@4.0
+mise exec ruby@4.0 -- gem install agent-council
+mise exec ruby@4.0 -- ruby -v
+AGENT_COUNCIL_OPTS= mise exec ruby@4.0 -- agent-council -v
+```
+
+Do not use `mise use --global` or edit shell startup files. When a compatible runtime already works, reuse it, do not invoke Mise, and install only missing tools with `gem install agent-council` as the installation guide directs.
 
 Run only after the operator approves the exact prompt, repository and ensemble, and after stating that project material and command output can reach every configured provider. The command calls providers at their normal rates. Do not use `claude`, another model tool, or a second agent to substitute for the configured CLI ensemble.
 
-Create a fresh report directory under the system temporary directory, canonicalize it, and reject any path inside the repository before calling the CLI:
+Use the runtime selected during prerequisite setup for the run; with a Mise-provisioned Ruby, run through `mise exec ruby@<version> -- agent-council ...` or keep that runtime's bin directory on PATH for the command. Create a fresh report directory under the system temporary directory, canonicalize it, and reject any path inside the repository before calling the CLI:
 
 ```bash
 set -eu
