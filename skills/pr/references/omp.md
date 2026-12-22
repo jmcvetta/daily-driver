@@ -282,8 +282,9 @@ owner to disable selective commit. Distinguish an absent policy from denied or
 unverified policy access and from a present policy that does not authorize
 this owner or destination. A refusal by the owner or Omp execution approval is
 an owner/permission refusal, not missing opt-in; report it as observed and do
-not retry through another executor. Report the actual refusal reason; none of
-these means the publisher tool failed.
+not retry the publisher through another executor. An independently permitted
+local merge remains governed by the local-route paragraph below. Report the
+actual refusal reason; none of these means the publisher tool failed.
 
 The first preview inspects Git-derived conflict stages. If the inventory or
 resolution is unsupported (including modify/delete, binary, relocated or
