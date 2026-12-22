@@ -74,7 +74,11 @@ restore a saved model or effort. Wrong-owner finish remains an error.
 
 Successful finish persists implementation completion and releases that
 implementation route, but preserves the matching open-PR continuation and its
-original assignment through merge, close or user stop. It does not select a
+original assignment through merge, close or user stop. Before an ordinary
+pause, finish or handoff while that watch is active, apply
+[`pr`'s watched-turn reconciliation](../../pr/references/omp.md#the-owner-continuation)
+to all unfinished PR and borrowed-review obligations; implementation finish
+does not cover them. It does not select a
 model again or require a new claim. Preserve the existing at-most-once
 completion notification; report a callback failure accurately without
 discarding a surviving PR obligation or treating it as unfinished

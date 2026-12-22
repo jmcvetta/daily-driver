@@ -104,7 +104,7 @@ function ownedBy(state, owner) {
 }
 
 /** Install undertaking routing and invoke lifecycle callbacks on completion and cancellation. */
-export function installUndertakingRouting(pi, getSettings, onCompleted = () => {}, onStopping = () => {}, hasOwnerPr = () => false) {
+export function installUndertakingRouting(pi, getSettings, onCompleted = () => {}, onStopping = () => {}, hasOwnerPr = () => false, beforeCompletion = () => {}) {
 	const states = new Map();
 	const owners = new Map();
 	function history(sessionId) {
@@ -503,6 +503,10 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			if (!state || state.completed || isCancelled(state)) return {
 				isError: true, content: [{ type: "text", text: "No matching unfinished undertaking owns this session." }], details: describe(ctx),
 			};
+			try { beforeCompletion(ctx, state.issue); }
+			catch (error) {
+				return { isError: true, content: [{ type: "text", text: `Undertaking remains active: ${error.message}` }], details: describe(ctx) };
+			}
 			state.completed = true;
 			try { await save(state); }
 			catch (error) { state.completed = false; throw error; }

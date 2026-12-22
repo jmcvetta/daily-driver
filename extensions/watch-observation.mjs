@@ -10,7 +10,8 @@ function run(stage, command, args, input, protocol = false) {
 	return new Promise((resolveResult, reject) => {
 		const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"] });
 		let output = "";
-		let timedOut = false, oversized = false;
+		let timedOut = false, oversized = false, inputError = false;
+		child.stdin.on("error", () => { inputError = true; });
 		const timeout = setTimeout(() => { timedOut = true; child.kill(); }, 120_000);
 		child.stdout.setEncoding("utf8").on("data", chunk => {
 			if (!oversized) output += chunk;
@@ -22,6 +23,7 @@ function run(stage, command, args, input, protocol = false) {
 			clearTimeout(timeout);
 			if (timedOut) return reject(new Error(`${stage}: timed out`));
 			if (oversized) return reject(new Error(`${stage}: malformed response`));
+			if (inputError && code === 0) return reject(new Error(`${stage}: command failed`));
 			if (code !== 0) {
 				if (protocol && code === 2) {
 					try {
@@ -67,36 +69,45 @@ async function services(state, ctx) {
 	}).sort((a, b) => a.key.localeCompare(b.key));
 }
 
-/** Collect only bounded, read-only evidence for a watch; missing facts are errors. */
+function ownedJobs(state, ctx) {
+	const running = ctx.getAsyncJobSnapshot?.()?.running;
+	if (!Array.isArray(running)) return null;
+	const ids = new Set(running.map(job => typeof job === "string" ? job : job?.id));
+	return { running: [...new Set(state.workers.map(worker => worker.jobId).filter(id => ids.has(id)))].sort() };
+}
+
+/** Collect bounded read-only evidence, including graph items without a running job. */
 export async function observeWatch(record, ctx) {
 	const state = record.state;
 	const serviceStates = await services(state, ctx);
 	if (state.workflow !== "embark") {
 		const pr = await pullRequest(state.host, state.repository, state.number);
-		return { workflow: state.workflow, pr, services: serviceStates };
+		return { workflow: state.workflow, pr, services: serviceStates, jobs: ownedJobs(state, ctx) };
 	}
-	const jobs = ctx.getAsyncJobSnapshot?.();
-	if (!Array.isArray(jobs?.running)) throw new Error("Owned job inventory is unavailable");
-	const running = new Set(jobs.running.map(job => typeof job === "string" ? job : job?.id));
-	if (state.workers.some(worker => !running.has(worker.jobId))) throw new Error("An owned worker is not running");
 	const graph = await run("Epic graph observation", "python3", [resolve(root, "watch-embark-observer.py")], {
 		host: state.host, repository: state.repository, number: state.number,
 		workers: state.workers, services: state.services,
 	});
 	if (!graph || typeof graph !== "object" || !graph.epic || !Array.isArray(graph.children)) throw new Error("Epic graph observation: malformed response");
 	const prs = [];
+	// Undispatched children are retained in the graph, including their exact
+	// closing PR links. Only tracked workers need the detailed PR probe.
 	for (const worker of state.workers) {
 		const child = graph.children.find(item => item.repository === state.repository && item.number === worker.issue);
-		if (!child) throw new Error("Active worker is missing from the epic graph");
-		if (child.pullRequest) prs.push({ issue: worker.issue, snapshot: await pullRequest(state.host, child.pullRequest.repository, child.pullRequest.number) });
+		if (child?.pullRequest) {
+			const { repository, number } = child.pullRequest;
+			prs.push({ issue: worker.issue, snapshot: await pullRequest(state.host, repository, number) });
+		}
 	}
-	return { workflow: "embark", graph, prs: prs.sort((a, b) => a.issue - b.issue), services: serviceStates };
+	prs.sort((a, b) => a.issue - b.issue);
+	return { workflow: "embark", graph, prs, services: serviceStates, jobs: ownedJobs(state, ctx) };
 }
 
 /** Hash normalized observation inputs without retaining model-authored free text. */
 export function watchInputs(state) {
 	return digest({ workflow: state.workflow, host: state.host, repository: state.repository, number: state.number,
 		ownerIssue: state.ownerIssue ?? null, branch: state.branch ?? null, worktree: state.worktree ?? null,
+		authorityRefs: [...state.authorityRefs].sort(), holds: [...state.holds].sort(),
 		workers: state.workers.map(({ issue, jobId, branch, pullRequest }) => ({
 			issue, jobId, branch: branch ?? null, pullRequest: pullRequest ?? null,
 		})).sort((a, b) => a.issue - b.issue), services: [...state.services].sort() });

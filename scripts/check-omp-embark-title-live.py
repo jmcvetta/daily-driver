@@ -358,6 +358,9 @@ class OwnerModel(BaseHTTPRequestHandler):
                 fixture["plan"] = None
                 delta = {"role": "assistant", "content": f"Fixture stage {stage} settled."}
                 finish = "stop"
+                if "nextPlan" in fixture:
+                    next_stage, next_calls = fixture.pop("nextPlan")
+                    set_owner_plan(fixture, next_stage, next_calls)
         except Exception as error:
             fixture["errors"].append(str(error))
             delta = {"role": "assistant", "content": "Fixture provider rejected an unexpected request."}
@@ -686,6 +689,31 @@ def check_quiet_expiry(omp: str, root: Path) -> None:
         session.settle()
         if len([item for item in fixture["requests"] if item["stage"] == "empty-answer"]) < 2:
             raise CheckFailed("an empty reply on an owed answer did not follow Omp recovery")
+
+        keys = [f"pr:github.com/example/project#{number}" for number in (1066, 1067)]
+        registrations = [
+            ("daily_driver_watch", {
+                "action": "register", "key": key, "delaySeconds": 60,
+                "state": {**WATCH_STATE, "number": number},
+            })
+            for key, number in zip(keys, (1066, 1067))
+        ]
+        set_owner_plan(fixture, "uncovered-register", registrations)
+        fixture["nextPlan"] = ("uncovered-reconcile", [])
+        session.send({"id": "uncovered", "type": "prompt", "message": "Register the two offline watches."})
+        session.settle()
+        session.receive(lambda frame: frame.get("type") == "agent_start", seconds=10)
+        session.settle()
+        requests = [item for item in fixture["requests"] if item["stage"] == "uncovered-reconcile"]
+        if len(requests) != 1:
+            raise CheckFailed(f"expected one coalesced reconciliation request, got {len(requests)}")
+        context = json.dumps(requests[0]["messages"])
+        if not all(key in context for key in keys):
+            raise CheckFailed("coalesced reconciliation omitted an affected watch")
+        session.quiet(2)
+        set_owner_plan(fixture, "uncovered-stop", [watch_call("stop", key=key) for key in keys])
+        session.send({"id": "uncovered-stop", "type": "prompt", "message": "Stop both offline watches."})
+        session.settle()
     finally:
         if session is not None:
             session.close()

@@ -48,7 +48,9 @@ The watches
 ===========
 
 Explicit stand-down input immediately stops active embark records; call `stop`
-for the known backstop key as well and report any failure as a residual.
+for the known backstop key as well and report any failure as a residual. This
+control stop preempts ordinary watched-turn reconciliation: do not wait for
+observation, a disposition or approval before stopping.
 Cancel an exact known legacy backstop `triggerId` separately if it was not
 migrated; do not cancel unrelated requested reminders or claim an unknown ID
 was cancelled. Stop before securing work. A stale wake does not restart work,

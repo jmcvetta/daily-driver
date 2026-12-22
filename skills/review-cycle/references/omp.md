@@ -226,13 +226,18 @@ throughout the wait. A review inside a PR owner's watch uses its `pr:` key and
 `review-cycle:<host>/<owner>/<repo>#<pr>` key with workflow `review-cycle`
 and initial delaySeconds 120. Normalize host and repository case; supply the
 same structured fields and authority/hold safeguards as the PR route.
+Before an ordinary pause, finish or handoff, apply its
+[watched-turn reconciliation contract](../../pr/references/omp.md#the-owner-continuation)
+to every unfinished review obligation. A borrowed review reconciles the
+existing PR registration; a standalone review reconciles its own. A CI
+service alone does not cover the owner's remaining review or readiness work.
 Store exact compared observations including head, CI window and deadline, the
 service names and next unmet action. Use `get` to recover state and checkpoint
 only after current reads or permitted work. Retain 120 seconds while current-head
 CI is pending or unregistered; otherwise apply the PR route's backoff.
 For an unchanged reconciled wait, use the `observe` receipt and typed
-`ci`, `review`, `feedback`, `merge`, or `human` condition through the PR route
-before checkpointing.
+`ci`, `review`, `feedback`, `merge`, or `human` condition in a fully covered
+disposition through the PR route.
 Include all CI-window deadlines. An unavailable observation or an ordinary
 checkpoint retains the existing reconciliation path rather than quiet polling.
 If replacing a legacy owner, first cancel its exact known trigger ID; on
@@ -330,8 +335,9 @@ in that window, including after a resume. At expiration:
    Reobserve the new head before starting its window.
 4. If inventory is terminal and no known registration gap remains, continue
    failure diagnosis or the readiness gate. Review need not wait for this.
-   Stop obsolete CI services. A standalone wait stops its matching watch; an
-   ongoing PR owner retains its common record.
+   Stop obsolete CI services. A standalone review submits a terminal
+   disposition only after its remaining obligations are terminal; an ongoing PR
+   owner retains its common record.
 
 A missing window record is not permission to reset a live watcher. Inspect
 the process, preserve its bound, and recover its log where possible. After
