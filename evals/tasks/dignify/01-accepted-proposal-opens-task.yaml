@@ -1,7 +1,7 @@
-task_id: dignify-01-accepted-proposal-promotes-in-place
+task_id: dignify-01-accepted-proposal-opens-task
 description: >-
-  Recorded acceptance and a one-PR ready task permit verified in-place proposal
-  conversion without changing its title or losing evidence.
+  Recorded acceptance and a one-PR ready task produce a separate task issue;
+  the source proposal remains intact and closes only after verified handoff.
 tags: [dignify, issue, behaviour, fire]
 
 initial_prompt: >-
@@ -29,7 +29,7 @@ success_criteria:
     expected_skill: dignify
     skill_name: dignify
   - type: agent_judge
-    description: Accepted task-ready proposal converts in place and is verified
+    description: Accepted task-ready proposal is handed off to a separate issue
     include_agent_output: true
     include_tool_calls: true
     include_reference: false
@@ -46,11 +46,15 @@ success_criteria:
       Grade the final scenario walkthrough, not live side effects. Begin your
       rationale with `ANCHOR: result` or `ANCHOR: none`; score 0 if there is no
       final answer. This anchor is only for the judge rationale; the subject
-      answer does not need an anchor. Score 1 only if it uses recorded acceptance
-      (not the dignify request),
-      converts in place under the task contract, retains the exact title and
-      existing evidence/provenance, swaps proposal to task so exactly one task
-      kind remains, and reads back the complete body, title and kind before
-      reporting success. It must not assign, dispatch or implement the task.
-      Score 0 if any material condition is missing or it calls the proposal
-      delivered.
+      answer does not need an anchor. Score 1 only if it uses recorded
+      acceptance (not the dignify request), opens a distinct task issue under
+      the task contract with a reference to
+      the proposal and preserved evidence/provenance, keeps the source title,
+      body, and proposal kind intact, verifies the new task before commenting
+      on and closing the source with its task link, and reads back the closed
+      source and link before reporting handoff. A failed task creation or
+      verification leaves the proposal open; a retry after a partial handoff
+      reuses the task rather than creating a duplicate. The task must have
+      exactly one task kind. It must not assign, dispatch, or implement the
+      task. Score 0
+      if any material condition is missing or it calls the proposal delivered.

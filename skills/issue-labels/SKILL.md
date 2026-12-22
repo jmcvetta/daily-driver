@@ -112,8 +112,9 @@ Ask the question in this order. The first answer that holds is the label.
 
 `proposal` and `task` are the same wish at two stages, and the line between
 them is the constitution's rule against guessing at intent. A `proposal`
-becomes one or more `task` issues when somebody decides what the work is; it
-is not relabelled in place unless the whole of it fits one task.
+becomes one or more separate `task` issues when somebody decides what the work
+is. The source proposal remains its own record and closes with a link to the
+task when a settled handoff is ready.
 
 
 What the label decides
