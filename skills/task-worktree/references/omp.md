@@ -52,11 +52,28 @@ explicit-path workflow. Do not invoke Omp's built-in `/wt`: its separate
 creation route starts from current `HEAD` and carries uncommitted changes.
 The official Worktrunk integration tracks activity, not isolation.
 
-**File tools do not inherit a bash cwd change.** Use the absolute task path
-in every `write` target, `edit` header and move destination, preserving the
-snapshot tag from `read`. Set `cwd` on every `bash` call and use absolute
-task paths with `read`, `glob` and `grep`. Give delegated slices that same
-root. Never retry a rejected primary mutation with the same relative path.
+**Place each finite Bash call in the task worktree.** Set `cwd` if the Bash
+adapter exposes that field. Otherwise begin the command with a literal `cd --`
+to the shell-quoted absolute task path, followed by `&&`. For multiple commands,
+group the task work on the right of `&&` so none runs if entry fails:
+
+```sh
+cd -- '/absolute/task worktree' && (
+    program='./path/to/executable'
+    (git rev-parse --show-toplevel) &&
+    "$program"
+)
+```
+
+Use the verified path itself, not `cd "$task_path"`. The guard cannot establish
+where an expanding directory operand leads. A directory change inside a
+subshell does not place commands that run after that subshell ends.
+
+**File tools do not inherit a Bash directory change.** Use the absolute task
+path in every `write` target, `edit` header and move destination, preserving the
+snapshot tag from `read`. Use absolute task paths with `read`, `glob` and
+`grep`. Give delegated slices that same root. Never retry a rejected primary
+mutation with the same relative path.
 
 The current guard keeps canonical file-target diagnostics and primary Git
 rewrite checks, including detached-primary protection and recognizable later

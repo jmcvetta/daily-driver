@@ -313,9 +313,11 @@ ownership, branch recovery and user-work preservation rules.
 The differential Git fixtures retain recognizable primary-rewrite prevention
 assertions and explicitly exercise opaque dynamic programs as limitations.
 The offline `check-omp-worktree-live.py` fixture drives actual Omp file tools
-and bash through a local scripted provider, including expanded Python/pytest,
-nonliteral eval, scripts, external/detached worktrees, branch recovery and
-dirty-primary preservation. No live model or third-party service is used.
+and Bash through a local scripted provider. From a primary-start session,
+it checks the actual directory reached by simple and multiline finite calls
+that have no per-call `cwd`. It also covers expanded Python/pytest, nonliteral
+eval, scripts, external/detached worktrees, branch recovery and dirty-primary
+preservation. No live model or third-party service is used.
 
 ## Compatibility limits
 

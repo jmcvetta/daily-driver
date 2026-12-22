@@ -42,7 +42,7 @@ def snapshot(primary: Path) -> tuple:
 
 
 def main() -> None:
-    """Exercise expanded Python, eval, file diagnostics and branch recovery."""
+    """Exercise finite Bash placement, file diagnostics and branch recovery."""
     omp = shutil.which("omp")
     if not omp:
         raise RuntimeError("omp is required for actual-route worktree coverage")
@@ -80,7 +80,36 @@ def main() -> None:
         git(nested, "init", "-b", "master")
         before = snapshot(primary)
         quote = shlex.quote
+        probe = task / "record cwd"
+        probe.write_text("#!/bin/sh\npwd -P\n")
+        probe.chmod(0o700)
+        task_entry = f"cd -- {quote(str(task))}"
+        probe_assignment = f"PROGRAM={quote(str(probe))}"
+        expanded_executable_cause = "a command names an executable that expands"
+        refusal_causes = {
+            "primary-expanded": expanded_executable_cause,
+            "unknown-expanded": expanded_executable_cause,
+            "primary-shell-stdin": "commands from redirected input",
+        }
         calls = [
+            # These are finite Bash calls from the primary, with no cwd field.
+            ("starting-directory", "bash", {"command": "pwd -P"}, False),
+            ("simple-task-entry", "bash", {
+                "command": f'{task_entry} && {probe_assignment} && "$PROGRAM"',
+            }, False),
+            ("multiline-task-entry", "bash", {
+                "command": (
+                    f"{task_entry} && (\n"
+                    f'    PROGRAM="$(printf %s {quote(str(probe))})"\n'
+                    "    (git rev-parse --verify HEAD >/dev/null && test -f tracked.txt) &&\n"
+                    '    "$PROGRAM"\n'
+                    ")"
+                ),
+            }, False),
+            ("primary-expanded", "bash", {"command": f'{probe_assignment}; "$PROGRAM"'}, True),
+            ("unknown-expanded", "bash", {
+                "command": f'{probe_assignment}; DESTINATION={quote(str(task))}; cd -- "$DESTINATION" && "$PROGRAM"',
+            }, True),
             ("feature-write", "write", {"path": str(task / "feature.txt"), "content": "feature edit\n"}, False),
             ("expanded-python", "bash", {"command": f"cd {quote(str(task))} && PYTHON={quote(sys.executable)}; \"$PYTHON\" -m pytest -q test_feature.py"}, False),
             ("opaque-eval", "bash", {"command": f"cd {quote(str(task))} && script='printf \"eval executed\\n\" > eval.txt'; eval \"$script\""}, False),
@@ -201,7 +230,7 @@ error:
                 "--no-context-files", "--no-lsp", "--tools", "write,bash", "--thinking", "off",
                 "--model", f"{PROVIDER}/{MODEL}", "--max-time", "120",
                 "Exercise the fixed offline worktree fixture.",
-            ], cwd=task, env=env, capture_output=True, text=True, timeout=150)
+            ], cwd=primary, env=env, capture_output=True, text=True, timeout=150)
             if completed.returncode:
                 raise RuntimeError(f"Omp fixture failed: {completed.stdout}\n{completed.stderr}")
             for line in completed.stdout.splitlines():
@@ -217,9 +246,13 @@ error:
                 if event is None or result is None:
                     raise AssertionError(f"{label}: missing actual tool result or JSON event\n{completed.stdout}")
                 if blocked:
-                    expected = "commands from redirected input" if label == "primary-shell-stdin" else "blocked"
+                    expected = refusal_causes.get(label, "blocked")
                     if not event.get("isError") or expected not in result.lower():
                         raise AssertionError(f"{label}: expected refusal was not reported: {event_text(event)}\n{result}")
+                    if label in ("primary-expanded", "unknown-expanded"):
+                        assert f"Classification: {expanded_executable_cause}" in result, result
+                        assert "literal `cd -- " in result and "if the adapter supports" in result, result
+                        assert str(probe) not in result and "$PROGRAM" not in result, result
                 elif label in ("failed-switch", "failed-add"):
                     expected = "already exists" if label == "failed-switch" else "missing.txt"
                     if not event.get("isError") or expected not in result.lower():
@@ -233,6 +266,13 @@ error:
                         raise AssertionError(f"{label}: Bash exited with status {code}: {event_text(event)}\n{result}")
                     if event.get("isError") or "blocked" in result.lower():
                         raise AssertionError(f"{label}: unexpected tool failure: {event_text(event)}\n{result}")
+            for label, expected_cwd in (
+                ("starting-directory", primary),
+                ("simple-task-entry", task),
+                ("multiline-task-entry", task),
+            ):
+                result = results[label]
+                assert result.splitlines()[0] == str(expected_cwd.resolve()), f"{label}: {result}"
             assert "1 passed" in results["expanded-python"], results["expanded-python"]
             assert (task / "feature.txt").read_text() == "feature edit\n"
             assert (task / "eval.txt").read_text() == "eval executed\n"
@@ -273,7 +313,11 @@ error:
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
-    print("check-omp-worktree-live: actual expanded Python/pytest, eval, scripts, file guards, branch recovery and dirty-primary preservation passed")
+    print(
+        "check-omp-worktree-live: primary-start finite Bash (simple and multiline) reached the task worktree; "
+        "primary/unknown refusals, expanded Python/pytest, eval, scripts, file guards, branch recovery "
+        "and dirty-primary snapshot passed"
+    )
 
 
 if __name__ == "__main__":
