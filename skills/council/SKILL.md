@@ -59,6 +59,33 @@ config or an explicit path. Keep the draft and point to Agent Council's
 for separate setup. Do not choose models or create, edit, or repair config
 files in this workflow.
 
+## Prepare prerequisites
+
+Drafting does not install software. When the operator proceeds to run
+preparation, check the prerequisites required by the resolved ensemble and
+prepare and verify only the missing ones before showing the run preview. Skip
+setup while drafting, when the operator restricts it, or when every required
+tool already works. Only consult the linked
+[Agent Council installation guide](https://github.com/keithrbennett/agent-council/blob/main/INSTALL.md)
+when a required tool is missing. Do not install a harness the resolved ensemble
+does not use.
+
+Reuse a compatible Ruby 3.3+ or JRuby 10+ runtime when one is present. If no
+compatible Ruby or JRuby is available, install a supported Ruby version with
+Mise through its documented user-local route, and make that runtime available
+to installation, verification, and the approved run. Do not replace system
+Ruby, change the user's global Ruby default, or edit shell startup files.
+
+Install and verify locally only the missing prerequisites: Agent Council CLI,
+the compatible Ruby or JRuby runtime, and the harness CLIs the resolved
+ensemble requires. Do not reinstall working tools, elevate privileges,
+configure providers, or manage credentials. A local version check is not a
+Council run.
+
+If setup needs administrator action, has no supported user-local route, or
+fails verification, report the exact blocker and failed step, keep the draft,
+and do not run Council.
+
 ## Approve one exact run
 
 Before asking for approval, show one complete run preview with every item:
@@ -66,8 +93,9 @@ Before asking for approval, show one complete run preview with every item:
 - The full final prompt, intended repository, resolved config path, and each
   analyst's and optional consolidator's harness, provider, and model. Distinguish
   configured provider labels from verified backend identity.
-- The availability of required software. Name each missing prerequisite and
-  the setup that would be needed; do not install anything yet.
+- The setup status of required software, including the selected Ruby or JRuby
+  runtime and the installed and verified CLI. Report the blocker instead of a
+  preview when setup could not complete.
 - That Agent Council takes time and can incur provider costs or use quota;
   agents may send repository material and command output to configured
   providers; and agents have shell access without an Agent Council sandbox.
@@ -75,8 +103,9 @@ Before asking for approval, show one complete run preview with every item:
 Do not describe a fixture recorder as a provider or a real Council run. An
 offline recorder cannot contact providers and cannot supply analyst evidence.
 
-Ask the operator to explicitly approve this exact combination, including any
-disclosed setup. The initial invocation, approval of wording alone, silence,
+Ask the operator to explicitly approve this exact run. Setup does not need a
+separate approval prompt; Council execution and provider contact still require
+this exact approval. The initial invocation, approval of wording alone, silence,
 and ambiguous assent are not approval. If the operator declines, requests
 revision, or does not approve, do not run. A change to the prompt, repository,
 or ensemble invalidates prior approval; show the revised run and ask for fresh
@@ -84,24 +113,12 @@ approval. Record a checksum of the selected config at preview. If the
 resolved path or contents change, including a new higher-priority default, or
 the config can no longer be read, do not run using the old approval.
 
-## Install only after approval
-
-After approval, consult the linked
-[Agent Council installation guide](https://github.com/keithrbennett/agent-council/blob/main/INSTALL.md)
-only when a prerequisite is missing. Use its documented route for the
-environment. Install and verify only missing software required by the approved
-ensemble: Agent Council CLI, compatible Ruby or JRuby, and required harness
-CLIs. Do not reinstall working tools, install Pi for an ensemble that does not
-use it, upgrade unrelated software, configure providers, or manage credentials.
-Prefer user-local setup outside the project. If setup needs administrator
-action, has no supported route, or fails verification, report the exact
-blocker. Do not run Council or silently switch ensembles.
-
 ## Run once and report
 
-After approval and successful setup, use the active harness's native shell
-route from the approved repository. Pass the approved prompt unchanged as a
-file; materialize it outside the repository if needed. Before invoking the
+After approval, use the verified prerequisites and selected Ruby or JRuby
+runtime with the active harness's native shell route from the approved
+repository. Pass the approved prompt unchanged as a file; materialize it
+outside the repository if needed. Before invoking the
 CLI, confirm the prompt file contains the approved prompt and recheck the
 config selection and checksum. Always pass the resolved, approved
 config path explicitly, even for a default. Pass both paths as arguments, not

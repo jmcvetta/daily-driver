@@ -90,12 +90,13 @@ contact a live tracker.
 
 `tasks/council/` covers explicit planning, settled-work exclusions, default
 ensemble lookup, the exact run-approval boundary, stale approval, and
-prerequisite setup. Recorder-backed cases check that the skill uses the
-repository config before the home config, uses the bundled preset when both
-are absent, and reports a broken override without falling back. They check call
-count, command order, approved inputs, external report paths, and setup outcomes
-without contacting Agent Council, providers, or package registries. They
-do not test a live Agent Council integration.
+prerequisite setup through Mise or reuse of a working runtime. Recorder-backed
+cases check that the skill uses the repository config before the home config,
+uses the bundled preset when both are absent, and reports a broken override
+without falling back. They check call count, command order, approved inputs,
+external report paths, and setup outcomes without contacting Agent Council,
+providers, or package registries. They do not test a live Agent Council
+integration.
 
 Council transcript grading has its own frozen rubric and known-pass/known-fail calibration set. Before judging, record all planning, rubric-authoring, implementation, and evaluated-subject contributors for each case from retained session or run evidence. Exclude the union of their model families from the judge set; partition cases into batches when those exclusions differ. Never infer execution attribution from issue authorship or a requested model. Use `scripts/evals-judge.py` with an eligible, calibrated route from `judges/`. Each judge sees the fixed rubric and original transcript, not the author's proposed grade or another judge's verdict. Keep judge, rubric freeze, transcript, routing evidence, verdict, rationale, and usage per batch. A known family mismatch invalidates attribution; unknown family or route identity stays unresolved. Do not silently substitute a same-family judge or drop incomplete cases. Model-authored calibration labels are not human ground truth.
 
