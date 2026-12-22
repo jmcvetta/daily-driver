@@ -19,8 +19,8 @@ source issue count in the
 that count when overlap analysis or handoff changes the resulting task count.
 
 For one named issue, read its current kind and use that kind's contract.
-*** End Patch Patch A
 `bug` follows the existing behavior below. A `proposal` follows the proposal
+*** End Patch Patch
 decision flow; it never enters the bug readiness or auto-filed-title path.
 Do not accept, defer, or reject a proposal for the operator.
 
