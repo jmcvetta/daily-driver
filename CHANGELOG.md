@@ -91,6 +91,18 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.104.0](https://github.com/jmcvetta/daily-driver/compare/v0.103.0...v0.104.0) (2026-12-22)
+
+
+### Features
+
+* **session-title:** distinguish dignify sessions ([#1465](https://github.com/jmcvetta/daily-driver/issues/1465)) ([144f459](https://github.com/jmcvetta/daily-driver/commit/144f45988f94d49e2b72e8413d9a8bfc48fef3f2))
+
+
+### Bug Fixes
+
+* **pr:** clarify conflict publisher handoff ([#1463](https://github.com/jmcvetta/daily-driver/issues/1463)) ([873817d](https://github.com/jmcvetta/daily-driver/commit/873817d394b56a1a95d4bf044f2c5b02ae2d2bcb))
+
 ## [0.103.0](https://github.com/jmcvetta/daily-driver/compare/v0.102.0...v0.103.0) (2026-12-22)
 
 
