@@ -276,7 +276,7 @@ stricter.
 | OpenTofu / HCL | TFLint (`make -C infra tflint`, `infra/.tflint.hcl`) | PG | `local` |
 | GitHub Actions | actionlint, on `ci.yml`, in the Paseo leg only | PG | `gate` (partial) |
 | Ansible | ansible-lint, pinned | PG (`apps/omp-web`) | `gate` |
-| Claude Code plugin | `claude plugin validate --strict` on the plugin, skills and agents | DD | `gate` |
+| Claude Code plugin and shared skills | `claude plugin validate --strict` on the plugin and agents; `scripts/check-skills.py` on the shared skill tree | DD | `gate` |
 
 ### QC-TYPECHECK — strict static types
 

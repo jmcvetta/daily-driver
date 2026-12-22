@@ -160,8 +160,13 @@ check-plugin:
 	claude plugin validate --strict .claude-plugin/plugin.json
 	@echo 'Strict plugin and marketplace validation passed'
 
+# Skills are shared across harnesses, so skill validation runs in Python
+# rather than through a harness CLI: a developer editing a skill must not need
+# Claude Code installed. `scripts/check-skills.py` checks each skill's
+# frontmatter, name and description; `check-manifests.py` covers the deeper
+# cross-harness rules.
 check-skills:
-	claude plugin validate --strict skills
+	python3 scripts/check-skills.py
 
 # `validate` reads one directory at a time, and skills and agents are separate
 # component kinds, so the agent panel needs its own invocation or it is never
