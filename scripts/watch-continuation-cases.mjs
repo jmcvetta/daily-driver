@@ -32,6 +32,40 @@ function withoutCollections(snapshot = state()) {
 	return Object.fromEntries(Object.entries(snapshot).filter(([key]) => !collections.has(key)));
 }
 
+function workerPrFixture(issues, tracked = issues) {
+	const repository = "example/project";
+	const graph = { epic: { state: "OPEN" }, children: issues.map(number => ({
+		repository, number, state: "OPEN", kind: "task", blockedBy: [],
+		pullRequest: tracked.includes(number) ? { repository, number: number + 100, state: "OPEN" } : null,
+	})) };
+	const workers = tracked.map(issue => ({ issue, jobId: `worker-${issue}` }));
+	return { graph, workers, jobs: { running: workers.map(worker => worker.jobId) } };
+}
+
+function workerPrSnapshot(number) {
+	return { identity: `example/project#${number}`, head: `head-${number}`, base: "master", base_sha: "base-head",
+		state: "OPEN", ci: "in_flight", currency: "current", ancestry: {}, inventory: {},
+		metadata: { draft: true }, failures: [], feedback: [] };
+}
+
+function holdWorkerPrReads(graph) {
+	const started = [], pending = new Map();
+	return {
+		started,
+		invoke(_stage, _command, args) {
+			if (args[1] !== "watch-observe") return graph;
+			const number = Number(args.at(-1));
+			started.push(number);
+			return new Promise(resolve => pending.set(number, resolve));
+		},
+		deliver(number, result = workerPrSnapshot(number)) {
+			assert.ok(pending.has(number), `PR ${number} started before completing`);
+			pending.get(number)(result);
+			pending.delete(number);
+		},
+	};
+}
+
 function prState(overrides = {}) {
 	return state({
 		workflow: "pr", number: 73, branch: "issue-1065", worktree: "/offline/issue-1065",
@@ -611,6 +645,53 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
+	watchCheck("worker PR reads overlap within the bound and keep issue associations", async () => {
+		const { graph, workers, jobs } = workerPrFixture([1068, 1067, 1066, 1069, 1070], [1068, 1066, 1069, 1070]);
+		const reads = holdWorkerPrReads(graph);
+		const snapshot = state({ services: [], workers });
+		const observation = observeWatch({ state: snapshot }, { getAsyncJobSnapshot: () => jobs }, reads.invoke);
+		await setImmediate();
+		assert.deepEqual(reads.started, [1168, 1166, 1169]);
+		reads.deliver(1166);
+		await setImmediate();
+		assert.deepEqual(reads.started, [1168, 1166, 1169, 1170]);
+		for (const number of [1170, 1169, 1168]) reads.deliver(number);
+		const result = await observation;
+		assert.deepEqual(result.graph, graph, "undispatched children stay visible");
+		assert.deepEqual(result.prs.map(({ issue, snapshot: pr }) => [issue, pr.identity]),
+			[1066, 1068, 1069, 1070].map(issue => [issue, `example/project#${issue + 100}`]));
+	});
+
+	watchCheck("a failed worker PR probe drains siblings and wakes a quiet wave", async create => {
+		const { graph, workers, jobs } = workerPrFixture([1066, 1067, 1068, 1069]);
+		const reads = holdWorkerPrReads(graph);
+		let fail = false;
+		const s = await create({ observe: (record, ctx) => observeWatch(record, ctx, (...args) => {
+			if (fail) return reads.invoke(...args);
+			const command = args[2];
+			return command[1] === "watch-observe" ? workerPrSnapshot(Number(command.at(-1))) : graph;
+		}) });
+		s.ctx.getAsyncJobSnapshot = () => jobs;
+		ok(await s.register(EPIC, state({ services: [], workers })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+		fail = true;
+		let settled = false;
+		const pump = s.advance(600_000).then(() => { settled = true; });
+		await setImmediate();
+		assert.deepEqual(reads.started, [1166, 1167, 1168]);
+		reads.deliver(1167, {});
+		await setImmediate();
+		assert.equal(settled, false, "a rejected probe must drain in-flight siblings");
+		reads.deliver(1166);
+		await setImmediate();
+		assert.deepEqual(reads.started, [1166, 1167, 1168], "failure must stop scheduling queued probes");
+		reads.deliver(1168);
+		await pump;
+		assert.equal(s.sent.length, 1, "an incomplete wave cannot advance quietly");
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [EPIC]);
+	});
+
 	for (const change of ["failure", "unregistered", "review"]) {
 		watchCheck(`changed ${change} evidence wakes`, async create => {
 			const observation = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight",

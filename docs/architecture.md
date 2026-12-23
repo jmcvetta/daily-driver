@@ -446,9 +446,13 @@ Key mechanics and limits:
   `watch-embark-observer.py` for epics (bounded to 64 direct children, 96
   GraphQL requests, and a 30 s graph budget), checks named services with
   `omp ps list --json` matched by worktree and session owner, and reads tracked
-  jobs via `ctx.getAsyncJobSnapshot()`. Child invocations time out at 120 s and
-  cap output at 2,000,000 characters. Incomplete or changed evidence returns an
-  error instead of becoming a passing observation.
+  jobs via `ctx.getAsyncJobSnapshot()`. The epic observer reads first pages in
+  batches of up to four children between two reads of root membership. It
+  paginates each child connection independently. Up to three tracked PR reads
+  run at once, and a failure stops new reads and drains those already running.
+  Child invocations time out at 120 s and cap output at 2,000,000 characters.
+  Incomplete or changed evidence returns an error instead of becoming a
+  passing observation.
 - **Stop and narrow recovery.** `stop(key)` is an immediate control stop
   (`stopCause: control`) and fences delayed callbacks. Ordinary terminal
   disposition records `stopCause: disposition`. `recover(key)` takes only a

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { serviceInventory } from "./omp-service-inventory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts");
+const PR_READ_CONCURRENCY = 3;
 
 function run(stage, command, args, input, protocol = false) {
 	return new Promise((resolveResult, reject) => {
@@ -43,8 +44,8 @@ function run(stage, command, args, input, protocol = false) {
 
 function digest(value) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 
-async function pullRequest(host, repository, number) {
-	const snapshot = await run("PR snapshot invocation", "python3", [resolve(root, "pr-supervisor.py"), "watch-observe", "--host", host,
+async function pullRequest(host, repository, number, invoke) {
+	const snapshot = await invoke("PR snapshot invocation", "python3", [resolve(root, "pr-supervisor.py"), "watch-observe", "--host", host,
 		"--repository", repository, "--number", String(number)], undefined, true);
 	if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) ||
 		!["identity", "head", "base", "base_sha", "state", "ci"].every(key => typeof snapshot[key] === "string") ||
@@ -55,10 +56,10 @@ async function pullRequest(host, repository, number) {
 	return snapshot;
 }
 
-async function services(state, ctx) {
+async function services(state, ctx, invoke) {
 	if (!state.services.length) return [];
 	if (!state.worktree) throw new Error("Service worktree is unavailable");
-	const result = await run("Omp service inventory invocation", "omp", ["ps", "list", "--json", "--dir", ctx.cwd]);
+	const result = await invoke("Omp service inventory invocation", "omp", ["ps", "list", "--json", "--dir", ctx.cwd]);
 	const actors = serviceInventory(result);
 	return state.services.map(key => {
 		const matches = actors.filter(actor => (actor?.key ?? actor?.name ?? actor?.unit) === key &&
@@ -76,30 +77,50 @@ function ownedJobs(state, ctx) {
 	return { running: [...new Set(state.workers.map(worker => worker.jobId).filter(id => ids.has(id)))].sort() };
 }
 
+async function workerPullRequests(graph, state, invoke) {
+	// Keep undispatched children in the graph, but only probe tracked workers.
+	const workers = new Set(state.workers.map(worker => worker.issue));
+	const reads = graph.children.filter(child => child.repository === state.repository &&
+		workers.has(child.number) && child.pullRequest);
+	const prs = new Array(reads.length);
+	let next = 0;
+	async function collect() {
+		try {
+			while (next < reads.length) {
+				const index = next++;
+				const { number: issue, pullRequest: { repository, number } } = reads[index];
+				prs[index] = { issue, snapshot: await pullRequest(state.host, repository, number, invoke) };
+			}
+		} catch (error) {
+			next = reads.length;
+			throw error;
+		}
+	}
+	const pending = Array.from({ length: Math.min(PR_READ_CONCURRENCY, reads.length) }, collect);
+	try {
+		await Promise.all(pending);
+	} catch (error) {
+		// A failed observation must not leave probes running into the next one.
+		await Promise.allSettled(pending);
+		throw error;
+	}
+	return prs.sort((a, b) => a.issue - b.issue);
+}
+
 /** Collect bounded read-only evidence, including graph items without a running job. */
-export async function observeWatch(record, ctx) {
+export async function observeWatch(record, ctx, invoke = run) {
 	const state = record.state;
-	const serviceStates = await services(state, ctx);
+	const serviceStates = await services(state, ctx, invoke);
 	if (state.workflow !== "embark") {
-		const pr = await pullRequest(state.host, state.repository, state.number);
+		const pr = await pullRequest(state.host, state.repository, state.number, invoke);
 		return { workflow: state.workflow, pr, services: serviceStates, jobs: ownedJobs(state, ctx) };
 	}
-	const graph = await run("Epic graph observation", "python3", [resolve(root, "watch-embark-observer.py")], {
+	const graph = await invoke("Epic graph observation", "python3", [resolve(root, "watch-embark-observer.py")], {
 		host: state.host, repository: state.repository, number: state.number,
 		workers: state.workers, services: state.services,
 	});
 	if (!graph || typeof graph !== "object" || !graph.epic || !Array.isArray(graph.children)) throw new Error("Epic graph observation: malformed response");
-	const prs = [];
-	// Undispatched children are retained in the graph, including their exact
-	// closing PR links. Only tracked workers need the detailed PR probe.
-	for (const worker of state.workers) {
-		const child = graph.children.find(item => item.repository === state.repository && item.number === worker.issue);
-		if (child?.pullRequest) {
-			const { repository, number } = child.pullRequest;
-			prs.push({ issue: worker.issue, snapshot: await pullRequest(state.host, repository, number) });
-		}
-	}
-	prs.sort((a, b) => a.issue - b.issue);
+	const prs = await workerPullRequests(graph, state, invoke);
 	return { workflow: "embark", graph, prs, services: serviceStates, jobs: ownedJobs(state, ctx) };
 }
 
