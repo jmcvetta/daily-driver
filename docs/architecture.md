@@ -363,6 +363,12 @@ omitted collections to empty arrays; a replacement `checkpoint` must supply the
 complete snapshot. Saving state or checkpointing it proves neither coverage nor
 new authority.
 
+The watch extension keeps a session-local read index in memory. Proven appends
+advance it from new rows; a changed or uncertain ancestry is replayed from the
+journal. Stop tombstones and revision high-water marks apply across the session,
+but the current registration for each key follows the active branch. The
+journal remains the only persisted watch state.
+
 ```mermaid
 sequenceDiagram
   autonumber

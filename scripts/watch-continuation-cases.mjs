@@ -44,6 +44,27 @@ function fixture(options = {}) {
 	const tools = new Map();
 	const entries = structuredClone(options.entries ?? []);
 	let branch = entries;
+	let entrySequence = entries.length;
+	let bodyRevision = 0;
+	let navigation = 0;
+	const reads = { entries: 0, branch: 0, jobs: 0 };
+	const entriesView = new Proxy(entries, {
+		get(rows, property, receiver) {
+			if (typeof property === "string" && /^[0-9]+$/u.test(property) && Number(property) < rows.length) reads.entries++;
+			return Reflect.get(rows, property, receiver);
+		},
+	});
+	function appendRow(row, onBranch = true) {
+		const entry = structuredClone(row);
+		if (options.incremental || options.matchReplay) {
+			entry.id = `row-${++entrySequence}`;
+			entry.parentId = branch.at(-1)?.id ?? null;
+		}
+		if (!onBranch && branch === entries) branch = entries.slice();
+		entries.push(entry);
+		if (onBranch && branch !== entries) branch.push(entry);
+		return entry;
+	}
 	let sessionId = options.sessionId ?? "watch-session";
 	let now = options.now ?? 0;
 	let busy = false;
@@ -69,9 +90,7 @@ function fixture(options = {}) {
 		registerTool(tool) { tools.set(tool.name, tool); },
 		appendEntry(customType, data) {
 			if (options.appendEntry) options.appendEntry(customType, data);
-			const entry = { type: "custom", customType, data: structuredClone(data) };
-			entries.push(entry);
-			if (branch !== entries) branch.push(entry);
+			appendRow({ type: "custom", customType, data });
 		},
 		async sendMessage(msg, opts) {
 			if (options.sendMessage) await options.sendMessage(msg, opts, entries);
@@ -82,7 +101,16 @@ function fixture(options = {}) {
 	const ctx = {
 		cwd: "/offline-watch-fixture", agent: { kind: "main", id: "watch-owner" },
 		isIdle: () => !busy, hasPendingMessages: () => pendingMessages,
-		sessionManager: { getSessionId: () => sessionId, getBranch: () => branch, getEntries: () => entries },
+		sessionManager: {
+			getSessionId: () => sessionId,
+			getBranch() { reads.branch += branch.length; return branch; },
+			getEntries() { reads.entries += entries.length; return entries; },
+			get bodyRevision() { return options.incremental ? bodyRevision : undefined; },
+			get branchNavigationRevision() { return options.incremental ? navigation : undefined; },
+			getEntriesView: options.incremental ? () => entriesView : undefined,
+			getLeafId: options.incremental ? () => branch.at(-1)?.id ?? null : undefined,
+		},
+		getAsyncJobSnapshot() { reads.jobs++; return options.jobs; },
 		ui: { notify: (...args) => diagnostics.push(args), setStatus() {} },
 		...managed,
 	};
@@ -109,12 +137,23 @@ function fixture(options = {}) {
 	}
 	const call = params => tools.get("daily_driver_watch").execute("watch", params, undefined, undefined, ctx);
 	return {
-		ctx, pi, service, entries, timers, sent, diagnostics, fire, advance, call,
+		ctx, pi, service, entries, timers, sent, diagnostics, fire, advance, call, reads, appendRow,
+		replaceRow(index, data) {
+			const prior = entries[index];
+			const next = { ...prior, data: structuredClone(data) };
+			if (branch !== entries) {
+				const offset = branch.indexOf(prior);
+				if (offset !== -1) branch[offset] = next;
+			}
+			entries[index] = next;
+			bodyRevision++;
+		},
 		start: () => fire("session_start"), close: () => fire("session_shutdown"),
 		register: (key = EPIC, snapshot = state(), delaySeconds = 600) => call({ action: "register", key, state: snapshot, delaySeconds }),
 		async record(key = EPIC) { const result = await call({ action: "get", key }); assert.notEqual(result.isError, true); return result.details.record; },
 		setBusy(value) { busy = value; }, setPending(value) { pendingMessages = value; },
-		setBranch(value) { branch = value; }, setSessionId(value) { sessionId = value; },
+		setBranch(value, navigated = true) { branch = value; if (navigated) navigation++; },
+		setSessionId(value) { sessionId = value; },
 		context: messages => fire("context", { messages }),
 	};
 }
@@ -211,6 +250,109 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+	watchCheck("ordinary turns do not reread old journal rows or enumerate unrelated jobs", async create => {
+		const entries = Array.from({ length: 384 }, (_, i) => ({
+			type: "message", id: `history-${i}`, parentId: i ? `history-${i - 1}` : null,
+		}));
+		const s = await create({ incremental: true, entries, jobs: { running: ["unrelated-job"] } });
+		const messages = [{ role: "user", content: "Ordinary input." }];
+		const before = { ...s.reads };
+		for (let i = 0; i < 12; i++) {
+			assert.deepEqual((await s.context(messages)).messages, messages);
+			await s.fire("agent_end");
+		}
+		assert.deepEqual(s.reads, before);
+		s.appendRow({ type: "message" });
+		s.appendRow({ type: "model_usage" }, false);
+		await s.context(messages);
+		await s.fire("agent_end");
+		assert.equal(s.reads.branch, before.branch, "confirmed appends must not replay the branch");
+		assert.ok(s.reads.entries - before.entries < 8, "only the journal suffix and its boundary are needed");
+		assert.equal(s.reads.jobs, 0);
+	});
+
+	watchCheck("incremental journal decisions match full replay through changes in ancestry and evidence", async create => {
+		const source = await create();
+		await source.register();
+		await source.register(PR, prState());
+		const [epic, pr] = source.entries;
+		const cached = await create({ incremental: true });
+		const replay = await create({ matchReplay: true });
+		const sessions = [cached, replay];
+		const append = (row, onBranch = true) => sessions.forEach(s => s.appendRow(row, onBranch));
+		const branch = indices => sessions.forEach(s => s.setBranch(indices.map(i => s.entries[i])));
+		async function compare(keys = [EPIC, PR], messages = []) {
+			for (const key of keys) assert.deepEqual(await cached.call({ action: "get", key }), await replay.call({ action: "get", key }));
+			const result = await cached.context(messages);
+			assert.deepEqual(result, await replay.context(messages));
+			return result;
+		}
+
+		append(epic);
+		append(pr);
+		await compare();
+		// This higher revision is global even though the row is not on the branch.
+		append({ ...epic, data: { ...epic.data, revision: 12 } }, false);
+		for (const s of sessions) assert.equal(ok(await s.call({ action: "checkpoint", key: EPIC })).details.revision, 13);
+		await compare();
+		assert.equal(cached.reads.branch, 0, "linear and off-branch appends both advance without replay");
+
+		const oldTimer = [...cached.timers.values()][0].fn;
+		branch([0]);
+		append({ ...pr, data: { ...pr.data, key: PR_RUN, registrationId: "abc45678-1234-4234-8234-123456789abc" } });
+		await compare([EPIC, PR, PR_RUN]);
+		assert.equal(await cached.record(PR), undefined);
+		branch([0, 1]); // Same branch length, same journal length, different leaf.
+		await compare([EPIC, PR, PR_RUN]);
+		for (const s of sessions) await s.fire("session_tree");
+		await oldTimer();
+		assert.deepEqual(cached.sent, []);
+		await compare([EPIC, PR, PR_RUN]);
+		assert.equal((await cached.record(PR)).lifecycle, "active");
+		assert.equal(await cached.record(PR_RUN), undefined);
+
+		append({ ...epic, data: { ...epic.data, revision: 14, lifecycle: "stopped", stopCause: "control" } }, false);
+		const item = record => ({ key: record.key, registrationId: record.registrationId, revision: record.revision });
+		const wake = { role: "custom", customType: WAKE, details: { registrations: [item(epic.data), item(pr.data)] } };
+		const oldContext = { role: "custom", customType: CONTEXT, content: "Old context." };
+		const mixed = await compare([EPIC, PR], [oldContext, wake]);
+		assert.match(watchContext(mixed), /These wake registrations are stopped or superseded/u);
+		assert.equal(mixed.messages.length, 1);
+		assert.equal((await cached.record()).lifecycle, "stopped");
+
+		// Replacing a row at constant length and leaf must suspend its watch.
+		for (const s of sessions) s.replaceRow(1, { ...pr.data, schema: 99 });
+		const stale = await compare([EPIC, PR], [oldContext, wake]);
+		assert.equal((await cached.call({ action: "get", key: PR })).details.suspended, true);
+		assert.match(watchContext(stale), /This wake is stopped or superseded/u);
+		const question = { role: "user", content: "Current user question." };
+		assert.deepEqual((await compare([EPIC, PR], [oldContext, wake, question])).messages, [question]);
+
+		for (const event of ["session_compact", "session_clear"]) {
+			append({ type: event === "session_compact" ? "compaction" : "reset_boundary" });
+			for (const s of sessions) await s.fire(event);
+			await compare();
+		}
+		for (const s of sessions) {
+			await s.close();
+			await s.advance(600_000);
+			assert.deepEqual(s.sent, []);
+			s.setSessionId("other-session");
+			await s.fire("session_start");
+		}
+		await compare();
+		assert.equal(await cached.record(PR), undefined);
+
+		// A later off-branch row can identify earlier damaged branch evidence.
+		const identified = { ...pr.data, sessionId: "other-session" };
+		append({ ...pr, data: { ...identified, key: undefined } });
+		await compare();
+		assert.equal(await cached.record(PR), undefined);
+		append({ ...pr, data: { ...identified, revision: 2 } }, false);
+		await compare();
+		assert.equal((await cached.call({ action: "get", key: PR })).details.suspended, true);
+	});
+
 	watchCheck("detached service inventory produces a single-use receipt", async create => {
 		const root = mkdtempSync(join(tmpdir(), "watch-inventory-"));
 		const priorPath = process.env.PATH;
@@ -814,7 +956,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			let release, entered;
 			const waiting = new Promise(resolve => { entered = resolve; });
 			let delayed = false;
-			const s = await create({ observe: async () => {
+			const s = await create({ incremental: true, observe: async () => {
 				if (delayed) { entered(); await new Promise(resolve => { release = resolve; }); }
 				return structuredClone(observation);
 			} });
@@ -1034,7 +1176,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const result = await s.context(messages);
 			assert.deepEqual(result.messages.filter(message => [CONTEXT, WAKE].includes(message.customType)), [], "ordinary turns hydrate no watch context");
 			assert.deepEqual(result.messages, original, "ordinary messages are preserved in order");
-			assert.notEqual(result.messages, messages);
+			assert.deepEqual(messages, original, "ordinary hydration does not change source history");
 		}
 		const withStaleHistory = [
 			{ role: "custom", customType: CONTEXT, content: "OLD SNAPSHOT" },
@@ -1271,7 +1413,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 	});
 
 	watchCheck("trusted retirement recovers one snapshot across delivery, reload and rewind", async create => {
-		const s = await create();
+		const s = await create({ incremental: true });
 		const expected = prState();
 		ok(await s.register(PR, expected, 120));
 		const ancestry = structuredClone(s.entries);
@@ -1299,7 +1441,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(current.deadline, 240_000);
 		assert.equal(s.timers.size, 1);
 
-		const loaded = await create({ entries: s.entries, now: 120_000 });
+		const loaded = await create({ incremental: true, entries: s.entries, now: 120_000 });
 		loaded.setBranch(ancestry);
 		await loaded.fire("session_tree");
 		const count = loaded.entries.length;
