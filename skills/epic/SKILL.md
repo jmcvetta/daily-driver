@@ -357,8 +357,10 @@ graph cannot express. It need not maintain waves or status. Preserve existing
 historical bodies; do not migrate them in bulk.
 
 Above the body, a **ballad quatrain**: four lines, the second and fourth
-rhyming, each italicised as [`HAIKU.md`](../../HAIKU.md) shows. Retain
-`provenance` attribution on each body write.
+rhyming, each line wrapped in single asterisks (`*line*`), one verse line per
+line, with no blank lines between the verse lines and a blank line separating
+the verse from surrounding prose. Retain `provenance` attribution on each body
+write.
 
 Human brief
 -----------

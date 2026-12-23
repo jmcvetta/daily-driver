@@ -242,12 +242,13 @@ does not waive original authority, stop limits or exhausted recovery bounds.
 Resolve unsecured local-only work before dispatching another writer.
 
 **The stand-down comment ends with an envoi in its authored body**: a brief
-farewell stanza for the watch, each line italicised as
-[`HAIKU.md`](../../HAIKU.md) shows. It is last so the task handoffs and resume
-line are found first. Omp's wrapper appends provenance after the envoi; other
-routes place the block before it. Task handoffs carry no verse: each hands
-work to whoever reclaims it, and verse never attaches to a write somebody has
-to act on.
+farewell stanza for the watch, each line wrapped in single asterisks
+(`*line*`), one verse line per line, with no blank lines between the verse
+lines and a blank line separating the verse from surrounding prose. It is last
+so the task handoffs and resume line are found first. Omp's wrapper appends
+provenance after the envoi; other routes place the block before it. Task
+handoffs carry no verse: each hands work to whoever reclaims it, and verse
+never attaches to a write somebody has to act on.
 
 The landing mode is copied unchanged from the latest record into this
 superseding comment. A resumed `embark` therefore reads the same opt-out or
