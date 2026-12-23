@@ -104,7 +104,7 @@ def child_env(
     documents = [
         str(candidate.resolve())
         for root in plugin_roots
-        for name in ("skills", "rules", "docs", "HAIKU.md", "README.md")
+        for name in ("skills", "rules", "docs", "README.md")
         if (candidate := root / name).exists()
     ]
     env[READ_POLICY_ENV] = json.dumps(

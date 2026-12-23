@@ -209,7 +209,7 @@ open path.
 **File-tool reads also have a per-task input boundary (#629).** `launch.child_env`
 overwrites `CODER_EVAL_OMP_READ_POLICY` with the task root and document roots
 from successfully linked local treatments. The allowed treatment paths are
-`skills/`, `rules/`, `docs/`, `HAIKU.md` and `README.md`, not the plugin checkout
+`skills/`, `rules/`, `docs/` and `README.md`, not the plugin checkout
 as a whole. Bare sessions receive no treatment roots.
 
 The same pre-execution handler calls `read_boundary.js` for `read`, `grep`

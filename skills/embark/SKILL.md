@@ -197,10 +197,11 @@ Later invocations keep the latest recorded mode unless the user changes it.
 
 The active route attaches `provenance` to the muster-roll comment; on Omp the
 GitHub-write wrapper appends it automatically. **A sailing couplet follows
-the table, last in the authored body**, each line italicised as
-[`HAIKU.md`](../../HAIKU.md) shows. The muster roll records ownership, not
-graph status: do not edit the epic body to mark a wave in progress or done;
-derive current eligibility from the graph.
+the table, last in the authored body**, each line wrapped in single asterisks
+(`*line*`), one verse line per line, with no blank lines between the verse
+lines and a blank line separating the verse from surrounding prose. The muster
+roll records ownership, not graph status: do not edit the epic body to mark a
+wave in progress or done; derive current eligibility from the graph.
 
 5 — Watch the wave
 ------------------

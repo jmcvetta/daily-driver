@@ -151,10 +151,12 @@ here rather than restated.
 
 **The close, when it is not planned.** An issue closed with `state_reason:
 not_planned` gets one comment with the state change: a line saying why it will
-not be done and last a short elegy for it — two to four lines, each italicised
-as [`HAIKU.md`](../../HAIKU.md) shows. The reason comes first so a reader never
-reads past verse to learn it. The active route supplies provenance; on Omp the
-wrapper appends the block after the authored comment. A close as `completed` or
+not be done and last a short elegy for it — two to four lines, each line
+wrapped in single asterisks (`*line*`), one verse line per line, with no blank
+lines between the verse lines and a blank line separating the verse from
+surrounding prose. The reason comes first so a reader never reads past verse to
+learn it. The active route supplies provenance; on Omp the wrapper appends the
+block after the authored comment. A close as `completed` or
 `duplicate` carries no elegy: the work was done, or lives on elsewhere.
 
 

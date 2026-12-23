@@ -99,8 +99,8 @@ reading `skill://<name>`. The agent logs it for each task.
 `docs/notes/0013-the-omp-arm.md` records what `--tools` does not restrict.
 
 **File tools stay within declared inputs.** `read`, `grep` and `glob` can read
-the task root and the linked treatment's `skills/`, `rules/`, `docs/`,
-`HAIKU.md` and `README.md`. A bare session gets only the task root.
+the task root and the linked treatment's `skills/`, `rules/`, `docs/` and
+`README.md`. A bare session gets only the task root.
 `skill://` access also requires a skill in the running session's registry.
 Canonical paths and descendant symlinks are checked before execution. A tree
 with an escaping symlink is refused as a whole.
