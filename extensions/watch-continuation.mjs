@@ -317,6 +317,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	const z = pi.zod;
 	let current;
 	let sessionId;
+	let journalCache;
 	let epoch = 0;
 	let timer;
 	let timerContext;
@@ -413,63 +414,80 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		ctx.ui?.notify?.(`Watch continuation failure: ${message}`, "error");
 	}
 
-	function journal(ctx) {
-		const id = ctx.sessionManager?.getSessionId?.();
-		if (typeof id !== "string" || !id) throw new Error("Watch session identity is unavailable");
-		const branch = ctx.sessionManager.getBranch();
-		const all = ctx.sessionManager.getEntries();
-		const latest = new Map();
-		const stops = new Map();
-		const revisions = new Map();
-		const identities = new Map();
-		const prHistory = new Map();
-		let position = 0;
-		for (const entry of all) {
-			position++;
-			const record = entry?.type === "custom" && entry.customType === ENTRY ? entry.data : null;
-			if (record?.sessionId !== id) continue;
-			const registrationId = record.registrationId;
-			let key;
-			try {
-				key = canonicalKey(record.key);
-				if (typeof registrationId === "string" && !identities.has(registrationId)) identities.set(registrationId, key);
-			} catch { /* Retain a prior valid identity so damage suspends its key. */ }
-			if (Number.isSafeInteger(record.revision)) revisions.set(registrationId, Math.max(revisions.get(registrationId) ?? 0, record.revision));
-			const stopped = record.lifecycle === "stopped";
-			const validStop = stopped ? validRecord(record) : undefined;
-			if (stopped && typeof registrationId === "string") {
-				// Even a damaged stop fences its registration on rewind.
-				const prior = stops.get(registrationId);
-				if (!prior || stopPriority(validStop) > stopPriority(prior.valid) ||
-					stopPriority(validStop) === stopPriority(prior.valid) && !prior.valid && validStop) {
-					stops.set(registrationId, { raw: record, valid: validStop });
-				}
+	function watchRow(entry) {
+		return entry?.type === "custom" && entry.customType === ENTRY && entry.data;
+	}
+
+	function indexGlobal(index, record, position) {
+		const { id, stops, revisions, identities, historyRows } = index;
+		if (record?.sessionId !== id) return;
+		const registrationId = record.registrationId;
+		let key;
+		try {
+			key = canonicalKey(record.key);
+			if (typeof registrationId === "string" && !identities.has(registrationId)) identities.set(registrationId, key);
+		} catch { /* Retain a prior valid identity so damage suspends its key. */ }
+		if (Number.isSafeInteger(record.revision)) revisions.set(registrationId, Math.max(revisions.get(registrationId) ?? 0, record.revision));
+		const stopped = record.lifecycle === "stopped";
+		const validStop = stopped ? validRecord(record) : undefined;
+		if (stopped && typeof registrationId === "string") {
+			// Even a damaged stop fences its registration on rewind.
+			const prior = stops.get(registrationId);
+			if (!prior || stopPriority(validStop) > stopPriority(prior.valid) ||
+				stopPriority(validStop) === stopPriority(prior.valid) && !prior.valid && validStop) {
+				stops.set(registrationId, { raw: record, valid: validStop });
 			}
-			const knownKey = identities.get(registrationId) ?? key;
-			if (!knownKey || !prIdentity(knownKey)) continue;
-			const historyId = REGISTRATION_ID.test(typeof registrationId === "string" ? registrationId : "") ? registrationId : record;
-			const history = prHistory.get(historyId) ?? { key: knownKey, started: position };
-			// Retain the validated owner even if a later row is damaged. The
-			// record cannot reassign its owner or normalized PR identity.
-			if (!history.routeKnown) {
-				const route = stopped ? validStop : validRecord(record);
-				if (route?.state) {
-					history.routeKnown = true;
-					history.ownerIssue = route.state.ownerIssue;
-					history.recoveredFrom = route.recoveredFrom;
-				}
-			}
-			history.raw = record;
-			if (stopped) {
-				if (validStop?.stopCause === INTERNAL_RETIREMENT) {
-					if (validStop.key === history.key && validStop.state.ownerIssue === history.ownerIssue &&
-						validStop.recoveredFrom === history.recoveredFrom) history.retiredAt ??= position;
-				} else history.control = position;
-			}
-			prHistory.set(historyId, history);
 		}
+		const knownKey = identities.get(registrationId) ?? key;
+		if (!knownKey || !prIdentity(knownKey)) return;
+		const historyId = REGISTRATION_ID.test(typeof registrationId === "string" ? registrationId : "") ? registrationId : record;
+		const history = historyRows.get(historyId) ?? { key: knownKey, started: position };
+		// Retain the validated owner even if a later row is damaged. The
+		// record cannot reassign its owner or normalized PR identity.
+		if (!history.routeKnown) {
+			const route = stopped ? validStop : validRecord(record);
+			if (route?.state) {
+				history.routeKnown = true;
+				history.ownerIssue = route.state.ownerIssue;
+				history.recoveredFrom = route.recoveredFrom;
+			}
+		}
+		history.raw = record;
+		if (stopped) {
+			if (validStop?.stopCause === INTERNAL_RETIREMENT) {
+				if (validStop.key === history.key && validStop.state.ownerIssue === history.ownerIssue &&
+					validStop.recoveredFrom === history.recoveredFrom) history.retiredAt ??= position;
+			} else history.control = position;
+		}
+		historyRows.set(historyId, history);
+	}
+
+	function indexBranch(ctx, index, entry, record) {
+		const { id, identities, latest, unresolved } = index;
+		if (!record || typeof record.sessionId === "string" && record.sessionId !== id) return;
+		const rawKey = record.key ?? identities.get(record.registrationId);
+		try {
+			const key = canonicalKey(rawKey);
+			const previous = latest.get(key);
+			// An off-branch actor's stop must not hide a different
+			// registration occupying the same key on this branch.
+			if (record.lifecycle === "stopped" && previous && previous.registrationId !== record.registrationId) return;
+			latest.set(key, record);
+		} catch (error) {
+			const knownKey = identities.get(record.registrationId);
+			if (knownKey) latest.set(knownKey, record);
+			else if (typeof record.registrationId === "string") unresolved.add(record.registrationId);
+			const diagnostic = `${id}:${entry.id}:${error.message}`;
+			if (!diagnostics.has(diagnostic)) { diagnostics.add(diagnostic); report(ctx, `Suspended invalid watch entry: ${error.message}`); }
+		}
+	}
+
+	function projectJournal(ctx, { id, latest, stops, revisions, historyRows }) {
 		const controls = new Map();
-		for (const [registrationId, history] of prHistory) {
+		const prHistory = new Map();
+		for (const [registrationId, raw] of historyRows) {
+			const history = { ...raw };
+			prHistory.set(registrationId, history);
 			const stopped = stops.get(registrationId);
 			const record = stopped ? stopped.valid : validRecord(history.raw);
 			if (record?.key === history.key && (!record.state ||
@@ -484,24 +502,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			const fence = controls.get(history.obligation);
 			history.controlled = fence !== undefined && fence !== history && fence.control >= history.started;
 			if (history.record?.state && history.recoveredFrom && !recoveryParent(history, prHistory)) history.record = undefined;
-		}
-		for (const entry of branch) {
-			const record = entry?.type === "custom" && entry.customType === ENTRY ? entry.data : null;
-			if (!record || typeof record.sessionId === "string" && record.sessionId !== id) continue;
-			const rawKey = record.key ?? identities.get(record.registrationId);
-			try {
-				const key = canonicalKey(rawKey);
-				const previous = latest.get(key);
-				// An off-branch actor's stop must not hide a different
-				// registration occupying the same key on this branch.
-				if (record.lifecycle === "stopped" && previous && previous.registrationId !== record.registrationId) continue;
-				latest.set(key, record);
-			} catch (error) {
-				const knownKey = identities.get(record.registrationId);
-				if (knownKey) latest.set(knownKey, record);
-				const diagnostic = `${id}:${entry.id}:${error.message}`;
-				if (!diagnostics.has(diagnostic)) { diagnostics.add(diagnostic); report(ctx, `Suspended invalid watch entry: ${error.message}`); }
-			}
 		}
 		const records = new Map();
 		const suspended = new Map();
@@ -544,12 +544,91 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			}
 			records.set(record.key, record);
 		}
-		return { id, records, suspended, revisions, prHistory };
+		const active = [];
+		for (const record of records.values()) {
+			if (record.lifecycle === "active") active.push(record);
+		}
+		return { id, records, suspended, revisions, prHistory, active };
 	}
 
 	function recoveryParent(history, prHistory) {
 		const parent = prHistory.get(history.recoveredFrom);
 		if (parent?.retiredAt < history.started && parent.obligation === history.obligation) return parent;
+	}
+
+	function advanceJournal(ctx, index, count, leaf) {
+		const previous = index.cursor;
+		const { entries } = previous;
+		if (previous.count && entries[previous.count - 1] !== previous.tail) return false;
+
+		// Prove that the new leaf extends the old branch using only appended
+		// rows. Rows on other branches still contribute global stop evidence.
+		let parent = leaf;
+		let watches;
+		for (let i = count - 1; i >= previous.count; i--) {
+			const entry = entries[i];
+			if (typeof entry?.id !== "string" || entry.type === "compaction" || entry.type === "reset_boundary") return false;
+			const onBranch = entry.id === parent;
+			if (onBranch) parent = entry.parentId;
+			const record = watchRow(entry);
+			if (record) (watches ??= []).push({ entry, record, position: i + 1, onBranch });
+		}
+		if (parent !== previous.leaf) return false;
+		if (!watches) return true;
+
+		for (let i = watches.length - 1; i >= 0; i--) {
+			const { record, position } = watches[i];
+			indexGlobal(index, record, position);
+			// A new global identity can reclassify earlier damaged branch rows.
+			if (index.unresolved.has(record.registrationId) && index.identities.has(record.registrationId)) return false;
+		}
+		for (let i = watches.length - 1; i >= 0; i--) {
+			const { entry, record, onBranch } = watches[i];
+			if (onBranch) indexBranch(ctx, index, entry, record);
+		}
+		index.facts = projectJournal(ctx, index);
+		return true;
+	}
+
+	function journal(ctx) {
+		const manager = ctx.sessionManager;
+		const id = manager?.getSessionId?.();
+		if (typeof id !== "string" || !id) throw new Error("Watch session identity is unavailable");
+		const { bodyRevision, branchNavigationRevision } = manager;
+		const entries = manager.getEntriesView?.();
+		const leaf = manager.getLeafId?.();
+		const count = entries?.length;
+		const cacheable = Number.isSafeInteger(bodyRevision) && Number.isSafeInteger(branchNavigationRevision) &&
+			Array.isArray(entries) && (leaf === null || typeof leaf === "string");
+		const previous = journalCache?.cursor;
+		if (cacheable && previous && journalCache.id === id && manager === previous.manager &&
+			entries === previous.entries && bodyRevision === previous.bodyRevision &&
+			branchNavigationRevision === previous.branchNavigationRevision) {
+			if (count === previous.count && leaf === previous.leaf) return journalCache.facts;
+			if (count > previous.count && advanceJournal(ctx, journalCache, count, leaf)) {
+				previous.count = count;
+				previous.leaf = leaf;
+				previous.tail = entries[count - 1];
+				return journalCache.facts;
+			}
+		}
+
+		// Older or uncertain hosts use authoritative full replay. Never infer
+		// freshness from an array length or a session ID alone.
+		journalCache = undefined;
+		const index = {
+			id, latest: new Map(), unresolved: new Set(), stops: new Map(),
+			revisions: new Map(), identities: new Map(), historyRows: new Map(),
+		};
+		let position = 0;
+		for (const entry of cacheable ? entries : manager.getEntries()) indexGlobal(index, watchRow(entry), ++position);
+		for (const entry of manager.getBranch()) indexBranch(ctx, index, entry, watchRow(entry));
+		index.facts = projectJournal(ctx, index);
+		if (cacheable) {
+			index.cursor = { manager, entries, bodyRevision, branchNavigationRevision, count, leaf, tail: entries[count - 1] };
+			journalCache = index;
+		}
+		return index.facts;
 	}
 
 	function clearTimer() {
@@ -562,6 +641,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	function bind(ctx) {
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (shutdown || id !== sessionId) {
+			journalCache = undefined;
 			clearTimer();
 			epoch++;
 			admission = undefined;
@@ -580,13 +660,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		if (facts.id !== sessionId || ctx.sessionManager.getSessionId() !== facts.id || shutdown) throw new Error("Watch session changed before persistence");
 		const next = { ...record, revision: (facts.revisions.get(record.registrationId) ?? record.revision ?? 0) + 1 };
 		pi.appendEntry(ENTRY, structuredClone(next));
+		// Preserve revision ordering for multiple writes in one batch. Reads
+		// and timer rearming still use the authoritative appended rows.
 		facts.revisions.set(next.registrationId, next.revision);
-		facts.records.set(next.key, next);
 		return next;
-	}
-
-	function active(facts) {
-		return [...facts.records.values()].filter(record => record.lifecycle === "active");
 	}
 
 	function watchTurn(record) {
@@ -606,7 +683,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	function arm(ctx, facts = journal(ctx), defer) {
 		clearTimer();
 		if (shutdown || facts.id !== sessionId) return;
-		const records = active(facts);
+		const records = facts.active;
 		if (!records.length) return;
 		const time = now();
 		const next = Math.min(...records.map(record => Math.max(
@@ -639,12 +716,12 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				catch (error) { retryAfter.set(record.registrationId, now() + record.delaySeconds * 1000); report(ctx, error.message); }
 			}
 		}
-		arm(ctx, facts, 1000);
+		arm(ctx, journal(ctx), 1000);
 	}
 
 	async function pump(ctx, facts) {
 		const time = now();
-		const candidates = active(facts).filter(record => (record.deadline <= time || reconciliation.has(record.registrationId)) &&
+		const candidates = facts.active.filter(record => (record.deadline <= time || reconciliation.has(record.registrationId)) &&
 			(retryAfter.get(record.registrationId) ?? 0) <= time);
 		if (!candidates.length) { arm(ctx, facts); return; }
 		if (admission || !ctx.isIdle() || ctx.hasPendingMessages()) {
@@ -755,7 +832,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				report(ctx, error.message);
 			}
 		}
-		if (!included.length) { arm(ctx, facts); return; }
+		if (!included.length) { arm(ctx); return; }
 		const registrations = included.map(({ record, gaps }) => ({ registrationId: record.registrationId, revision: record.revision,
 			key: record.key, ...(gaps ? { gaps } : {}) }));
 		const admitted = { epoch, sessionId, registrations };
@@ -817,7 +894,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	function stopMatching(ctx, predicate, includePrHistory = false) {
 		bind(ctx);
 		const facts = journal(ctx);
-		const records = active(facts).filter(predicate);
+		const records = facts.active.filter(predicate);
 		if (includePrHistory) {
 			const ids = new Set(records.map(record => record.registrationId));
 			for (const history of facts.prHistory.values()) {
@@ -847,7 +924,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	function stopOwnerNonPr(ctx, ownerIssue) {
 		positive(ownerIssue, "ownerIssue");
 		bind(ctx);
-		const records = active(journal(ctx)).filter(record => record.state.ownerIssue === ownerIssue && record.state.workflow !== "pr");
+		const records = journal(ctx).active.filter(record => record.state.ownerIssue === ownerIssue && record.state.workflow !== "pr");
 		if (!records.length) return { stopped: 0 };
 		for (const record of records) watchTurn(record);
 		throw new Error(`Reconcile active non-PR watches before completion: ${records.map(record => record.key).join(", ")}`);
@@ -915,7 +992,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			deadline: now() + existing.delaySeconds * 1000, pending: false,
 			lastDeliveryTime: null, lastDeliveryError: null,
 		}, facts);
-		arm(ctx, facts);
+		arm(ctx);
 		return response(`Recovered PR watch ${record.key}.`, { recovered: true, ...metadata(record) });
 	}
 
@@ -1137,7 +1214,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				receipts.delete(record.registrationId);
 				deliveredStalls.delete(record.registrationId);
 				retryAfter.delete(record.registrationId);
-				arm(ctx, facts);
+				arm(ctx);
 				if (params.action === "disposition") return response(gaps.length ? "Reconcile the listed watch items before pausing." :
 					`Recorded disposition for ${key}.`, { disposed: true, gaps, ...metadata(record) });
 				return response(`${params.action === "register" ? "Registered" : "Checkpointed"} watch ${key}.`, { [params.action === "register" ? "registered" : "checkpointed"]: true, ...metadata(record) });
@@ -1149,6 +1226,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	for (const event of ["session_start", "session_switch", "session_branch", "session_tree"]) {
 		pi.on(event, (_event, ctx) => {
+			journalCache = undefined;
 			clearTimer();
 			epoch++;
 			admission = undefined;
@@ -1165,6 +1243,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	}
 	pi.on("session_shutdown", () => {
 		shutdown = true;
+		journalCache = undefined;
 		epoch++;
 		clearTimer();
 		admission = undefined;
@@ -1176,7 +1255,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		current = undefined;
 	});
 	for (const event of ["session_compact", "session_clear"]) {
-		pi.on(event, (_event, ctx) => { bind(ctx); arm(ctx); });
+		pi.on(event, (_event, ctx) => {
+			journalCache = undefined;
+			bind(ctx);
+			arm(ctx);
+		});
 	}
 	pi.on("agent_end", (_event, ctx) => {
 		if (shutdown || !ctx.sessionManager?.getSessionId || ctx.sessionManager.getSessionId() !== sessionId) return;
@@ -1185,13 +1268,15 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		for (const item of admission?.registrations ?? []) {
 			if (activeWake(item, facts)) turnWatches.set(item.registrationId, item.key);
 		}
-		const running = runningJobs(ctx);
-		if (running) {
-			for (const record of active(facts)) {
-				const tracked = Array.isArray(record.disposition?.items)
-					? record.disposition.items.filter(item => item?.jobId).map(item => item.jobId)
-					: record.quietBaseline?.wait?.kind === "wave" ? record.state.workers.map(worker => worker.jobId) : [];
-				if (tracked.some(id => !running.has(id))) watchTurn(record);
+		let running, checkedJobs = false;
+		for (const record of facts.active) {
+			const tracked = Array.isArray(record.disposition?.items) ? record.disposition.items
+				: record.quietBaseline?.wait?.kind === "wave" ? record.state.workers : undefined;
+			if (!tracked) continue;
+			for (const item of tracked) {
+				if (!item?.jobId) continue;
+				if (!checkedJobs) { running = runningJobs(ctx); checkedJobs = true; }
+				if (running && !running.has(item.jobId)) { watchTurn(record); break; }
 			}
 		}
 		for (const [registrationId, key] of turnWatches) {
@@ -1221,22 +1306,38 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	pi.on("context", (event, ctx) => {
 		bind(ctx);
 		const facts = journal(ctx);
-		const records = active(facts);
-		const dueKeys = records.filter(record => record.pending || record.deadline <= now()).map(record => record.key);
-		const messages = event.messages.filter(message => !(message.role === "custom" && [CONTEXT, WAKE].includes(message.customType)));
-		const lastInput = [...event.messages].reverse().find(message => message.role === "user" || message.role === "custom" && message.customType !== CONTEXT);
+		const records = facts.active;
+		let lastInput, messages;
+		for (let i = 0; i < event.messages.length; i++) {
+			const message = event.messages[i];
+			if (message.role === "user" || message.role === "custom" && message.customType !== CONTEXT) lastInput = message;
+			if (message.role === "custom" && (message.customType === CONTEXT || message.customType === WAKE)) {
+				messages ??= event.messages.slice(0, i);
+			} else messages?.push(message);
+		}
 		const registrations = lastInput?.customType === WAKE ? lastInput.details?.registrations : undefined;
 		wakeRegistrations = Array.isArray(registrations) ? registrations : undefined;
-		const stale = wakeRegistrations?.filter(item => !activeWake(item, facts)) ?? [];
-		if (!records.length && !stale.length) return { messages };
+		let stale, gaps;
+		if (wakeRegistrations) {
+			for (const item of wakeRegistrations) {
+				if (activeWake(item, facts)) {
+					turnWatches.set(item.registrationId, item.key);
+					if (item.gaps?.length) (gaps ??= []).push({ key: item.key, gaps: item.gaps });
+				} else (stale ??= []).push(item);
+			}
+		}
+		if (!records.length && !stale) return { messages: messages ?? event.messages };
+		const dueKeys = [];
+		for (const record of records) {
+			if (record.pending || record.deadline <= now()) dueKeys.push(record.key);
+		}
 		const content = [RULE];
-		if (stale.length && stale.length === registrations.length) content.push("This wake is stopped or superseded. It authorizes no watch work, reply, registration, recovery, or rearm. Do not revive it. Answer any actual user question normally.");
-		else if (stale.length) content.push(`These wake registrations are stopped or superseded and authorize no work, recovery, or rearm: ${JSON.stringify(stale)}.`);
-		const targeted = wakeRegistrations?.filter(item => activeWake(item, facts)) ?? [];
-		for (const item of targeted) turnWatches.set(item.registrationId, item.key);
-		const reconcile = targeted.filter(item => item.gaps?.length).map(({ key, gaps }) => ({ key, gaps }));
+		if (stale && stale.length === wakeRegistrations.length) content.push("This wake is stopped or superseded. It authorizes no watch work, reply, registration, recovery, or rearm. Do not revive it. Answer any actual user question normally.");
+		else if (stale) content.push(`These wake registrations are stopped or superseded and authorize no work, recovery, or rearm: ${JSON.stringify(stale)}.`);
+		const reconcile = gaps ?? [];
 		if (reconcile.length) content.push("Reconcile the listed watch gaps on this turn. Unknown ownership is not permission to dispatch or retry; verify the existing owner and resume path first.");
 		content.push(JSON.stringify({ watches: records.map(contextWatch), dueKeys, reconcile }));
+		messages ??= event.messages.slice();
 		messages.push({ role: "custom", customType: CONTEXT, attribution: "agent", display: false, timestamp: now(), content: content.join("\n") });
 		return { messages };
 	});
@@ -1252,20 +1353,20 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			bind(ctx);
 			const facts = journal(ctx);
 			return {
-				active: active(facts).filter(record => matchesPr(record,identity)).map(record => structuredClone(record)),
+				active: facts.active.filter(record => matchesPr(record,identity)).map(record => structuredClone(record)),
 				suspended: [...facts.suspended.values()].map(({key,registrationId,diagnostic}) => ({key,registrationId,diagnostic})),
 			};
 		},
 		snapshotPr(ctx, identity) {
 			bind(ctx);
-			return active(journal(ctx)).filter(record => matchesPr(record,identity)).map(record => structuredClone(record));
+			return journal(ctx).active.filter(record => matchesPr(record,identity)).map(record => structuredClone(record));
 		},
 		stopPr(ctx, identity) {
 			return stopMatching(ctx, record => matchesPr(record,identity), true);
 		},
 		restorePr(ctx, saved) {
 			bind(ctx);
-			const facts = journal(ctx);
+			let facts = journal(ctx);
 			const keys = [];
 			for (const raw of saved) {
 				const record = validateRecord(raw);
@@ -1273,7 +1374,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					throw new Error("A prior PR watch belongs to another owner or workflow");
 				}
 				const identity = `${record.state.host}/${record.state.repository}/${record.state.number}`;
-				const existing = active(facts).find(item => matchesPr(item,identity) && item.state.workflow === record.state.workflow);
+				const existing = facts.active.find(item => matchesPr(item,identity) && item.state.workflow === record.state.workflow);
 				if (existing) { keys.push(existing.key); continue; }
 				// A rollback is a new watch incarnation; prior stop tombstones
 				// remain intact even across session rewind and repeated recovery.
@@ -1281,6 +1382,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				const key = `${baseKey(record.key)}:run:${randomUUID()}`;
 				keys.push(persist(ctx, { ...snapshot, key, registrationId: randomUUID(), revision: 0,
 					pending: false, lastDeliveryError: null }, facts).key);
+				facts = journal(ctx);
 			}
 			arm(ctx,facts);
 			return keys;
