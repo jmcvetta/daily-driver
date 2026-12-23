@@ -28,8 +28,12 @@ Read dynamic evidence again when the head or relevant base, CI, review, thread,
 label or blocker state changes. If the head moves during the final reads,
 revalidate affected evidence before writing. If any condition is false or
 unknown, leave the PR draft, preserve the existing continuation, and name the
-unmet condition. Do not repair review findings or resolve threads unless that
-work was requested by the user.
+unmet condition. When an explicit review-only request or an explicit user hold
+on draft state or readiness applies, do not repair findings, resolve threads,
+or perform the ready write. Otherwise, a direct or undertaking cycle satisfies
+these finding and thread conditions in its fix, answer, resolve, and
+verification steps before this gate; leaving the PR draft for an unmet
+condition does not itself prohibit those steps.
 
 `undertake` additionally checks its whole-head cleanliness, issue acceptance,
 and no-further-change conditions in `undertake/references/readiness-gate.md`.
