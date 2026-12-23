@@ -54,20 +54,15 @@ flowchart TD
 The requirements and their paired acceptance criteria below are authoritative.
 The example and diagram illustrate them but do not replace them.
 
-### How to read the identifiers
+### Format key
 
-Labels such as `RMB-CONTROL` are **reference IDs for this specification**,
-not commands or terms used by the application. They work like section
-numbers that stay the same when a section moves or its title changes.
+| Document element | Stable ID | What it specifies | Example |
+| --- | --- | --- | --- |
+| Section heading | `RMB-<topic>` | **Remembrancer requirement:** what the implementation must do. | [`RMB-CONTROL`](#rmb-control) |
+| Indented block below the requirement | `AC-<topic>` | **Acceptance criteria:** how to verify that the requirement is met. | [`AC-CONTROL`](#ac-control) |
 
-- **`RMB` stands for Remembrancer.** An implementation task cites a requirement
-  such as [`RMB-CONTROL`](#rmb-control) to say what the software must do.
-  For example, a stop must prevent new work for that run.
-- **`AC` stands for acceptance criteria.** A reviewer uses the matching
-  [`AC-CONTROL`](#ac-control) to check the behavior. For example, stop the
-  run before delivery and verify that no request starts.
-
-The shared suffix (`CONTROL` here) pairs the rule with its checks.
+`<topic>` links a requirement to its acceptance criteria. The IDs stay
+stable so tasks and reviews can cite them even when headings change.
 
 ### Find a requirement
 
