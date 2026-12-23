@@ -1,9 +1,55 @@
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { installPrSupervisorTools } from "./pr-supervisor-tools.mjs";
 
+const MANAGED_SCHEMA = 2;
+const DELIVERY_POLL_MS = 1000;
+const HEARTBEAT_REFRESH_SECONDS = 5;
+const OWNER_EXPIRY_SECONDS = 10; // Also used by the standalone and managed Python hosts.
+
+// The owner checks the first three physical lines; carrier recovery checks
+// the first three nonempty lines. Neither needs anything after the header.
+function sessionHeader(file, { deferred = false, skipEmpty = false } = {}) {
+	const fd = openSync(file, "r");
+	try {
+		const buffer = Buffer.allocUnsafe(4096);
+		const decoder = new StringDecoder("utf8");
+		let remaining = 3;
+		let partial = "";
+		let first = true;
+		for (;;) {
+			const bytes = readSync(fd, buffer, 0, buffer.length, null);
+			const chunk = bytes ? decoder.write(buffer.subarray(0, bytes)) : decoder.end();
+			let start = 0;
+			for (let end; (end = chunk.indexOf("\n", start)) !== -1; start = end + 1) {
+				const line = partial + chunk.slice(start, end);
+				partial = "";
+				if (first && deferred && !line) return undefined;
+				first = false;
+				if (!line && skipEmpty) continue;
+				if (line) {
+					const entry = JSON.parse(line);
+					if (entry.type === "session") return entry;
+				}
+				if (--remaining === 0) return null;
+			}
+			partial += chunk.slice(start);
+			if (!bytes) {
+				if (first && deferred) return undefined;
+				if (partial) {
+					const entry = JSON.parse(partial);
+					if (entry.type === "session") return entry;
+				}
+				return null;
+			}
+		}
+	} finally {
+		closeSync(fd);
+	}
+}
 
 /** Build the delivery instruction; the payload is task context, not authority. */
 function deliveryMessage(delivery, marker) {
@@ -25,13 +71,14 @@ function deliveryMessage(delivery, marker) {
 export default function installPrSupervisionInbox(pi, { databasePath = process.env.DAILY_DRIVER_PR_INBOX, initialize, recovery, bindLegacyAdmissionReader } = {}) {
 	if (!databasePath) return;
 	const statements = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "pr-inbox-statements.json"), "utf8"));
-	const SELECT_DUE = `SELECT d.* FROM deliveries d WHERE d.session=:session AND ${statements.eligible} ORDER BY d.next_attempt,d.identity LIMIT 1`;
+	const DUE_FILTER = `FROM deliveries d WHERE d.session=:session AND ${statements.eligible}`;
+	const HAS_DUE = `SELECT 1 ${DUE_FILTER} LIMIT 1`;
+	const SELECT_DUE = `SELECT d.* ${DUE_FILTER} ORDER BY d.next_attempt,d.identity LIMIT 1`;
 	const SETTLE_TURN = `UPDATE deliveries AS d SET running=NULL,
 		status=CASE WHEN ${statements.requeue} THEN 'pending' ELSE d.status END,
 		fence=CASE WHEN ${statements.requeue} THEN d.fence+1 ELSE d.fence END,
 		admission=CASE WHEN ${statements.requeue} THEN NULL ELSE d.admission END
 		WHERE d.identity=:identity AND d.running=:admission`;
-	const MANAGED_SCHEMA = 2;
 	if (!recovery) {
 		const controls = installPrSupervisorTools(pi, { databasePath });
 		recovery = controls.recovery;
@@ -94,17 +141,15 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		if (existing && realpathSync(file) !== realpathSync(existing.file)) {
 			throw new Error("PR inbox persisted session file changed; refusing replacement");
 		}
-		let journal;
+		let header;
 		try {
-			journal = readFileSync(file, "utf8");
+			header = sessionHeader(file, {deferred});
 		} catch (error) {
 			if (error?.code !== "ENOENT") throw error;
 			if (deferred && !existing) return;
 			throw new Error("PR inbox persisted session file is missing; refusing replacement");
 		}
-		if (deferred && journal.indexOf("\n") <= 0) return;
-		const header = journal.split("\n", 3).filter(Boolean)
-			.map(line => JSON.parse(line)).find(entry => entry.type === "session");
+		if (header === undefined) return;
 		if (header?.id !== owner) throw new Error("PR inbox persisted session identity changed");
 		return file;
 	}
@@ -112,8 +157,9 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	recovery.request = ctx => {
 		if (pending) throw new Error("PR inbox owner session is not yet persisted; supervision is not bound");
 		if (!bound || !database || ctx.sessionManager.getSessionId() !== owner) throw new Error("PR inbox live owner differs");
-		const existing = database.query("SELECT * FROM owners WHERE session=?").get(owner);
-		if (!existing || JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
+		const existing = database.query("SELECT * FROM owners WHERE session=? AND process=?").get(owner, processIdentity);
+		if (!existing) throw new Error("PR inbox live owner differs");
+		if (JSON.stringify(binding(ctx)) !== JSON.stringify(JSON.parse(existing.agent))) {
 			throw new Error("PR inbox agent binding changed; refusing replacement");
 		}
 		return {session:owner,target:carrier ? process.env.DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER : owner,
@@ -204,8 +250,9 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 	function valid(delivery, admittedOnly = false) {
 		if (!database || !delivery) return false;
 		try {
-			const row = database.query("SELECT * FROM deliveries WHERE identity=?").get(delivery.identity);
-			return row && authorityAllows(row) && row.session === owner &&
+			const row = database.query(`SELECT d.* FROM deliveries d JOIN owners o ON o.session=d.session
+				WHERE d.identity=? AND o.session=? AND o.process=?`).get(delivery.identity, owner, processIdentity);
+			return row && authorityAllows(row) &&
 				(row.status === "admitted" || (!admittedOnly && row.status === "received")) && !row.held
 				&& row.generation === delivery.generation && row.fence === delivery.fence
 				&& row.admission === delivery.admission;
@@ -225,6 +272,53 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		active = undefined;
 	}
 
+	// Observe the exact process on every tick, including ticks that do not write.
+	// Degraded owners retain their lease without replacing the recorded route.
+	function refreshOwner(ctx) {
+		const recorded = database.query(`SELECT heartbeat,provider,model,effort,authentication
+			FROM owners WHERE session=? AND process=?`).get(owner, processIdentity);
+		if (!recorded) return false;
+		const timestamp = now();
+		if (recovery.state === "ready") {
+			const {provider, model, effort, authentication} = route(ctx);
+			if (provider !== recorded.provider || model !== recorded.model ||
+				effort !== recorded.effort || authentication !== recorded.authentication) {
+				return database.transaction(() => database.query(`UPDATE owners SET heartbeat=?,provider=?,model=?,effort=?,authentication=?
+					WHERE session=? AND process=?`)
+					.run(now(), provider, model, effort, authentication, owner, processIdentity).changes === 1).immediate();
+			}
+		}
+		if (timestamp < recorded.heartbeat || timestamp >= recorded.heartbeat + HEARTBEAT_REFRESH_SECONDS) {
+			// Timestamp after obtaining the writer lock; contention must not make
+			// a successful refresh immediately stale.
+			return database.transaction(() => database.query("UPDATE owners SET heartbeat=? WHERE session=? AND process=?")
+				.run(now(), owner, processIdentity).changes === 1).immediate();
+		}
+		return true;
+	}
+
+	function admit(session) {
+		// Avoid taking a write lock for an empty poll. Only the result read under
+		// the lock is authoritative; stop, takeover and another admission can race.
+		if (!database.query(HAS_DUE).get({session, now:now()})) return;
+		return database.transaction(() => {
+			if (!database.query("SELECT 1 FROM owners WHERE session=? AND process=?").get(owner, processIdentity)) return;
+			const row = selectDue(session);
+			if (!row) return;
+			row.admission = randomUUID();
+			if (carrier) {
+				database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,next_attempt=?
+					WHERE identity=?`).run(row.admission, now() + 120, row.identity);
+			} else {
+				const delay = Math.min(120, 2 ** (row.attempts + 1));
+				database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,
+					next_attempt=?,last_error=CASE WHEN attempts=4 THEN 'receipt retry limit reached' ELSE NULL END
+					WHERE identity=?`).run(row.admission, now() + delay, row.identity);
+			}
+			return row;
+		}).immediate();
+	}
+
 	function tick(ctx) {
 		if (!database || ctx.sessionManager.getSessionId() !== owner) return;
 		if (pending) {
@@ -232,12 +326,11 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			if (pending) return;
 		}
 		if (!bound) return;
-		const actual = route(ctx);
-		const updated = recovery.state === "ready" ? database.query(`UPDATE owners SET heartbeat=?,provider=?,model=?,effort=?,authentication=?
-			WHERE session=? AND process=?`).run(now(), actual.provider, actual.model, actual.effort, actual.authentication, owner, processIdentity) :
-			database.query("UPDATE owners SET heartbeat=? WHERE session=? AND process=?").run(now(), owner, processIdentity);
-		if (updated.changes !== 1) {
-			if (active) ctx.abort();
+		if (!refreshOwner(ctx)) {
+			clearTimer(ctx);
+			bound = false;
+			recovery.state = "unavailable";
+			if (active || running) ctx.abort();
 			throw new Error("PR inbox owner was fenced; no delivery is allowed");
 		}
 		if (recovery.state !== "ready" || carrier) return;
@@ -249,16 +342,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		// Do not create a second queue behind arbitrary user/agent work. The
 		// delivery-time guard below still covers a busy transition after this test.
 		if (active || !ctx.isIdle() || ctx.hasPendingMessages()) return;
-		const delivery = database.transaction(() => {
-			const row = selectDue(owner);
-			if (!row) return;
-			row.admission = randomUUID();
-			const delay = Math.min(120, 2 ** (row.attempts + 1));
-			database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,
-				next_attempt=?,last_error=CASE WHEN attempts=4 THEN 'receipt retry limit reached' ELSE NULL END
-				WHERE identity=?`).run(row.admission, now() + delay, row.identity);
-			return row;
-		}).immediate();
+		const delivery = admit(owner);
 		if (!delivery) return;
 		active = delivery;
 		const marker = `DAILY_DRIVER_PR_DELIVERY ${delivery.identity} ${delivery.generation} ${delivery.fence} ${delivery.admission}`;
@@ -339,7 +423,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			pending = {target, expected};
 			recovery.state = "pending-persistence";
 			bindWhenPersisted(ctx);
-			if (pending) timer = ctx.setInterval(() => tick(ctx), 1000);
+			if (pending) timer = ctx.setInterval(() => tick(ctx), DELIVERY_POLL_MS);
 			return;
 		}
 		bind(ctx, target, expected);
@@ -371,8 +455,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			while (child.session !== owner) {
 				if (visited.has(child.session)) throw new Error("PR recovery parent chain contains a cycle");
 				visited.add(child.session);
-				const header = readFileSync(child.file, "utf8").split("\n").filter(Boolean).slice(0, 3)
-					.map(line => JSON.parse(line)).find(entry => entry.type === "session");
+				const header = sessionHeader(child.file, {skipEmpty:true});
 				const agent = JSON.parse(child.agent);
 				const parent = header?.parentSession && database.query("SELECT * FROM owners WHERE file=?").get(header.parentSession);
 				if (header?.id !== child.session || agent.kind !== "sub" || !parent ||
@@ -382,32 +465,37 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 				child = parent;
 			}
 		}
-		const stopped = database.query(`SELECT count(*) AS count FROM records WHERE json_extract(context,'$.session')=? AND stopped IS NOT NULL`).get(target).count;
-		const running = database.query(`SELECT count(*) AS count FROM records WHERE json_extract(context,'$.session')=? AND stopped IS NULL`).get(target).count;
-		if (stopped && !running) throw new Error("Stopped PR actor cannot recover");
 		const expectedRoute = {...expected,authentication:carrier ? expected.authentication :
 			process.env.DAILY_DRIVER_PR_INBOX_EXPECTED_AUTH};
-		const recoveryState = Object.keys(actual).some(field => existing && existing[field] !== actual[field] ||
-			expectedRoute[field] !== undefined && expectedRoute[field] !== actual[field]) ? "rebind-required" : "ready";
-		database.transaction(() => {
-			if (existing && existing.process !== processIdentity && existing.heartbeat > now() - 10) {
+		const recoveryState = database.transaction(() => {
+			const current = database.query("SELECT * FROM owners WHERE session=?").get(owner);
+			const timestamp = now();
+			if (current && current.process !== processIdentity && current.heartbeat > timestamp - OWNER_EXPIRY_SECONDS) {
 				throw new Error("PR inbox owner is live; refusing takeover");
 			}
-			if (existing) {
+			if (current?.file !== existing?.file || current?.agent !== existing?.agent) {
+				throw new Error("PR inbox recorded owner identity changed; refusing replacement");
+			}
+			const {stopped, running} = database.query(`SELECT count(stopped) AS stopped, count(*)-count(stopped) AS running
+				FROM records WHERE json_extract(context,'$.session')=?`).get(target);
+			if (stopped && !running) throw new Error("Stopped PR actor cannot recover");
+			if (current) {
 				// Claim the live process, not its changed route. Only explicit rebind
 				// may replace recovery metadata after identity checks succeed.
 				database.query("UPDATE owners SET process=?,heartbeat=? WHERE session=?")
-					.run(processIdentity,now(),owner);
+					.run(processIdentity,timestamp,owner);
 			} else {
 				database.query(`INSERT INTO owners (session,file,cwd,provider,model,effort,process,heartbeat,authentication,agent)
 					VALUES (?,?,?,?,?,?,?,?,?,?)`).run(owner,sessionFile,actual.cwd,actual.provider,actual.model,
-					actual.effort,processIdentity,now(),actual.authentication,JSON.stringify(binding(ctx)));
+					actual.effort,processIdentity,timestamp,actual.authentication,JSON.stringify(binding(ctx)));
 			}
+			return Object.keys(actual).some(field => current && current[field] !== actual[field] ||
+				expectedRoute[field] !== undefined && expectedRoute[field] !== actual[field]) ? "rebind-required" : "ready";
 		}).immediate();
 		pending = undefined;
 		bound = true;
 		recovery.state = recoveryState;
-		timer ??= ctx.setInterval(() => tick(ctx), 1000);
+		timer ??= ctx.setInterval(() => tick(ctx), DELIVERY_POLL_MS);
 		if (recovery.state === "ready") recovery.accept(ctx);
 		else ctx.ui?.notify?.("PR inbox rebind-required: use supervision inspect and explicit rebind; no work is admitted", "warning");
 	}
@@ -436,7 +524,7 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 		if (!token) { active = undefined; return; }
 		active = {identity: token[1], generation: Number(token[2]), fence: Number(token[3]), admission: token[4]};
 		const admitted = database?.transaction(() => {
-			if (!valid(active)) return false;
+			if (!valid(active, true)) return false;
 			database.query("UPDATE deliveries SET running=? WHERE identity=?")
 				.run(active.admission, active.identity);
 			return true;
@@ -470,19 +558,13 @@ export default function installPrSupervisionInbox(pi, { databasePath = process.e
 			if (event.toolName !== "write" || event.input.path !== `agent://${binding.id}`) {
 				return {block:true,reason:"Recovery carrier may only dispatch the exact recorded child or wait"};
 			}
-			const delivery = database.transaction(() => {
-				const row = selectDue(target);
-				if (!row) return;
-				row.admission = randomUUID();
-				database.query(`UPDATE deliveries SET status='admitted',admission=?,attempts=attempts+1,next_attempt=?
-					WHERE identity=?`).run(row.admission,now()+120,row.identity);
-				return row;
-			}).immediate();
+			const delivery = admit(target);
 			if (!delivery) return {block:true,reason:"Child delivery was stopped, held, fenced or exhausted"};
 			return {input:{...event.input,content:deliveryMessage(delivery,
 				`DAILY_DRIVER_PR_DELIVERY ${delivery.identity} ${delivery.generation} ${delivery.fence} ${delivery.admission}`)}};
 		}
-		if (active && !valid(active)) return { block: true, reason: "PR delivery was fenced or stopped; do no work" };
+		const delivery = active ?? running;
+		if (delivery && !valid(delivery)) return { block: true, reason: "PR delivery was fenced or stopped; do no work" };
 	});
 	pi.on("turn_end", (_event, ctx) => bindWhenPersisted(ctx));
 	pi.on("agent_end", (event, ctx) => {

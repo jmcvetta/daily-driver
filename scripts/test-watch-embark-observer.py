@@ -81,6 +81,7 @@ class GraphFixture:
         self.branches = {("feature/task", None): connection()}
         self.final_epic = None
         self.reply = None
+        self.change_batch = None
         self.calls = []
 
     def run(self, args, *, input, **kwargs):
@@ -92,6 +93,19 @@ class GraphFixture:
         self.calls.append(variables)
         if self.reply is not None:
             return self.reply
+        if query.startswith("query EmbarkChildren("):
+            lookup = {node["id"]: node for node in self.nodes.values()}
+            pairs = re.findall(r"(\w+): node\(id: \$(\w+)\)", query)
+            data = {alias: lookup[variables[parameter]] for alias, parameter in reversed(pairs)}
+            if "includeClosedPrs: true" not in query:
+                field = "closedByPullRequestsReferences"
+                data = {alias: {**node, field: connection(*(pr for pr in node[field]["nodes"]
+                                                           if pr["state"] == "OPEN"))}
+                        for alias, node in data.items()}
+            response = {"data": data}
+            if self.change_batch is not None:
+                self.change_batch(response)
+            return subprocess.CompletedProcess(args, 0, stdout=json.dumps(response).encode())
         repository = f"{variables['owner']}/{variables['name']}"
         cursor = variables["after"]
         if query.startswith("query EmbarkIssue("):
@@ -174,6 +188,54 @@ class GraphObserverTests(unittest.TestCase):
             for field in ("bodyDigest", "commentsDigest", "issueDigest"):
                 self.assertRegex(record[field], r"^[a-f0-9]{64}$")
 
+    def test_first_pages_fit_the_request_budget_without_losing_undispatched_children(self):
+        graph = GraphFixture()
+        members = [identity(number) for number in range(5, 15)]
+        graph.epic["subIssues"] = connection(*reversed(members))
+        graph.epic["subIssuesSummary"] = {"total": len(members)}
+        for member in members:
+            number = member["number"]
+            link = identity(100 + number, typename="PullRequest")
+            graph.nodes[REPOSITORY, number] = issue(number, "task", parent=identity(1), closing=(link,))
+        active = [worker(number, pr=100 + number) for number in (14, 11, 7, 5)]
+        with patch.object(OBSERVER, "MAX_REQUESTS", 5):
+            children = self.observe(graph, active)["children"]
+        self.assertEqual([child["number"] for child in children], list(range(5, 15)))
+        self.assertEqual([child["closingPullRequests"][0]["number"] for child in children], list(range(105, 115)))
+        self.assertEqual([child["pullRequest"]["number"] for child in children if child["pullRequest"]],
+                         [105, 107, 111, 114])
+        # The same budget must include the final membership verification.
+        with patch.object(OBSERVER, "MAX_REQUESTS", 4):
+            self.unavailable(graph, active)
+
+    def test_child_batch_failures_never_produce_partial_success(self):
+        def error_after_data(response):
+            response["errors"] = [{"message": PRIVATE}]
+
+        def missing_alias(response):
+            del response["data"]["child1"]
+
+        def null_alias(response):
+            response["data"]["child1"] = None
+
+        def duplicate_identity(response):
+            response["data"]["child1"] = response["data"]["child0"]
+
+        def changed_alias_stamp(response):
+            response["data"]["child1"]["updatedAt"] = None
+
+        for change in (error_after_data, missing_alias, null_alias, duplicate_identity, changed_alias_stamp):
+            with self.subTest(change=change.__name__):
+                graph = GraphFixture()
+                graph.change_batch = change
+                self.unavailable(graph)
+
+    def test_two_active_children_cannot_share_a_pull_request(self):
+        graph = GraphFixture()
+        for child in (graph.task, graph.research):
+            child["closedByPullRequestsReferences"] = connection(identity(30, typename="PullRequest"))
+        self.unavailable(graph, [worker(5, pr=30), worker(7, pr=30)])
+
     def test_paginated_evidence_is_complete_order_independent_and_detects_edits(self):
         graph = GraphFixture()
         blockers = [identity(3, state="CLOSED"), identity(4)]
@@ -227,6 +289,19 @@ class GraphObserverTests(unittest.TestCase):
         graph.epic["subIssuesSummary"] = {"total": 2}
         graph.final_epic = copy.deepcopy(graph.epic)
         graph.final_epic["subIssues"] = connection(identity(5), identity(8))
+        self.unavailable(graph)
+
+    def test_changed_child_stamp_between_first_and_following_pages_is_unavailable(self):
+        graph = GraphFixture()
+        graph.split(graph.task, "comments", [comment("a")], [comment("b")])
+        batch = graph.task
+        old_stamp = batch["updatedAt"]
+
+        def change_after_first_page(response):
+            response["data"]["child0"] = {**batch, "updatedAt": old_stamp}
+            batch["updatedAt"] = "2026-03-03T04:06:06Z"
+
+        graph.change_batch = change_after_first_page
         self.unavailable(graph)
 
     def test_invalid_pages_never_look_like_an_empty_relationship(self):
