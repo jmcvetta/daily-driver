@@ -41,6 +41,8 @@ flowchart TD
     R --> I[Omp delivers to the verified live owner]
 ```
 
+## Lexicon
+
 | Term | Meaning in the CI example |
 | --- | --- |
 | **Obligation** | The continuing responsibility to maintain the PR, stored across sessions. |
