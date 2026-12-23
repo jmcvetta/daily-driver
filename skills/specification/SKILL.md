@@ -66,6 +66,37 @@ alternatives, TBDs, research requests or operator questions. Implementation
 status and ordering stay outside it. Keep unresolved questions on the issue or
 in research issues, not hidden in explanatory diagrams or deferred requirements.
 
+### Provisional format
+
+Use this starting format for all specifications. **The layout and ID
+convention are provisional.** Adapt or replace them as the operator and
+authors learn what works. They are not approval criteria. Keep existing
+IDs and anchors when revising a document; a new convention is not a reason
+to renumber it.
+
+1. Open with the human brief. Put a concrete scenario under `## Example`,
+   with the scenario name as a subheading. Use an overview diagram or a
+   short vocabulary table where it helps readers understand the system.
+2. Start `## Requirements and acceptance criteria` with a **Format key**.
+   Explain the notation in a compact table like the one below, using a real
+   pair from the document. Link each example ID to its anchor. For a long
+   specification, follow the key with a linked guide organized by reader
+   question.
+3. Group requirements by subject. Give each a descriptive heading with its
+   visible ID. Immediately below the requirement text, put its matching
+   **Acceptance criteria** and ID in a blockquote with observable checks.
+   Give both IDs explicit anchors independent of the heading text.
+
+| Document element | ID pattern | Meaning | Example |
+| --- | --- | --- | --- |
+| Requirement heading | `<spec>-REQ-<topic>` | What the implementation must do | `RMB-REQ-CONTROL` |
+| Acceptance criteria block | `<spec>-CRIT-<topic>` | How to verify it | `RMB-CRIT-CONTROL` |
+
+Choose a short uppercase prefix that distinguishes the specification in
+its project (`RMB` for Remembrancer). Use the same meaningful topic for
+both IDs in a pair and a different topic for each pair. The IDs let tasks
+and reviews cite a specific rule and its checks within a document revision.
+
 ## Amendments
 
 Classify an amendment before applying it. An editorial correction clarifies
