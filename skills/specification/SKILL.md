@@ -83,14 +83,15 @@ to renumber it.
    specification, follow the key with a linked guide organized by reader
    question.
 3. Group requirements by subject. Give each a descriptive heading with its
-   visible ID. Immediately below the requirement text, put its matching
-   **Acceptance criteria** and ID in a blockquote with observable checks.
-   Give both IDs explicit anchors independent of the heading text.
+   visible ID. Follow the requirement text with an **Acceptance criteria**
+   subheading that includes the matching ID. List the observable checks
+   beneath it. Reserve blockquotes for quoted material. Give both IDs
+   explicit anchors independent of the heading text.
 
 | Document element | ID pattern | Meaning | Example |
 | --- | --- | --- | --- |
 | Requirement heading | `<spec>-REQ-<topic>` | What the implementation must do | `RMB-REQ-CONTROL` |
-| Acceptance criteria block | `<spec>-CRIT-<topic>` | How to verify it | `RMB-CRIT-CONTROL` |
+| Acceptance subheading | `<spec>-CRIT-<topic>` | How to verify it | `RMB-CRIT-CONTROL` |
 
 Choose a short uppercase prefix that distinguishes the specification in
 its project (`RMB` for Remembrancer). Use the same meaningful topic for
