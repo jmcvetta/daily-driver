@@ -184,11 +184,12 @@ session, not a task session's claim identity; do not add a block to the
 authored comment.
 
 **A sailing couplet follows the table, last in the authored body.** Two
-rhymed lines as the wave puts to sea, each italicised as
-[`HAIKU.md`](../../../HAIKU.md) shows. On Omp, the wrapper appends provenance
-after the couplet. On other routes, the authored block precedes it, so a reader
-who wants the rows never reads past verse to reach them — the order
-`undertake`'s claim comment keeps.
+rhymed lines as the wave puts to sea, each line wrapped in single asterisks
+(`*line*`), one verse line per line, with no blank lines between the verse
+lines and a blank line separating the verse from surrounding prose. On Omp, the
+wrapper appends provenance after the couplet. On other routes, the authored
+block precedes it, so a reader who wants the rows never reads past verse to
+reach them — the order `undertake`'s claim comment keeps.
 
 The muster roll records ownership, not graph status. Do not edit the epic body
 to mark a wave in progress or done; derive current eligibility from the graph.

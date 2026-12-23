@@ -145,8 +145,9 @@ contract. The document owns behavior and acceptance.
 
 1. **A one-line summary.** The first line states the observable outcome.
 2. **A haiku.** Immediately after the summary, separated by a blank line:
-   three 5-7-5 lines, italicised line by line, as
-   [`HAIKU.md`](../../HAIKU.md) shows.
+   three 5-7-5 lines, each line wrapped in single asterisks (`*line*`), one
+   verse line per line, with no blank lines between the verse lines and a
+   blank line separating the verse from surrounding prose.
 3. **`## Problem`.** The current defect or unmet need, and the impact it has.
    A feature describes a capability gap here: `## Problem` does not claim that
    existing behavior is broken.

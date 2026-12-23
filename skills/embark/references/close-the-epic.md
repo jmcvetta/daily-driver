@@ -64,7 +64,9 @@ When the acceptance condition is evidenced and the roll says
 `Landing: orchestrator`, post one comment describing the evidence, then close
 the epic with `state_reason: completed`. The comment carries `provenance`'s
 block and a homecoming verse, last — a short stanza in the manner of a sea
-shanty, each line italicised as [`HAIKU.md`](../../../HAIKU.md) shows.
+shanty, each line wrapped in single asterisks (`*line*`), one verse line per
+line, with no blank lines between the verse lines and a blank line separating
+the verse from surrounding prose.
 When the roll says `Landing: by hand`, report that the evidenced epic is ready
 and leave it open. On completion or the by-hand stopping point, stop the
 backstop and drop every pull-request subscription through the harness route.
