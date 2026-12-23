@@ -25,6 +25,7 @@ ISSUE_STATES = ("OPEN", "CLOSED")
 ISSUE_REASONS = ("COMPLETED", "DUPLICATE", "NOT_PLANNED", "REOPENED")
 PR_STATES = (*ISSUE_STATES, "MERGED")
 PAGE_SIZE = 25
+CHILD_BATCH_SIZE = 4
 MAX_CHILDREN = 64
 MAX_NODES = 250
 MAX_REQUESTS = 96
@@ -294,12 +295,30 @@ def _children(query, stamp, node):
     return sorted(children.values())
 
 
-def _read_issue(query, repository, number, *, epic=False):
+def _issue_selection(*, epic):
     fields = ("subIssues",) if epic else ("blockedBy", "closedByPullRequestsReferences")
-    selections = {key: _connection(key, *ISSUE_CONNECTIONS[key]) for key in ("labels", "comments", *fields)}
     additional = ("subIssuesSummary { total }" if epic else
                   f"parent {{ {ISSUE_FIELDS} }} issueDependenciesSummary {{ blockedBy totalBlockedBy }}")
-    node = _issue_node(query, repository, number, f"{ISSUE_CONTENT} {additional} " + " ".join(selections.values()))
+    pages = " ".join(_connection(key, *ISSUE_CONNECTIONS[key]) for key in ("labels", "comments", *fields))
+    return f"{ISSUE_CONTENT} {additional} {pages}"
+
+
+def _child_nodes(query, children):
+    """Yield child first pages matched to their expected memberships."""
+    selection = _issue_selection(epic=False)
+    for start in range(0, len(children), CHILD_BATCH_SIZE):
+        batch = children[start:start + CHILD_BATCH_SIZE]
+        ids = {f"child{index}": member[3] for index, member in enumerate(batch)}
+        variables = ", ".join(f"${alias}: ID!" for alias in ids)
+        aliases = " ".join(f"{alias}: node(id: ${alias}) {{ ...EmbarkChild }}" for alias in ids)
+        data = query(f"query EmbarkChildren($after: String, {variables}) {{ {aliases} }} "
+                     f"fragment EmbarkChild on Issue {{ {selection} }}", {"after": None, **ids})
+        _require(data.keys() == ids.keys(), "incomplete or unexpected GitHub child aliases")
+        for alias, member in zip(ids, batch):
+            yield member, _object(data.pop(alias))
+
+
+def _read_issue(query, repository, number, node, *, epic=False):
     stamp = _stamp(node)
     ident, updated_at = stamp
     _require(ident[:2] == (repository, number), "GitHub issue identity disagrees")
@@ -391,7 +410,8 @@ def observe(value, *, transport=GhGraphQL):
     """Collect allowlisted embark evidence using authenticated read-only GraphQL."""
     host, repository, number, workers = _inputs(value)
     query = transport(host)
-    epic_stamp, root, children = _read_issue(query, repository, number, epic=True)
+    first = _issue_node(query, repository, number, _issue_selection(epic=True))
+    epic_stamp, root, children = _read_issue(query, repository, number, first, epic=True)
     epic, _ = epic_stamp
     known_issues, known_prs = {}, {}
     _remember(known_issues, epic)
@@ -400,8 +420,8 @@ def observe(value, *, transport=GhGraphQL):
         _remember(known_issues, member)
     _require(all((repository, num) in known_issues for num in workers), "active child is not a direct member of the epic")
     evidence, resolved = [], set()
-    for member in children:
-        ident, child, parent, blocked, closing = _read_issue(query, *member[:2])
+    for member, node in _child_nodes(query, children):
+        ident, child, parent, blocked, closing = _read_issue(query, *member[:2], node)
         _require(ident == member and parent == epic, "epic membership changed or disagrees")
         for blocker in blocked:
             _require(blocker[:2] != ident[:2], "issue cannot block itself")
