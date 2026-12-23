@@ -471,7 +471,11 @@ def latest_trigger(messages: list) -> dict:
 
 def owner_state(observation: str) -> dict:
     """Return a new complete snapshot without modifying an earlier checkpoint."""
-    return {**WATCH_STATE, "observations": [{"name": "maintenance", "value": observation}]}
+    return {
+        **WATCH_STATE,
+        "nextAction": f"Read maintenance snapshot {observation} and retain the conflict hold.",
+        "observations": [{"name": "maintenance", "value": observation}],
+    }
 
 
 def watch_call(action: str, delay: int | None = None, observation: str | None = None,
@@ -750,15 +754,17 @@ def check_watch_evidence(session: OwnerSession, context_path: Path, fixture: dic
                     raise CheckFailed("the latest watch snapshot appeared more than once")
             contexts.append(content)
     for snapshot in ("INITIAL_SNAPSHOT", "IDLE_CONFLICT_SNAPSHOT", "NATIVE_CONFLICT_SNAPSHOT"):
-        if not any(snapshot in content for content in contexts):
-            raise CheckFailed(f"real Omp did not hydrate the updated {snapshot} state")
+        action = f"Read maintenance snapshot {snapshot} and retain the conflict hold."
+        if not any(action in content for content in contexts):
+            raise CheckFailed(f"real Omp did not hydrate the updated {snapshot} action")
     for stage, snapshot in (("native-start", "IDLE_CONFLICT_SNAPSHOT"),
                             ("stop", "NATIVE_CONFLICT_SNAPSHOT")):
         messages = next(request["messages"] for request in fixture["requests"] if request["stage"] == stage)
         hydrated = [text_of(message.get("content")) for message in messages
                     if WATCH_RULE in text_of(message.get("content"))]
-        if len(hydrated) != 1 or snapshot not in hydrated[0]:
-            raise CheckFailed(f"wire provider context did not contain the latest {stage} state once")
+        action = f"Read maintenance snapshot {snapshot} and retain the conflict hold."
+        if len(hydrated) != 1 or action not in hydrated[0]:
+            raise CheckFailed(f"wire provider context did not contain the latest {stage} action once")
     if any(
         "Watch check due." in json.dumps(frame.get("followUp", []))
         for frame in session.captured if frame.get("type") == "queue_update"
