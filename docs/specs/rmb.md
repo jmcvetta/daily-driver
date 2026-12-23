@@ -8,6 +8,33 @@ the message.
 **The obligation survives shutdown. The process does not.** `rmb` never
 starts Omp.
 
+## Table of contents
+
+- [Example](#example)
+  - [A missed CI notification](#a-missed-ci-notification)
+- [How a live session works](#how-a-live-session-works)
+- [Lexicon](#lexicon)
+- [Requirements and acceptance criteria](#requirements-and-acceptance-criteria)
+  - [Format key](#format-key)
+  - [Find a requirement](#find-a-requirement)
+- [Obligations and evidence](#obligations-and-evidence)
+  - [Obligation identity and lifecycle](#rmb-req-obligation)
+  - [Live-owner deadlines and resume](#rmb-req-deadline)
+  - [Scheduling versus examination](#rmb-req-external)
+  - [Examination repertoire](#rmb-req-repertoire)
+  - [Fresh evidence and quiet intervals](#rmb-req-evidence)
+  - [Epic child coverage](#rmb-req-epic)
+- [Ownership and control](#ownership-and-control)
+  - [Verified owner and receipts](#rmb-req-owner)
+  - [Interruption and bounded retries](#rmb-req-interrupt)
+  - [Holds, stops, handoff and discharge](#rmb-req-control)
+- [Interface, installation and migration](#interface-installation-and-migration)
+  - [Command interface and inspection](#rmb-req-interface)
+  - [Retirement, installation and transfer](#rmb-req-retirement)
+    - [What `rmb` replaces](#what-rmb-replaces)
+    - [Storage and installation](#storage-and-installation)
+    - [Transfer, upgrade and rollback](#transfer-upgrade-and-rollback)
+
 ## Example
 
 ### A missed CI notification
