@@ -68,7 +68,7 @@ export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
 	}
 	pi.registerTool({
 		name:"daily_driver_pr_conflict", label:"Resolve mechanical PR conflict", approval:"exec",
-		description:"Separately opted-in mechanical conflict publisher for the existing PR owner. Preview without resolutions to inspect conflict stages; preview with every conflict resolution to inspect the exact tree, parents and patch. Complete only that inspected preview ID. Conflicts needing a behavior choice must stop. Does not replace clean server-side updates, grant authority, mark ready or land a PR.",
+		description:"Opted-in mechanical conflict publisher for the PR owner. Preview stages, then preview all resolutions and inspect tree, parents and patch before completing that preview ID. Stop for behavior choices. Does not grant authority, replace clean updates, mark ready or land.",
 		parameters:z.object({url:z.string(),operation:z.string().describe("preview or complete"),
 			resolutions:z.array(z.object({path:z.string(),text:z.string()})).optional(),previewId:z.string().optional()}),
 		execute: (_id, params, signal, _onUpdate, ctx) => execute(params, ctx, signal),

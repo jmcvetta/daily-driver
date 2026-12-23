@@ -1017,7 +1017,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	pi.registerTool({
 		name: "daily_driver_watch",
 		label: "Maintain watch continuation",
-		description: "Maintain active watches without creating authority. Observe returns a bounded snapshot, exact item IDs and a one-use receipt. Use disposition with the receipt and every item before an ordinary pause or finish. An item is job (jobId and event job-result), queued (event watch, deadline, evidence, resume), wait (event, evidence, resume and deadline or jobId when applicable), complete (evidence), handoff or transfer (evidence and resume), uncovered, or unknown. Unknown ownership requires reconciliation, not a second writer. A fully covered disposition can use a typed quiet wait; finish is complete, handoff or transfer and requires terminal coverage. A plain checkpoint updates state only. Stop is immediate control for explicit stop, cancellation, stand-down or safety, not ordinary pause or finish.",
+		description: "Maintain watches without granting authority. Observe returns exact item IDs, snapshot and one-use receipt; disposition requires the receipt and every item before ordinary pause or finish. Reconcile unknown ownership; do not start a second writer. Checkpoint only updates state. Stop is immediate for explicit stop, cancellation, stand-down or safety. See `pr`, `embark` or `review-cycle` Omp routes for item and quiet-wait contracts.",
 		parameters: z.object({
 			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover"),
 			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>"),
