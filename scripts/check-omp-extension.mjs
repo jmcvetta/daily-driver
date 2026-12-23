@@ -2223,6 +2223,159 @@ function checkGuard(name, blocked, toolName, input, cwd) {
 	});
 }
 
+function captureGitCalls(run) {
+	const root = mkdtempSync(resolve(tmpdir(), "daily-driver-git-calls-"));
+	const bin = join(root, "bin");
+	const log = join(root, "calls.log");
+	const wrapper = join(bin, "git");
+	mkdirSync(bin);
+	const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+	writeFileSync(wrapper, `#!/usr/bin/env node
+const fs = require("node:fs");
+const { spawnSync } = require("node:child_process");
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + "\\n");
+const result = spawnSync(${JSON.stringify(realGit)}, process.argv.slice(2), {
+  encoding: "utf8",
+  env: process.env,
+});
+if (result.stdout) process.stdout.write(result.stdout);
+if (result.stderr) process.stderr.write(result.stderr);
+process.exitCode = result.status ?? 1;
+`);
+	chmodSync(wrapper, 0o755);
+	const previousPath = process.env.PATH;
+	process.env.PATH = `${bin}${delimiter}${previousPath ?? ""}`;
+	try {
+		const calls = () => existsSync(log)
+			? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line))
+			: [];
+		calls.clear = () => writeFileSync(log, "");
+		calls.root = root;
+		return run(calls);
+	} finally {
+		if (previousPath === undefined) delete process.env.PATH;
+		else process.env.PATH = previousPath;
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
+check("file mutation lookups are shared within a call but not across calls", () => {
+	captureGitCalls((calls) => {
+		const operation = (path) => `@@:open ${path}
+@@:find
+old
+@@:rep
+new
+`;
+		const lookupCommands = () => calls().map((args) => args.slice(2));
+		const one = guardDecision(
+			"edit",
+			{ input: operation(resolve(worktrees.task, "one.txt")) },
+			worktrees.task,
+		);
+		assert.equal(one, undefined);
+		assert.deepEqual(lookupCommands(), [
+			["rev-parse", "--show-toplevel"],
+			["worktree", "list", "--porcelain", "-z"],
+		]);
+
+		calls.clear();
+		const many = Array.from({ length: 25 }, (_, index) =>
+			operation(resolve(worktrees.task, `file-${index}.txt`)),
+		).join("");
+		assert.equal(guardDecision("edit", { input: many }, worktrees.task), undefined);
+		assert.deepEqual(lookupCommands(), [
+			["rev-parse", "--show-toplevel"],
+			["worktree", "list", "--porcelain", "-z"],
+		]);
+
+		calls.clear();
+		const failed = Array.from({ length: 2 }, (_, index) =>
+			operation(resolve(worktrees.outside, `missing-${index}.txt`)),
+		).join("");
+		assert.equal(guardDecision("edit", { input: failed }, worktrees.outside), undefined);
+		assert.deepEqual(lookupCommands(), [
+			["rev-parse", "--show-toplevel"],
+			["rev-parse", "--show-toplevel"],
+		]);
+
+		calls.clear();
+		const first = guardDecision(
+			"write",
+			{ path: resolve(worktrees.task, "before-topology-change.txt"), content: "safe\n" },
+			worktrees.task,
+		);
+		assert.equal(first, undefined);
+		assert.equal(lookupCommands().length, 2);
+		const addedWorktree = join(calls.root, "added-worktree");
+		runGit(worktrees.primary, "worktree", "add", "--detach", addedWorktree);
+		calls.clear();
+		try {
+			const afterChange = guardDecision(
+				"write",
+				{ path: resolve(addedWorktree, "after-topology-change.txt"), content: "safe\n" },
+				addedWorktree,
+			);
+			assert.equal(afterChange, undefined);
+			assert.deepEqual(lookupCommands(), [
+				["rev-parse", "--show-toplevel"],
+				["worktree", "list", "--porcelain", "-z"],
+			]);
+		} finally {
+			runGit(worktrees.primary, "worktree", "remove", addedWorktree);
+		}
+	});
+});
+
+check("file targets in distinct directories and repositories use distinct lookup keys", () => {
+	const firstDirectory = resolve(worktrees.task, "lookup-first");
+	const secondDirectory = resolve(worktrees.task, "lookup-second");
+	mkdirSync(firstDirectory);
+	mkdirSync(secondDirectory);
+	const otherRepository = mkdtempSync(resolve(tmpdir(), "daily-driver-other-repository-"));
+	const otherWorktree = resolve(otherRepository, "linked");
+	runGit(otherRepository, "init", "-b", "master");
+	runGit(otherRepository, "config", "user.name", "Extension Check");
+	runGit(otherRepository, "config", "user.email", "extension-check@example.invalid");
+	writeFileSync(resolve(otherRepository, "tracked.txt"), "other repository\n");
+	runGit(otherRepository, "add", "tracked.txt");
+	runGit(otherRepository, "commit", "-m", "Initial fixture");
+	runGit(otherRepository, "worktree", "add", "-b", "feature/linked", otherWorktree);
+	try {
+		captureGitCalls((calls) => {
+			const operation = (path) => `@@:open ${path}
+@@:find
+old
+@@:rep
+new
+`;
+			const lookupCommands = () => calls().map((args) => args.slice(2));
+			const directories = operation(resolve(firstDirectory, "file.txt")) +
+				operation(resolve(secondDirectory, "file.txt"));
+			assert.equal(guardDecision("edit", { input: directories }, worktrees.task), undefined);
+			assert.deepEqual(lookupCommands(), [
+				["rev-parse", "--show-toplevel"],
+				["worktree", "list", "--porcelain", "-z"],
+				["rev-parse", "--show-toplevel"],
+			]);
+
+			calls.clear();
+			const repositories = operation(resolve(worktrees.task, "file.txt")) +
+				operation(resolve(otherWorktree, "file.txt"));
+			assert.equal(guardDecision("edit", { input: repositories }, worktrees.task), undefined);
+			assert.deepEqual(lookupCommands(), [
+				["rev-parse", "--show-toplevel"],
+				["worktree", "list", "--porcelain", "-z"],
+				["rev-parse", "--show-toplevel"],
+				["worktree", "list", "--porcelain", "-z"],
+			]);
+		});
+	} finally {
+		runGit(otherRepository, "worktree", "remove", otherWorktree);
+		rmSync(otherRepository, { recursive: true, force: true });
+	}
+});
+
 check("relative edit from primary cwd reports the classified target and branch", () => {
 	const decision = guardDecision(
 		"edit",

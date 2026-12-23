@@ -406,7 +406,7 @@ function resolveAgainst(base, value) {
  * the remainder after `~/` to HOME; an absolute remainder replaces HOME.
  * Null means the path is not in a Git worktree.
  */
-function worktreeState(path, cwd, nativeEdit = false) {
+function worktreeState(path, cwd, nativeEdit = false, lookups) {
 	if (
 		typeof path !== "string" ||
 		path.length === 0 ||
@@ -428,10 +428,24 @@ function worktreeState(path, cwd, nativeEdit = false) {
 	}
 	const anchor = existingDirectory(target);
 	if (!anchor) return null;
-	const root = gitOutput(anchor, "rev-parse", "--show-toplevel");
+	let root;
+	if (lookups?.roots.has(anchor)) {
+		root = lookups.roots.get(anchor);
+	} else {
+		root = gitOutput(anchor, "rev-parse", "--show-toplevel");
+		if (root && lookups) lookups.roots.set(anchor, root);
+	}
 	if (!root) return null;
-	const listing = gitOutput(root, "worktree", "list", "--porcelain", "-z");
-	const state = stateForWorktree(worktreeRecords(listing), root);
+	let records;
+	if (lookups?.worktrees.has(root)) {
+		records = lookups.worktrees.get(root);
+	} else {
+		const listing = gitOutput(root, "worktree", "list", "--porcelain", "-z");
+		if (listing === null) return null;
+		records = worktreeRecords(listing);
+		if (lookups) lookups.worktrees.set(root, records);
+	}
+	const state = stateForWorktree(records, root);
 	return state ? { ...state, target: resolvedTargetPath(target) } : null;
 }
 
@@ -2205,8 +2219,9 @@ function walkShellCommand(command, toolCwd, parseShell) {
 /** Return the first disallowed file target or the generic shell violation. */
 function taskWorktreeViolation(event, cwd, parseShell) {
 	if (rewritesPrimaryWorkingTree(event, cwd, parseShell)) return { kind: "bash" };
+	const lookups = { roots: new Map(), worktrees: new Map() };
 	for (const { path, cwdFallback } of mutationTargets(event, cwd)) {
-		const state = worktreeState(path, cwd, event.toolName === "edit");
+		const state = worktreeState(path, cwd, event.toolName === "edit", lookups);
 		if (state && state.root === state.primaryRoot) {
 			return { kind: "file", path, cwd, cwdFallback, state };
 		}
