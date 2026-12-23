@@ -215,8 +215,17 @@ class Ledger:
             return self.get(key)
 
 
+def _check_suite_id(run):
+    url = run.get("check_suite_url")
+    if isinstance(url, str):
+        tail = url.rstrip("/").rsplit("/", 1)[-1]
+        if tail.isdigit():
+            return int(tail)
+    return None
+
+
 def _current_ci(checks, statuses, workflows):
-    """Normalize latest status contexts and workflow attempts consistently."""
+    """Normalize latest status contexts, latest workflow runs and their check runs."""
     current_statuses = {}
     for status in statuses:
         context = status["context"]
@@ -224,10 +233,17 @@ def _current_ci(checks, statuses, workflows):
             current_statuses[context] = status
     current_workflows = {}
     for run in workflows:
-        existing = current_workflows.get(run["id"])
-        if existing is None or run["run_attempt"] > existing["run_attempt"]:
-            current_workflows[run["id"]] = run
-    return checks + list(current_workflows.values()), list(current_statuses.values())
+        key = (run.get("workflow_id") or run["id"], run.get("event") or "")
+        existing = current_workflows.get(key)
+        if existing is None or (run["id"], run["run_attempt"]) > (existing["id"], existing["run_attempt"]):
+            current_workflows[key] = run
+    current_run_ids = {run["id"] for run in current_workflows.values()}
+    superseded_suites = {_check_suite_id(run) for run in workflows
+                         if run["id"] not in current_run_ids}
+    superseded_suites.discard(None)
+    current_checks = [run for run in checks
+                      if (run.get("check_suite") or {}).get("id") not in superseded_suites]
+    return current_checks + list(current_workflows.values()), list(current_statuses.values())
 
 
 def ci_state(checks, statuses, workflows):

@@ -39,10 +39,17 @@ def check(identifier=1, status="completed", conclusion="success"):
     return {"id": identifier, "status": status, "conclusion": conclusion}
 
 
-def workflow(identifier=1, attempt=1, head="a" * 40, prs=None, **changes):
+def workflow(identifier=1, attempt=1, head="a" * 40, prs=None,
+             workflow_id=None, event="pull_request", suite=None, **changes):
     """Describe a same-head workflow, including rerun and PR identity."""
-    return {**check(identifier, **changes), "run_attempt": attempt,
-            "head_sha": head, "pull_requests": [] if prs is None else [{"number": n} for n in prs]}
+    run = {**check(identifier, **changes), "run_attempt": attempt,
+           "head_sha": head, "event": event,
+           "pull_requests": [] if prs is None else [{"number": n} for n in prs]}
+    if workflow_id is not None:
+        run["workflow_id"] = workflow_id
+    if suite is not None:
+        run["check_suite_url"] = f"https://api.github.com/repos/example/project/check-suites/{suite}"
+    return run
 
 
 class LedgerTests(unittest.TestCase):
@@ -198,6 +205,35 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(SUPERVISOR.ci_state([], statuses, runs), "success")
         statuses.append({"id": 3, "context": "test", "state": "failure"})
         self.assertEqual(SUPERVISOR.ci_state([], statuses, runs), "failure")
+
+    def test_superseded_cancelled_workflow_and_check_run_do_not_fail_head(self):
+        cancelled_workflow = workflow(51248875903, workflow_id=373937314, suite=138467079869,
+                                      conclusion="cancelled")
+        green_workflow = workflow(51248892071, workflow_id=373937314, suite=138467126303)
+        ci_workflow = workflow(51248875870, workflow_id=351469889, suite=138467079777)
+        cancelled_check = {**check(158303077477, conclusion="cancelled"), "check_suite": {"id": 138467079869}}
+        green_check = {**check(158303159290), "check_suite": {"id": 138467126303}}
+        checks_check = {**check(158303076942), "check_suite": {"id": 138467079777}}
+        runs = [cancelled_workflow, green_workflow, ci_workflow]
+        checks = [green_check, cancelled_check, checks_check]
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], runs), "success")
+        self.assertEqual(SUPERVISOR._ci_failures(checks, [], runs), [])
+
+        # A same-SHA replacement from another event does not hide an unreplaced push run.
+        push_run = workflow(99, workflow_id=373937314, event="push", status="in_progress", conclusion=None)
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], runs + [push_run]), "in_flight")
+
+        # A replacement still running leaves current CI in flight without superseded failures.
+        running_workflow = {**green_workflow, "status": "in_progress", "conclusion": None}
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], [cancelled_workflow, running_workflow, ci_workflow]),
+                         "in_flight")
+        self.assertEqual(SUPERVISOR._ci_failures(checks, [], [cancelled_workflow, running_workflow, ci_workflow]),
+                         [])
+
+        # An unreplaced cancelled run and its check run remain current-head failures.
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], [cancelled_workflow, ci_workflow]), "failure")
+        self.assertEqual(SUPERVISOR._ci_failures(checks, [], [cancelled_workflow, ci_workflow]),
+                         ["run:158303077477:0:cancelled", "run:51248875903:1:cancelled"])
 
     def test_new_head_and_conflict_recovery_are_actionable(self):
         previous = snapshot(currency="conflict", ci="in_flight")
@@ -664,6 +700,36 @@ else {
         evidence = json.loads(run.stdout)
         self.assertEqual(evidence["ci"], "in_flight")
         self.assertEqual(evidence["failures"], ["run:1:0:failure"])
+
+    def test_watch_ignores_superseded_cancelled_workflow_and_job_runs(self):
+        self.prepare_watch()
+        responses = self.state["responses"]
+        old_run = workflow(51248875903, workflow_id=373937314, suite=138467079869,
+                           conclusion="cancelled", prs=[7])
+        old_run["pull_requests"] = [{"id": 723, "number": 7}]
+        new_run = workflow(51248892071, workflow_id=373937314, suite=138467126303, prs=[7])
+        new_run["pull_requests"] = [{"id": 723, "number": 7}]
+        ci_run = workflow(51248875870, workflow_id=351469889, suite=138467079777, prs=[7])
+        ci_run["pull_requests"] = [{"id": 723, "number": 7}]
+        responses[self.workflow_endpoint] = [{"total_count": 3, "workflow_runs": [old_run, new_run, ci_run]}]
+        old_job = {**self.check, "id": 158303077477, "conclusion": "cancelled", "check_suite": {"id": 138467079869}}
+        new_job = {**self.check, "id": 158303159290, "check_suite": {"id": 138467126303}}
+        checks_job = {**self.check, "id": 158303076942, "check_suite": {"id": 138467079777}}
+        all_jobs = [new_job, old_job, checks_job]
+        latest_jobs = [new_job, old_job, checks_job]
+        responses[self.all_checks] = [{"total_count": 3, "check_runs": all_jobs}]
+        responses[f"{self.ref}/check-runs?per_page=100"] = [{"total_count": 3, "check_runs": latest_jobs}]
+        responses[f"{self.ref}/check-suites?per_page=100"] = [{
+            "total_count": 3, "check_suites": [{"id": s, "head_sha": "a" * 40}
+                                                for s in (138467079869, 138467126303, 138467079777)]}]
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        evidence = json.loads(run.stdout)
+        self.assertEqual(evidence["ci"], "success")
+        self.assertEqual(evidence["failures"], [])
+        proposal = SUPERVISOR.plan(None, evidence)
+        self.assertEqual(proposal["next_action"], "owner_gate")
+        self.assertNotIn("ci_failure", proposal["reasons"])
 
     def test_watch_rejects_missing_metadata_and_truncated_feedback(self):
         self.prepare_watch()
