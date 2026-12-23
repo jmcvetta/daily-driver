@@ -30,7 +30,7 @@
  */
 
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	existsSync,
@@ -5412,6 +5412,125 @@ check("session_shutdown clears the trigger map", async () => {
 	assert.deepEqual(r.details, { cancelled: false });
 	s.timers.advance(200_000);
 	assert.equal(s.rec.sent.length, 0);
+});
+
+check("GitHub reads yield to timers and reject cancellation, timeouts, and invalid JSON", async () => {
+	const root = mkdtempSync(join(tmpdir(), "daily-driver-read-"));
+	const fixture = join(root, "read.cjs");
+	const sha = "a".repeat(40);
+	writeFileSync(fixture, `
+const [mode, output] = process.argv.slice(2);
+setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 1000 : 150);
+`);
+	let mode = "normal";
+	let writes = 0;
+	let active = 0;
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			readTimeout: 400,
+			execFile(_command, args, options) {
+				assert.equal(options.cwd, root);
+				assert.equal(options.env.GH_PAGER, "cat");
+				assert.equal(options.env.PAGER, "cat");
+				assert.equal(options.timeout, 400);
+				assert.equal(options.killSignal, "SIGKILL");
+				const output = JSON.stringify({ headRefOid: sha, url: "https://github.com/o/r/pull/7" });
+				active++;
+				return new Promise((resolvePromise, rejectPromise) => {
+					execFile(process.execPath, [fixture, mode, output], options, (error, stdout) => {
+						active--;
+						if (error) rejectPromise(error);
+						else resolvePromise(stdout);
+					});
+				});
+			},
+			async runGitHubWrite() {
+				writes++;
+				return { code: 0, stdout: JSON.stringify({ id: 1, commit_id: sha, html_url: "https://github.com/o/r/pull/7#review" }), stderr: "" };
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_post_review");
+	const params = { pr: "7", commitId: sha, body: "review" };
+	const ctx = { cwd: root };
+	try {
+		let baselineDelay;
+		const baselineStart = Date.now();
+		const baselineTimer = new Promise(resolvePromise => setTimeout(() => {
+			baselineDelay = Date.now() - baselineStart;
+			resolvePromise();
+		}, 20));
+		execFileSync(process.execPath, [fixture, "normal", "{}"], { cwd: root });
+		await baselineTimer;
+
+		let asyncDelay;
+		const asyncStart = Date.now();
+		const timer = new Promise(resolvePromise => setTimeout(() => {
+			asyncDelay = Date.now() - asyncStart;
+			resolvePromise();
+		}, 20));
+		const pending = tool.execute("responsive", params, undefined, undefined, ctx);
+		await timer;
+		assert.equal(writes, 0);
+		assert.equal((await pending).isError, undefined);
+		assert.equal(writes, 1);
+		console.log(`GitHub read timer delay: synchronous ${baselineDelay}ms, asynchronous ${asyncDelay}ms`);
+
+		const before = new AbortController();
+		before.abort();
+		assert.equal((await tool.execute("aborted-before", params, before.signal, undefined, ctx)).isError, true);
+		assert.equal(active, 0);
+		mode = "slow";
+		const during = new AbortController();
+		const aborted = tool.execute("aborted-during", params, during.signal, undefined, ctx);
+		setTimeout(() => during.abort(), 50);
+		assert.equal((await aborted).isError, true);
+		assert.equal(active, 0);
+		assert.equal((await tool.execute("timeout", params, undefined, undefined, ctx)).isError, true);
+		assert.equal(active, 0);
+		mode = "invalid";
+		assert.equal((await tool.execute("invalid-json", params, undefined, undefined, ctx)).isError, true);
+		assert.equal(active, 0);
+		assert.equal(writes, 1);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+check("cancelled queued readiness call cannot publish and does not poison its queue", async () => {
+	const sha = "c".repeat(40);
+	let releaseWrite;
+	let writes = 0;
+	const held = new Promise(resolvePromise => { releaseWrite = resolvePromise; });
+	const s = makeSession({}, {
+		firstReadinessDependencies: {
+			execFile(_command, args) {
+				if (args.at(-1) === "url") return JSON.stringify({ url: "https://github.com/o/r/pull/25" });
+				if (args[0] === "issue") return JSON.stringify({ comments: [] });
+				return JSON.stringify({ isDraft: true, headRefOid: sha, headRefName: "branch", comments: [] });
+			},
+			async runGitHubWrite() {
+				writes++;
+				if (writes === 1) await held;
+				return { code: 0, stdout: "https://github.com/o/r/pull/25#comment", stderr: "" };
+			},
+		},
+	});
+	const tool = s.tools.get("daily_driver_first_readiness");
+	const params = { issue: 24, pr: 25 };
+	const ctx = { cwd: ROOT };
+	const first = tool.execute("first", params, undefined, undefined, ctx);
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	const controller = new AbortController();
+	const second = tool.execute("queued", params, controller.signal, undefined, ctx);
+	await new Promise(resolvePromise => setImmediate(resolvePromise));
+	controller.abort();
+	releaseWrite();
+	assert.equal((await first).details.status, "published");
+	assert.equal((await second).isError, true);
+	assert.equal(writes, 1);
+	assert.equal((await tool.execute("later", params, undefined, undefined, ctx)).details.status, "published");
+	assert.equal(writes, 2);
 });
 
 // --- first readiness report -------------------------------------------------
