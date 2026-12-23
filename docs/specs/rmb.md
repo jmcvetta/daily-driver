@@ -189,7 +189,7 @@ Neither a plugin nor a caller can register a variant or supply a command to run.
 | CI status | GitHub checks, commit statuses and workflow runs | Pending and completed results for the current head, including the latest run attempts and failure details. |
 | Review status | GitHub pull request discussion and reviews | Requested reviewers, submitted reviews and their revisions, comments, replies and unresolved threads. |
 | Issue status | GitHub issue | Open or closed, labels and assignees. |
-| Issue relationships | GitHub issue graph | Parent, direct children, blockers, issues blocked by this issue and linked closing PRs. |
+| Epic graph | GitHub issue graph | The epic’s direct children, each child’s parent, which issues block each child and which PRs would close it. |
 | Worker status | Omp worker jobs | Worker identity, job and child assignment, running or finished state, any reported result and available capacity. |
 | Service status | Omp supervised services | Service identity, owner, associated work, running or exited state and any exit result. |
 
