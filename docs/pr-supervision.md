@@ -164,7 +164,11 @@ second PR read rejects a moved head/base or terminal transition during the
 inventory walk. Malformed, denied, incomplete or empty inventory never means
 green. Matching workflows can defer a proposed currency update even when no
 check run registered. Newer status contexts and current workflow attempts
-supersede their older history.
+supersede their older history. On the same head SHA, a newer workflow run of
+the same workflow and event (with a higher run ID) supersedes an older run
+and the check runs of the older run's check suite, so a cancelled run replaced
+by a green run does not fail current-head CI. A cancelled workflow run with no
+newer run of that workflow on the head remains a CI failure.
 
 Normalized evidence includes CI identities/states and feedback fingerprints,
 not feedback bodies. Only conversation prose attributed to the registered
