@@ -18,19 +18,19 @@ starts Omp.
   - [Format key](#format-key)
   - [Find a requirement](#find-a-requirement)
 - [Obligations and evidence](#obligations-and-evidence)
-  - [Obligation identity and lifecycle](#rmb-req-obligation)
-  - [Live-owner deadlines and resume](#rmb-req-deadline)
-  - [Scheduling versus examination](#rmb-req-external)
-  - [Examination repertoire](#rmb-req-repertoire)
-  - [Fresh evidence and quiet intervals](#rmb-req-evidence)
-  - [Epic child coverage](#rmb-req-epic)
+  - [Obligation identity and lifecycle](#rmb-req-obligation) · [Criteria](#rmb-crit-obligation)
+  - [Live-owner deadlines and resume](#rmb-req-deadline) · [Criteria](#rmb-crit-deadline)
+  - [Scheduling versus examination](#rmb-req-external) · [Criteria](#rmb-crit-external)
+  - [Examination repertoire](#rmb-req-repertoire) · [Criteria](#rmb-crit-repertoire)
+  - [Fresh evidence and quiet intervals](#rmb-req-evidence) · [Criteria](#rmb-crit-evidence)
+  - [Epic child coverage](#rmb-req-epic) · [Criteria](#rmb-crit-epic)
 - [Ownership and control](#ownership-and-control)
-  - [Verified owner and receipts](#rmb-req-owner)
-  - [Interruption and bounded retries](#rmb-req-interrupt)
-  - [Holds, stops, handoff and discharge](#rmb-req-control)
+  - [Verified owner and receipts](#rmb-req-owner) · [Criteria](#rmb-crit-owner)
+  - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
+  - [Holds, stops, handoff and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
 - [Interface, installation and migration](#interface-installation-and-migration)
-  - [Command interface and inspection](#rmb-req-interface)
-  - [Retirement, installation and transfer](#rmb-req-retirement)
+  - [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
+  - [Retirement, installation and transfer](#rmb-req-retirement) · [Criteria](#rmb-crit-retirement)
     - [What `rmb` replaces](#what-rmb-replaces)
     - [Storage and installation](#storage-and-installation)
     - [Transfer, upgrade and rollback](#transfer-upgrade-and-rollback)
@@ -90,7 +90,7 @@ The example and diagram illustrate them but do not replace them.
 | Document element | Stable ID | What it specifies | Example |
 | --- | --- | --- | --- |
 | Section heading | `RMB-REQ-<topic>` | **Requirement:** what the implementation must do. | [`RMB-REQ-CONTROL`](#rmb-req-control) |
-| Indented block | `RMB-CRIT-<topic>` | **Acceptance criteria:** how to verify the requirement. | [`RMB-CRIT-CONTROL`](#rmb-crit-control) |
+| Acceptance subheading | `RMB-CRIT-<topic>` | **Acceptance criteria:** how to verify the requirement. | [`RMB-CRIT-CONTROL`](#rmb-crit-control) |
 
 `RMB` identifies Remembrancer. A shared `<topic>` pairs each requirement
 with its criteria. Tasks and reviews can cite these IDs even when headings change.
@@ -121,11 +121,11 @@ erase a stop. An examination need not produce a remembrance. The same
 remembrance can be intoned more than once. **Neither intonation nor receipt
 discharges the obligation or grants permission to act.**
 
-> **<a name="ac-obligation"></a><a name="rmb-crit-obligation"></a>Acceptance criteria (RMB-CRIT-OBLIGATION)**
->
-> - Register the same PR responsibility twice, acknowledge a remembrance and
->   reopen the store. There is one outstanding obligation with the same owner.
-> - Another owner's registration cannot take it over.
+#### <a name="ac-obligation"></a><a name="rmb-crit-obligation"></a>Acceptance criteria (RMB-CRIT-OBLIGATION)
+
+- Register the same PR responsibility twice, acknowledge a remembrance and
+  reopen the store. There is one outstanding obligation with the same owner.
+- Another owner's registration cannot take it over.
 
 ### <a name="live-owner-deadlines-and-resume-rmb-deadline"></a><a name="rmb-deadline"></a><a name="rmb-req-deadline"></a>Live-owner deadlines and resume (RMB-REQ-DEADLINE)
 
@@ -145,15 +145,15 @@ against current facts. Revalidate pending remembrances before intonation.
 Do not replay missed intervals. A different live session continues its own
 work only.
 
-> **<a name="ac-deadline"></a><a name="rmb-crit-deadline"></a>Acceptance criteria (RMB-CRIT-DEADLINE)**
->
-> - Close Omp during CI, drop the completion event and advance through three
->   deadlines. There is no surviving `rmb` process for that owner, external
->   poll, Omp launch or provider request from `rmb`. Repeat with abrupt owner loss.
-> - On owner resume, make one pass over current facts, not one per missed
->   deadline. A still-relevant failure produces one remembrance; a resolved
->   failure produces no stale message. Duplicate late hints do not create
->   more copies.
+#### <a name="ac-deadline"></a><a name="rmb-crit-deadline"></a>Acceptance criteria (RMB-CRIT-DEADLINE)
+
+- Close Omp during CI, drop the completion event and advance through three
+  deadlines. There is no surviving `rmb` process for that owner, external
+  poll, Omp launch or provider request from `rmb`. Repeat with abrupt owner loss.
+- On owner resume, make one pass over current facts, not one per missed
+  deadline. A still-relevant failure produces one remembrance; a resolved
+  failure produces no stale message. Duplicate late hints do not create
+  more copies.
 
 ### <a name="scheduling-versus-examination-rmb-external"></a><a name="rmb-external"></a><a name="rmb-req-external"></a>Scheduling versus examination (RMB-REQ-EXTERNAL)
 
@@ -168,13 +168,13 @@ covers a lost event. Batch reads of shared facts. Keep remote reads outside
 storage transactions. Before applying a result, check that the owner, scope,
 revision and controls still match the request. Discard obsolete results.
 
-> **<a name="ac-external"></a><a name="rmb-crit-external"></a>Acceptance criteria (RMB-CRIT-EXTERNAL)**
->
-> 1. Select three overdue obligations twice with external reads disabled.
->    No examination has occurred, no last-success time has advanced and no
->    owner has been contacted.
-> 2. Now check the corresponding PR on GitHub. Only obligations covered by
->    that evidence can record a successful examination.
+#### <a name="ac-external"></a><a name="rmb-crit-external"></a>Acceptance criteria (RMB-CRIT-EXTERNAL)
+
+1. Select three overdue obligations twice with external reads disabled.
+   No examination has occurred, no last-success time has advanced and no
+   owner has been contacted.
+2. Now check the corresponding PR on GitHub. Only obligations covered by
+   that evidence can record a successful examination.
 
 ### <a name="rmb-req-repertoire"></a>Examination repertoire (RMB-REQ-REPERTOIRE)
 
@@ -213,21 +213,21 @@ Do not advance the last successful examination time for an obligation that
 still lacks required evidence. Apply the [retry and reporting rules](#rmb-req-evidence)
 to that gap.
 
-> **<a name="rmb-crit-repertoire"></a>Acceptance criteria (RMB-CRIT-REPERTOIRE)**
->
-> - For each row, change a fact at the external source without changing the
->   stored result. Examine the subject and verify the new fact, with no
->   change to the source and no model request during the examination.
-> - A complete, empty blocker list establishes that GitHub records no blockers.
->   An incomplete list with no visible blockers leaves that fact unknown.
-> - With two obligations waiting on the same PR head, share the CI read. A
->   reported test failure is a successful examination of failing CI. Deny
->   the read, then omit a required workflow result. Both cases leave CI
->   unknown and the last successful examination time unchanged.
-> - Observe a service exit while GitHub is unavailable. Service status is
->   known; the exit proves neither success nor failure of CI.
-> - Request an unlisted variant or supply a command as an examination.
->   Refuse the request without running the command or contacting a source.
+#### <a name="rmb-crit-repertoire"></a>Acceptance criteria (RMB-CRIT-REPERTOIRE)
+
+- For each row, change a fact at the external source without changing the
+  stored result. Examine the subject and verify the new fact, with no
+  change to the source and no model request during the examination.
+- A complete, empty blocker list establishes that GitHub records no blockers.
+  An incomplete list with no visible blockers leaves that fact unknown.
+- With two obligations waiting on the same PR head, share the CI read. A
+  reported test failure is a successful examination of failing CI. Deny
+  the read, then omit a required workflow result. Both cases leave CI
+  unknown and the last successful examination time unchanged.
+- Observe a service exit while GitHub is unavailable. Service status is
+  known; the exit proves neither success nor failure of CI.
+- Request an unlisted variant or supply a command as an examination.
+  Refuse the request without running the command or contacting a source.
 
 ### <a name="fresh-evidence-and-quiet-intervals-rmb-evidence"></a><a name="rmb-evidence"></a><a name="rmb-req-evidence"></a>Fresh evidence and quiet intervals (RMB-REQ-EVIDENCE)
 
@@ -253,13 +253,13 @@ Honor earlier deadlines. Reset on material change. An unchanged healthy wait
 requires no intonation. Report a new loss of coverage once, without repeated
 model turns for the same unresolved condition.
 
-> **<a name="ac-evidence"></a><a name="rmb-crit-evidence"></a>Acceptance criteria (RMB-CRIT-EVIDENCE)**
->
-> 1. Keep CI pending and healthy for two intervals: zero provider requests.
-> 2. Move the base during the next comparison, then deny the next read.
->    Neither result counts as current or advances the last successful examination.
-> 3. Restore access: check the new base and relevant head before reporting
->    the current condition.
+#### <a name="ac-evidence"></a><a name="rmb-crit-evidence"></a>Acceptance criteria (RMB-CRIT-EVIDENCE)
+
+1. Keep CI pending and healthy for two intervals: zero provider requests.
+2. Move the base during the next comparison, then deny the next read.
+   Neither result counts as current or advances the last successful examination.
+3. Restore access: check the new base and relevant head before reporting
+   the current condition.
 
 ### <a name="epic-child-coverage-rmb-epic"></a><a name="rmb-epic"></a><a name="rmb-req-epic"></a>Epic child coverage (RMB-REQ-EPIC)
 
@@ -272,13 +272,13 @@ Check the current graph, worker identities, relevant PRs, capacity and holds.
 - A missing worker result is not authority to start a replacement. An absent
   PR alone does not prove a research child has stalled.
 
-> **<a name="ac-epic"></a><a name="rmb-crit-epic"></a>Acceptance criteria (RMB-CRIT-EPIC)**
->
-> - A is running, B depends on A and C is unassigned with capacity free.
->   Intone about C without waiting for A.
-> - Drop A's completion event. At the deadline, check the graph and jobs;
->   B remains blocked until its blocker actually closes.
-> - An empty child list alone does not discharge the epic.
+#### <a name="ac-epic"></a><a name="rmb-crit-epic"></a>Acceptance criteria (RMB-CRIT-EPIC)
+
+- A is running, B depends on A and C is unassigned with capacity free.
+  Intone about C without waiting for A.
+- Drop A's completion event. At the deadline, check the graph and jobs;
+  B remains blocked until its blocker actually closes.
+- An empty child list alone does not discharge the epic.
 
 ## Ownership and control
 
@@ -298,13 +298,13 @@ Record receipt only for the matching remembrance and admitted owner.
 A queue entry, process heartbeat or acknowledgment by the parent is **not a
 receipt from the child**.
 
-> **<a name="ac-owner"></a><a name="rmb-crit-owner"></a>Acceptance criteria (RMB-CRIT-OWNER)**
->
-> - Try an unrelated session and a matching session ID in the wrong role.
->   Neither receives the message or incurs a model turn.
-> - Return the correct owner while the condition still holds. Its receipt
->   ends retries of that remembrance, not the obligation.
-> - A stale receipt cannot acknowledge a newer message.
+#### <a name="ac-owner"></a><a name="rmb-crit-owner"></a>Acceptance criteria (RMB-CRIT-OWNER)
+
+- Try an unrelated session and a matching session ID in the wrong role.
+  Neither receives the message or incurs a model turn.
+- Return the correct owner while the condition still holds. Its receipt
+  ends retries of that remembrance, not the obligation.
+- A stale receipt cannot acknowledge a newer message.
 
 ### <a name="interruption-and-bounded-retries-rmb-interrupt"></a><a name="rmb-interrupt"></a><a name="rmb-req-interrupt"></a>Interruption and bounded retries (RMB-REQ-INTERRUPT)
 
@@ -321,13 +321,13 @@ and unreceived. Use bounded backoff and **at most five attempts in all**. Duplic
 hints and restart do not replenish that budget. Exhaustion is visible, not
 discharge.
 
-> **<a name="ac-interrupt"></a><a name="rmb-crit-interrupt"></a>Acceptance criteria (RMB-CRIT-INTERRUPT)**
->
-> - Lose a receipt, interrupt the owner during a request and deliver a late
->   hint. No overlapping turn starts.
-> - After confirmed termination and owner return, a retry uses the same remembrance.
-> - Lose every receipt: the sixth attempt is refused, including after restart,
->   and the operator can see the reason.
+#### <a name="ac-interrupt"></a><a name="rmb-crit-interrupt"></a>Acceptance criteria (RMB-CRIT-INTERRUPT)
+
+- Lose a receipt, interrupt the owner during a request and deliver a late
+  hint. No overlapping turn starts.
+- After confirmed termination and owner return, a retry uses the same remembrance.
+- Lose every receipt: the sixth attempt is refused, including after restart,
+  and the operator can see the reason.
 
 ### <a name="holds-stops-handoff-and-discharge-rmb-control"></a><a name="rmb-control"></a><a name="rmb-req-control"></a>Holds, stops, handoff and discharge (RMB-REQ-CONTROL)
 
@@ -343,13 +343,13 @@ Ignore callbacks from an earlier owner or stopped run. A PR ready for review
 is still open; verified merge or closure ends PR maintenance. Epic completion
 requires the coordinated outcome.
 
-> **<a name="ac-control"></a><a name="rmb-crit-control"></a>Acceptance criteria (RMB-CRIT-CONTROL)**
->
-> - Hold landing only: an unrelated CI failure still warrants attention.
-> - Stop before delivery: no request starts.
-> - Stop during a request: reject the late receipt and retain the unresolved effect.
-> - Release, re-registration, resume and rollback cannot revive the run or
->   repeat the request.
+#### <a name="ac-control"></a><a name="rmb-crit-control"></a>Acceptance criteria (RMB-CRIT-CONTROL)
+
+- Hold landing only: an unrelated CI failure still warrants attention.
+- Stop before delivery: no request starts.
+- Stop during a request: reject the late receipt and retain the unresolved effect.
+- Release, re-registration, resume and rollback cannot revive the run or
+  repeat the request.
 
 ## Interface, installation and migration
 
@@ -380,14 +380,14 @@ from absent. Show the following information:
 | Why does it need attention? | Reason for attention and failures |
 | What happened after notification? | Latest attempt and receipt, and evidenced action |
 
-> **<a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)**
->
-> - Inspect a healthy wait, an overdue obligation, a failed read and an
->   unreceived remembrance. The four states are distinguishable without
->   external requests or state changes.
-> - With two changes to one obligation based on the same revision, only the
->   first can commit.
-> - Reject an incompatible client without changing data.
+#### <a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)
+
+- Inspect a healthy wait, an overdue obligation, a failed read and an
+  unreceived remembrance. The four states are distinguishable without
+  external requests or state changes.
+- With two changes to one obligation based on the same revision, only the
+  first can commit.
+- Reject an incompatible client without changing data.
 
 ### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="rmb-req-retirement"></a>Retirement, installation and transfer (RMB-REQ-RETIREMENT)
 
@@ -428,12 +428,12 @@ Upgrade state under exclusive access with a recoverable backup. On rollback
 preserve newer controls and outcomes; never restore a stale snapshot as live
 authority or enable headless recovery through `rmb`.
 
-> **<a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)**
->
-> Exercise an ordinary PR, a managed PR and an epic with disposable owners
-> and a local provider. No live work or credentials are required for these cases.
->
-> - Interrupt transfer before and after the switch. At no point can two
->   schedulers intone for the same obligation.
-> - Verify that restarting or rolling back after a stop preserves it.
-> - An incompatible upgrade leaves the prior state readable.
+#### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)
+
+Exercise an ordinary PR, a managed PR and an epic with disposable owners
+and a local provider. No live work or credentials are required for these cases.
+
+- Interrupt transfer before and after the switch. At no point can two
+  schedulers intone for the same obligation.
+- Verify that restarting or rolling back after a stop preserves it.
+- An incompatible upgrade leaves the prior state readable.
