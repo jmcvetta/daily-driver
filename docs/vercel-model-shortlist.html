@@ -52,7 +52,7 @@
 <body>
 <main>
 <h1 id="shortlist-title">AI model shortlist and Vercel AI Gateway prices</h1>
-<p>Snapshot: <time datetime="2026-12-07">7 December 2026</time> for the original rows; Kimi K3.2 Flash was added <time datetime="2026-12-23">23 December 2026</time> with its current Index 43 and unlisted Gateway rates. The shortlist includes downloadable models and hosted-only comparisons. Benchmark scores, availability, and rates can change.</p>
+<p>Snapshot: <time datetime="2026-12-07">7 December 2026</time> for the original rows; Kimi K3.2 Flash was added <time datetime="2026-12-23">23 December 2026</time> with its current Index 43 and footnoted Moonshot API rates because Vercel AI Gateway does not list it. The shortlist includes downloadable models and hosted-only comparisons. Benchmark scores, availability, and rates can change.</p>
 <p id="sort-help">Select a column heading to sort; select it again to reverse the order. Parameters sort by total count. Unknown counts and unlisted rates sort last.</p>
 
 <div class="scroll" role="region" aria-labelledby="shortlist-title" tabindex="0">
@@ -142,14 +142,14 @@
       <td class="numeric"><data value="1.875">$1.875</data></td>
     </tr>
     <tr>
-      <th scope="row"><a href="https://artificialanalysis.ai/models/kimi-k3-2-flash">Kimi K3.2 Flash</a></th>
+      <th scope="row"><a href="https://artificialanalysis.ai/models/kimi-k3-2-flash">Kimi K3.2 Flash</a><sup><a href="#kimi-k3-2-rates" aria-label="See pricing footnote">*</a></sup></th>
       <td class="numeric"><data value="43">43</data></td>
       <td class="numeric">Not disclosed</td>
       <td>Speed- and cost-focused sibling of Kimi K3.1 Pro; text, image, and video input, 1M context. High token use at Max effort; weights pending.</td>
-      <td class="numeric">Not listed</td>
-      <td class="numeric">Not listed</td>
-      <td class="numeric">Not listed</td>
-      <td class="numeric">Not listed</td>
+      <td class="numeric"><data value="0.30">$0.30</data></td>
+      <td class="numeric"><data value="1.20">$1.20</data></td>
+      <td class="numeric"><data value="0.006">$0.006</data></td>
+      <td class="numeric"><data value="0.30">$0.30 / $0.60</data></td>
     </tr>
     <tr>
       <th scope="row"><a href="https://vercel.com/ai-gateway/models/zai/glm-5.4">GLM‑5.4</a></th>
@@ -245,8 +245,9 @@
 </table>
 </div>
 
-<p id="pricing">Vercel AI Gateway rates are in US dollars per million tokens. A dash means no separate rate is listed. Rates can vary by provider, region, and speed tier.</p>
-<p>Sources: <a href="https://ai-gateway.vercel.sh/v1/models">Vercel AI Gateway catalog</a> and <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis Intelligence Index</a>.</p>
+<p id="pricing">Vercel AI Gateway rates are in US dollars per million tokens, except rates marked <a href="#kimi-k3-2-rates">*</a>. A dash means no separate rate is listed. Rates can vary by provider, region, and speed tier.</p>
+<p id="kimi-k3-2-rates">* Published Kimi API Platform rates, not Vercel AI Gateway rates: Vercel AI Gateway does not list Kimi K3.2 Flash as of 23 December 2026, and Moonshot marks the model unavailable for self-serve API access. The cache write figure is $0.30 per million tokens for the 5-minute TTL and $0.60 for the 1-hour TTL.</p>
+<p>Sources: <a href="https://ai-gateway.vercel.sh/v1/models">Vercel AI Gateway catalog</a>, <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis Intelligence Index</a>, and <a href="https://platform.kimi.ai/docs/pricing/chat">Moonshot Kimi API pricing</a>.</p>
 <p id="sort-status" role="status" class="visually-hidden"></p>
 </main>
 
