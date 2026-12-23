@@ -52,8 +52,24 @@ flowchart TD
 ## Requirements and acceptance criteria
 
 The requirements and their paired acceptance criteria below are authoritative.
-The example and diagram illustrate them but do not replace them. Use the stable
-`RMB-…` and `AC-…` identifiers to cite a requirement or its acceptance case.
+The example and diagram illustrate them but do not replace them.
+
+### How to read the identifiers
+
+Labels such as `RMB-CONTROL` are **reference IDs for this specification**,
+not commands or terms used by the application. They work like section
+numbers that stay the same when a section moves or its title changes.
+
+- **`RMB` stands for Remembrancer.** An implementation task cites a requirement
+  such as [`RMB-CONTROL`](#rmb-control) to say what the software must do.
+  For example, a stop must prevent new work for that run.
+- **`AC` stands for acceptance criteria.** A reviewer uses the matching
+  [`AC-CONTROL`](#ac-control) to check the behavior. For example, stop the
+  run before delivery and verify that no request starts.
+
+The shared suffix (`CONTROL` here) pairs the rule with its checks.
+
+### Find a requirement
 
 | Question | Go to |
 | --- | --- |
