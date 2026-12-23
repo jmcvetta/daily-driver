@@ -124,10 +124,10 @@ flowchart TB
 
 | Container | Source | Runtime role |
 | --- | --- | --- |
-| Shared instruction package | [`rules/`](../rules/), [`skills/`](../skills/), [`agents/`](../agents/) | Standing rules, task workflows, progressive-disclosure references, and Omp role contracts. |
-| Omp runtime adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) | In-process Omp tools, lifecycle handlers, guards, routing, attribution, notifications, watches, and supervision integration. |
+| Shared instruction package | [`rules/`](../rules/), [`skills/`](../skills/), [`agents/`](../agents/) | Standing rules, task workflows, progressive-disclosure references, and model-tier role contracts (also embedded as prompt contracts by Antigravity subagents). |
+| Omp runtime adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) | In-process Omp tools, lifecycle handlers, guards, routing, attribution, model-family prompt selection, mechanical conflict publication, notifications, watches, and supervision integration. |
 | Shared hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) | Short-lived Python hook processes for Claude Code and Codex; Antigravity uses the converted compatible route. |
-| Optional PR supervision | [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py), [`scripts/pr-inbox-host.py`](../scripts/pr-inbox-host.py), [`extensions/pr-supervision-inbox.mjs`](../extensions/pr-supervision-inbox.mjs) | Explicitly configured observation, fenced owner delivery, persistence, hold/stop, transfer, and recovery. |
+| Optional PR supervision | [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py), [`scripts/pr-inbox.py`](../scripts/pr-inbox.py), [`scripts/pr-inbox-host.py`](../scripts/pr-inbox-host.py), [`extensions/pr-supervision-inbox.mjs`](../extensions/pr-supervision-inbox.mjs), [`scripts/pr-conflict-publisher.py`](../scripts/pr-conflict-publisher.py) | Explicitly configured observation, fenced owner delivery, persistence, hold/stop, transfer, recovery, and opted-in mechanical conflict publication. |
 
 ### Contributor and delivery containers
 
@@ -160,7 +160,7 @@ flowchart TB
   ModelFragments["rules/model-families/*.md<br/>Omp-only prompt fragments"]
   Registry["hooks.json<br/>Event registration"]
 
-  Harness -->|"SessionStart and SubagentStart"| Registry
+  Harness -->|"Registered SessionStart and SubagentStart hooks"| Registry
   Registry --> Inject
   Inject -->|"Reads one canonical body"| Constitution
   Inject -->|"additionalContext or injectSteps"| Harness
@@ -179,10 +179,12 @@ flowchart TB
 ```
 
 `inject-constitution.py` reports a failed constitution load in model context, a
-system message, and stderr. Claude Code and Codex use `SessionStart` and
-`SubagentStart` for constitution delivery. Antigravity has no `SubagentStart`
-or programmable title gate. Exact support limits are in
-[Runtime integration](harness-integration.md#runtime-integration).
+system message, and stderr. Claude Code uses `SessionStart` and `SubagentStart`
+for constitution delivery. Codex registers both hooks in `hooks.json`, but
+`SubagentStart` firing on Codex has not been observed and remains unconfirmed
+(see [Harness architecture](notes/0016-three-harnesses-one-skill-tree.md)).
+Antigravity has no `SubagentStart` or programmable title gate. Exact support
+limits are in [Runtime integration](harness-integration.md#runtime-integration).
 
 ## C4 level 3: Omp runtime components
 
@@ -203,6 +205,10 @@ flowchart TB
   PRTools["pr-supervisor-tools.mjs<br/>Managed supervision operation and transfer"]
   Active["pr-active-supervisor.py<br/>Managed supervision backend"]
   Inbox["pr-supervision-inbox.mjs<br/>Durable fenced owner delivery"]
+  Conflict["pr-conflict-tools.mjs<br/>Mechanical conflict preview and publication"]
+  Publisher["pr-conflict-publisher.py<br/>Opt-in conflict publication backend"]
+  Obs["watch-observation.mjs and Python observers<br/>Read-only PR, epic, and service snapshots"]
+  ModelInstructions["model-instructions.mjs<br/>Model-family prompt selection"]
   Local["Git, gh, Omp process inventory"]
   GitHub["GitHub APIs"]
   Store["Owner-only SQLite supervision store"]
@@ -216,6 +222,8 @@ flowchart TB
   Entry --> Watches
   Entry --> PRTools
   Entry --> Inbox
+  Entry --> Conflict
+  Entry --> ModelInstructions
   Routing -->|"Reads configured roles and session state"| Pi
   Entry -->|"Classifies tool calls and repository mutations"| Local
   Writes -->|"Adds provenance; executes without a shell"| Local
@@ -225,7 +233,13 @@ flowchart TB
   Active -->|"Persists fenced supervision state"| Store
   Inbox -->|"Binds persisted owner and admitted generation"| Pi
   Inbox -->|"Stores deliveries and receipts"| Store
+  Conflict -->|"Formats attributed commit message"| Commits
+  Conflict -->|"Spawns preview or complete"| Publisher
+  Publisher -->|"Reads and writes authority update state when configured"| Store
+  Publisher -->|"Drafts ready PR, verifies refs, and pushes commit"| Local
   Watches -->|"Schedules or resumes bounded observations"| Pi
+  Watches --> Obs
+  Obs -->|"Reads PR and epic evidence via Python snapshots"| GitHub
 ```
 
 Important boundaries:
@@ -237,6 +251,12 @@ Important boundaries:
   outcomes; the write is not repeated.
 - `daily_driver_commit_message` prepares text only. It does not stage, commit,
   push, merge, or change configuration.
+- `daily_driver_pr_conflict` previews or publishes mechanical conflict
+  resolutions for the verified PR owner. It returns a ready PR to draft before
+  pushing, stops on conflicts that need a behavior choice, and records publisher
+  admission state under `~/.local/state` outside Git. It does not grant authority,
+  mark ready, or land a PR. Supervision control checks apply when
+  `DAILY_DRIVER_PR_SUPERVISOR` is configured.
 - Reminders are process-local and disappear at session shutdown. Optional durable
   supervision uses SQLite and explicit recovery instead.
 - Structured watch continuations reconcile unfinished items against an
@@ -249,7 +269,10 @@ Important boundaries:
 ## C4 level 3: PR supervision components
 
 Supervision is opt-in. `DAILY_DRIVER_PR_SUPERVISOR` enables the managed operation;
-`DAILY_DRIVER_PR_INBOX` selects its owner-only database for the inbox extension.
+`DAILY_DRIVER_PR_INBOX` selects the owner-only SQLite database for the inbox
+extension. The inbox extension requires `user_version = 2` and shares the
+managed store's authority and delivery tables, as shown below.
+`scripts/pr-inbox.py` defines those shared inbox tables and eligibility rules.
 The repository does not install or enable a continuously running service.
 
 ```mermaid
@@ -257,7 +280,7 @@ flowchart LR
   Owner["Recorded Omp owner session"]
   Tool["daily_driver_pr_supervise<br/>Single public operation"]
   Active["pr-active-supervisor.py<br/>Registration, reconciliation, obligations"]
-  Ledger[("SQLite store v2<br/>Authorities, obligations, deliveries, fences")]
+  Ledger[("SQLite store v2<br/>Authorities, obligations, owners, deliveries, fences")]
   Inbox["pr-supervision-inbox.mjs<br/>Admission, delivery, receipt, drain"]
   Host["pr-inbox-host.py<br/>Exclusive cold-recovery pass"]
   GitHub["GitHub PR, base, checks, reviews"]
@@ -277,10 +300,17 @@ flowchart LR
   ServiceManager -->|"Owns host restart policy"| Host
 ```
 
-The shadow observer in `scripts/pr-supervisor.py` is a separate read-only consumer
-mode: it records normalized evidence and proposals but does not activate an owner.
-A receipt proves transport, not task completion. Stop and terminal fences take
-precedence over later delivery. Network reads occur outside database transactions.
+In managed mode the active controller also runs bounded delivery-host passes
+in-process (`DeliveryHost`); a separately started `pr-inbox-host.py` is useful
+when an external service manager owns cold recovery.
+
+The shadow observer in `scripts/pr-supervisor.py` is a separate consumer mode:
+it records normalized evidence and proposals in its own ledger without
+activating an owner, and uses read-only GitHub API calls. Its `watch-observe`
+subcommand is ledger-free: it prints one PR watch snapshot without opening a
+ledger and is what Omp watch observations invoke. A receipt proves transport,
+not task completion. Stop and terminal fences take precedence over later
+delivery. Network reads occur outside database transactions.
 
 ## Workflow components
 
@@ -326,7 +356,7 @@ flowchart TB
     Plugin["Harness plugin cache<br/>Versioned Daily Driver files"]
     Host["Coding-agent process<br/>Session, model, and tools"]
     Adapter["In-process extension or short-lived hooks"]
-    Tools["Local Python, Node, Git, gh, and optional Worktrunk"]
+    Tools["Local Python 3.12+, Git, gh, and optional Worktrunk<br/>Omp supplies the Bun runtime for JS extensions"]
     Primary["Target repository primary checkout<br/>Preserved"]
     Task["Dedicated non-primary task worktree<br/>Feature branch and edits"]
     Journal["Harness-owned session journal"]
@@ -425,7 +455,7 @@ sequenceDiagram
     Agent->>Git: Correct and verify the fix batch
     Agent->>GitHub: Push and resolve the review round
   end
-  Agent->>GitHub: Apply shared readiness gate; undertaking adds issue checks
+  Agent->>GitHub: Apply shared readiness gate (undertaking adds issue checks)
   opt Undertaking only
     Agent->>GitHub: Publish or find first-readiness report
   end
@@ -436,9 +466,10 @@ sequenceDiagram
   end
 ```
 
-A content-changing push after readiness returns the PR to draft and reapplies the
-gate. A clean base merge is the exception. Ordinary mode stops at ready for
-review; only explicit merge mode reaches landing.
+A content-changing push after readiness returns the PR to draft and requires
+revalidated review evidence (a new full review or fix-delta pass for changed
+behavior) and a reapplied gate. A clean base merge is the exception. Ordinary
+mode stops at ready for review; only explicit merge mode reaches landing.
 
 ## State view: pull-request workflow
 
@@ -451,13 +482,12 @@ stateDiagram-v2
   Draft --> Review: Stable pushed head
   Review --> Correction: Finding, failed check, or defective fix-delta pass
   Correction --> Review: Push corrected batch and verify delta
-  Review --> Gate: Findings resolved and applicable checks green
-  Gate --> Review: Evidence pending
+  Review --> Gate: Findings resolved; apply readiness gate
+  Gate --> Review: Evidence pending or review coverage unmet
   Gate --> Correction: Content or check gate unmet
-  Gate --> Ready: Publish first report and mark ready
-  Ready --> Ready: Maintain base currency and revalidate head
+  Gate --> Ready: Applicable gate conditions pass
+  Ready --> Ready: Maintain base currency and revalidate head CI
   Ready --> Draft: Content-changing follow-up required
-  Draft --> Gate: Existing first report; reapply full gate
   Ready --> Merged: Explicit merge mode and landing gate
   Draft --> Closed: Close without merge
   Ready --> Closed: Close without merge
@@ -465,9 +495,12 @@ stateDiagram-v2
   Closed --> [*]
 ```
 
-Human-action blockers, unresolved findings, stale evidence, and pending or failed
-required checks are not readiness. Supervision may retain an obligation while the
-workflow waits; waiting is not completion.
+A direct `review-cycle` run has no issue claim or first-readiness report; an
+undertaking requires its existing first-readiness report before the ready write
+and reuses that report on a later draft round. Human-action blockers, unresolved
+findings, stale or missing current-head review evidence, and pending or failed
+required checks are not readiness. Supervision may retain an obligation while
+the workflow waits; waiting is not completion.
 
 ## Dynamic view: validation and evaluation
 
@@ -573,9 +606,9 @@ permission requirements.
 | Workflow catalog | [`skills/README.md`](../skills/README.md), [`rules/constitution.md`](../rules/constitution.md) |
 | Task lifecycle | [`skills/undertake/SKILL.md`](../skills/undertake/SKILL.md), [PR stages](../skills/undertake/references/pull-request-stages.md) |
 | Review and readiness | [`skills/review-cycle/SKILL.md`](../skills/review-cycle/SKILL.md), [`skills/review-cycle/references/readiness.md`](../skills/review-cycle/references/readiness.md), [`skills/undertake/references/readiness-gate.md`](../skills/undertake/references/readiness-gate.md) |
-| Omp adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) |
+| Omp adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/), [`extensions/pr-conflict-tools.mjs`](../extensions/pr-conflict-tools.mjs), [`scripts/pr-conflict-publisher.py`](../scripts/pr-conflict-publisher.py) |
 | Hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) |
-| PR supervision | [PR supervision](pr-supervision.md), [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py) |
+| PR supervision | [PR supervision](pr-supervision.md), [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py), [`scripts/pr-inbox.py`](../scripts/pr-inbox.py), [`scripts/pr-inbox-host.py`](../scripts/pr-inbox-host.py) |
 | Validation | [`Makefile`](../Makefile), [Quality controls](quality-controls.md), [Testing standards](testing-standards.md) |
 | Evaluation | [`evals/README.md`](../evals/README.md), [`evals/ARCHIVE.md`](../evals/ARCHIVE.md) |
 | CI and release | [`.github/workflows/`](../.github/workflows/), [`release-please-config.json`](../release-please-config.json) |
