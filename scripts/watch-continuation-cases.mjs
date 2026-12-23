@@ -1243,6 +1243,69 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.notEqual(result.messages, messages);
 	});
 
+	// Compact context omits persisted bookkeeping while preserving actionable watch state.
+	watchCheck("watch context projects actionable state while get retains the complete record", async create => {
+		const s = await create();
+		const longValue = "long observation ".repeat(4096);
+		const snapshot = state({
+			branch: "issue-1065",
+			worktree: "/offline/issue-1065",
+			observations: [{ name: "long", value: longValue }],
+			lastReported: "Prior delivery summary.",
+		});
+		ok(await s.register(EPIC, snapshot));
+		const record = s.entries.at(-1).data;
+		record.disposition = {
+			version: 1,
+			inputs: "private-input-fingerprint",
+			items: [
+				{ item: "epic", kind: "wait", event: "hold", evidence: "Do not merge without user approval.", resume: "Re-read the epic.", digest: "private-item-digest" },
+			],
+		};
+		record.quietBaseline = { digest: "private-baseline-digest", observations: longValue };
+		record.stallDelivery = { digest: "private-stall-digest", children: ["internal-child"] };
+		record.reconciliationDigest = "private-reconciliation-digest";
+		record.lastDeliveryError = "Wake delivery failed: inspect the current session.";
+		const complete = structuredClone(record);
+		ok(await s.register(PR, prState({
+			observations: [{ name: "long", value: longValue }],
+			nextAction: "Read the current PR review.",
+		})));
+		const completePr = await s.record(PR);
+		const context = watchContext(await s.context([]));
+		const payload = JSON.parse(context.slice(context.lastIndexOf("\n") + 1));
+		assert.equal(payload.watches.length, 2);
+		const [watch] = payload.watches;
+		assert.deepEqual(watch, {
+			key: EPIC,
+			workflow: "embark",
+			host: "github.com",
+			repository: "example/project",
+			number: 42,
+			ownerIssue: 1065,
+			branch: "issue-1065",
+			worktree: "/offline/issue-1065",
+			nextAction: "Read the current worker result.",
+			authorityRefs: ["session://original-user-request"],
+			holds: ["Do not merge without user approval."],
+			workers: [{ issue: 1066, jobId: "worker-1066", branch: "issue-1066" }],
+			services: ["currency-service"],
+			pending: false,
+			deadline: 600_000,
+			disposition: { items: [{ item: "epic", kind: "wait", event: "hold", evidence: "Do not merge without user approval.", resume: "Re-read the epic." }] },
+			error: "Wake delivery failed: inspect the current session.",
+		});
+		const compact = JSON.stringify(payload);
+		for (const privateValue of [longValue, "Prior delivery summary.", "private-input-fingerprint", "private-item-digest",
+			"private-baseline-digest", "private-stall-digest", "private-reconciliation-digest"]) {
+			assert.ok(!compact.includes(privateValue), `compact context excludes ${privateValue.slice(0, 32)}`);
+		}
+		assert.ok(Buffer.byteLength(context, "utf8") < Buffer.byteLength(JSON.stringify([complete, completePr]), "utf8"),
+			"serialized context is smaller than the complete records");
+		assert.deepEqual(await s.record(), complete, "get retains complete persisted state");
+		assert.deepEqual(await s.record(PR), completePr, "get retains the other complete persisted record");
+	});
+
 	// An ordinary turn with no watches and no wake carries no watch context at all.
 	watchCheck("no active watches and no stale wake hydrates no watch context", async create => {
 		const s = await create();
