@@ -37,6 +37,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	readdirSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -5107,6 +5108,92 @@ execFileSync("git", ["commit", "--allow-empty", "-q", "-F", "-"], {
 		}
 		assert.ok(!actualTrailers.includes("not-a-source-session"));
 		assert.ok(!actualTrailers.includes("Omp-Session: markdown-only"));
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+check("commit preparation batches source trailer parsing in order across boundaries", async () => {
+	const tool = makeSession().tools.get("daily_driver_commit_message");
+	const prepare = sourceMessages => tool.execute("batch", {
+		body: "Batch source attribution",
+		sourceMessages,
+	}, undefined, undefined, { sessionManager: { getSessionId: () => "batch-session" } });
+	const noSources = await prepare([]);
+	assert.equal(noSources.details.body, "Batch source attribution\n\nOmp-Session: batch-session\n");
+	assert.deepEqual(noSources.details.trailers, [{ key: "Omp-Session", value: "batch-session" }]);
+	const oneSource = await prepare(["One source\n\nOmp-Session: single"]);
+	assert.deepEqual(oneSource.details.trailers, [
+		{ key: "Omp-Session", value: "single" },
+		{ key: "Omp-Session", value: "batch-session" },
+	]);
+	const largeSource = `${"x".repeat(1024 * 1024 + 1)}\n\nOmp-Session: large`;
+	const large = await prepare([largeSource]);
+	assert.deepEqual(large.details.trailers, [
+		{ key: "Omp-Session", value: "large" },
+		{ key: "Omp-Session", value: "batch-session" },
+	]);
+
+	const sourceMessages = Array.from({ length: 17 }, (_, index) => `Source ${index}\n\n`);
+	sourceMessages[0] = "Source 0\n\nOmp-Session: first\nOmp-Session: first\nOmp-Session: First\n";
+	sourceMessages[1] = "Source 1\n\nCo-Authored-By: Multi\n\tLine <multi@example.invalid>\n";
+	sourceMessages[2] = "Source 2\n\nQuoted example:\n```\nOmp-Session: quoted-only\n```\n";
+	sourceMessages[3] = "Source 3\n\nCodex-Session: no-final-newline";
+	sourceMessages[16] = "Source 16\n\nClaude-Session: last\n";
+	const expected = [
+		{ key: "Omp-Session", value: "first" },
+		{ key: "Omp-Session", value: "First" },
+		{ key: "Co-Authored-By", value: "Multi Line <multi@example.invalid>" },
+		{ key: "Codex-Session", value: "no-final-newline" },
+		{ key: "Claude-Session", value: "last" },
+	];
+	const prepared = await prepare(sourceMessages);
+	assert.deepEqual(prepared.details.trailers, [
+		...expected,
+		{ key: "Omp-Session", value: "batch-session" },
+	]);
+	assert.equal(prepared.details.body,
+		"Batch source attribution\n\n" +
+		expected.map(({ key, value }) => `${key}: ${value}\n`).join("") +
+		"Omp-Session: batch-session\n");
+});
+
+check("commit preparation cleans source batch files after a parser failure", async () => {
+	const root = mkdtempSync(join(tmpdir(), "daily-driver-parser-failure-"));
+	const bin = join(root, "bin");
+	mkdirSync(bin);
+	const countPath = join(root, "git-count");
+	const realGit = process.env.PATH.split(delimiter)
+		.map(directory => join(directory, "git"))
+		.find(path => existsSync(path));
+	assert.ok(realGit, "Git executable must be available for the failure fixture");
+	writeFileSync(join(bin, "git"), `#!/bin/sh
+if [ -f "$GIT_CALL_COUNT" ]; then read count < "$GIT_CALL_COUNT"; else count=0; fi
+count=$((count + 1))
+printf '%s' "$count" > "$GIT_CALL_COUNT"
+if [ "$count" -gt 1 ]; then exit 1; fi
+exec "$REAL_GIT" "$@"
+`);
+	chmodSync(join(bin, "git"), 0o700);
+	const sourceDirectories = () => readdirSync(tmpdir())
+		.filter(name => name.startsWith("daily-driver-source-trailers-"));
+	const before = sourceDirectories();
+	try {
+		const modulePath = pathToFileURL(join(ROOT, "extensions", "commit-message.mjs")).href;
+		const script = `import { prepareCommitMessage } from ${JSON.stringify(modulePath)};
+prepareCommitMessage({ body: "Body", sourceMessages: ["Source\\\\n\\\\nOmp-Session: source\\\\n"] });
+`;
+		assert.throws(() => execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+			env: {
+				...process.env,
+				GIT_CALL_COUNT: countPath,
+				PATH: bin,
+				REAL_GIT: realGit,
+			},
+			stdio: "pipe",
+		}));
+		assert.equal(readFileSync(countPath, "utf8"), "2", "body and source parsing use separate Git calls");
+		assert.deepEqual(sourceDirectories(), before, "the source batch directory is removed after parser failure");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
