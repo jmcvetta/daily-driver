@@ -423,6 +423,27 @@ check("model-family registry matches final model segment, independent of provide
 		assert.equal(getModelInstructions(id), undefined, String(id));
 	}
 });
+check("model-family fragments load only on matching use and stay cached", async () => {
+	const root = mkdtempSync(join(tmpdir(), "model-instructions-"));
+	try {
+		const extensionDirectory = join(root, "extensions");
+		mkdirSync(extensionDirectory);
+		const fixtureModule = join(extensionDirectory, "model-instructions.mjs");
+		writeFileSync(fixtureModule, readFileSync(join(ROOT, "extensions", "model-instructions.mjs"), "utf8"));
+		const { getModelInstructions: getFixtureInstructions } = await import(pathToFileURL(fixtureModule).href);
+		assert.equal(getFixtureInstructions("claude-4"), undefined, "nonmatching models do not read a fragment");
+
+		const fragmentPath = join(root, "rules", "model-families", "gpt.md");
+		mkdirSync(dirname(fragmentPath), { recursive: true });
+		writeFileSync(fragmentPath, "fixture GPT fragment");
+		assert.equal(getFixtureInstructions("gateway/gpt-6-luna"), "fixture GPT fragment");
+		rmSync(fragmentPath);
+		assert.equal(getFixtureInstructions("gpt-6-luna"), "fixture GPT fragment", "the matching registry entry caches its first successful read");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 
 check("Omp appends model-family instructions from each event's active model", async () => {
 	const s = makeSession();

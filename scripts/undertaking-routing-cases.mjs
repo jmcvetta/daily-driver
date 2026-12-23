@@ -59,7 +59,7 @@ function fakeSession(options = {}) {
 	const handlers = new Map();
 	const tools = new Map();
 	const commands = new Map();
-	const calls = { models: [], effort: [], aborts: 0, notifications: [] };
+	const calls = { models: [], effort: [], aborts: 0, notifications: [], branchReads: 0 };
 	let current = options.current ?? MECHANICAL;
 	let effort = options.effort ?? "high";
 	let closed = false;
@@ -89,7 +89,7 @@ function fakeSession(options = {}) {
 	const ctx = {
 		cwd: "/offline-routing-fixture",
 		agent: options.parentId ? { kind: "sub", id: agentId, parentId: options.parentId } : { kind: "main", id: agentId },
-		sessionManager: { getSessionId: () => sessionId, getBranch: () => entries },
+		sessionManager: { getSessionId: () => sessionId, getBranch: () => { calls.branchReads++; return entries; } },
 		models: {
 			current: () => current,
 			list: () => models,
@@ -158,6 +158,11 @@ export default function registerUndertakingRoutingChecks(check) {
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+
+	routingCheck("startup reads its active branch once", async create => {
+		const s = await create();
+		assert.equal(s.calls.branchReads, 1);
+	});
 
 	// Former class tokens must not select a route after the cutover.
 	for (const modelClass of ["implementation", "integration", "reasoning"]) {

@@ -10,6 +10,7 @@ function fixture(options = {}) {
 	let sessionId = options.sessionId ?? "session-1";
 	let title = options.title ?? "#755 Repair notifications";
 	const settings = options.settings ?? {};
+	let lookupCount = 0;
 	const schema = () => ({ describe() { return this; }, min() { return this; }, max() { return this; } });
 	const pi = {
 		zod: { object: value => value, string: schema },
@@ -25,10 +26,15 @@ function fixture(options = {}) {
 		sessionManager: { getSessionId: () => sessionId, getSessionName: () => title, getBranch: () => branch },
 	};
 	const lookup = options.lookup ?? (() => ({ override() {} }));
+	const trackedLookup = id => {
+		lookupCount++;
+		return lookup(id);
+	};
 	const getTransport = options.getTransport ?? (() => ({ sendNotification: notification => sent.push(notification) }));
-	const service = installNotificationPolicy(pi, async current => current.settings ?? settings, { lookup, getTransport });
+	const service = installNotificationPolicy(pi, async current => current.settings ?? settings, { lookup: trackedLookup, getTransport });
 	return {
 		ctx, entries, sent, service, tools,
+		lookupCount: () => lookupCount,
 		setBranch(value) { branch = value; },
 		setSessionId(value) { sessionId = value; },
 		setTitle(value) { title = value; },
@@ -67,6 +73,7 @@ export default function registerNotificationPolicyChecks(check, { makeSession })
 			assert.equal(scope.effective["error.notify"], "off");
 		}
 		assert.deepEqual(writes, []);
+		assert.equal(f.lookupCount(), 2, "the two successful descriptors are reused across lifecycle scopes");
 	});
 
 	// Reminder wakes and ordinary runtime events must not turn into system toasts.
