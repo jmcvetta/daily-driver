@@ -7,6 +7,7 @@ no update, wake, subscription, readiness, cutover, or resume operation.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime
 import hashlib
@@ -24,6 +25,7 @@ INTERVAL = 120
 LEASE_SECONDS = 110
 SUCCESS = {"success", "neutral", "skipped"}
 WATCH_TIMEOUT = 30
+WATCH_READ_WORKERS = 4
 RUN_STATUS = {"completed", "queued", "in_progress", "waiting", "requested", "pending"}
 RUN_CONCLUSION = SUCCESS | {"action_required", "cancelled", "failure", "stale", "startup_failure", "timed_out"}
 REVIEW_STATE = {"APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING"}
@@ -213,8 +215,17 @@ class Ledger:
             return self.get(key)
 
 
+def _check_suite_id(run):
+    url = run.get("check_suite_url")
+    if isinstance(url, str):
+        tail = url.rstrip("/").rsplit("/", 1)[-1]
+        if tail.isdigit():
+            return int(tail)
+    return None
+
+
 def _current_ci(checks, statuses, workflows):
-    """Normalize latest status contexts and workflow attempts consistently."""
+    """Normalize latest status contexts, latest workflow runs and their check runs."""
     current_statuses = {}
     for status in statuses:
         context = status["context"]
@@ -222,10 +233,17 @@ def _current_ci(checks, statuses, workflows):
             current_statuses[context] = status
     current_workflows = {}
     for run in workflows:
-        existing = current_workflows.get(run["id"])
-        if existing is None or run["run_attempt"] > existing["run_attempt"]:
-            current_workflows[run["id"]] = run
-    return checks + list(current_workflows.values()), list(current_statuses.values())
+        key = (run.get("workflow_id") or run["id"], run.get("event") or "")
+        existing = current_workflows.get(key)
+        if existing is None or (run["id"], run["run_attempt"]) > (existing["id"], existing["run_attempt"]):
+            current_workflows[key] = run
+    current_run_ids = {run["id"] for run in current_workflows.values()}
+    superseded_suites = {_check_suite_id(run) for run in workflows
+                         if run["id"] not in current_run_ids}
+    superseded_suites.discard(None)
+    current_checks = [run for run in checks
+                      if (run.get("check_suite") or {}).get("id") not in superseded_suites]
+    return current_checks + list(current_workflows.values()), list(current_statuses.values())
 
 
 def ci_state(checks, statuses, workflows):
@@ -338,29 +356,28 @@ class GitHub:
         identity(host, repository, number)
         self.host, self.repository, self.number, self.owner = host, repository, number, owner
         self.owner_session = owner_session
-        self._watch_deadline = None
 
-    def _read_json(self, command):
+    def _read_json(self, command, deadline=None):
         timeout = 20
-        if self._watch_deadline is not None:
-            timeout = min(timeout, self._watch_deadline - time.monotonic())
+        if deadline is not None:
+            timeout = min(timeout, deadline - time.monotonic())
             if timeout <= 0:
                 raise ObservationError("GitHub watch observation timed out")
         result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=timeout)
         return json.loads(result.stdout)
 
-    def api(self, endpoint, paginated=False):
-        """Read every endpoint page, failing closed on command or JSON errors."""
+    def api(self, endpoint, paginated=False, *, deadline=None):
+        """Read the endpoint within an optional absolute monotonic deadline."""
         command = ["gh", "api", "--hostname", self.host, "--method", "GET"]
         if paginated:
             command += ["--paginate", "--slurp"]
         command.append(f"/repos/{self.repository}/{endpoint}")
         try:
-            return self._read_json(command)
+            return self._read_json(command, deadline)
         except (subprocess.SubprocessError, OSError, ValueError) as error:
             # Do not persist returned server text or credential-command output.
             route = endpoint.split("?")[0]
-            if self._watch_deadline is not None:
+            if deadline is not None:
                 route = route.split("/")[0]
             raise ObservationError(f"GitHub {route} read unavailable ({type(error).__name__})") from error
 
@@ -368,8 +385,8 @@ class GitHub:
         """Flatten slurped API pages and reject malformed or truncated inventories."""
         return self._pages(endpoint, field)
 
-    def _pages(self, endpoint, field=None, *, strict=False):
-        pages = self.api(endpoint, True)
+    def _pages(self, endpoint, field=None, *, strict=False, deadline=None):
+        pages = self.api(endpoint, True, deadline=deadline)
         if not isinstance(pages, list) or not pages:
             raise ObservationError("missing paginated inventory")
         records = []
@@ -396,7 +413,7 @@ class GitHub:
         """Read every review-thread state without fetching or persisting bodies."""
         return self._threads()
 
-    def _threads(self, pr_node=None):
+    def _threads(self, pr_node=None, *, deadline=None):
         query = """query($owner:String!,$name:String!,$number:Int!,$endCursor:String) {
           repository(owner:$owner,name:$name) { pullRequest(number:$number) {
             %s reviewThreads(first:100,after:$endCursor) {
@@ -409,7 +426,7 @@ class GitHub:
                    "-f", "query=" + query, "-F", "owner=" + owner, "-F", "name=" + name,
                    "-F", "number=" + str(self.number)]
         try:
-            pages = self._read_json(command)
+            pages = self._read_json(command, deadline)
             if not isinstance(pages, list) or not pages:
                 raise ObservationError("missing review-thread inventory")
             threads = []
@@ -498,8 +515,8 @@ class GitHub:
         except (KeyError, TypeError, AttributeError, ValueError) as error:
             raise ObservationError("malformed currency evidence") from error
 
-    def _compare(self, base_sha, head, *, strict=False):
-        comparison = self.api(f"compare/{base_sha}...{head}")
+    def _compare(self, base_sha, head, *, strict=False, deadline=None):
+        comparison = self.api(f"compare/{base_sha}...{head}", deadline=deadline)
         merge_base = comparison["merge_base_commit"]["sha"]
         behind = comparison["behind_by"]
         if (len(_sha(base_sha)) != len(_sha(head))
@@ -538,32 +555,31 @@ class GitHub:
                              "reviewers": _watch_names(pr["requested_reviewers"], "login"),
                              "teams": _watch_names(pr["requested_teams"], "slug")}}
 
-    def _watch_review_requests(self, endpoint, metadata):
-        requested = self.api(endpoint + "/requested_reviewers")
+    def _watch_review_requests(self, endpoint, metadata, *, deadline):
+        requested = self.api(endpoint + "/requested_reviewers", deadline=deadline)
         # The dedicated endpoint documents a complete user and team inventory.
         if (_watch_names(requested["users"], "login") != metadata["reviewers"]
                 or _watch_names(requested["teams"], "slug") != metadata["teams"]):
             raise ObservationError("PR review requests changed or are incomplete")
 
-    def _watch_ci(self, head, pr_id):
-        ref = f"commits/{head}"
+    def _watch_ci(self, head, pr_id, pending, submit):
+        suite_read, all_read, latest_read, status_read, workflow_read = pending
         # GitHub can silently omit all runs from suites outside its 1000-suite limit.
-        suites = self._pages(f"{ref}/check-suites?per_page=100", "check_suites", strict=True)
+        suites = suite_read.result()
         if len(suites) >= 1000 or any(_sha(suite["head_sha"]) != head for suite in suites):
             raise ObservationError("complete check-suite inventory is unavailable")
-        checks = self._pages(f"{ref}/check-runs?filter=all&per_page=100", "check_runs", strict=True)
-        latest = self._pages(f"{ref}/check-runs?per_page=100", "check_runs", strict=True)
+        checks, latest = all_read.result(), latest_read.result()
         for check in checks + latest:
             _watch_run(check, head)
         by_id = {run["id"]: (run["status"], run["conclusion"]) for run in checks}
         if bool(latest) != bool(checks) or any(
                 by_id.get(run["id"]) != (run["status"], run["conclusion"]) for run in latest):
             raise ObservationError("check inventories changed during observation")
-        statuses = self._pages(f"{ref}/statuses?per_page=100", strict=True)
+        statuses = status_read.result()
         if any(not _text_identifier(s["context"]) or s["state"] not in ("pending", "success", "failure", "error")
                for s in statuses):
             raise ObservationError("invalid commit status evidence")
-        runs = self._pages(f"actions/runs?head_sha={head}&per_page=100", "workflow_runs", strict=True)
+        runs = workflow_read.result()
         if len(runs) >= 1000:
             raise ObservationError("workflow inventory may be truncated by GitHub")
         workflows = []
@@ -577,21 +593,34 @@ class GitHub:
             if links and not any(link["id"] == pr_id for link in links):
                 continue
             workflows.append(run)
-            for past_attempt in range(1, attempt):
-                past = self.api(f"actions/runs/{run['id']}/attempts/{past_attempt}")
-                _watch_run(past, head)
-                if (past["id"] != run["id"] or not _positive_id(past["run_attempt"])
-                        or past["run_attempt"] != past_attempt or past["status"] != "completed"):
-                    raise ObservationError("inconsistent workflow attempt evidence")
-                workflows.append(past)
+            # Bound queued work as well as running reads: a rerun count comes from GitHub.
+            for first in range(1, attempt, WATCH_READ_WORKERS):
+                pending_attempts = [
+                    submit(self.api, f"actions/runs/{run['id']}/attempts/{past_attempt}")
+                    for past_attempt in range(first, min(first + WATCH_READ_WORKERS, attempt))
+                ]
+                for past_attempt, read in enumerate(pending_attempts, first):
+                    past = read.result()
+                    _watch_run(past, head)
+                    if (past["id"] != run["id"] or not _positive_id(past["run_attempt"])
+                            or past["run_attempt"] != past_attempt or past["status"] != "completed"):
+                        raise ObservationError("inconsistent workflow attempt evidence")
+                    workflows.append(past)
         return checks, latest, statuses, workflows
 
-    def _feedback(self, pr=None):
+    def _feedback_endpoints(self):
+        return (f"issues/{self.number}/comments",
+                f"pulls/{self.number}/reviews",
+                f"pulls/{self.number}/comments")
+
+    def _feedback(self):
+        inventories = ((endpoint, self.pages(endpoint + "?per_page=100"))
+                       for endpoint in self._feedback_endpoints())
+        return self._normalize_feedback(inventories, self.threads)
+
+    def _normalize_feedback(self, inventories, threads, pr=None):
         feedback = []
-        for endpoint in (f"issues/{self.number}/comments",
-                         f"pulls/{self.number}/reviews",
-                         f"pulls/{self.number}/comments"):
-            items = self._pages(endpoint + "?per_page=100", strict=pr is not None)
+        for endpoint, items in inventories:
             is_review = endpoint.endswith("/reviews")
             if pr is not None and not is_review and len(items) != pr["counts"][endpoint.startswith("pulls/")]:
                 raise ObservationError("incomplete PR comment inventory")
@@ -614,34 +643,65 @@ class GitHub:
                                else _timestamp(item["submitted_at"] if is_review else item["updated_at"]))
                 feedback.append([endpoint, item["id"], updated, state,
                                  hashlib.sha256(body.encode()).hexdigest()])
-        feedback.extend(self._threads(pr["node"]) if pr is not None else self.threads())
+        feedback.extend(threads())
         return sorted(feedback, key=lambda value: (value[0], value[1]))
 
-    def _observe_watch(self):
+    def _observe_watch(self, deadline):
         if (len(self.host) > 253 or not all(
                 re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
                 for label in self.host.split(".")) or any(part in (".", "..") for part in self.repository.split("/"))):
             raise ObservationError("invalid watched PR host or repository")
         endpoint = f"pulls/{self.number}"
-        pr = self._watch_pr(self.api(endpoint))
+        pr = self._watch_pr(self.api(endpoint, deadline=deadline))
         branch = f"branches/{quote(pr['base'], safe='')}"
         def live_tip():
-            value = self.api(branch)
+            value = self.api(branch, deadline=deadline)
             if value["name"] != pr["base"]:
                 raise ObservationError("live branch does not match PR base")
             return _sha(value["commit"]["sha"])
         base_sha = live_tip()
-        ancestry, currency = None, None
-        if pr["state"] == "OPEN":
-            if pr["conflict"]:
-                currency = "conflict"
-            else:
-                ancestry = self._compare(base_sha, pr["head"], strict=True)
+        head = pr["head"]
+        ref = f"commits/{head}"
+        ancestry = None
+        currency = "conflict" if pr["conflict"] else None
+        pool = ThreadPoolExecutor(max_workers=WATCH_READ_WORKERS)
+
+        def submit(reader, *args, **kwargs):
+            return pool.submit(reader, *args, deadline=deadline, **kwargs)
+
+        def pages(route, field=None):
+            return submit(self._pages, route, field, strict=True)
+
+        try:
+            compare = (submit(self._compare, base_sha, head, strict=True)
+                       if pr["state"] == "OPEN" and not pr["conflict"] else None)
+            reviewers = submit(self._watch_review_requests, endpoint, pr["metadata"])
+            ci_reads = (
+                pages(f"{ref}/check-suites?per_page=100", "check_suites"),
+                pages(f"{ref}/check-runs?filter=all&per_page=100", "check_runs"),
+                pages(f"{ref}/check-runs?per_page=100", "check_runs"),
+                pages(f"{ref}/statuses?per_page=100"),
+                pages(f"actions/runs?head_sha={head}&per_page=100", "workflow_runs"),
+            )
+            feedback_reads = [(route, pages(route + "?per_page=100"))
+                              for route in self._feedback_endpoints()]
+            threads = submit(self._threads, pr["node"])
+
+            # Consume evidence in the same order as the serial observer. A later
+            # read cannot mask an earlier invalid or inconsistent inventory.
+            if compare is not None:
+                ancestry = compare.result()
                 currency = "current" if ancestry["behind_by"] == 0 else "update_candidate"
-        self._watch_review_requests(endpoint, pr["metadata"])
-        checks, latest, statuses, workflows = self._watch_ci(pr["head"], pr["id"])
-        feedback = self._feedback(pr)
-        if live_tip() != base_sha or self._watch_pr(self.api(endpoint)) != pr:
+            reviewers.result()
+            checks, latest, statuses, workflows = self._watch_ci(head, pr["id"], ci_reads, submit)
+            feedback = self._normalize_feedback(
+                ((route, read.result()) for route, read in feedback_reads), threads.result, pr)
+        finally:
+            pool.shutdown(cancel_futures=True)
+
+        # Neither freshness read can be shared with the opening reads, and both
+        # must follow every dependent read, including pagination and reruns.
+        if live_tip() != base_sha or self._watch_pr(self.api(endpoint, deadline=deadline)) != pr:
             raise ObservationError("PR or live base changed during watch observation")
         return {"identity": identity(self.host, self.repository, self.number),
                 "head": pr["head"], "base": pr["base"], "base_sha": base_sha, "state": pr["state"],
@@ -663,13 +723,14 @@ class GitHub:
     def observe(self, *, watch=False):
         """Collect shared PR evidence, requiring complete stable evidence for a quiet watch."""
         if watch:
-            self._watch_deadline = time.monotonic() + WATCH_TIMEOUT
+            deadline = time.monotonic() + WATCH_TIMEOUT
             try:
-                return self._observe_watch()
+                snapshot = self._observe_watch(deadline)
+                if time.monotonic() >= deadline:
+                    raise ObservationError("GitHub watch observation timed out")
+                return snapshot
             except (KeyError, TypeError, AttributeError, ValueError) as error:
                 raise ObservationError("malformed authoritative GitHub watch evidence") from error
-            finally:
-                self._watch_deadline = None
 
         try:
             currency_snapshot = self.observe_currency()

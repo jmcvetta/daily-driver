@@ -15,6 +15,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Event
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,10 +39,17 @@ def check(identifier=1, status="completed", conclusion="success"):
     return {"id": identifier, "status": status, "conclusion": conclusion}
 
 
-def workflow(identifier=1, attempt=1, head="a" * 40, prs=None, **changes):
+def workflow(identifier=1, attempt=1, head="a" * 40, prs=None,
+             workflow_id=None, event="pull_request", suite=None, **changes):
     """Describe a same-head workflow, including rerun and PR identity."""
-    return {**check(identifier, **changes), "run_attempt": attempt,
-            "head_sha": head, "pull_requests": [] if prs is None else [{"number": n} for n in prs]}
+    run = {**check(identifier, **changes), "run_attempt": attempt,
+           "head_sha": head, "event": event,
+           "pull_requests": [] if prs is None else [{"number": n} for n in prs]}
+    if workflow_id is not None:
+        run["workflow_id"] = workflow_id
+    if suite is not None:
+        run["check_suite_url"] = f"https://api.github.com/repos/example/project/check-suites/{suite}"
+    return run
 
 
 class LedgerTests(unittest.TestCase):
@@ -198,6 +206,35 @@ class InventoryTests(unittest.TestCase):
         statuses.append({"id": 3, "context": "test", "state": "failure"})
         self.assertEqual(SUPERVISOR.ci_state([], statuses, runs), "failure")
 
+    def test_superseded_cancelled_workflow_and_check_run_do_not_fail_head(self):
+        cancelled_workflow = workflow(51248875903, workflow_id=373937314, suite=138467079869,
+                                      conclusion="cancelled")
+        green_workflow = workflow(51248892071, workflow_id=373937314, suite=138467126303)
+        ci_workflow = workflow(51248875870, workflow_id=351469889, suite=138467079777)
+        cancelled_check = {**check(158303077477, conclusion="cancelled"), "check_suite": {"id": 138467079869}}
+        green_check = {**check(158303159290), "check_suite": {"id": 138467126303}}
+        checks_check = {**check(158303076942), "check_suite": {"id": 138467079777}}
+        runs = [cancelled_workflow, green_workflow, ci_workflow]
+        checks = [green_check, cancelled_check, checks_check]
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], runs), "success")
+        self.assertEqual(SUPERVISOR._ci_failures(checks, [], runs), [])
+
+        # A same-SHA replacement from another event does not hide an unreplaced push run.
+        push_run = workflow(99, workflow_id=373937314, event="push", status="in_progress", conclusion=None)
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], runs + [push_run]), "in_flight")
+
+        # A replacement still running leaves current CI in flight without superseded failures.
+        running_workflow = {**green_workflow, "status": "in_progress", "conclusion": None}
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], [cancelled_workflow, running_workflow, ci_workflow]),
+                         "in_flight")
+        self.assertEqual(SUPERVISOR._ci_failures(checks, [], [cancelled_workflow, running_workflow, ci_workflow]),
+                         [])
+
+        # An unreplaced cancelled run and its check run remain current-head failures.
+        self.assertEqual(SUPERVISOR.ci_state(checks, [], [cancelled_workflow, ci_workflow]), "failure")
+        self.assertEqual(SUPERVISOR._ci_failures(checks, [], [cancelled_workflow, ci_workflow]),
+                         ["run:158303077477:0:cancelled", "run:51248875903:1:cancelled"])
+
     def test_new_head_and_conflict_recovery_are_actionable(self):
         previous = snapshot(currency="conflict", ci="in_flight")
         current = snapshot(head="c" * 40)
@@ -212,36 +249,60 @@ class InventoryTests(unittest.TestCase):
 
 
 FAKE_GH = '''#!/usr/bin/env python3
-import json, os, sys
+from contextlib import contextmanager
+import fcntl, json, os, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 assert args[:3] == ["api", "--hostname", "enterprise.example"], args
 state_path = Path(os.environ["SHADOW_FIXTURE"])
-state = json.loads(state_path.read_text())
-state["calls"].append(args)
+
+@contextmanager
+def fixture():
+    with state_path.open("r+") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        state = json.load(file)
+        yield state
+        file.seek(0)
+        json.dump(state, file)
+        file.truncate()
+
 if args[3] == "graphql":
     assert "--paginate" in args and "--slurp" in args
     assert "mutation" not in args[args.index("-f") + 1]
-    empty = {"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":False,"endCursor":None}}}}}}
-    value = state.get("threads", [empty])
-    state_path.write_text(json.dumps(state))
-    print(json.dumps(value))
-    raise SystemExit(0)
-assert args[3:5] == ["--method", "GET"], args
-endpoint = args[-1]
-if endpoint in state.get("errors", []):
-    print("private server response")
-    print("private process output", file=sys.stderr)
-    raise SystemExit(1)
-if endpoint.endswith("/pulls/7"):
-    sequence = state["pr"]
-    value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
-elif endpoint in state.get("sequences", {}):
-    sequence = state["sequences"][endpoint]
-    value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
+    endpoint = "graphql"
 else:
-    value = state["responses"][endpoint.split("/repos/example/project/")[1]]
-state_path.write_text(json.dumps(state))
+    assert args[3:5] == ["--method", "GET"], args
+    endpoint = args[-1]
+
+with fixture() as state:
+    state["calls"].append(args)
+    delay = state.get("delays", {}).get(endpoint, 0)
+    failed = endpoint in state.get("errors", [])
+    limited = endpoint in state.get("rate_limits", [])
+    if failed or limited:
+        value = None
+    elif endpoint == "graphql":
+        empty = {"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[],"pageInfo":{"hasNextPage":False,"endCursor":None}}}}}}
+        value = state.get("threads", [empty])
+    elif endpoint.endswith("/pulls/7"):
+        sequence = state["pr"]
+        value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
+    elif endpoint in state.get("sequences", {}):
+        sequence = state["sequences"][endpoint]
+        value = sequence.pop(0) if len(sequence) > 1 else sequence[0]
+    else:
+        value = state["responses"][endpoint.split("/repos/example/project/")[1]]
+    replacement = state.get("pr_after", {}).get(endpoint)
+
+if delay:
+    time.sleep(delay)
+if replacement is not None:
+    with fixture() as state:
+        state["pr"] = [replacement]
+if failed or limited:
+    print("private server response")
+    print("HTTP 429: private quota response" if limited else "private process output", file=sys.stderr)
+    raise SystemExit(1)
 print(json.dumps(value))
 '''
 
@@ -302,9 +363,14 @@ class GitHubConsumerTests(unittest.TestCase):
             "nodes": nodes, "totalCount": total,
             "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}}}}
 
-    def watch(self, *, database=None):
+    def watch(self, *, database=None, budget=None):
         self.fixture.write_text(json.dumps(self.state))
-        args = [sys.executable, str(SCRIPT)]
+        args = [sys.executable]
+        if budget is not None:
+            args += ["-c", "import runpy, sys; budget = float(sys.argv.pop(1)); "
+                     "main = runpy.run_path(sys.argv.pop(1))['main']; "
+                     "main.__globals__['WATCH_TIMEOUT'] = budget; main()", str(budget)]
+        args.append(str(SCRIPT))
         if database is not None:
             args += ["--database", str(database)]
         return subprocess.run(args + ["watch-observe", "--host", "enterprise.example",
@@ -598,11 +664,12 @@ else {
         responses[f"{self.ref}/statuses?per_page=100"] = [[
             {"id": 30, "context": "external", "state": "error"}], [
             {"id": 31, "context": "external", "state": "success"}]]
-        current = {**workflow(identifier=41, attempt=2, status="in_progress", conclusion=None),
+        current = {**workflow(identifier=41, attempt=3, status="in_progress", conclusion=None),
                    "pull_requests": [{"id": 723, "number": 7}]}
         excluded = {**workflow(identifier=42), "pull_requests": [{"id": 930, "number": 7}]}
         responses[self.workflow_endpoint] = [{"total_count": 2, "workflow_runs": [excluded, current]}]
         responses["actions/runs/41/attempts/1"] = workflow(identifier=41, conclusion="failure")
+        responses["actions/runs/41/attempts/2"] = workflow(identifier=41, attempt=2)
         database = self.base / "unexpected.sqlite"
         run = self.watch(database=database)
         self.assertEqual((run.returncode, run.stderr), (0, ""))
@@ -615,7 +682,8 @@ else {
             "ancestry": {"merge_base_sha": "b" * 40, "behind_by": 0}, "ci": "in_flight",
             "inventory": {"checks": [[1, "completed", "success"], [2, "completed", "failure"]],
                           "statuses": [[30, "external", "error"], [31, "external", "success"]],
-                          "workflows": [[41, 1, "completed", "failure"], [41, 2, "in_progress", None]]},
+                          "workflows": [[41, 1, "completed", "failure"], [41, 2, "completed", "success"],
+                                        [41, 3, "in_progress", None]]},
             "failures": [],
             "metadata": {"draft": False, "labels": ["alpha", "zeta"], "reviewers": ["ada"], "teams": ["reviewers"]},
             "feedback": [["issues/7/comments", 10, self.timestamp, None, hashlib.sha256(comment.encode()).hexdigest()],
@@ -632,6 +700,36 @@ else {
         evidence = json.loads(run.stdout)
         self.assertEqual(evidence["ci"], "in_flight")
         self.assertEqual(evidence["failures"], ["run:1:0:failure"])
+
+    def test_watch_ignores_superseded_cancelled_workflow_and_job_runs(self):
+        self.prepare_watch()
+        responses = self.state["responses"]
+        old_run = workflow(51248875903, workflow_id=373937314, suite=138467079869,
+                           conclusion="cancelled", prs=[7])
+        old_run["pull_requests"] = [{"id": 723, "number": 7}]
+        new_run = workflow(51248892071, workflow_id=373937314, suite=138467126303, prs=[7])
+        new_run["pull_requests"] = [{"id": 723, "number": 7}]
+        ci_run = workflow(51248875870, workflow_id=351469889, suite=138467079777, prs=[7])
+        ci_run["pull_requests"] = [{"id": 723, "number": 7}]
+        responses[self.workflow_endpoint] = [{"total_count": 3, "workflow_runs": [old_run, new_run, ci_run]}]
+        old_job = {**self.check, "id": 158303077477, "conclusion": "cancelled", "check_suite": {"id": 138467079869}}
+        new_job = {**self.check, "id": 158303159290, "check_suite": {"id": 138467126303}}
+        checks_job = {**self.check, "id": 158303076942, "check_suite": {"id": 138467079777}}
+        all_jobs = [new_job, old_job, checks_job]
+        latest_jobs = [new_job, old_job, checks_job]
+        responses[self.all_checks] = [{"total_count": 3, "check_runs": all_jobs}]
+        responses[f"{self.ref}/check-runs?per_page=100"] = [{"total_count": 3, "check_runs": latest_jobs}]
+        responses[f"{self.ref}/check-suites?per_page=100"] = [{
+            "total_count": 3, "check_suites": [{"id": s, "head_sha": "a" * 40}
+                                                for s in (138467079869, 138467126303, 138467079777)]}]
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        evidence = json.loads(run.stdout)
+        self.assertEqual(evidence["ci"], "success")
+        self.assertEqual(evidence["failures"], [])
+        proposal = SUPERVISOR.plan(None, evidence)
+        self.assertEqual(proposal["next_action"], "owner_gate")
+        self.assertNotIn("ci_failure", proposal["reasons"])
 
     def test_watch_rejects_missing_metadata_and_truncated_feedback(self):
         self.prepare_watch()
@@ -665,6 +763,71 @@ else {
         self.state["sequences"] = {"/repos/example/project/branches/release": [
             branch, {**branch, "commit": {"sha": "d" * 40}}]}
         self.assert_watch_unavailable(self.watch(), "evidence changed")
+
+    def test_watch_conflict_preserves_feedback_without_comparing_ancestry(self):
+        self.prepare_watch()
+        self.pr.update(mergeable=False, mergeable_state="dirty")
+        self.state["threads"] = [
+            self.thread_page([{"id": "thread_A", "isResolved": False, "isOutdated": False}], 1)]
+        run = self.watch()
+        self.assertEqual((run.returncode, run.stderr), (0, ""))
+        snapshot = json.loads(run.stdout)
+        self.assertEqual((snapshot["currency"], snapshot["ancestry"], snapshot["ci"]),
+                         ("conflict", None, "success"))
+        self.assertEqual(snapshot["feedback"], [["threads", "thread_A", False, False]])
+        self.assertFalse(any("/compare/" in call[-1] for call in json.loads(self.fixture.read_text())["calls"]))
+
+    def test_watch_checks_identity_after_slow_workflow_attempt_settles(self):
+        self.prepare_watch()
+        self.state["responses"][self.workflow_endpoint] = [
+            {"total_count": 1, "workflow_runs": [workflow(identifier=41, attempt=2)]}]
+        self.state["responses"]["actions/runs/41/attempts/1"] = workflow(identifier=41)
+        attempt = "/repos/example/project/actions/runs/41/attempts/1"
+        self.state["delays"] = {attempt: 0.2}
+        changed = copy.deepcopy(self.pr)
+        changed["head"]["sha"] = "d" * 40
+        self.state["pr_after"] = {attempt: changed}
+        self.assert_watch_unavailable(self.watch(), "evidence changed")
+
+    def test_watch_rejects_partial_pages_and_rate_limited_read(self):
+        self.prepare_watch()
+        self.state["threads"] = [self.thread_page(
+            [{"id": "thread_A", "isOutdated": False, "isResolved": False}], 2, "cursor")]
+        self.assert_watch_unavailable(self.watch(), "evidence unavailable")
+        self.state["threads"] = [self.thread_page([], 0)]
+        route = f"/repos/example/project/{self.all_checks}"
+        self.state["rate_limits"] = [route]
+        self.assert_watch_unavailable(self.watch(), "evidence unavailable")
+        calls = json.loads(self.fixture.read_text())["calls"]
+        self.assertEqual(sum(call[-1] == route for call in calls), 1)
+
+    def test_watch_times_out_across_reads_that_fit_individual_timeouts(self):
+        self.prepare_watch()
+        # This PR endpoint is read twice. No individual read needs two seconds,
+        # but PR -> thread evidence -> final PR cannot settle inside that budget.
+        self.state["delays"] = {"/repos/example/project/pulls/7": 0.8, "graphql": 0.8}
+        self.assert_watch_unavailable(self.watch(budget=2), "evidence unavailable")
+
+    def test_slow_ancestry_read_does_not_block_independent_check_inventory(self):
+        self.prepare_watch()
+        self.fixture.write_text(json.dumps(self.state))
+        from unittest.mock import patch
+        source = SUPERVISOR.GitHub("enterprise.example", "example/project", 7, "")
+        read = source._read_json
+        check_available = Event()
+
+        def wait_for_check(command, deadline):
+            if "/compare/" in command[-1]:
+                self.assertTrue(check_available.wait(4), "the check inventory waited for ancestry")
+            result = read(command, deadline)
+            if command[-1].endswith("/" + self.all_checks):
+                check_available.set()
+            return result
+
+        with patch.dict(os.environ, self.environment, clear=True), patch.object(
+                source, "_read_json", new=wait_for_check):
+            snapshot = source.observe(watch=True)
+        self.assertEqual((snapshot["currency"], snapshot["ci"]), ("current", "success"))
 
     def test_watch_rejects_unavailable_workflow_attempt_without_raw_diagnostics(self):
         self.prepare_watch()
