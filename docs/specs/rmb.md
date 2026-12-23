@@ -44,8 +44,9 @@ fail, and the notification never arrives. Three deadlines pass.
 
 - **While Omp is closed**, `rmb` does nothing. It does not poll GitHub or
   start a session.
-- **When the same owner returns**, `rmb` checks the current pull request
-  once. It does not replay the three missed deadlines.
+- **When the same owner returns**, `rmb` considers the obligation once,
+  not once per missed deadline. In that single Considerance, it checks
+  the current PR head and the CI results for that head.
 - **If the failure still needs attention**, the owner gets one message.
   If the failure has cleared, the owner gets no stale message. An unchanged,
   healthy wait costs no model turn.
@@ -59,7 +60,8 @@ still owns the pull request and acts only under its existing authority.
 flowchart TD
     T[Deadline, event or owner return] --> S[Select due work from local records]
     S -->|Nothing due| W[Wait in Omp]
-    S -->|Check due| E[Check GitHub or Omp]
+    S -->|For each due obligation| C[Begin one Considerance]
+    C -->|Examination| E[Check GitHub or Omp]
     E -->|Healthy wait| W
     E -->|Read incomplete| U[Record unknown state and retry time]
     U -->|Gap already reported| W
@@ -73,7 +75,8 @@ flowchart TD
 | Term | Meaning in the CI example |
 | --- | --- |
 | **Obligation** | The continuing responsibility to maintain the PR, stored across sessions. |
-| **Scheduling** | Using the clock and local records to decide when a check is due. |
+| **Scheduling** | Using the clock and local records to decide when an obligation is due for consideration. |
+| **Considerance** | A single assessment of one obligation to decide whether anything needs attention. |
 | **Examination** | A read-only action in which Remembrancer checks an external resource for current facts, such as the CI results on GitHub. |
 | **Remembrance** | The message that brings the failure to the owner's attention. |
 | **Intonation** | Communicating that message. One message can take several delivery attempts. |
@@ -140,8 +143,8 @@ Omp, directly or through another component, even to reach a child or for work
 authorized to run unattended.
 
 **On return.** Session exit is neither a stop instruction nor discharge.
-When the same owner returns, select overdue obligations and check each once
-against current facts. Revalidate pending remembrances before intonation.
+When the same owner returns, consider each overdue obligation once
+using current facts. Revalidate pending remembrances before intonation.
 Do not replay missed intervals. A different live session continues its own
 work only.
 
@@ -150,8 +153,8 @@ work only.
 - Close Omp during CI, drop the completion event and advance through three
   deadlines. There is no surviving `rmb` process for that owner, external
   poll, Omp launch or provider request from `rmb`. Repeat with abrupt owner loss.
-- On owner resume, make one pass over current facts, not one per missed
-  deadline. A still-relevant failure produces one remembrance; a resolved
+- On owner resume, verify one Considerance of the obligation, not three.
+  A still-relevant failure produces one remembrance; a resolved
   failure produces no stale message. Duplicate late hints do not create
   more copies.
 
@@ -159,6 +162,9 @@ work only.
 
 - **Scheduling uses local data.** Reading the clock, selecting due obligations,
   inspecting stored results and calculating a retry time are not examinations.
+- **A Considerance concerns one obligation.** Decide what it needs now.
+  A Considerance can involve several examinations without producing a
+  remembrance.
 - **An examination is an action, not a stored object.** Check an external
   source for current evidence, such as GitHub for a PR or Omp for a worker.
   Persist the result and its time on the obligation, not a queue of examinations.
@@ -193,7 +199,7 @@ Neither a plugin nor a caller can register a variant or supply a command to run.
 | Worker status | Omp worker jobs | Worker identity, job and child assignment, running or finished state, any reported result and available capacity. |
 | Service status | Omp supervised services | Service identity, owner, associated work, running or exited state and any exit result. |
 
-**One pass can use several variants.** For example, after a missed CI event,
+**One Considerance can use several variants.** For example, after a missed CI event,
 check PR status to identify the current head, then CI status for that head.
 Select only the variants needed for the obligation. Share a read across
 obligations only when it covers the same facts and revision. Examining a
