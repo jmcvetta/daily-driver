@@ -1771,7 +1771,7 @@ function directoryAfterChange(base, words) {
  * and later Git operations are still inspected. This is a targeted
  * ordinary-accident backstop, not a filesystem boundary.
  */
-function rewritesPrimaryWorkingTree(event, cwd) {
+function rewritesPrimaryWorkingTree(event, cwd, parseShell) {
 	if (event.toolName !== "bash" || typeof event.input?.command !== "string") {
 		return false;
 	}
@@ -1786,7 +1786,7 @@ function rewritesPrimaryWorkingTree(event, cwd) {
 		cwd,
 		typeof event.input.cwd === "string" ? event.input.cwd : ".",
 	);
-	return walkShellCommand(event.input.command, toolCwd);
+	return walkShellCommand(event.input.command, toolCwd, parseShell);
 }
 
 const SHELL_FLAGS_WITHOUT_ARGUMENTS = new Set("BCEHPTefhiklmnptuvxs".split(""));
@@ -2021,9 +2021,18 @@ function permitsOpaqueShell(cwd) {
 	return state !== null && state.root !== state.primaryRoot;
 }
 
+/** Create a lazy exact-text shell parse cache for one tool call. */
+function createShellParseLookup() {
+	const parsed = new Map();
+	return (command) => {
+		if (!parsed.has(command)) parsed.set(command, shellSegments(command));
+		return parsed.get(command);
+	};
+}
+
 /** Walk one command's segments, tracking the shell's working directory. */
-function walkShellCommand(command, toolCwd) {
-	const { segments, functions, unreadable } = shellSegments(command);
+function walkShellCommand(command, toolCwd, parseShell) {
+	const { segments, functions, unreadable } = parseShell(command);
 	if (unreadable !== null) {
 		throw new UnreadableCommandError(unreadable);
 	}
@@ -2148,7 +2157,7 @@ function walkShellCommand(command, toolCwd) {
 				continue;
 			}
 			if (invocation.file !== undefined) continue;
-			if (walkShellCommand(invocation.command.text, execution.cwd)) return true;
+			if (walkShellCommand(invocation.command.text, execution.cwd, parseShell)) return true;
 			if (interpreter === "eval" && execution.inProcess) shellCwd = null;
 		}
 		// An expanded executable may name a shell function or eval. Do not
@@ -2194,8 +2203,8 @@ function walkShellCommand(command, toolCwd) {
 }
 
 /** Return the first disallowed file target or the generic shell violation. */
-function taskWorktreeViolation(event, cwd) {
-	if (rewritesPrimaryWorkingTree(event, cwd)) return { kind: "bash" };
+function taskWorktreeViolation(event, cwd, parseShell) {
+	if (rewritesPrimaryWorkingTree(event, cwd, parseShell)) return { kind: "bash" };
 	for (const { path, cwdFallback } of mutationTargets(event, cwd)) {
 		const state = worktreeState(path, cwd, event.toolName === "edit");
 		if (state && state.root === state.primaryRoot) {
@@ -2302,8 +2311,8 @@ function ghWordsComment(args) {
  * A command this scan cannot read is not this gate's to refuse: the worktree
  * guard already refuses what it cannot enumerate.
  */
-function runsGitHubComment(command) {
-	const { segments, unreadable } = shellSegments(command);
+function runsGitHubComment(command, parseShell) {
+	const { segments, unreadable } = parseShell(command);
 	if (unreadable !== null) return false;
 	for (const segment of segments) {
 		const words = segment.words ?? [];
@@ -2315,7 +2324,7 @@ function runsGitHubComment(command) {
 			if (!STRING_INTERPRETERS.has(name)) continue;
 			try {
 				const invocation = shellInvocation(name, words.slice(index + 1));
-				if (invocation.command && runsGitHubComment(invocation.command.text)) {
+				if (invocation.command && runsGitHubComment(invocation.command.text, parseShell)) {
 					return true;
 				}
 			} catch (err) {
@@ -2327,8 +2336,8 @@ function runsGitHubComment(command) {
 }
 
 /** Whether a shell command runs a body-bearing GitHub write. */
-function runsGitHubBodyWrite(command) {
-	const { segments, unreadable } = shellSegments(command);
+function runsGitHubBodyWrite(command, parseShell) {
+	const { segments, unreadable } = parseShell(command);
 	if (unreadable !== null) return false;
 	for (const segment of segments) {
 		const words = segment.words ?? [];
@@ -2340,7 +2349,7 @@ function runsGitHubBodyWrite(command) {
 			if (!STRING_INTERPRETERS.has(name)) continue;
 			try {
 				const invocation = shellInvocation(name, words.slice(index + 1));
-				if (invocation.command && runsGitHubBodyWrite(invocation.command.text)) return true;
+				if (invocation.command && runsGitHubBodyWrite(invocation.command.text, parseShell)) return true;
 			} catch (err) {
 				if (!(err instanceof UnreadableCommandError)) throw err;
 			}
@@ -2509,7 +2518,7 @@ function commandExecution(words, start = 0) {
  * scan cannot read is protected only where the caller refuses what it cannot
  * enumerate, because the workflow it may run is then unknowable.
  */
-function protectedExecution(words, execution, failClosed) {
+function protectedExecution(words, execution, failClosed, parseShell) {
 	if (execution === null) return false;
 	if (execution.name === "task") return true;
 	if (!STRING_INTERPRETERS.has(execution.name)) return false;
@@ -2519,7 +2528,7 @@ function protectedExecution(words, execution, failClosed) {
 			execution.operands ?? words.slice(execution.index + 1),
 		);
 		if (invocation.command &&
-			runsProtectedWorkflow(invocation.command.text, failClosed)) {
+			runsProtectedWorkflow(invocation.command.text, failClosed, parseShell)) {
 			return true;
 		}
 	} catch (err) {
@@ -2546,8 +2555,8 @@ function protectedClaimWrite(words, index) {
 }
 
 /** Recognize shell dispatch and provenance-wrapped claim calls. */
-function runsProtectedWorkflow(command, failClosed = false) {
-	const { segments, unreadable } = shellSegments(command);
+function runsProtectedWorkflow(command, failClosed = false, parseShell) {
+	const { segments, unreadable } = parseShell(command);
 	if (unreadable !== null) return true;
 	const arithmeticStack = [];
 	for (const segment of segments) {
@@ -2570,24 +2579,24 @@ function runsProtectedWorkflow(command, failClosed = false) {
 			if (protectedClaimWrite(words, index)) return true;
 		}
 		try {
-			if (protectedExecution(words, commandExecution(words), failClosed)) return true;
+			if (protectedExecution(words, commandExecution(words), failClosed, parseShell)) return true;
 			// `find -exec` and `-execdir` run the words after them as a command
 			// the segment head does not reach.
 			for (let index = 0; index < words.length; index++) {
 				const word = words[index];
 				if (!word.literal || !["-exec", "-execdir"].includes(word.text)) continue;
-				if (protectedExecution(words, commandExecution(words, index + 1), failClosed)) return true;
+				if (protectedExecution(words, commandExecution(words, index + 1), failClosed, parseShell)) return true;
 			}
 		} catch (err) {
 			if (!(err instanceof UnreadableCommandError)) throw err;
 			if (failClosed) return true;
 		}
 	}
-	return runsGitHubComment(command);
+	return runsGitHubComment(command, parseShell);
 }
 
 /** Whether this call is one the title must precede. */
-function needsTitle(event, failClosed = false) {
+function needsTitle(event, failClosed = false, parseShell) {
 	if (event.toolName === DISPATCH_TOOL) return true;
 	if (event.toolName === "daily_driver_gh_write") {
 		return isGitHubCommentWrite(event.input?.args);
@@ -2595,7 +2604,7 @@ function needsTitle(event, failClosed = false) {
 	return (
 		event.toolName === "bash" &&
 		typeof event.input?.command === "string" &&
-		runsProtectedWorkflow(event.input.command, failClosed)
+		runsProtectedWorkflow(event.input.command, failClosed, parseShell)
 	);
 }
 /** Language-server actions that only read and cannot apply edits. */
@@ -2704,9 +2713,9 @@ function issueMetadata(content) {
 }
 
 /** Recognize a single literal gh JSON issue read with an explicit repository. */
-function embarkGhIssueRead(command, target) {
+function embarkGhIssueRead(command, target, parseShell) {
 	if (typeof command !== "string") return null;
-	const { segments, functions, unreadable } = shellSegments(command);
+	const { segments, functions, unreadable } = parseShell(command);
 	if (unreadable !== null || functions.length || segments.length !== 1 || segments[0].group) return null;
 	const words = segments[0].words ?? [];
 	if (words.some((word) => !word.literal || /[;&|<>]/u.test(word.text))) return null;
@@ -3515,11 +3524,12 @@ export default function dailyDriverExtension(pi, {
 	// Deny preferences and repository boundaries at execution time: unlike an
 	// instruction, a blocked call cannot be ignored by a weaker model.
 	pi.on("tool_call", (event, ctx) => {
+		const parseShell = createShellParseLookup();
 		if (event.toolName === "ask") {
 			return { block: true, reason: ASK_BLOCK_REASON };
 		}
 		try {
-			const violation = taskWorktreeViolation(event, ctx?.cwd);
+			const violation = taskWorktreeViolation(event, ctx?.cwd, parseShell);
 			if (violation) {
 				return {
 					block: true,
@@ -3561,7 +3571,7 @@ export default function dailyDriverExtension(pi, {
 				return undefined;
 			}
 			const repository = event.toolName === "bash"
-				? embarkGhIssueRead(event.input?.command, startup.target) : null;
+				? embarkGhIssueRead(event.input?.command, startup.target, parseShell) : null;
 			if (repository && typeof event.toolCallId === "string") {
 				pendingIssueReads.set(event.toolCallId, { toolName: "bash", command: event.input.command, repository });
 				return undefined;
@@ -3586,18 +3596,18 @@ export default function dailyDriverExtension(pi, {
 			}
 		}
 		if (["awaiting", "required"].includes(startup?.status) &&
-			(needsTitle(event, true) || mutatingLanguageServer(event))) {
+			(needsTitle(event, true, parseShell) || mutatingLanguageServer(event))) {
 			return { block: true, reason: embarkTitleReason(startup) };
 		}
 		// After the worktree check: the session's first issue comment and first
 		// dispatch wait for a title that was set on purpose.
-		if (needsTitle(event) && !titleGateAllows(ctx)) {
+		if (needsTitle(event, false, parseShell) && !titleGateAllows(ctx)) {
 			return { block: true, reason: TITLE_BLOCK_REASON };
 		}
 		if (
 			event.toolName === "bash" &&
 			typeof event.input?.command === "string" &&
-			runsGitHubBodyWrite(event.input.command)
+			runsGitHubBodyWrite(event.input.command, parseShell)
 		) {
 			return { block: true, reason: GITHUB_WRITE_BLOCK_REASON };
 		}
