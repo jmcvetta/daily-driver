@@ -36,7 +36,8 @@
  * a user's `~/.omp`. Trigger maps stay in the factory closure.
  */
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
@@ -56,6 +57,8 @@ import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-t
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
 import { getModelInstructions } from "./model-instructions.mjs";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * What the model is told when it calls Omp's `ask` tool. Mirrors the wording
@@ -2883,14 +2886,25 @@ export default function dailyDriverExtension(pi, {
 	const firstReadinessQueues = new Map();
 	const z = pi.zod;
 	const runGitHubWrite = firstReadinessDependencies.runGitHubWrite ?? createGitHubWriteRunner(githubWriteDependencies);
-	const runFirstReadinessProcess = firstReadinessDependencies.execFileSync ?? execFileSync;
+	const runGitHubRead = firstReadinessDependencies.execFile ?? (
+		firstReadinessDependencies.execFileSync
+			? async (command, args, options) => firstReadinessDependencies.execFileSync(command, args, options)
+			: async (command, args, options) => (await execFileAsync(command, args, options)).stdout
+	);
+	const readTimeout = firstReadinessDependencies.readTimeout ?? 10_000;
  	const initializedSettings = new WeakSet();
-	function readGitHubJson(args, ctx) {
-		return JSON.parse(runFirstReadinessProcess("gh", args, {
+	async function readGitHubJson(args, ctx, signal) {
+		signal?.throwIfAborted();
+		const output = await runGitHubRead("gh", args, {
 			encoding: "utf8",
 			cwd: ctx.cwd,
 			env: { ...process.env, GH_PAGER: "cat", PAGER: "cat" },
-		}));
+			timeout: readTimeout,
+			killSignal: "SIGKILL",
+			signal,
+		});
+		signal?.throwIfAborted();
+		return JSON.parse(output);
 	}
 	function readinessDuration(seconds) {
 		const units = [
@@ -2927,9 +2941,9 @@ export default function dailyDriverExtension(pi, {
 
 	async function firstReadiness(params, signal, ctx, target) {
 		const repository = target.host.toLowerCase() === "github.com" ? target.repository : `${target.host}/${target.repository}`;
-		const pullRequest = readGitHubJson([
+		const pullRequest = await readGitHubJson([
 		"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName,comments",
-		], ctx);
+		], ctx, signal);
 		if (pullRequest.isDraft !== true) throw new Error(`Pull request #${params.pr} is not a draft.`);
 		if (!/^[0-9a-f]{40,64}$/u.test(pullRequest.headRefOid ?? "")) {
 			throw new Error(`Pull request #${params.pr} did not return a valid head SHA.`);
@@ -2945,7 +2959,7 @@ export default function dailyDriverExtension(pi, {
 		});
 		const existing = matchingReport(pullRequest.comments);
 		if (existing) return reportResult("existing", existing.body);
-		const issue = readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx);
+		const issue = await readGitHubJson(["issue", "view", String(params.issue), "--repo", repository, "--json", "comments"], ctx, signal);
 		const claims = (issue.comments ?? []).map(comment => ({
 			comment,
 			branches: claimBranchesForPullRequest(comment.body),
@@ -2961,9 +2975,9 @@ export default function dailyDriverExtension(pi, {
 			const branch = claims[0].branches[0];
 			throw new Error(`Claim branch ${branch ?? "unknown"} does not match pull request #${params.pr} head branch ${pullRequest.headRefName ?? "unknown"}; refusing to attach another branch's timing.`);
 		}
-		const postState = readGitHubJson([
+		const postState = await readGitHubJson([
 			"pr", "view", String(params.pr), "--repo", repository, "--json", "isDraft,headRefOid,headRefName",
-		], ctx);
+		], ctx, signal);
 		if (postState.isDraft !== true || postState.headRefOid !== pullRequest.headRefOid) {
 			throw new Error(`Pull request #${params.pr} changed while the report was prepared; refusing to post.`);
 		}
@@ -2993,9 +3007,9 @@ export default function dailyDriverExtension(pi, {
 				? `Readiness report write failed: ${result.stderr || result.stdout || `exit ${result.code}`}`
 				: "Readiness report write returned no comment URL; the result is ambiguous.");
 			try {
-				const comments = readGitHubJson([
+				const comments = await readGitHubJson([
 					"pr", "view", String(params.pr), "--repo", repository, "--json", "comments",
-				], ctx);
+				], ctx, signal);
 				const reconciled = matchingReport(comments.comments);
 				if (reconciled) return reportResult("existing", reconciled.body);
 			} catch {
@@ -3058,9 +3072,10 @@ export default function dailyDriverExtension(pi, {
 		if (!/^\d+$/u.test(reference) && !/^https?:\/\/\S+$/u.test(reference)) {
 			throw reviewError("invalid_pr", "pr must be a pull request URL or a pull request number.");
 		}
-		const pullRequest = readGitHubJson(
+		const pullRequest = await readGitHubJson(
 			["pr", "view", reference, "--json", "headRefOid,url"],
 			ctx,
+			signal,
 		);
 		const identity = /^https?:\/\/([^/]+)\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/u.exec(pullRequest.url ?? "");
 		if (!identity) {
@@ -3711,12 +3726,15 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, signal, _onUpdate, ctx) => {
 			try {
-				const resolved = readGitHubJson(["pr", "view", String(params.pr), "--json", "url"], ctx);
+				const resolved = await readGitHubJson(["pr", "view", String(params.pr), "--json", "url"], ctx, signal);
 				const target = pullRequestIdentity(resolved.url);
 				if (target.number !== params.pr) throw new Error(`Pull request identity returned #${target.number}, expected #${params.pr}.`);
 				const key = JSON.stringify([target.identity, params.issue]);
 				const previous = firstReadinessQueues.get(key) ?? Promise.resolve();
-				const operation = previous.then(() => firstReadiness(params, signal, ctx, target));
+				const operation = previous.then(() => {
+					signal?.throwIfAborted();
+					return firstReadiness(params, signal, ctx, target);
+				});
 				const tail = operation.then(() => {}, () => {});
 				firstReadinessQueues.set(key, tail);
 				let result;
