@@ -3622,9 +3622,8 @@ export default function dailyDriverExtension(pi, {
 		name: "daily_driver_gh_write",
 		label: "Write to GitHub with attribution",
 		description:
-			"Execute a body-bearing `gh` command from an argument array, without a shell. " +
-			"The tool adds and deduplicates this session's provenance before the write. " +
-			"Use existing routes for reads and non-body operations.",
+			"Run a body-bearing `gh` write without a shell, adding and deduplicating session provenance. " +
+			"Use other routes for reads and non-body operations.",
 		parameters: z.object({
 			args: z.array(z.string()).min(1).describe("Arguments passed to `gh`, excluding the `gh` executable"),
 			stdin: z.string().optional().describe("Optional standard input, used when a supported body source is `-`"),
@@ -3686,9 +3685,8 @@ export default function dailyDriverExtension(pi, {
 		name: "daily_driver_post_review",
 		label: "Post a pull request review",
 		description:
-			"Submit one GitHub `COMMENT` review on a pull request, with inline findings. " +
-			"The reviewed `commitId` must still be the pull request head; a moved head is rejected. " +
-			"The tool adds this session's provenance to the review body and every inline comment.",
+			"Post an attributed GitHub `COMMENT` review with optional inline findings. " +
+			"Rejects a moved `commitId`; provenance covers the body and comments.",
 		parameters: z.object({
 			pr: z.string().describe("Pull request URL, or a number resolved in the current repository"),
 			commitId: z.string().describe("Reviewed head commit SHA, 40–64 hexadecimal characters"),
@@ -3723,8 +3721,7 @@ export default function dailyDriverExtension(pi, {
 		name: "daily_driver_first_readiness",
 		label: "Publish first readiness report",
 		description:
-			"Publish or find the first readiness report for a draft pull request. " +
-			"This tool does not assess the readiness gate or mark the pull request ready.",
+			"Publish or find a draft PR's first readiness report; does not assess the gate or mark ready.",
 		parameters: z.object({
 			issue: z.number().int().min(1).describe("Issue number for the undertaking"),
 			pr: z.number().int().min(1).describe("Pull request number receiving the report"),
@@ -3762,9 +3759,8 @@ export default function dailyDriverExtension(pi, {
 		name: "daily_driver_commit_message",
 		label: "Prepare commit attribution",
 		description:
-			"Prepare a commit body with distinct Git attribution trailers, using the live Omp session. " +
-			"Return details.body for native selective commits, local merge completion, or an explicit squash body. " +
-			"This tool does not stage, commit, push, merge, or change settings.",
+			"Prepare an attributed commit body in `details.body` for a commit, merge, or squash. " +
+			"Does not stage, commit, push, merge, or change settings.",
 		parameters: z.object({
 			body: z.string().describe("Substantive commit body, including any existing trailers"),
 			sourceMessages: z.array(z.string()).optional().describe("Complete source commit messages in source order for squash attribution"),
