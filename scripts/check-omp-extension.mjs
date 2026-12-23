@@ -45,6 +45,7 @@ import {
 import { tmpdir } from "node:os";
 import { MODEL_CLASS_ROLE_DEFAULTS, MODEL_CLASS_ROLE_TAGS, installModelClassDefaults } from "../extensions/role-default-helper.mjs";
 import { getModelInstructions } from "../extensions/model-instructions.mjs";
+import installPrSupervisionInbox from "../extensions/pr-supervision-inbox.mjs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import registerUndertakingRoutingChecks from "./undertaking-routing-cases.mjs";
@@ -424,6 +425,46 @@ check("model-family registry matches final model segment, independent of provide
 		assert.equal(getModelInstructions(id), undefined, String(id));
 	}
 });
+check("model-family fragments load only on matching use and stay cached", async () => {
+	const root = mkdtempSync(join(tmpdir(), "model-instructions-"));
+	try {
+		const extensionDirectory = join(root, "extensions");
+		mkdirSync(extensionDirectory);
+		const fixtureModule = join(extensionDirectory, "model-instructions.mjs");
+		writeFileSync(fixtureModule, readFileSync(join(ROOT, "extensions", "model-instructions.mjs"), "utf8"));
+		const { getModelInstructions: getFixtureInstructions } = await import(pathToFileURL(fixtureModule).href);
+		assert.equal(getFixtureInstructions("claude-4"), undefined, "nonmatching models do not read a fragment");
+
+		const fragmentPath = join(root, "rules", "model-families", "gpt.md");
+		mkdirSync(dirname(fragmentPath), { recursive: true });
+		writeFileSync(fragmentPath, "fixture GPT fragment");
+		assert.equal(getFixtureInstructions("gateway/gpt-6-luna"), "fixture GPT fragment");
+		rmSync(fragmentPath);
+		assert.equal(getFixtureInstructions("gpt-6-luna"), "fixture GPT fragment", "the matching registry entry caches its first successful read");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+check("disabled inbox startup does not load SQL statements or register callbacks", async () => {
+	const root = mkdtempSync(join(tmpdir(), "pr-inbox-disabled-"));
+	try {
+		const extensionDirectory = join(root, "extensions");
+		mkdirSync(extensionDirectory);
+		writeFileSync(join(extensionDirectory, "pr-supervision-inbox.mjs"),
+			readFileSync(join(ROOT, "extensions", "pr-supervision-inbox.mjs"), "utf8"));
+		writeFileSync(join(extensionDirectory, "pr-supervisor-tools.mjs"),
+			"export function installPrSupervisorTools() { throw new Error('inbox tools should not initialize'); }\n");
+		const { default: installFixtureInbox } = await import(pathToFileURL(join(extensionDirectory, "pr-supervision-inbox.mjs")).href);
+		let registrations = 0;
+		const pi = { on() { registrations++; }, registerTool() { registrations++; } };
+		assert.equal(installFixtureInbox(pi, { databasePath: "" }), undefined);
+		assert.equal(registrations, 0);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+
 
 check("Omp appends model-family instructions from each event's active model", async () => {
 	const s = makeSession();

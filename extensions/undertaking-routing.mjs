@@ -65,8 +65,7 @@ function savedEntry(ctx) {
 		.filter(entry => entry.type === "custom" && entry.customType === ENTRY).at(-1);
 }
 
-function storedState(ctx) {
-	const entry = savedEntry(ctx);
+function storedState(entry) {
 	if (!entry) return null;
 	const saved = entry.data;
 	if (saved?.schema === 1 && saved.completed === true) return null;
@@ -282,6 +281,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 		if (!sessionId) return;
 		if (states.has(sessionId)) return;
 		let state;
+		let record;
 		try {
 			const sessions = scope(ctx);
 			const matches = ctx.agent?.kind === "sub" ? [...pendingChildren].filter(record =>
@@ -292,12 +292,13 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			const parents = ctx.agent?.kind === "sub" && ctx.agent.parentId
 				? [...(sessions?.values() ?? [])].filter(record => record.agentId === ctx.agent.parentId) : [];
 			if (parents.length > 1) throw new Error("Parent undertaking identity is ambiguous");
-			const raw = savedEntry(ctx)?.data;
+			record = savedEntry(ctx);
+			const raw = record?.data;
 			const retired = ctx.agent?.kind === "sub" &&
 				retiredChildren.get(ctx.modelRegistry.authStorage)?.has(JSON.stringify([ctx.agent.parentId, ctx.agent.id]));
 			const saved = raw?.retired || retired
-				? { ...raw, retired: true } : storedState(ctx);
-			const records = savedEntry(ctx)?.data;
+				? { ...raw, retired: true } : storedState(record);
+			const records = raw;
 			if (records?.schema === 4 && Array.isArray(records.owners)) {
 				for (const record of records.owners) {
 					if (!Number.isSafeInteger(record?.issue) || record.issue < 1) continue;
@@ -328,7 +329,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			publish(ctx, state);
 			if (parent) await save(state);
 		} catch (error) {
-			const saved = savedEntry(ctx)?.data;
+			const saved = record?.data;
 			state ??= {
 				sessionId, status: "informational",
 				issue: Number.isSafeInteger(saved?.issue) && saved.issue > 0 ? saved.issue : null,
