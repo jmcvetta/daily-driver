@@ -8,7 +8,9 @@ the message.
 **The obligation survives shutdown. The process does not.** `rmb` never
 starts Omp.
 
-## A missed CI notification
+## Example
+
+### A missed CI notification
 
 An agent is waiting for checks on a pull request. Omp closes, the checks
 fail, and the notification never arrives. Three deadlines pass.
