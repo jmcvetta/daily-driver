@@ -10,14 +10,33 @@ export function installNotificationPolicy(pi, getSettings, dependencies = {}) {
 	const getTransport = dependencies.getTransport ?? (() =>
 		import("@oh-my-pi/pi-tui").then(module => module.TERMINAL));
 	const pending = new Map();
+	const descriptors = new Map();
 	const z = pi.zod;
+
+	function setting(id) {
+		const cached = descriptors.get(id);
+		if (cached) return cached;
+		const pending = Promise.resolve().then(() => lookup(id)).then(
+			descriptor => {
+				if (descriptor) descriptors.set(id, descriptor);
+				else descriptors.delete(id);
+				return descriptor;
+			},
+			error => {
+				descriptors.delete(id);
+				throw error;
+			},
+		);
+		descriptors.set(id, pending);
+		return pending;
+	}
 
 	async function suppress(ctx) {
 		if (!pi.settingsManagerFactory && !pi.pi?.settings && !ctx?.settings) return;
 		const scope = await getSettings(ctx);
 		const [completion, error] = await Promise.all([
-			Promise.resolve(lookup("completion.notify")),
-			Promise.resolve(lookup("error.notify")),
+			setting("completion.notify"),
+			setting("error.notify"),
 		]);
 		if (!completion || !error) throw new Error("Omp notification settings are unavailable");
 		completion.override(scope, "off");
