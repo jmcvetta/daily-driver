@@ -271,6 +271,31 @@ function metadata(record) {
 	};
 }
 
+function contextWatch(record) {
+	const state = record.state;
+	return {
+		key: record.key,
+		workflow: state.workflow,
+		host: state.host,
+		repository: state.repository,
+		number: state.number,
+		...(state.ownerIssue === undefined ? {} : { ownerIssue: state.ownerIssue }),
+		...(state.branch === undefined ? {} : { branch: state.branch }),
+		...(state.worktree === undefined ? {} : { worktree: state.worktree }),
+		nextAction: state.nextAction,
+		authorityRefs: state.authorityRefs,
+		holds: state.holds,
+		workers: state.workers,
+		services: state.services,
+		pending: record.pending,
+		deadline: record.deadline,
+		...(Array.isArray(record.disposition?.items) ? {
+			disposition: { items: record.disposition.items.map(({ digest: _digest, ...item }) => item) },
+		} : {}),
+		...(record.lastDeliveryError ? { error: record.lastDeliveryError } : {}),
+	};
+}
+
 function response(textValue, details, isError = false) {
 	return { content: [{ type: "text", text: textValue }], details, ...(isError ? { isError: true } : {}) };
 }
@@ -1311,7 +1336,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		else if (stale) content.push(`These wake registrations are stopped or superseded and authorize no work, recovery, or rearm: ${JSON.stringify(stale)}.`);
 		const reconcile = gaps ?? [];
 		if (reconcile.length) content.push("Reconcile the listed watch gaps on this turn. Unknown ownership is not permission to dispatch or retry; verify the existing owner and resume path first.");
-		content.push(JSON.stringify({ watches: records, dueKeys, reconcile }));
+		content.push(JSON.stringify({ watches: records.map(contextWatch), dueKeys, reconcile }));
 		messages ??= event.messages.slice();
 		messages.push({ role: "custom", customType: CONTEXT, attribution: "agent", display: false, timestamp: now(), content: content.join("\n") });
 		return { messages };
