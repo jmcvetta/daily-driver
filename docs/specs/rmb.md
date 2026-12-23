@@ -27,10 +27,14 @@ flowchart TD
 ```
 
 The diagram shows a normal wait. The requirements below govern decisions,
-including interruptions, controls and discharge. Each requirement and its
-acceptance case have stable heading IDs.
+including interruptions, controls and discharge. Headings prefixed `RMB-` are
+requirements; the `AC-` heading immediately below a requirement is its
+acceptance case, the observable pass/fail condition for that requirement.
+Heading IDs are stable anchors.
 
 ### RMB-OBLIGATION
+
+**Requirement**
 
 An **obligation** is a continuing responsibility represented by persisted
 data. Identify it by workflow, repository, subject, responsibility and run.
@@ -48,11 +52,15 @@ discharges the obligation or grants permission to act.
 
 #### AC-OBLIGATION
 
+**Acceptance case for [RMB-OBLIGATION](#rmb-obligation)**
+
 Register the same PR responsibility twice, acknowledge a remembrance and
 reopen the store. There is one outstanding obligation with the same owner.
 Another owner's registration cannot take it over.
 
 ### RMB-EXTERNAL
+
+**Requirement**
 
 Reading the clock, selecting due obligations, inspecting stored results and
 calculating a retry time are **scheduling, not examination**. An examination
@@ -67,12 +75,16 @@ revision and controls still match the request. Discard obsolete results.
 
 #### AC-EXTERNAL
 
+**Acceptance case for [RMB-EXTERNAL](#rmb-external)**
+
 Select three overdue obligations twice with external reads disabled. No
 examination has occurred, no last-success time has advanced and no owner has
 been contacted. Now check the corresponding PR on GitHub. Only obligations
 covered by that evidence can record a successful examination.
 
 ### RMB-DEADLINE
+
+**Requirement**
 
 Only a live Omp owner runs `rmb` for its obligations. Omp supplies a single
 session timer for the earliest deadline `rmb` returns. The timer carries no
@@ -89,6 +101,8 @@ intervals. A different live session continues its own work only.
 
 #### AC-DEADLINE
 
+**Acceptance case for [RMB-DEADLINE](#rmb-deadline)**
+
 Close Omp during CI, drop the completion event and advance through three
 deadlines. There is no surviving `rmb` process for that owner, external poll,
 Omp launch or provider request from `rmb`. Repeat with abrupt owner loss.
@@ -97,6 +111,8 @@ produces one remembrance; a resolved failure produces no stale message.
 Duplicate late hints do not create more copies.
 
 ### RMB-EVIDENCE
+
+**Requirement**
 
 For a PR distinguish branch currency, review and landing. Check the current
 head and actual live base tip, not only the base recorded on the PR. Reject
@@ -115,12 +131,16 @@ model turns for the same unresolved condition.
 
 #### AC-EVIDENCE
 
+**Acceptance case for [RMB-EVIDENCE](#rmb-evidence)**
+
 Keep CI pending and healthy for two intervals: zero provider requests. Move
 the base during the next comparison, then deny the next read. Neither result
 counts as current or advances the last successful examination. Restore access:
 check the new base and relevant head before reporting the current condition.
 
 ### RMB-EPIC
+
+**Requirement**
 
 Track the coordinator's responsibility for the epic and each open child.
 Check the current graph, worker identities, relevant PRs, capacity and holds.
@@ -132,6 +152,8 @@ has stalled.
 
 #### AC-EPIC
 
+**Acceptance case for [RMB-EPIC](#rmb-epic)**
+
 A is running, B depends on A and C is unassigned with capacity free. Intone
 about C without waiting for A. Drop A's completion event. At the deadline,
 check the graph and jobs; B remains blocked until its blocker actually closes.
@@ -140,6 +162,8 @@ An empty child list alone does not discharge the epic.
 ## Who may act
 
 ### RMB-OWNER
+
+**Requirement**
 
 Omp verifies the live session, role, parent binding and lease. It owns native
 message delivery and cancellation. `rmb` supplies the remembrance, its identity
@@ -152,12 +176,16 @@ work under its existing instructions.
 
 #### AC-OWNER
 
+**Acceptance case for [RMB-OWNER](#rmb-owner)**
+
 Try an unrelated session and a matching session ID in the wrong role. Neither
 receives the message or incurs a model turn. Return the correct owner while
 the condition still holds. Its receipt ends retries of that remembrance, not
 the obligation. A stale receipt cannot acknowledge a newer message.
 
 ### RMB-INTERRUPT
+
+**Requirement**
 
 Persist the attempt and running state before admitting work. After interruption,
 resolve whether the prior turn is still running before retrying. Silence,
@@ -170,12 +198,16 @@ Never repeat an uncertain external mutation to recover a lost receipt.
 
 #### AC-INTERRUPT
 
+**Acceptance case for [RMB-INTERRUPT](#rmb-interrupt)**
+
 Lose a receipt, interrupt the owner during a request and deliver a late hint.
 No overlapping turn starts. After confirmed termination and owner return, a
 retry uses the same remembrance. Lose every receipt: the sixth attempt is
 refused, including after restart, and the operator can see the reason.
 
 ### RMB-CONTROL
+
+**Requirement**
 
 A hold suspends only the affected scope. Release rechecks current facts and
 cannot clear a stop. Stop immediately prevents new work for that run; retain
@@ -187,6 +219,8 @@ closure ends PR maintenance. Epic completion requires the coordinated outcome.
 
 #### AC-CONTROL
 
+**Acceptance case for [RMB-CONTROL](#rmb-control)**
+
 Hold landing only: an unrelated CI failure still warrants attention. Stop
 before delivery: no request starts. Stop during a request: reject the late
 receipt and retain the unresolved effect. Release, re-registration, resume
@@ -195,6 +229,8 @@ and rollback cannot revive the run or repeat the request.
 ## Integration and operation
 
 ### RMB-INTERFACE
+
+**Requirement**
 
 Use one Rust executable and crate named `rmb`. The Omp extension invokes it
 through a private, versioned standard-input/output interface. The extension
@@ -213,12 +249,16 @@ Inspection neither examines nor schedules work.
 
 #### AC-INTERFACE
 
+**Acceptance case for [RMB-INTERFACE](#rmb-interface)**
+
 Inspect a healthy wait, an overdue obligation, a failed read and an unreceived
 remembrance. The four states are distinguishable without external requests or
 state changes. With two changes to one obligation based on the same revision,
 only the first can commit. Reject an incompatible client without changing data.
 
 ### RMB-RETIREMENT
+
+**Requirement**
 
 For each adopted obligation, `rmb` replaces journal-based scheduling, PR and
 review reminders, independent CI and epic backstops, and the managed
@@ -245,6 +285,8 @@ rollback preserve newer controls and outcomes; never restore a stale snapshot
 as live authority or enable headless recovery through `rmb`.
 
 #### AC-RETIREMENT
+
+**Acceptance case for [RMB-RETIREMENT](#rmb-retirement)**
 
 Exercise an ordinary PR, a managed PR and an epic with disposable owners and
 a local provider. Interrupt transfer before and after the switch. At no point
