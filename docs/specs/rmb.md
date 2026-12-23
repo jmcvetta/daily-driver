@@ -60,24 +60,24 @@ The example and diagram illustrate them but do not replace them.
 
 | Document element | Stable ID | What it specifies | Example |
 | --- | --- | --- | --- |
-| Section heading | `RMB-<topic>` | **Remembrancer requirement:** what the implementation must do. | [`RMB-CONTROL`](#rmb-control) |
-| Indented block below the requirement | `AC-<topic>` | **Acceptance criteria:** how to verify that the requirement is met. | [`AC-CONTROL`](#ac-control) |
+| Section heading | `RMB-REQ-<topic>` | **Requirement:** what the implementation must do. | [`RMB-REQ-CONTROL`](#rmb-req-control) |
+| Indented block | `RMB-CRIT-<topic>` | **Acceptance criteria:** how to verify the requirement. | [`RMB-CRIT-CONTROL`](#rmb-crit-control) |
 
-`<topic>` links a requirement to its acceptance criteria. The IDs stay
-stable so tasks and reviews can cite them even when headings change.
+`RMB` identifies Remembrancer. A shared `<topic>` pairs each requirement
+with its criteria. Tasks and reviews can cite these IDs even when headings change.
 
 ### Find a requirement
 
 | Question | Go to |
 | --- | --- |
-| What survives shutdown? | [Obligation records](#rmb-obligation) · [Deadlines and resume](#rmb-deadline) |
-| When is a check needed? | [Scheduling and examination](#rmb-external) · [PR evidence and intervals](#rmb-evidence) · [Epic children](#rmb-epic) |
-| Who can act? | [Owner and receipts](#rmb-owner) · [Interrupted delivery](#rmb-interrupt) · [Holds, stops and discharge](#rmb-control) |
-| How does Omp use `rmb`? | [Commands and inspection](#rmb-interface) · [Installation and transfer](#rmb-retirement) |
+| What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
+| When is a check needed? | [Scheduling and examination](#rmb-req-external) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
+| Who can act? | [Owner and receipts](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
+| How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Installation and transfer](#rmb-req-retirement) |
 
 ## Obligations and evidence
 
-### <a name="rmb-obligation"></a>Obligation identity and lifecycle (RMB-OBLIGATION)
+### <a name="obligation-identity-and-lifecycle-rmb-obligation"></a><a name="rmb-obligation"></a><a name="rmb-req-obligation"></a>Obligation identity and lifecycle (RMB-REQ-OBLIGATION)
 
 | Part of the record | What to store |
 | --- | --- |
@@ -91,13 +91,13 @@ erase a stop. An examination need not produce a remembrance. The same
 remembrance can be intoned more than once. **Neither intonation nor receipt
 discharges the obligation or grants permission to act.**
 
-> **<a name="ac-obligation"></a>Acceptance criteria (AC-OBLIGATION)**
+> **<a name="ac-obligation"></a><a name="rmb-crit-obligation"></a>Acceptance criteria (RMB-CRIT-OBLIGATION)**
 >
 > - Register the same PR responsibility twice, acknowledge a remembrance and
 >   reopen the store. There is one outstanding obligation with the same owner.
 > - Another owner's registration cannot take it over.
 
-### <a name="rmb-deadline"></a>Live-owner deadlines and resume (RMB-DEADLINE)
+### <a name="live-owner-deadlines-and-resume-rmb-deadline"></a><a name="rmb-deadline"></a><a name="rmb-req-deadline"></a>Live-owner deadlines and resume (RMB-REQ-DEADLINE)
 
 **While connected.** Only a live Omp owner runs `rmb` for its obligations.
 Omp supplies a single session timer for the earliest deadline `rmb` returns.
@@ -115,7 +115,7 @@ against current facts. Revalidate pending remembrances before intonation.
 Do not replay missed intervals. A different live session continues its own
 work only.
 
-> **<a name="ac-deadline"></a>Acceptance criteria (AC-DEADLINE)**
+> **<a name="ac-deadline"></a><a name="rmb-crit-deadline"></a>Acceptance criteria (RMB-CRIT-DEADLINE)**
 >
 > - Close Omp during CI, drop the completion event and advance through three
 >   deadlines. There is no surviving `rmb` process for that owner, external
@@ -124,7 +124,7 @@ work only.
 >   produces one remembrance; a resolved failure produces no stale message.
 >   Duplicate late hints do not create more copies.
 
-### <a name="rmb-external"></a>Scheduling versus examination (RMB-EXTERNAL)
+### <a name="scheduling-versus-examination-rmb-external"></a><a name="rmb-external"></a><a name="rmb-req-external"></a>Scheduling versus examination (RMB-REQ-EXTERNAL)
 
 - **Scheduling uses local data.** Reading the clock, selecting due obligations,
   inspecting stored results and calculating a retry time are not examinations.
@@ -137,7 +137,7 @@ covers a lost event. Batch reads of shared facts. Keep remote reads outside
 storage transactions. Before applying a result, check that the owner, scope,
 revision and controls still match the request. Discard obsolete results.
 
-> **<a name="ac-external"></a>Acceptance criteria (AC-EXTERNAL)**
+> **<a name="ac-external"></a><a name="rmb-crit-external"></a>Acceptance criteria (RMB-CRIT-EXTERNAL)**
 >
 > 1. Select three overdue obligations twice with external reads disabled.
 >    No examination has occurred, no last-success time has advanced and no
@@ -145,7 +145,7 @@ revision and controls still match the request. Discard obsolete results.
 > 2. Now check the corresponding PR on GitHub. Only obligations covered by
 >    that evidence can record a successful examination.
 
-### <a name="rmb-evidence"></a>Fresh evidence and quiet intervals (RMB-EVIDENCE)
+### <a name="fresh-evidence-and-quiet-intervals-rmb-evidence"></a><a name="rmb-evidence"></a><a name="rmb-req-evidence"></a>Fresh evidence and quiet intervals (RMB-REQ-EVIDENCE)
 
 For a PR, distinguish branch currency, review and landing.
 
@@ -169,7 +169,7 @@ Honor earlier deadlines. Reset on material change. An unchanged healthy wait
 requires no intonation. Report a new loss of coverage once, without repeated
 model turns for the same unresolved condition.
 
-> **<a name="ac-evidence"></a>Acceptance criteria (AC-EVIDENCE)**
+> **<a name="ac-evidence"></a><a name="rmb-crit-evidence"></a>Acceptance criteria (RMB-CRIT-EVIDENCE)**
 >
 > 1. Keep CI pending and healthy for two intervals: zero provider requests.
 > 2. Move the base during the next comparison, then deny the next read.
@@ -177,7 +177,7 @@ model turns for the same unresolved condition.
 > 3. Restore access: check the new base and relevant head before reporting
 >    the current condition.
 
-### <a name="rmb-epic"></a>Epic child coverage (RMB-EPIC)
+### <a name="epic-child-coverage-rmb-epic"></a><a name="rmb-epic"></a><a name="rmb-req-epic"></a>Epic child coverage (RMB-REQ-EPIC)
 
 Track the coordinator's responsibility for the epic and **each open child**.
 Check the current graph, worker identities, relevant PRs, capacity and holds.
@@ -188,7 +188,7 @@ Check the current graph, worker identities, relevant PRs, capacity and holds.
 - A missing worker result is not authority to start a replacement. An absent
   PR alone does not prove a research child has stalled.
 
-> **<a name="ac-epic"></a>Acceptance criteria (AC-EPIC)**
+> **<a name="ac-epic"></a><a name="rmb-crit-epic"></a>Acceptance criteria (RMB-CRIT-EPIC)**
 >
 > - A is running, B depends on A and C is unassigned with capacity free.
 >   Intone about C without waiting for A.
@@ -198,7 +198,7 @@ Check the current graph, worker identities, relevant PRs, capacity and holds.
 
 ## Ownership and control
 
-### <a name="rmb-owner"></a>Verified owner and receipts (RMB-OWNER)
+### <a name="verified-owner-and-receipts-rmb-owner"></a><a name="rmb-owner"></a><a name="rmb-req-owner"></a>Verified owner and receipts (RMB-REQ-OWNER)
 
 | Actor | Responsibility |
 | --- | --- |
@@ -214,7 +214,7 @@ Record receipt only for the matching remembrance and admitted owner.
 A queue entry, process heartbeat or acknowledgment by the parent is **not a
 receipt from the child**.
 
-> **<a name="ac-owner"></a>Acceptance criteria (AC-OWNER)**
+> **<a name="ac-owner"></a><a name="rmb-crit-owner"></a>Acceptance criteria (RMB-CRIT-OWNER)**
 >
 > - Try an unrelated session and a matching session ID in the wrong role.
 >   Neither receives the message or incurs a model turn.
@@ -222,7 +222,7 @@ receipt from the child**.
 >   ends retries of that remembrance, not the obligation.
 > - A stale receipt cannot acknowledge a newer message.
 
-### <a name="rmb-interrupt"></a>Interruption and bounded retries (RMB-INTERRUPT)
+### <a name="interruption-and-bounded-retries-rmb-interrupt"></a><a name="rmb-interrupt"></a><a name="rmb-req-interrupt"></a>Interruption and bounded retries (RMB-REQ-INTERRUPT)
 
 **Before admitting work**, persist the attempt and running state.
 
@@ -237,7 +237,7 @@ and unreceived. Use bounded backoff and **at most five attempts in all**. Duplic
 hints and restart do not replenish that budget. Exhaustion is visible, not
 discharge.
 
-> **<a name="ac-interrupt"></a>Acceptance criteria (AC-INTERRUPT)**
+> **<a name="ac-interrupt"></a><a name="rmb-crit-interrupt"></a>Acceptance criteria (RMB-CRIT-INTERRUPT)**
 >
 > - Lose a receipt, interrupt the owner during a request and deliver a late
 >   hint. No overlapping turn starts.
@@ -245,7 +245,7 @@ discharge.
 > - Lose every receipt: the sixth attempt is refused, including after restart,
 >   and the operator can see the reason.
 
-### <a name="rmb-control"></a>Holds, stops, handoff and discharge (RMB-CONTROL)
+### <a name="holds-stops-handoff-and-discharge-rmb-control"></a><a name="rmb-control"></a><a name="rmb-req-control"></a>Holds, stops, handoff and discharge (RMB-REQ-CONTROL)
 
 | Control | Effect |
 | --- | --- |
@@ -259,7 +259,7 @@ Ignore callbacks from an earlier owner or stopped run. A PR ready for review
 is still open; verified merge or closure ends PR maintenance. Epic completion
 requires the coordinated outcome.
 
-> **<a name="ac-control"></a>Acceptance criteria (AC-CONTROL)**
+> **<a name="ac-control"></a><a name="rmb-crit-control"></a>Acceptance criteria (RMB-CRIT-CONTROL)**
 >
 > - Hold landing only: an unrelated CI failure still warrants attention.
 > - Stop before delivery: no request starts.
@@ -269,7 +269,7 @@ requires the coordinated outcome.
 
 ## Interface, installation and migration
 
-### <a name="rmb-interface"></a>Command interface and inspection (RMB-INTERFACE)
+### <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
 
 Use one Rust executable and crate named `rmb`. The Omp extension invokes it
 through a private, versioned standard-input/output interface. Omp provides
@@ -296,7 +296,7 @@ from absent. Show the following information:
 | Why does it need attention? | Reason for attention and failures |
 | What happened after notification? | Latest attempt and receipt, and evidenced action |
 
-> **<a name="ac-interface"></a>Acceptance criteria (AC-INTERFACE)**
+> **<a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)**
 >
 > - Inspect a healthy wait, an overdue obligation, a failed read and an
 >   unreceived remembrance. The four states are distinguishable without
@@ -305,7 +305,7 @@ from absent. Show the following information:
 >   first can commit.
 > - Reject an incompatible client without changing data.
 
-### <a name="rmb-retirement"></a>Retirement, installation and transfer (RMB-RETIREMENT)
+### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="rmb-req-retirement"></a>Retirement, installation and transfer (RMB-REQ-RETIREMENT)
 
 #### What `rmb` replaces
 
@@ -344,7 +344,7 @@ Upgrade state under exclusive access with a recoverable backup. On rollback
 preserve newer controls and outcomes; never restore a stale snapshot as live
 authority or enable headless recovery through `rmb`.
 
-> **<a name="ac-retirement"></a>Acceptance criteria (AC-RETIREMENT)**
+> **<a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)**
 >
 > Exercise an ordinary PR, a managed PR and an epic with disposable owners
 > and a local provider. No live work or credentials are required for these cases.
