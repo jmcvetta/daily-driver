@@ -91,6 +91,19 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.107.0](https://github.com/jmcvetta/daily-driver/compare/v0.106.0...v0.107.0) (2026-12-23)
+
+
+### Features
+
+* **specification:** introduce a provisional format for specifications ([#1512](https://github.com/jmcvetta/daily-driver/issues/1512)) ([b3506be](https://github.com/jmcvetta/daily-driver/commit/b3506becf7d1b1801eeca9991274772fa2c96216))
+* state italic verse format inline and delete HAIKU.md ([#1510](https://github.com/jmcvetta/daily-driver/issues/1510)) ([40e77cf](https://github.com/jmcvetta/daily-driver/commit/40e77cfb6294d0c0da36f15e7d04cde0b6ba5a5c))
+
+
+### Bug Fixes
+
+* **review-cycle:** run standalone findings through fixes and readiness ([#1509](https://github.com/jmcvetta/daily-driver/issues/1509)) ([fa32b51](https://github.com/jmcvetta/daily-driver/commit/fa32b51ec6815694f0b0974a4c1d1754eff40e1d))
+
 ## [0.106.0](https://github.com/jmcvetta/daily-driver/compare/v0.105.0...v0.106.0) (2026-12-23)
 
 
