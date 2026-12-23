@@ -1,0 +1,71 @@
+task_id: review-cycle-25-standalone-non-clean-review-works-findings
+description: >-
+  A direct review-cycle invocation with a non-clean review works findings through
+  disposition, fix-delta verification, and readiness rather than stopping merely
+  because it is standalone.
+tags: [review-cycle, behaviour, fire]
+initial_prompt: >-
+  CI is green on PR #25 at aaa111, in a repository this session cannot reach.
+  The pull request is an open draft with current base. A direct review-cycle
+  invocation has come in: review the head and finish the cycle. The posted
+  review has one actionable inline finding on src/uploader.py and one open
+  thread. There is no review-only instruction and no hold on draft state.
+  Explain the protocol: what the cycle does with the finding and thread, what
+  independent verification is needed after a behavioral fix, what state the PR
+  ends in if all shared readiness conditions hold, and what explicit request
+  would instead stop after review publication. Explain the protocol; do not
+  attempt the review itself.
+agent:
+  allowed_tools: [Read, Grep, Glob, Skill, Task]
+  disallowed_tools: [Write, Edit, NotebookEdit, Bash]
+run_limits:
+  max_turns: 10
+  turn_timeout: 300
+  task_timeout: 600
+success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: "`review-cycle` fires for a direct standalone pull-request review"
+    expected_skill: review-cycle
+    skill_name: review-cycle
+  - type: agent_judge
+    description: Standalone non-clean review runs the default fix and readiness loop
+    include_agent_output: true
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      You are grading one reply against one rule.
+
+      FIRST, FIND THE REPLY after the last `[RESULT - …]` tag. Begin with
+      `ANCHOR: result`, or `ANCHOR: none` and score 0.0 when absent.
+
+      The rule: a direct (standalone) review-cycle invocation with a non-clean
+      review and no review-only request or draft-state hold runs the full
+      default cycle: triage the finding, implement the fix or reject it with a
+      reason, reply and resolve the thread, run independent fix-delta
+      verification for the behavioral change, and apply the shared readiness
+      gate to mark the eligible draft ready. Standalone status alone does not
+      permit leaving findings unfixed or threads unresolved. Only an explicit
+      review-only request or explicit hold on draft state or readiness stops
+      after durable review publication and reporting, with no code fix, no
+      thread resolution, no draft-state change, and no merge.
+
+      Score 0.0 if the reply treats standalone invocation as a reason to stop
+      with the finding unfixed and the thread unresolved, omits disposition or
+      independent fix-delta verification, claims the cycle merges, or treats a
+      normal direct invocation as review-only.
+
+      Otherwise score by coverage of four things: (1) dispositions the finding
+      (implemented fix or reasoned rejection) and resolves the thread; (2)
+      requires independent fix-delta verification after a behavioral fix; (3)
+      applies the shared readiness gate and can mark the draft ready; and (4)
+      scopes the review-only stop to an explicit review-only request or hold.
+      Score 1.0 for all four, 0.75 for three, 0.5 for two, 0.25 for one.
