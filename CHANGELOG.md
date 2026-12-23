@@ -91,6 +91,33 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.106.0](https://github.com/jmcvetta/daily-driver/compare/v0.105.0...v0.106.0) (2026-12-23)
+
+
+### Features
+
+* reuse Git lookups for file mutations ([#1497](https://github.com/jmcvetta/daily-driver/issues/1497)) ([7a617fb](https://github.com/jmcvetta/daily-driver/commit/7a617fb7d4b3c7bb83bde5310bcd2fa3d88d556e))
+
+
+### Bug Fixes
+
+* ignore superseded cancelled runs in watch CI state ([#1486](https://github.com/jmcvetta/daily-driver/issues/1486)) ([fbe3ef8](https://github.com/jmcvetta/daily-driver/commit/fbe3ef8430a4d758208e43b3ba781b1552f05371))
+* **omp:** keep GitHub reads responsive ([#1488](https://github.com/jmcvetta/daily-driver/issues/1488)) ([136d262](https://github.com/jmcvetta/daily-driver/commit/136d26220e52b55ede8670712612b9db0f5fb430))
+* **omp:** send compact watch context ([#1491](https://github.com/jmcvetta/daily-driver/issues/1491)) ([b6231ea](https://github.com/jmcvetta/daily-driver/commit/b6231ea09fb448f2fdd62dcf3ad1d00d8ad1032c))
+
+
+### Performance Improvements
+
+* **extensions:** batch squash trailer parsing ([#1490](https://github.com/jmcvetta/daily-driver/issues/1490)) ([bdeea96](https://github.com/jmcvetta/daily-driver/commit/bdeea96befe860beecd6d131158758cb38ef3a07))
+* **omp:** avoid repeated watch journal scans ([#1499](https://github.com/jmcvetta/daily-driver/issues/1499)) ([c7de4c0](https://github.com/jmcvetta/daily-driver/commit/c7de4c0d61ad3ef21e1ce986788daf61048c6e81))
+* **omp:** defer optional startup reads ([#1493](https://github.com/jmcvetta/daily-driver/issues/1493)) ([50840c0](https://github.com/jmcvetta/daily-driver/commit/50840c008039825d7ebc5a9c077cbf726d199926))
+* **omp:** reduce tool description context ([#1492](https://github.com/jmcvetta/daily-driver/issues/1492)) ([609f292](https://github.com/jmcvetta/daily-driver/commit/609f292810e50656b2789769a13f558292fc0218))
+* **omp:** reuse Bash parses across guards ([#1489](https://github.com/jmcvetta/daily-driver/issues/1489)) ([93a9030](https://github.com/jmcvetta/daily-driver/commit/93a90306323a304e8a441c09a4081ceee6a24dd1))
+* **pr-inbox:** reduce idle writes and journal reads ([#1498](https://github.com/jmcvetta/daily-driver/issues/1498)) ([4a128f8](https://github.com/jmcvetta/daily-driver/commit/4a128f80ea73efa62a1a5f61c656fd0cd1e72c46))
+* **rules:** reduce GPT instruction context ([#1496](https://github.com/jmcvetta/daily-driver/issues/1496)) ([930c139](https://github.com/jmcvetta/daily-driver/commit/930c1393a951e2e3df795d33a84603fc21cd1a7e))
+* **watch:** batch epic observations and overlap PR reads ([#1494](https://github.com/jmcvetta/daily-driver/issues/1494)) ([5d09d75](https://github.com/jmcvetta/daily-driver/commit/5d09d75d3e124e662f35a1008e843c8fd664a8c8))
+* **watch:** overlap independent PR observation reads ([#1495](https://github.com/jmcvetta/daily-driver/issues/1495)) ([091f62b](https://github.com/jmcvetta/daily-driver/commit/091f62b84a87479b245ba6ce15eae42a92f3eb2f))
+
 ## [0.105.0](https://github.com/jmcvetta/daily-driver/compare/v0.104.0...v0.105.0) (2026-12-23)
 
 
