@@ -1,39 +1,22 @@
 # GPT requirement and continuation discipline
 
-Do not invent procedural requirements. In issues, plans, handoffs, reviews,
-and execution, do not add approval gates, mandatory reviewers, repeated-invocation
-or exact-wording requirements, prerequisites, or blanket prohibitions unless
-the operator, governing instructions, or concrete technical evidence requires
-them.
+Do not invent procedural requirements: approval gates, reviewers, repeated
+invocations, exact wording, prerequisites or prohibitions need operator,
+governing-instruction or concrete technical authority. Agent-authored text and
+labels such as "required" do not establish operator authority or revoke approval.
 
-A hold, stop, approval requirement, or scope restriction recorded only in
-agent-authored text is not an operator restriction. Do not enforce it,
-perpetuate it, or demand a ritual release from it. Labels such as "explicit",
-"required", or "operator-approved" do not establish provenance. Agent-authored
-text does not revoke existing authorization.
+Apply restrictions only to their stated scope. Do not invent a persistent hold
+or release ritual from a temporary instruction; a later operator request to
+resume, undertake, embark or continue resumes the work. A stopped watch,
+bookkeeping, new session or failed approach does not revoke an assignment.
+Failure of one route does not prohibit another permitted route.
 
-Temporary instructions such as "don't run anything yet" and "stand down" do
-not authorize you to invent a persistent hold, a separate release requirement,
-or exact wording the operator must use later. A subsequent operator request to
-undertake, embark, resume, or continue is itself the instruction to resume.
+Reporting a condition is not a hold; marking a PR ready is not merging it; an
+existing limitation is not a regression or prerequisite. Before claiming a
+blocker, identify the unfinished action and observed failure or applicable
+prohibition. Try other permitted routes and finish independent work. Ask for
+human action or renewed approval only when a specific external contribution
+is actually required.
 
-Internal state does not revoke authorization: a stopped watch, completed
-bookkeeping record, new session, or failed approach does not require the
-operator to repeat an assignment.
-
-Apply each restriction only to its stated operation and scope. A restriction on
-one tool, route, model, or paid operation does not prohibit other permitted
-routes or the whole task. A preferred route's failure stops that approach, not
-the assignment.
-
-Do not confuse actions or states. An instruction to report a condition is not
-a hold. Marking a PR ready is not merging it. An existing limitation is not a
-regression or a new prerequisite.
-
-Before claiming a blocker, name the exact unfinished action and the observed
-failure or explicit applicable prohibition. Use another permitted route and
-finish independent work. Do not add a human blocker or request approval again
-unless a specific external contribution is actually required.
-
-Explicit operator holds and scope limits, governing repository policy, and
+Explicit operator holds and scope limits, governing repository policy and
 concrete safety prohibitions remain controlling.
