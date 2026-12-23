@@ -81,7 +81,8 @@ function fixture() {
 			isIdle: () => true, hasPendingMessages: () => false, abort() { ctx.aborted = true; },
 			setInterval(callback) { const id = timers.size + 1; timers.set(id, callback); return id; },
 			clearTimer(id) { timers.delete(id); }, ui: { notify: (...args) => notifications.push(args) } };
-		const controls = installPrSupervisorTools(pi, { databasePath });
+		const controls = options.disabled ? { databasePath: "", initialize() { assert.fail("disabled inbox initialized a store"); } }
+			: installPrSupervisorTools(pi, { databasePath });
 		installInbox(pi, controls);
 		const fire = async (name, event = {}) => {
 			let result;
@@ -103,7 +104,153 @@ function fixture() {
 		async close() { for (const session of sessions) await session.close(); database.close(); rmSync(root, { recursive: true, force: true }); } };
 }
 
+// Interleave a real competing SQLite write between the preliminary reads and
+// lock acquisition without relying on how a host schedules two processes.
+async function atNextWriteLock(change, action) {
+	const transaction = Database.prototype.transaction;
+	Database.prototype.transaction = function (...args) {
+		Database.prototype.transaction = transaction;
+		change();
+		return transaction.apply(this, args);
+	};
+	try { return await action(); }
+	finally { Database.prototype.transaction = transaction; }
+}
+
+function queueReceipt(f, nextAttempt = 0) {
+	f.database.query(`INSERT INTO deliveries (identity,session,generation,fence,payload,status,next_attempt)
+		VALUES (?,'owner',1,1,?,'pending',?)`).run(identity, JSON.stringify({ kind: "transport-fixture" }), nextAttempt);
+}
+
 try {
+	// A seconds-based clock distinguishes lease refreshes from faster delivery polls.
+	{
+		const f = fixture();
+		const realNow = Date.now;
+		try {
+			let time = realNow();
+			Date.now = () => time;
+			const disabled = f.start({disabled:true}); await disabled.startup(); disabled.tick();
+			assert.equal(f.owner(), undefined);
+			assert.equal(disabled.timers.size, 0);
+			const live = f.start(); await live.startup();
+			assert.equal(live.timers.size, 1);
+			assert.equal(f.owner().heartbeat, time / 1000);
+			const dataVersion = () => f.database.query("PRAGMA data_version").get().data_version;
+			let version = dataVersion();
+			let idleWrites = 0;
+			for (let second = 1; second <= 20; second++) {
+				time += 1000;
+				live.tick();
+				const nextVersion = dataVersion();
+				if (nextVersion !== version) idleWrites++;
+				version = nextVersion;
+				assert.ok(time / 1000 - f.owner().heartbeat < 5);
+			}
+			assert.equal(idleWrites, 4, "four heartbeat writes in twenty idle polls");
+			assert.deepEqual(live.messages, []);
+			// A writer can hold the store through an empty poll between heartbeats.
+			f.database.exec("BEGIN IMMEDIATE");
+			try { time += 1000; live.tick(); }
+			finally { f.database.exec("ROLLBACK"); }
+			live.ctx.models.current().id = "changed-live-route";
+			time += 1000;
+			live.tick();
+			assert.equal(f.owner().model, "changed-live-route");
+			assert.equal(f.owner().heartbeat, time / 1000, "the next poll persists a changed route");
+			queueReceipt(f, time / 1000 + 1);
+			live.ctx.isIdle = () => false;
+			time += 1000;
+			live.tick();
+			assert.deepEqual(live.messages, [], "busy owner is not queued behind user work");
+			live.ctx.isIdle = () => true;
+			live.ctx.hasPendingMessages = () => true;
+			time += 1000;
+			live.tick();
+			assert.deepEqual(live.messages, []);
+			live.ctx.hasPendingMessages = () => false;
+			time += 1000;
+			live.tick();
+			assert.equal(live.messages.length, 1, "the first eligible poll delivers before the heartbeat is due");
+			live.tick();
+			assert.equal(live.messages.length, 1);
+			await live.close();
+			assert.equal(live.timers.size, 0);
+			assert.equal(f.owner().heartbeat, 0);
+		} finally { Date.now = realNow; await f.close(); }
+	}
+	// A stop after the empty-work preflight still wins before the atomic admission.
+	{
+		const f = fixture();
+		try {
+			const live = f.start(); await live.startup();
+			queueReceipt(f);
+			await atNextWriteLock(() => f.backend("stop", [identity, "--reason", "concurrent stop"]), () => live.tick());
+			assert.deepEqual(live.messages, []);
+			assert.equal(f.database.query("SELECT attempts FROM deliveries WHERE identity=?").get(identity).attempts, 0);
+		} finally { await f.close(); }
+	}
+	// Takeover still refuses before ten seconds. At the boundary a competing new
+	// process may win; the former process may not execute its old admission.
+	{
+		const f = fixture();
+		const realNow = Date.now;
+		try {
+			let time = realNow();
+			Date.now = () => time;
+			const live = f.start(); await live.startup();
+			queueReceipt(f);
+			live.tick();
+			time += 9999;
+			await assert.rejects(f.start().startup(), /owner is live/);
+			time += 1;
+			const competitor = f.start();
+			await atNextWriteLock(() => f.database.query("UPDATE owners SET process='winner',heartbeat=? WHERE session='owner'")
+				.run(time / 1000), () => assert.rejects(competitor.startup(), /owner is live/));
+			assert.equal(f.owner().process, "winner");
+			await live.fire("before_agent_start", {prompt:live.messages[0]});
+			assert.ok(live.ctx.aborted, "stale admission cannot execute before the next tick");
+			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
+			assert.throws(() => live.tick(), /owner was fenced/);
+			assert.equal(live.timers.size, 0);
+			await live.close();
+			assert.equal(f.owner().heartbeat, time / 1000, "old shutdown cannot retire the winner");
+			time += 10000;
+			const replacement = f.start(); await replacement.startup();
+			assert.equal(f.owner().process, replacement.controls.recovery.process);
+		} finally { Date.now = realNow; await f.close(); }
+	}
+	// Process fencing also applies to a running delivery between refresh writes.
+	{
+		const f = fixture();
+		try {
+			const live = f.start(); await live.startup();
+			queueReceipt(f);
+			live.tick();
+			await live.fire("before_agent_start", {prompt:live.messages[0]});
+			f.database.query("UPDATE owners SET process='replacement' WHERE session='owner'").run();
+			assert.equal((await live.fire("tool_call", {toolName:"bash", input:{}})).block, true);
+			assert.equal(live.controls.recovery.currentDelivery(live.ctx), undefined);
+			assert.throws(() => live.tick(), /owner was fenced/);
+			assert.ok(live.ctx.aborted);
+		} finally { await f.close(); }
+	}
+	// A complete identity header is enough even with a split UTF-8 codepoint
+	// at the buffer edge and an arbitrarily large, incomplete journal tail.
+	{
+		const f = fixture();
+		try {
+			const session = "fresh-é";
+			const live = f.start({session}); await live.startup();
+			const prefix = '{"type":"session","padding":"';
+			const suffix = '","id":"fresh-';
+			const header = prefix + "x".repeat(4095 - prefix.length - suffix.length) + suffix + 'é"}\n';
+			writeFileSync(f.file(session), header + "{incomplete".repeat(8192), {mode:0o600});
+			live.tick();
+			assert.equal(live.controls.recovery.state, "ready");
+			assert.equal(live.controls.recovery.request(live.ctx).session, session);
+		} finally { await f.close(); }
+	}
 	// A route mismatch must not deliver, mutate the route, or allow normal controls.
 	for (const changes of [{ model: "new-model" }, { provider: "new-provider" }, { effort: "high" }, { authentication: "api-key" }]) {
 		const f = fixture();
@@ -356,16 +503,18 @@ try {
 		} finally { await f.close(); }
 	}
 	// A parent carrier must explicitly rebind its route and retain its exact child.
-	for (const invalidChain of [false, true]) {
+	for (const invalidChain of [false, "agent", "parent-file"]) {
 		const f = fixture();
 		try {
 			const parent = f.start({ session: "parent" }); await parent.startup(); await parent.close();
 			writeFileSync(f.file("owner"), JSON.stringify({ type: "session", id: "owner", parentSession: f.file("parent") }) + "\n");
 			const child = f.start({ agent: childAgent }); await child.startup(); await child.close();
 			const beforeChild = f.owner();
-			if (invalidChain) f.database.query("UPDATE owners SET agent=? WHERE session='owner'").run(JSON.stringify({ ...childAgent, parentId: "Other" }));
+			if (invalidChain === "agent") f.database.query("UPDATE owners SET agent=? WHERE session='owner'").run(JSON.stringify({ ...childAgent, parentId: "Other" }));
+			writeFileSync(f.file("owner"), JSON.stringify({type:"session", id:"owner",
+				parentSession:f.file(invalidChain === "parent-file" ? "other" : "parent")}) + "\n" + "{incomplete".repeat(8192));
 			const environment = { DAILY_DRIVER_PR_INBOX_PARENT: "parent", DAILY_DRIVER_PR_INBOX_EXPECTED_OWNER: "owner",
-				DAILY_DRIVER_PR_INBOX_EXPECTED_AGENT: JSON.stringify(invalidChain ? { ...childAgent, parentId: "Other" } : childAgent),
+				DAILY_DRIVER_PR_INBOX_EXPECTED_AGENT: JSON.stringify(invalidChain === "agent" ? { ...childAgent, parentId: "Other" } : childAgent),
 				DAILY_DRIVER_PR_INBOX_PARENT_ROUTE: JSON.stringify({ agent: parentAgent, model: "old-model", provider: "old-provider", effort: "low", authentication: "oauth" }) };
 			const resumed = f.start({ session: "parent", model: "new-model", environment });
 			if (invalidChain) await assert.rejects(resumed.startup(), /parent\/child identity/);
@@ -641,7 +790,7 @@ else:
 			assert.equal(f.database.query("SELECT running FROM deliveries WHERE identity=?").get(identity).running, null);
 		} finally { process.env.PATH = priorPath; await f.close(); }
 	}
-	console.log("PR recovery: degraded startup, deliberate route rebind, identity/worktree isolation, holds/stops and exact parent carriers, deferred fresh-owner binding passed");
+	console.log("PR recovery: lease cadence, prompt fenced delivery, deferred persistence, route rebind, identity isolation and exact parent carriers passed");
 } finally {
 	for (const [key, value] of Object.entries(originalEnvironment)) {
 		if (value === undefined) delete process.env[key]; else process.env[key] = value;
