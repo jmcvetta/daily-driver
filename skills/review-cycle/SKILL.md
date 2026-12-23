@@ -33,10 +33,14 @@ to `epic`.
 ## Choose the entry point
 
 - Existing findings to answer enter at [Fix, answer, resolve, push](#2--fix-answer-resolve-push).
-- A new review enters at [Review the head](#1--review-the-head). After a
-  successful cycle, apply the shared readiness gate and mark an eligible draft
-  ready. A standalone cycle does not fix findings or resolve threads unless
-  requested. An explicit instruction to keep the PR draft still applies.
+- A new review enters at [Review the head](#1--review-the-head). Whether run
+  directly or through `undertake`, the cycle works findings and failures
+  through [Fix, answer, resolve, push](#2--fix-answer-resolve-push), verifies
+  any behavioral fix delta, then applies the shared readiness gate and marks
+  an eligible draft ready. An explicit review-only request or an explicit user
+  hold on draft state or readiness limits the run to review publication and
+  reporting: no code fix, no thread resolution, no draft-state change, and no
+  merge.
 - A question about an existing review calls for an answer, rather than a round.
 
 ## 1 — Review the head
@@ -167,5 +171,4 @@ review evidence, unresolved findings, an owed human action, a closed PR, a
 changed head without revalidated evidence, or an explicit instruction to keep
 the PR draft leaves it unchanged. Preserve the available continuation and
 report the unmet condition. A clean standalone review may proceed directly to
-this step without inventing a fix or fix-delta pass. Do not fix findings or
-resolve threads unless requested.
+this step without inventing a fix or fix-delta pass.
