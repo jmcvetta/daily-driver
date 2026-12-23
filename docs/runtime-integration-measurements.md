@@ -1,4 +1,50 @@
-# Runtime integration measurements
+ # Runtime integration measurements
+
+## GPT standing-fragment comparison — 2026-12-23
+
+The current baseline is `bb6bba256c871350275475bf77c36e266e411997`.
+A credential-free loopback provider drove Omp 19.8.11 in disposable homes,
+with the baseline and candidate linked separately. This is a scripted
+request-construction comparison, not billing, autonomous behavior or policy
+compliance evidence.
+
+Only the Omp GPT-family fragment changed: 2,068 to 1,251 UTF-8 bytes. The
+shared constitution remains the authority for universal safety, isolation,
+evidence and continuation. The fragment keeps the GPT-specific warning
+against invented restrictions and the distinctions between reporting,
+readiness, merging and existing limitations. Workflow-specific rules remain
+in their existing skills. No skill trigger or harness route changed; the
+model-family registry still selects by final model ID segment, not provider.
+Claude Code, Codex and Antigravity do not receive this fragment.
+
+Each matched trace included a parent and child, two reads of the applicable
+skill, a switch to a non-GPT model and back, real RPC compaction, two further
+skill reads, and a resumed process. The ordinary trace read `task-worktree`;
+the undertaking trace also invoked local undertaking routing; the watch trace
+registered, checkpointed and stopped a disposable watch. Both arms ran the
+same scripted calls. This bounds delivery for those calls, not a complete
+real-world undertaking or watch.
+
+The table sums UTF-8 bytes of system messages and returned tool text on each
+subject request. It includes other system text and non-skill tool results, so
+it is a consistent upper-bound proxy, not a tokenizer or billing measure.
+Each skill was returned completely on all four reads; replayed history is
+counted each time it appeared. All subject requests carried one complete
+shared constitution; GPT requests carried one complete applicable fragment,
+including child and resumed requests, while non-GPT requests carried none.
+There were no tool errors in these captures. The compaction summarizer and
+capability probes are excluded from the subject totals.
+
+| Scripted trace | Subject requests | Baseline bytes | Candidate bytes | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | 18 | 795,101 | 781,212 | -13,889 |
+| Undertaking | 19 | 782,395 | 767,689 | -14,706 |
+| Watch | 21 | 876,188 | 859,848 | -16,340 |
+
+There was no aggregate regression in these three traces. The non-GPT switch
+had no fragment saving; neither arm delivered the GPT fragment there. This
+comparison does not prove that an agent will retrieve the right skills, or
+that an unmeasured workflow saves context. Historical measurements follow.
 
 Historical record of the progressive-disclosure delivery measurements behind
 [harness-integration.md](harness-integration.md). The checkpoints below are
