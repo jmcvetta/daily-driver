@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const ATTRIBUTION_KEYS = new Map([
 	["co-authored-by", "Co-Authored-By"],
@@ -8,6 +10,8 @@ const ATTRIBUTION_KEYS = new Map([
 	["codex-session", "Codex-Session"],
 ]);
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
+const SOURCE_BATCH_FILE_LIMIT = 16;
+const SOURCE_BATCH_BYTE_LIMIT = 1024 * 1024;
 
 function messageText(value, name) {
 	if (typeof value !== "string" || value.includes("\0")) {
@@ -23,20 +27,66 @@ function trailerValue(value, name) {
 	return value;
 }
 
-function parseTrailers(message) {
-	// Parse outside the caller's repository, without user/system configuration.
-	// --only-input (included in --parse) never executes configured trailer commands.
-	const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_COUNT: "0" };
-	for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS"]) delete env[key];
-	const output = execFileSync("git", ["-c", "trailer.separators=:", "interpret-trailers", "--parse", "--no-divider"], {
-		cwd: tmpdir(), env, input: message, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
-		stdio: ["pipe", "pipe", "pipe"], timeout: 10000,
-	});
+function parseTrailerOutput(output) {
 	return output.split("\n").filter(Boolean).map(line => {
 		const colon = line.indexOf(":");
 		if (colon < 1) throw new Error("Git returned an invalid trailer record");
 		return { key: line.slice(0, colon), value: line.slice(colon + 1).trim() };
 	});
+}
+
+function parserEnvironment() {
+	const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_COUNT: "0" };
+	for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS"]) delete env[key];
+	return env;
+}
+
+function parseTrailers(message) {
+	// Parse outside the caller's repository, without user/system configuration.
+	// --only-input (included in --parse) never executes configured trailer commands.
+	const output = execFileSync("git", ["-c", "trailer.separators=:", "interpret-trailers", "--parse", "--no-divider"], {
+		cwd: tmpdir(), env: parserEnvironment(), input: message, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+		stdio: ["pipe", "pipe", "pipe"], timeout: 10000,
+	});
+	return parseTrailerOutput(output);
+}
+
+function parseSourceTrailers(messages) {
+	if (!messages.length) return [];
+	const directory = mkdtempSync(join(tmpdir(), "daily-driver-source-trailers-"));
+	const records = [];
+	try {
+		let start = 0;
+		while (start < messages.length) {
+			let end = start;
+			let bytes = 0;
+			while (end < messages.length && end - start < SOURCE_BATCH_FILE_LIMIT) {
+				const nextBytes = Buffer.byteLength(messages[end]);
+				if (end > start && bytes + nextBytes > SOURCE_BATCH_BYTE_LIMIT) break;
+				bytes += nextBytes;
+				end++;
+				if (bytes > SOURCE_BATCH_BYTE_LIMIT) break;
+			}
+			const paths = [];
+			for (let index = start; index < end; index++) {
+				const path = join(directory, `source-${index}.txt`);
+				writeFileSync(path, messages[index], { mode: 0o600 });
+				paths.push(path);
+			}
+			const output = execFileSync("git", [
+				"-c", "trailer.separators=:", "interpret-trailers", "--parse", "--no-divider", ...paths,
+			], {
+				cwd: tmpdir(), env: parserEnvironment(), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+				stdio: ["ignore", "pipe", "pipe"], timeout: 10000,
+			});
+			records.push(...parseTrailerOutput(output));
+			for (const path of paths) rmSync(path, { force: true });
+			start = end;
+		}
+		return records;
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
 }
 
 function recordId({ key, value }) {
@@ -110,10 +160,8 @@ export function prepareCommitMessage({ body, sourceMessages = [], coAuthor }, ct
 	let prepared = body;
 	for (const span of removed.reverse()) prepared = prepared.slice(0, span.start) + prepared.slice(span.end);
 	const additions = [];
-	for (const message of sourceMessages) {
-		for (const record of parseTrailers(message)) {
-			if (append(record)) additions.push(trailers.at(-1));
-		}
+	for (const record of parseSourceTrailers(sourceMessages)) {
+		if (append(record)) additions.push(trailers.at(-1));
 	}
 	for (const record of [
 		...(coAuthor === undefined ? [] : [{ key: "Co-Authored-By", value: coAuthor }]),
