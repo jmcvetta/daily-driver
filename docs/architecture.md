@@ -239,6 +239,10 @@ Important boundaries:
   push, merge, or change configuration.
 - Reminders are process-local and disappear at session shutdown. Optional durable
   supervision uses SQLite and explicit recovery instead.
+- Structured watch continuations reconcile unfinished items against an
+  observation receipt before ordinary retirement. A coalesced owner wake
+  requests reconciliation without granting authority or starting another
+  supervisor; explicit stops remain immediate.
 - Operator model, provider, effort, cancellation, and approval choices remain
   authoritative over routing defaults.
 

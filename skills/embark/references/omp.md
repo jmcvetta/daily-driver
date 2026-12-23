@@ -167,16 +167,29 @@ operational facts where applicable. Record worker issue/job IDs, relevant PRs
 and exact compared values, not policy dumps or credentials. Authority
 references are not approval; holds persist until the user releases them.
 
+Before an ordinary pause, finish or handoff, apply the
+[Omp watched-turn reconciliation contract](../../pr/references/omp.md#the-owner-continuation)
+while this registration is active. Account for every unfinished child,
+including undispatched siblings, against current dependencies, capacity,
+ownership, holds and execution limits. A running worker covers only its own
+matching work and result wake; it cannot establish coverage for a sibling.
+Continue permitted uncovered work without duplicating a live owner. The graph
+alone does not establish permission, readiness or capacity. The `observe`
+result's item IDs are `epic` and each open child as `<owner>/<repo>#<number>`;
+submit an assessment for each through `disposition`. A `job` assessment must
+match that child's recorded worker.
+
 Use `get` to recover the current record. After relevant current reads or
 permitted work, `checkpoint` the latest snapshot and 600-second delay; an
 unrelated question or event alone is not reconciliation. The module maintains
 fallback coverage and coalesces due work with native worker/service turns.
 Never create a second backstop or migrate delayed implementor reports into it.
 When no wave action or report is owed, call `daily_driver_watch` with
-`action: "observe"` and reconcile its exact snapshot. Checkpoint using the
-returned `receipt` and `wait: {kind: "wave", deadlines: []}` only when the
-complete active wave is still waiting. Include any known action deadlines as
-UTC milliseconds. A stale receipt or unavailable observation requires normal
+`action: "observe"` and reconcile its exact snapshot. Submit a fully covered
+disposition using its `receipt` and `wait: {kind: "wave", deadlines: []}` only
+when the complete active wave is still waiting and all other unfinished
+children are accounted for. Include any known action deadlines as UTC milliseconds.
+A stale receipt or unavailable observation requires normal
 reconciliation; a checkpoint without a receipt clears the quiet baseline.
 When a quiet-task threshold wakes the coordinator, a fresh receipt-backed
 checkpoint for the same registration, workers and observed evidence records
@@ -191,9 +204,11 @@ For a live legacy backstop, cancel its exact known `triggerId` with
 retain the legacy owner and report the failure; an unknown ID is not migrated.
 Never cancel unrelated requested reminders.
 
-On completion, by-hand or genuine human-only stop, call
-`daily_driver_watch({action: "stop", key: <key>})`; stop the persistent named
-CI service separately with `write proc://<name>/kill`. A stale wake does not
+After reconciliation establishes completion, by-hand handoff or a genuine
+human-only handoff, submit the corresponding terminal disposition. An ongoing
+human wait uses its evidenced prerequisite and resume path. Stop the persistent
+named CI service separately with `write proc://<name>/kill` when it is no
+longer needed. A stale wake does not
 clear a hold or authorize registration. A stopped record stays stopped; only a
 later explicitly authorized invocation may use the canonical key plus
 `:run:<uuid>` for a fresh run. Timers stop on shutdown; same-session resume

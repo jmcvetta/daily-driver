@@ -198,6 +198,70 @@ not replace `review-cycle`'s bounded CI watcher or the owner continuation below.
 The owner continuation
 =======================
 
+Before an ordinary pause, finish or handoff on an active locally owned PR
+watch, reconcile every unfinished PR and borrowed-review obligation against
+current evidence and the original authority, including scoped holds and
+execution limits. Continue independent permitted work that has no coverage;
+a blocked operation does not cover its siblings. Unknown ownership requires
+reconciliation, not a competing writer. Check whether an earlier job is still
+live before retrying it.
+
+For each unfinished item, a live owner covers it only with a matching live
+job or continuation and a result wake. A queued action needs an actual
+delivery route for that item. A wait needs a specific event or deadline, or an
+evidenced external prerequisite and its resume path. A service, saved
+`nextAction`, checkpoint, handoff note or elapsed timeout alone proves
+neither coverage nor permission. Bind the workflow's disposition to the
+active registration and current evidence; use the observation receipt and
+typed wait below where applicable. Do not retire the watch for an ordinary
+disposition while runnable work is uncovered. Genuine completion, by-hand
+handoff and ownership transfer retain their existing cleanup rules.
+
+If the owner turn ends with an unresolved gap or without a disposition, the
+active watch requests prompt reconciliation through its existing managed
+callback and coalesced hidden wake, not a nested turn or a new owner. Prefer
+pending native or user input, answer direct questions first, and recheck
+coverage before delivery. One unchanged gap gets at most one extra wake;
+material item or evidence changes can make it eligible again. Verified quiet
+waits retain their existing cadence and thresholds. The wake requests
+reconciliation only: it does not dispatch work or grant authority. Preserve
+stops, cancellation, holds, transfer and newer decisions across delayed
+reads and callbacks; never revive a stopped record.
+
+For the structured route, call `daily_driver_watch({action: "observe", key})`
+and reconcile its `snapshot` and exact `items` list. Submit
+`daily_driver_watch({action: "disposition", key, receipt, items})` with one
+assessment per returned item. Item IDs are `currency`, `review` and `landing`
+for a PR owner, including borrowed review; standalone review uses `review`.
+Each assessment has `item` and `kind`:
+
+- `job`: `jobId` and `event: "job-result"` for a matching observed running
+  native job and its result delivery.
+- `queued`: `event: "watch"`, a future `deadline`, `evidence` of the queued
+  item and `resume` action. The existing owner timer delivers by that deadline.
+- `wait`: `event` is `ci`, `review`, `human`, `feedback`, `merge`, `wave`,
+  `dependency`, `capacity`, `hold`, `deadline` or `external`; supply
+  `evidence` and `resume`, plus a future `deadline` when applicable.
+  A `deadline` event requires its timestamp; `hold` evidence must match the
+  saved hold, `dependency` evidence an open `<repo>#<number>` blocker, and
+  `capacity` a live observed `jobId`.
+- `complete` needs `evidence`; `handoff` and `transfer` need `evidence` and
+  `resume`. `uncovered` and `unknown` need only `item` and `kind`, and request
+  reconciliation; unknown ownership is not permission to dispatch.
+
+A disposition may report gaps while remaining active. Add `finish:
+"complete" | "handoff" | "transfer"` for ordinary terminal cleanup only when
+every exact item is terminal. Optional `wait` and `delaySeconds` retain the
+existing quiet cadence. A fully covered disposition with the typed `wait`
+below replaces the receipt-backed quiet checkpoint for this route. An ordinary
+checkpoint updates metadata; it does not establish item coverage.
+
+Explicit control stops, cancellation and safety stops take effect immediately,
+without waiting for observation or ordinary reconciliation. A scoped hold
+blocks its operation, not independent work. This contract also applies to
+active Omp embark and standalone review watches; managed PR supervision keeps
+its own retry owner and must not acquire a second fallback.
+
 **Keep one structured owner continuation alongside the detached service.**
 Register with `daily_driver_watch({action: "register", key: <key>,
 delaySeconds: 120, state: <state>})`, using
@@ -223,7 +287,8 @@ not a second review record. A standalone review owns its own record.
 
 When a complete read leaves no report or permitted action owed, call
 `daily_driver_watch({action: "observe", key})` and reconcile its exact snapshot.
-Checkpoint with its `receipt` and `wait: {kind: "ci" | "review" | "human" | "feedback" | "merge",
+Submit a fully covered disposition with its `receipt` and
+`wait: {kind: "ci" | "review" | "human" | "feedback" | "merge",
 deadlines: [<UTC milliseconds>, ...]}` only while that condition remains unmet.
 Include every current CI-window deadline; CI waits require at least one. The
 receipt is single-use and bound to the watch revision and observation inputs.
@@ -444,10 +509,11 @@ deadlines, but no watch runs across shutdown. If registration or checkpoint
 fails, diagnose and report the exact continuation gap; do not claim an armed
 owner. Keep supervising an existing CI service where possible.
 
-On merge, close or user stop, stop the matching `daily_driver_watch` record
-and owned services; completion of implementation is not terminal PR cleanup.
-Stop before a stop-time push. A stale wake cannot clear a hold, do work or
-recover itself. Before any recovery, inspect the service, reconcile the exact
+On merge or close, use the ordinary terminal disposition above and stop owned
+services; completion of implementation is not terminal PR cleanup. On a user
+stop, stop the matching `daily_driver_watch` record and owned services
+immediately. Stop before a stop-time push. A stale wake cannot clear a hold,
+do work or recover itself. Before any recovery, inspect the service, reconcile the exact
 PR's current state and owner/issue identity, and check applicable user stops
 and scoped holds. Use `daily_driver_watch({action: "recover", key: <prior key>})`
 only for the exact same owner/issue/PR continuation whose journal records an

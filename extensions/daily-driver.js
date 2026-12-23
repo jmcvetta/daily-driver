@@ -3118,7 +3118,6 @@ export default function dailyDriverExtension(pi, {
 		pi,
 		settingsFor,
 		async (ctx, issue) => {
-			watchContinuations.stopOwnerNonPr(ctx, issue);
 			const result = await notificationPolicy.notify(ctx, {
 				reason: "work_complete",
 				key: `undertaking-${issue}-complete`,
@@ -3134,6 +3133,7 @@ export default function dailyDriverExtension(pi, {
 			finally { await conflictTool.drainIssue(issue); }
 		},
 		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
+		(ctx, issue) => watchContinuations.stopOwnerNonPr(ctx, issue),
 	);
 	pi.on("session_start", async (_event, ctx) => {
 		invalidateStartupState();

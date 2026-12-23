@@ -290,6 +290,46 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
+	watchCheck("unfinished watched turn coalesces one immediate reconciliation", async create => {
+		const evidence = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }, services: [] };
+		const s = await create({ observe: async () => structuredClone(evidence) });
+		ok(await s.register(PR, prState({ workers: [], services: [] }), 120));
+		ok(await s.register(OTHER_PR, prState({ number: 74, workers: [], services: [] }), 120));
+		ok(await s.call({ action: "checkpoint", key: PR }));
+		await s.fire("agent_end");
+		await s.advance(0);
+		assert.equal(s.sent.length, 1, "an ordinary checkpoint cannot defer uncovered work");
+		assert.deepEqual(new Set(s.sent[0].msg.details.registrations.map(item => item.key)), new Set([PR, OTHER_PR]));
+		await s.fire("agent_end");
+		await s.advance(0);
+		assert.equal(s.sent.length, 1, "unchanged gaps cannot cause an immediate wake loop");
+		evidence.pr.head = "two";
+		ok(await s.call({ action: "checkpoint", key: PR }));
+		await s.fire("agent_end");
+		await s.advance(0);
+		assert.equal(s.sent.length, 2, "a material evidence change permits renewed reconciliation");
+		assert.deepEqual(s.sent[1].msg.details.registrations.map(item => item.key), [PR]);
+	});
+
+	for (const [key, workflow, names] of [
+		[PR, "pr", ["currency", "review", "landing"]],
+		[REVIEW, "review-cycle", ["review"]],
+	]) {
+		watchCheck(`${workflow} incomplete disposition cannot retire its watch`, async create => {
+			const evidence = { workflow, pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [] }, services: [], jobs: { running: [] } };
+			const s = await create({ observe: async () => structuredClone(evidence) });
+			ok(await s.register(key, prState({ workflow, workers: [], services: [] }), 120));
+			const receipt = ok(await s.call({ action: "observe", key })).details.receipt;
+			const items = names.map(item => ({ item, kind: "uncovered" }));
+			rejected(await s.call({ action: "disposition", key, receipt, items, finish: "handoff" }), /unresolved|terminal|finish/iu);
+			assert.equal((await s.record(key)).lifecycle, "active");
+			await s.fire("agent_end");
+			await s.advance(0);
+			assert.equal(s.sent.length, 1);
+			assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [key]);
+		});
+	}
+
 	watchCheck("verified CI expiry checkpoints without a wake and changed evidence wakes", async create => {
 		const evidence = { workflow: "pr", pr: { state: "OPEN", currency: "current", ci: "in_flight", failures: [], head: "one" }, services: [] };
 		const s = await create({ observe: async () => structuredClone(evidence) });
@@ -407,10 +447,27 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		}
 	});
 
-	watchCheck("ended owned wave worker makes observation unavailable", async create => {
-		const s = await create();
-		s.ctx.getAsyncJobSnapshot = () => ({ running: [] });
-		await assert.rejects(observeWatch({ state: state({ services: [] }) }, s.ctx), /worker is not running/u);
+	watchCheck("ended owned wave worker remains visible alongside the graph", async () => {
+		const root = mkdtempSync(join(tmpdir(), "watch-ended-worker-"));
+		try {
+			const graph = { epic: { state: "OPEN" }, children: [
+				{ repository: "example/project", number: 1066, state: "OPEN", pullRequest: null },
+			] };
+			writeFileSync(join(root, "python3"), `#!/bin/sh\n/bin/cat >/dev/null\nprintf '%s\\n' '${JSON.stringify(graph)}'\n`);
+			chmodSync(join(root, "python3"), 0o755);
+			const moduleUrl = new URL("../extensions/watch-observation.mjs", import.meta.url).href;
+			const source = `import { observeWatch } from ${JSON.stringify(moduleUrl)};
+				const ctx = { getAsyncJobSnapshot: () => ({ running: [] }) };
+				console.log(JSON.stringify(await observeWatch({ state: ${JSON.stringify(state({ services: [] }))} }, ctx)));`;
+			const output = execFileSync(process.execPath, ["--input-type=module", "-e", source], {
+				encoding: "utf8", env: { ...process.env, PATH: root + delimiter + process.env.PATH },
+			});
+			const observed = JSON.parse(output);
+			assert.deepEqual(observed.jobs.running, []);
+			assert.deepEqual(observed.graph, graph);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 	for (const change of ["failure", "unregistered", "review"]) {
 		watchCheck(`changed ${change} evidence wakes`, async create => {
@@ -474,6 +531,51 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.deepEqual(await s.record(PR), before);
 		assert.equal(s.sent.length, 0);
 		assert.ok(s.diagnostics.some(([message]) => message.includes("fixture append failed")));
+	});
+
+	watchCheck("timed-out build and runnable sibling prevent ordinary wave completion", async create => {
+		const hold = "Do not merge without user approval.";
+		const observation = {
+			workflow: "embark", graph: { epic: { state: "OPEN" }, children: [1066, 1067, 1068].map(number => ({
+				repository: "example/project", number, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null,
+			})) }, prs: [], services: [], jobs: { running: ["worker-1066"] },
+		};
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [], holds: [hold] })));
+		const assess = async () => ok(await s.call({ action: "observe", key: EPIC }));
+		const items = [
+			{ item: "epic", kind: "wait", event: "capacity", jobId: "worker-1066", evidence: "Worker occupies the available slot", resume: "Reassess when the worker finishes" },
+			{ item: "example/project#1066", kind: "job", jobId: "worker-1066", event: "job-result" },
+			{ item: "example/project#1067", kind: "uncovered" },
+			{ item: "example/project#1068", kind: "wait", event: "hold", evidence: hold, resume: "Reassess the held merge after release" },
+		];
+		let receipt = (await assess()).details.receipt;
+		rejected(await s.call({ action: "disposition", key: EPIC, receipt, items, finish: "complete" }), /unresolved|terminal|finish/iu);
+		assert.equal((await s.record(EPIC)).lifecycle, "active");
+		receipt = (await assess()).details.receipt;
+		ok(await s.call({ action: "disposition", key: EPIC, receipt, items }));
+		await s.fire("agent_end");
+		await s.advance(0);
+		assert.equal(s.sent.length, 1, "the undispatched sibling must prompt reconciliation");
+		assert.deepEqual((await s.record(EPIC)).state.holds, [hold]);
+		observation.jobs.running = [];
+		receipt = (await assess()).details.receipt;
+		rejected(await s.call({ action: "disposition", key: EPIC, receipt, items }), /job|running|evidence/iu);
+	});
+
+	watchCheck("a live worker cannot hide an undispatched sibling", async create => {
+		const observation = { workflow: "embark", graph: { epic: { state: "OPEN" }, children: [
+			{ repository: "example/project", number: 1066, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+			{ repository: "example/project", number: 1067, state: "OPEN", kind: "task", blockedBy: [], pullRequest: null },
+		] }, prs: [], services: [] };
+		const s = await create({ observe: async () => structuredClone(observation) });
+		ok(await s.register(EPIC, state({ services: [] })));
+		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
+		rejected(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }), /ineligible/u);
+		await s.fire("agent_end");
+		await s.advance(0);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual(s.sent[0].msg.details.registrations.map(item => item.key), [EPIC]);
 	});
 
 	watchCheck("wave counts unchanged PR check-ins and wakes on the second", async create => {
@@ -961,8 +1063,8 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		}
 	});
 
-	// Due work during a busy turn must not queue a second request if that turn checkpoints it.
-	watchCheck("busy or host-pending expiry is consumed only by reconciliation", async create => {
+	// A metadata checkpoint alone does not cover work left unfinished by a busy turn.
+	watchCheck("busy or host-pending expiry requires a disposition", async create => {
 		for (const busyKind of ["busy", "pending"]) {
 			const s = await create();
 			ok(await s.register());
@@ -975,8 +1077,10 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			s.setBusy(false); s.setPending(false);
 			await s.fire("agent_end");
 			await s.advance(1000);
-			assert.deepEqual(s.sent, []);
-			assert.equal((await s.record()).deadline, 1_200_000);
+			assert.equal(s.sent.length, 1);
+			await s.fire("agent_end");
+			await s.advance(1000);
+			assert.equal(s.sent.length, 1, "unchanged gaps do not repeat immediately");
 		}
 	});
 
@@ -1003,9 +1107,10 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 1);
 		await s.fire("agent_end", { error: "Scripted provider failed before a checkpoint." });
 		await s.advance(1000);
-		assert.equal(s.sent.length, 1);
-		await s.advance(114_000);
-		assert.equal(s.sent.length, 2, "normal fallback cadence remains live after a failed turn");
+		assert.equal(s.sent.length, 2);
+		await s.fire("agent_end");
+		await s.advance(1000);
+		assert.equal(s.sent.length, 2, "an unchanged gap does not cause an immediate loop");
 	});
 
 	watchCheck("send failure is recorded and retried only at the next normal deadline", async create => {
@@ -1646,6 +1751,7 @@ function registerExtensionIntegrationChecks(check, makeSession, fakeModelClassSe
 			await s.start();
 			ok(await s.register(EPIC, state()));
 			ok(await s.register(PR, prState()));
+			ok(await s.call({ action: "stop", key: EPIC }));
 			const owner = ok(await s.call({ action: "get", key: PR })).details.record;
 			ok(await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx));
 			assert.equal(await s.lifecycle(EPIC), "stopped");
@@ -1732,37 +1838,45 @@ function registerExtensionIntegrationChecks(check, makeSession, fakeModelClassSe
 		}
 	});
 
-	// A failed stop callback must not claim cancellation or emit successful completion.
-	for (const operation of ["cancel", "finish"]) {
-		check(`watch continuations: ${operation} reports watch-stop persistence failure`, async () => {
-			let aborts = 0;
-			const reports = [];
-			const s = integrated({ onAbort() { aborts++; } });
-			s.ctx.ui.notify = (message, type) => reports.push({ message, type });
-			try {
-				await s.start();
-				ok(await s.register(EPIC, state()));
-				ok(await s.register(PR, prState()));
-				const append = s.pi.appendEntry;
-				s.pi.appendEntry = (customType, data) => {
-					if (customType === ENTRY && data.lifecycle === "stopped") throw new Error("scripted stop persistence failure");
-					return append(customType, data);
-				};
-				if (operation === "cancel") {
-					await s.commands.get("undertaking").handler("cancel 1065", s.ctx);
-					assert.equal(aborts, 0, "failed watch stop must precede and prevent abort/wait");
-					assert.ok(reports.some(report => /scripted stop persistence failure/u.test(report.message)));
-				} else {
-					const result = await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx);
-					rejected(result);
-					assert.match(result.content.map(part => part.text).join("\n"), /scripted stop persistence failure/u);
-				}
-				assert.equal(await s.lifecycle(EPIC), "active");
-				assert.equal(await s.lifecycle(PR), "active");
-				assert.deepEqual(s.notifications, []);
-			} finally { await s.close(); }
-		});
-	}
+	// A failed stop must not claim cancellation or abort the owner.
+	check("watch continuations: cancel reports watch-stop persistence failure", async () => {
+		let aborts = 0;
+		const reports = [];
+		const s = integrated({ onAbort() { aborts++; } });
+		s.ctx.ui.notify = (message, type) => reports.push({ message, type });
+		try {
+			await s.start();
+			ok(await s.register(EPIC, state()));
+			ok(await s.register(PR, prState()));
+			const append = s.pi.appendEntry;
+			s.pi.appendEntry = (customType, data) => {
+				if (customType === ENTRY && data.lifecycle === "stopped") throw new Error("scripted stop persistence failure");
+				return append(customType, data);
+			};
+			await s.commands.get("undertaking").handler("cancel 1065", s.ctx);
+			assert.equal(aborts, 0, "failed watch stop must precede and prevent abort/wait");
+			assert.ok(reports.some(report => /scripted stop persistence failure/u.test(report.message)));
+			assert.equal(await s.lifecycle(EPIC), "active");
+			assert.equal(await s.lifecycle(PR), "active");
+			assert.deepEqual(s.notifications, []);
+		} finally { await s.close(); }
+	});
+
+	check("watch continuations: unfinished watch prevents undertaking completion", async () => {
+		const s = integrated();
+		try {
+			await s.start();
+			ok(await s.register(EPIC, state()));
+			ok(await s.register(PR, prState()));
+			const result = await s.tools.get("daily_driver_finish_undertaking").execute("finish", { issue: 1065 }, undefined, undefined, s.ctx);
+			rejected(result);
+			assert.match(result.content.map(part => part.text).join("\n"), /Reconcile active non-PR watches/u);
+			assert.notEqual(s.rec.entries.filter(entry => entry.customType === "daily-driver-undertaking-route").at(-1).data.lifecycle, "completed");
+			assert.equal(await s.lifecycle(EPIC), "active");
+			assert.equal(await s.lifecycle(PR), "active");
+			assert.deepEqual(s.notifications, []);
+		} finally { await s.close(); }
+	});
 
 	// Requested reminders retain their existing visible, user-attributed follow-up transport.
 	check("watch continuations: ordinary reminders remain visible and independently cancellable", async () => {
