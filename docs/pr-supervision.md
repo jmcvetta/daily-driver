@@ -108,10 +108,13 @@ The host command is `scripts/pr-inbox-host.py --database <path>`; `--once`
 performs one bounded pass. It selects work with the same eligibility statement
 as the owner extension and the active controller
 ([`extensions/pr-inbox-statements.json`](../extensions/pr-inbox-statements.json)). It holds an exclusive file lock across host work.
-The extension registers owner metadata, refreshes its route/heartbeat, admits
-one generation, and retries an unreceived delivery at most five times with
-bounded exponential backoff. Duplicate and older generations do not reset
-that budget. A newer generation fences the old admission. `stop`, `hold` and
+The extension checks ownership and due work every second without opening a
+write transaction for an empty delivery poll. It refreshes the owner heartbeat
+every five seconds, on binding, and on route changes; recovery still uses the
+ten-second freshness boundary. It admits one generation and retries an
+unreceived delivery at most five times with bounded exponential backoff.
+Duplicate and older generations do not reset that budget. A newer generation
+fences the old admission. `stop`, `hold` and
 `release` are explicit inbox controls; stops cannot be cleared by release.
 On graceful shutdown the owner metadata remains for cold recovery. The host
 reuses configured credentials in place and never copies them.
