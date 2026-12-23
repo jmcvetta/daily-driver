@@ -5,15 +5,6 @@ import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { installPrSupervisorTools } from "./pr-supervisor-tools.mjs";
 
-const statements = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "pr-inbox-statements.json"), "utf8"));
-const DUE_FILTER = `FROM deliveries d WHERE d.session=:session AND ${statements.eligible}`;
-const HAS_DUE = `SELECT 1 ${DUE_FILTER} LIMIT 1`;
-const SELECT_DUE = `SELECT d.* ${DUE_FILTER} ORDER BY d.next_attempt,d.identity LIMIT 1`;
-const SETTLE_TURN = `UPDATE deliveries AS d SET running=NULL,
-	status=CASE WHEN ${statements.requeue} THEN 'pending' ELSE d.status END,
-	fence=CASE WHEN ${statements.requeue} THEN d.fence+1 ELSE d.fence END,
-	admission=CASE WHEN ${statements.requeue} THEN NULL ELSE d.admission END
-	WHERE d.identity=:identity AND d.running=:admission`;
 const MANAGED_SCHEMA = 2;
 const DELIVERY_POLL_MS = 1000;
 const HEARTBEAT_REFRESH_SECONDS = 5;
@@ -79,6 +70,15 @@ function deliveryMessage(delivery, marker) {
 /** Install an opt-in durable receipt inbox on this bound Omp owner only. */
 export default function installPrSupervisionInbox(pi, { databasePath = process.env.DAILY_DRIVER_PR_INBOX, initialize, recovery, bindLegacyAdmissionReader } = {}) {
 	if (!databasePath) return;
+	const statements = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "pr-inbox-statements.json"), "utf8"));
+	const DUE_FILTER = `FROM deliveries d WHERE d.session=:session AND ${statements.eligible}`;
+	const HAS_DUE = `SELECT 1 ${DUE_FILTER} LIMIT 1`;
+	const SELECT_DUE = `SELECT d.* ${DUE_FILTER} ORDER BY d.next_attempt,d.identity LIMIT 1`;
+	const SETTLE_TURN = `UPDATE deliveries AS d SET running=NULL,
+		status=CASE WHEN ${statements.requeue} THEN 'pending' ELSE d.status END,
+		fence=CASE WHEN ${statements.requeue} THEN d.fence+1 ELSE d.fence END,
+		admission=CASE WHEN ${statements.requeue} THEN NULL ELSE d.admission END
+		WHERE d.identity=:identity AND d.running=:admission`;
 	if (!recovery) {
 		const controls = installPrSupervisorTools(pi, { databasePath });
 		recovery = controls.recovery;
