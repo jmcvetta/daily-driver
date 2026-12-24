@@ -34,11 +34,11 @@ starts Omp.
   - [Intonation](#rmb-req-intonation) · [Criteria](#rmb-crit-intonation)
   - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
-- [Interface, installation and transfer](#interface-installation-and-transfer)
+- [Interface, installation and upgrades](#interface-installation-and-upgrades)
   - [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
   - [What `rmb` replaces](#rmb-req-retirement) · [Criteria](#rmb-crit-retirement)
   - [Storage and installation](#rmb-req-installation) · [Criteria](#rmb-crit-installation)
-  - [Transfer, upgrade and rollback](#rmb-req-transfer) · [Criteria](#rmb-crit-transfer)
+  - [Upgrade and rollback](#rmb-req-upgrade) · [Criteria](#rmb-crit-upgrade)
 
 ## Example
 
@@ -129,7 +129,8 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
 | How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Storage and installation](#rmb-req-installation) |
-| What changes when `rmb` takes over? | [What `rmb` replaces](#rmb-req-retirement) · [Transfer, upgrade and rollback](#rmb-req-transfer) |
+| Does `rmb` inherit existing watches? | [What `rmb` replaces](#rmb-req-retirement) |
+| What survives a change of `rmb` version? | [Upgrade and rollback](#rmb-req-upgrade) |
 
 ## Obligations and evidence
 
@@ -677,7 +678,7 @@ maintenance. Epic completion requires the coordinated outcome.
 - Release, re-registration, resume and rollback cannot revive the run or
   repeat the request.
 
-## <a name="interface-installation-and-migration"></a>Interface, installation and transfer
+## <a name="interface-installation-and-migration"></a><a name="interface-installation-and-transfer"></a>Interface, installation and upgrades
 
 ### <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
 
@@ -695,9 +696,9 @@ live job and service facts; GitHub is authoritative for remote facts.
   forward notice content to the model through a tool result or summary.
 
 Support registration, changes to the obligee agent’s action or wait,
-Considerance, Examination, scoped hold and release, stop,
-transfer, discharge and read-only inspection. A caller cannot supply
-arbitrary commands or turn an Examination into a write.
+Considerance, Examination, scoped hold and release, stop, discharge and
+read-only inspection. A caller cannot supply arbitrary commands or turn
+an Examination into a write.
 
 **Inspection neither examines nor schedules work.** Distinguish unknown
 from absent. Show the following information:
@@ -721,31 +722,39 @@ from absent. Show the following information:
 
 ### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="what-rmb-replaces"></a><a name="rmb-req-retirement"></a>What `rmb` replaces (RMB-REQ-RETIREMENT)
 
-For each adopted obligation, `rmb` replaces journal-based scheduling, PR and
-review reminders, independent CI and epic backstops, and the managed
-controller's scheduling and Intonation retry decisions. For adopted branch
-maintenance, it replaces the separate periodic branch updater, including
-the authorized clean update request. No independent branch or CI watcher
-is required for that work.
+**The old Daily Driver watcher and Remembrancer never run in the same
+Omp session.** They operate independently. `rmb` neither reads nor changes
+the old watcher’s records. It does not import watches, coordinate with
+the old watcher or take over requests that watcher started.
+
+In a Remembrancer session, the obligee agent places obligations directly
+with `rmb`. On resume, `rmb` continues only its own obligations. It replaces
+journal-based scheduling, PR and review reminders, independent CI and epic
+backstops, and the managed controller’s scheduling and Intonation retries.
+For authorized branch maintenance, `rmb` also replaces the separate
+periodic branch updater.
 
 Keep Omp's session journal for native evidence, not as another source of due
 times. Native results may signal a change but cannot independently intone
 for the same work.
 
 `rmb` does not resolve conflicts, decide readiness, dispatch workers, merge
-PRs into their base or close issues. Unrelated reminders, other harnesses
-and work not transferred are unaffected.
+PRs into their base or close issues. Unrelated reminders and other harnesses
+are unaffected.
 
 #### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)
 
-- With disposable obligee agents and a local provider, adopt an ordinary
-  PR, a managed PR and an epic. Trigger the old reminders and deadlines.
-  Only `rmb` schedules the next check, initiates branch updates or decides
-  when to intone for the adopted work.
+- Leave a PR watch record from an old session on disk. Start a separate
+  Remembrancer session with an empty obligation store. Verify that `rmb`
+  never opens the old record and creates no obligation, deadline, branch
+  update or Remembrance from it.
+- In the Remembrancer session, register PR and epic obligations directly
+  with `rmb`. Resume that work with the old watcher and its records
+  unavailable. The obligations continue without starting the old watcher,
+  a separate branch updater or an independent CI or epic timer.
 - Deliver a native CI result. It can inform the next Considerance but
-  cannot independently wake the agent for the same obligation.
-- Leave a second PR under its original watcher and set an unrelated
-  reminder. Both still run as before.
+  cannot independently wake the agent for the same obligation. An
+  unrelated reminder still runs as before.
 
 ### <a name="storage-and-installation"></a><a name="rmb-req-installation"></a>Storage and installation (RMB-REQ-INSTALLATION)
 
@@ -773,37 +782,23 @@ and work not transferred are unaffected.
   remove the binary or deny access to the obligation store. Each failure
   exposes a coverage gap without starting another scheduler.
 
-### <a name="transfer-upgrade-and-rollback"></a><a name="rmb-req-transfer"></a>Transfer, upgrade and rollback (RMB-REQ-TRANSFER)
+### <a name="transfer-upgrade-and-rollback"></a><a name="rmb-req-transfer"></a><a name="rmb-req-upgrade"></a>Upgrade and rollback (RMB-REQ-UPGRADE)
 
-**Transfer applies only to work already under watch.** It means `rmb`
-takes over an existing Daily Driver watch for the same obligee agent.
-A new obligation placed directly with `rmb` needs no transfer.
+Upgrade and rollback apply only to Remembrancer’s own state.
 
-For an authorized transfer:
+Upgrade the obligation store under exclusive access with a recoverable
+backup. Preserve obligation identity, deadlines, holds, stops, retry
+budgets and unresolved effects across version changes. On rollback,
+preserve newer controls and outcomes. Never restore a stale snapshot as
+live authority or enable headless recovery.
 
-1. Compare what the existing watcher and `rmb` would do without letting
-   either act on the comparison.
-2. Identify every reminder, scheduler and updater for that work.
-   **An incomplete inventory prevents the switch.**
-3. Stop the old mechanisms from starting new work. Account for requests
-   already in flight. For example, if the old updater has asked GitHub to
-   update a branch, `rmb` must check the outcome, not repeat the request.
-4. Switch authority once. Preserve identity, deadlines, holds, stops, retry
-   budgets and unresolved effects.
+#### <a name="rmb-crit-transfer"></a><a name="rmb-crit-upgrade"></a>Acceptance criteria (RMB-CRIT-UPGRADE)
 
-Upgrade state under exclusive access with a recoverable backup. On rollback
-preserve newer controls and outcomes; never restore a stale snapshot as live
-authority or enable headless recovery through `rmb`.
-
-#### <a name="rmb-crit-transfer"></a>Acceptance criteria (RMB-CRIT-TRANSFER)
-
-Exercise an ordinary PR, a managed PR and an epic with disposable obligee agents
-and a local provider. No live work or credentials are required for these cases.
-
-- Compare decisions without changing either system. Omit an existing
-  watcher from the inventory. Authority stays with the original system.
-- Interrupt transfer before and after the switch. At no point can two
-  schedulers intone or two updaters submit requests for the same obligation.
-  Carry an outstanding branch update across transfer and rollback without replay.
-- Verify that restarting or rolling back after a stop preserves it.
-- An incompatible upgrade leaves the prior state readable.
+- Upgrade with an outstanding `rmb` branch update, then roll back.
+  The request remains accounted for and is not repeated. The obligation
+  retains its identity, deadline and remaining retry budget.
+- Record a hold, a stop and a completed action after the backup. Rollback
+  preserves each change. Restarting cannot revive stopped work or repeat
+  the completed action.
+- Interrupt an upgrade and verify that the backup is recoverable.
+  An incompatible upgrade leaves the prior state readable.
