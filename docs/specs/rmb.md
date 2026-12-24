@@ -1,7 +1,8 @@
 # Remembrancer v1
 
-An Omp agent places an obligation with Remembrancer (`rmb`, pronounced
-“rem-bee”). We call that agent the **obligee agent**. Remembrancer checks
+Remembrancer (`rmb`, pronounced “rem-bee”) is part of Daily Driver’s Omp
+extension. An Omp agent places an obligation with Remembrancer. We call
+that agent the **obligee agent**. Remembrancer checks
 what needs attention and can keep a PR branch current without a model
 turn. It reports a successful update directly to the operator.
 When judgment is needed, it calls the matter to the obligee agent’s attention.
@@ -34,9 +35,7 @@ starts Omp.
   - [Intonation](#rmb-req-intonation) · [Criteria](#rmb-crit-intonation)
   - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
-- [Interface and installation](#interface-and-installation)
-  - [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
-  - [Storage and installation](#rmb-req-installation) · [Criteria](#rmb-crit-installation)
+- [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
 
 ## Example
 
@@ -126,7 +125,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | When is a check needed? | [Considerance](#rmb-req-considerance) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
-| How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Storage and installation](#rmb-req-installation) |
+| How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) |
 
 ## Obligations and evidence
 
@@ -144,6 +143,9 @@ that agent’s obligations. `rmb` neither selects among agents nor tracks
 which Omp session serves the agent. Repeated registration must not duplicate
 work or erase a stop. **Intonation neither discharges an Obligation nor
 grants permission to act.**
+
+Keep obligations in an owner-only SQLite store outside Git and the plugin
+cache. Never persist credentials or protected instructions.
 
 #### <a name="ac-obligation"></a><a name="rmb-crit-obligation"></a>Acceptance criteria (RMB-CRIT-OBLIGATION)
 
@@ -177,6 +179,8 @@ before delivery. Do not replay missed intervals.
 
 #### <a name="ac-deadline"></a><a name="rmb-crit-deadline"></a>Acceptance criteria (RMB-CRIT-DEADLINE)
 
+- Start with an empty obligation store. No check, branch update or
+  Remembrance is scheduled until the obligee agent places an obligation.
 - Register PR and epic obligations and resume the session. Verify one
   timer for the earliest deadline, with no separate branch updater,
   CI timer or epic timer.
@@ -337,7 +341,10 @@ identities and permission scopes separate. Match the method, URL, query
 parameters, page or cursor, API version and representation headers. For
 GraphQL reads also match the operation, query and variables. If equivalence
 is uncertain, do not share. Never cache a write or store credentials.
-Respect response cache restrictions and the [storage rules](#rmb-req-installation).
+Respect response cache restrictions. Keep the disk cache separate from
+the [obligation store](#rmb-req-obligation), with the same privacy and
+location restrictions. The cache need not use SQLite. Skip persistent
+caching when the data cannot be retained safely.
 
 **Revalidate stored data.** Use GitHub’s [conditional GET](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests)
 with the saved `ETag` in `If-None-Match`. A `304 Not Modified` validates
@@ -370,6 +377,9 @@ not the obligation or the record of a pending write.
 
 Use a controlled GitHub endpoint and count requests, not just results.
 
+- Store an obligation and cache a GitHub read. Verify that both stores
+  are owner-only, separate and outside Git and the plugin cache. Delete
+  the cache: the obligation survives and the next read fetches fresh data.
 - Have session A cache a branch tip. In session B, with the same access,
   verify a conditional request using A’s `ETag`. Close A, change the tip
   and verify that B sees the change. Close B: no cache process remains.
@@ -686,13 +696,13 @@ maintenance. Epic completion requires the coordinated outcome.
 - Release, re-registration and resume cannot revive the run or repeat
   the request.
 
-## <a name="interface-installation-and-migration"></a><a name="interface-installation-and-transfer"></a>Interface and installation
-
-### <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
+## <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
 
 Use one Rust executable and crate named `rmb`. The Omp extension invokes it
 through a private, versioned standard-input/output interface. Omp provides
 live job and service facts; GitHub is authoritative for remote facts.
+If `rmb` is missing or the obligation store is unreadable, Omp reports
+a coverage gap without starting another scheduler.
 
 - **Caller.** Omp binds the obligee agent and scopes access to its work.
   Agents cannot supply their own proof of identity. Session IDs are not
@@ -719,7 +729,7 @@ from absent. Show the following information:
 | Why does it need attention? | Reason for attention and failures |
 | What happened after Intonation? | Latest delivery attempt, any interruption and separate evidence of action |
 
-#### <a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)
+### <a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)
 
 - Inspect a healthy wait, an overdue obligation, a failed read and an
   interrupted delivery. The four states are distinguishable without
@@ -727,36 +737,5 @@ from absent. Show the following information:
 - With two changes to one obligation based on the same revision, only the
   first can commit.
 - Reject an incompatible client without changing data.
-
-### <a name="storage-and-installation"></a><a name="rmb-req-installation"></a>Storage and installation (RMB-REQ-INSTALLATION)
-
-**Installing or updating Daily Driver is sufficient.** When Omp loads
-a release that includes Remembrancer, it uses `rmb` automatically.
-No separate command or setting is required.
-
-- **Storage.** Store obligations in an owner-only SQLite store outside Git
-  and the plugin cache. Keep the [shared GitHub cache](#rmb-req-cache)
-  separate, under the same privacy and location restrictions. The cache
-  need not use SQLite. Do not persist credentials or protected instructions;
-  skip persistent caching when the data cannot be retained safely.
-- **Installation.** Ship the Rust source with Daily Driver. The normal
-  Daily Driver install or update builds `rmb` from the locked release
-  and installs the versioned binary outside the replaceable plugin cache.
-  Do not build it at session startup.
-- **Failure.** A missing binary or unreadable obligation store must surface
-  a coverage gap, not start another scheduler. An unreadable cache is a miss.
-
-#### <a name="rmb-crit-installation"></a>Acceptance criteria (RMB-CRIT-INSTALLATION)
-
-- Test both a clean Daily Driver installation and a normal update.
-  In each case, start Omp without additional setup and register an
-  obligation. Verify that `rmb` schedules it. Replace the plugin cache
-  and restart Omp. The installed binary runs without rebuilding.
-- Start with an empty obligation store. No check, branch update or
-  Remembrance is scheduled until the obligee agent places an obligation.
-- Store an obligation and cache a GitHub read. Verify that both stores
-  are owner-only, separate and outside Git and the plugin cache. Delete
-  the cache: the obligation survives and the next read fetches fresh data.
-- Make the cache unreadable. The read proceeds without it. Separately
-  remove the binary or deny access to the obligation store. Each failure
-  exposes a coverage gap without starting another scheduler.
+- Remove the binary or deny access to the obligation store in separate
+  runs. Each failure exposes a coverage gap without starting another scheduler.
