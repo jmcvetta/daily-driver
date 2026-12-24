@@ -31,7 +31,7 @@ starts Omp.
   - [Operator Notices](#rmb-req-opnote) · [Criteria](#rmb-crit-opnote)
   - [Epic child coverage](#rmb-req-epic) · [Criteria](#rmb-crit-epic)
 - [Ownership and control](#ownership-and-control)
-  - [The obligee agent and receipts](#rmb-req-owner) · [Criteria](#rmb-crit-owner)
+  - [Delivery to the obligee agent](#rmb-req-owner) · [Criteria](#rmb-crit-owner)
   - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
 - [Interface, installation and migration](#interface-installation-and-migration)
@@ -100,7 +100,6 @@ flowchart TD
 | **Operator Notice** (`opnote`) | Information displayed directly to the operator, outside the agent’s context. |
 | **Remembrance** | A message calling a matter to the obligee agent’s attention. |
 | **Intonation** | Communicating a Remembrance to the obligee agent. One Remembrance may take several delivery attempts. |
-| **Receipt** | Evidence that the obligee agent received that particular Remembrance. |
 | **Discharge** | Ending an Obligation on evidence of completion or explicit termination. |
 
 ## Requirements and acceptance criteria
@@ -127,7 +126,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
 | When is a check needed? | [Considerance](#rmb-req-external) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
-| Who receives a Remembrance? | [Obligee agent and receipts](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
+| Who receives a Remembrance? | [Delivery to the obligee agent](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
 | How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Installation and transfer](#rmb-req-retirement) |
 
 ## Obligations and evidence
@@ -144,12 +143,12 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 One Remembrancer serves **one obligee agent at a time**. Omp supplies
 that agent’s obligations. `rmb` neither selects among agents nor tracks
 which Omp session serves the agent. Repeated registration must not duplicate
-work or erase a stop. **Neither Intonation nor Receipt discharges an
-Obligation or grants permission to act.**
+work or erase a stop. **Intonation neither discharges an Obligation nor
+grants permission to act.**
 
 #### <a name="ac-obligation"></a><a name="rmb-crit-obligation"></a>Acceptance criteria (RMB-CRIT-OBLIGATION)
 
-- Register the same PR responsibility twice, acknowledge a remembrance and
+- Register the same PR responsibility twice, intone a Remembrance and
   reopen the store. There is one outstanding obligation for the obligee agent.
 - Switch Omp sessions for the same work. The obligation, its deadlines,
   controls, pending effects and retry budget are unchanged. Omp must not
@@ -533,10 +532,10 @@ model context, including after resume, compaction and branching. Merely
 suppressing the immediate turn is insufficient. The updated branch remains
 a fact that later Examinations can observe.
 
-An Operator Notice is not a Remembrance. It needs no Intonation, Receipt,
-acknowledgment, action or delivery retry. If no UI is available, retain
-the verified outcome for inspection; do not wake the agent or replay the
-notice. Display failure does not undo the update or authorize a retry.
+An Operator Notice is not a Remembrance. It requires no action or delivery
+retry. If no UI is available, retain the verified outcome for inspection;
+do not wake the agent or replay the notice. Display failure does not undo
+the update or authorize a retry.
 
 #### <a name="rmb-crit-opnote"></a>Acceptance criteria (RMB-CRIT-OPNOTE)
 
@@ -544,8 +543,8 @@ notice. Display failure does not undo the update or authorize a retry.
   turn. The operator can see it. No additional provider request occurs,
   and the marker is absent from the next request and from requests after
   resume, compaction and branching.
-- Suppress the UI or interrupt display. Inspect the verified update without
-  finding an outstanding Receipt, delivery retry or duplicate write.
+- Suppress the UI or interrupt display. The verified update remains
+  visible on inspection. There is no delivery retry or duplicate write.
 - Present a conflict instead of a successful update. Verify that the
   obligee agent receives a Remembrance, not just an Operator Notice.
 
@@ -570,7 +569,7 @@ Check the current graph, worker identities, relevant PRs, capacity and holds.
 
 ## Ownership and control
 
-### <a name="verified-owner-and-receipts-rmb-owner"></a><a name="rmb-owner"></a><a name="rmb-req-owner"></a>The obligee agent and receipts (RMB-REQ-OWNER)
+### <a name="verified-owner-and-receipts-rmb-owner"></a><a name="rmb-owner"></a><a name="rmb-req-owner"></a>Delivery to the obligee agent (RMB-REQ-OWNER)
 
 | Actor | Responsibility |
 | --- | --- |
@@ -582,41 +581,54 @@ At delivery, `rmb` rechecks the Remembrance, obligation revision and
 controls. Omp prevents overlapping delivery across session changes.
 Coalesce duplicate hints and give pending user input priority.
 
-Record a Receipt only for the matching Remembrance delivered to the obligee agent.
-A queue entry, process heartbeat or acknowledgment by the parent is **not a
-receipt from the child**.
+Omp tracks when a Remembrance enters the obligee agent’s conversation.
+Queuing it is not enough. This tracking is automatic and stays outside
+model input. **The obligee agent never has to acknowledge a Remembrance.**
+Admission to the conversation does not prove that the model saw the message
+or that the agent acted on it.
 
 #### <a name="ac-owner"></a><a name="rmb-crit-owner"></a>Acceptance criteria (RMB-CRIT-OWNER)
 
 - Try an unrelated session and a matching session ID in the wrong role.
   Neither receives the message or incurs a model turn.
 - Reconnect the obligee agent through a different Omp session while
-  the condition still holds. Its Receipt ends retries of that Remembrance,
-  not the obligation. No `rmb` handoff is needed.
-- A stale receipt cannot acknowledge a newer message.
+  the condition still holds. Delivery resumes without an `rmb` handoff.
+- Queue a Remembrance, then admit it to the conversation. Only the second
+  step counts as admission. Inspect the model input: it contains the
+  Remembrance but no tracking ID or request for acknowledgment.
+- Let the turn finish normally without a reply or tool call about the
+  Remembrance. There is no delivery retry. The obligation remains active.
 
 ### <a name="interruption-and-bounded-retries-rmb-interrupt"></a><a name="rmb-interrupt"></a><a name="rmb-req-interrupt"></a>Interruption and bounded retries (RMB-REQ-INTERRUPT)
 
 **Before Intonation**, persist the delivery attempt and running state.
 
-**After interruption**, resolve whether the prior turn is still running
-before retrying. Silence, shutdown and a stale heartbeat are insufficient
-proof of termination. While execution is uncertain, retain the diagnostic
-and do not start a competing turn. Never repeat an uncertain external
-mutation to recover a lost receipt.
+**After interruption**, establish that the prior turn has ended before
+retrying. Silence, shutdown and a stale heartbeat are insufficient.
+While execution is uncertain, retain the diagnostic and do not start a
+competing turn. Reconcile any outstanding request. Never repeat an
+uncertain external action to recover a message.
 
-**Retry Intonation** only if the obligee agent is reachable and the
-Remembrance is still relevant and unreceived. Use bounded backoff and
-**at most five delivery attempts in all**. Duplicate hints and restart
-do not replenish that budget. Exhaustion is visible, not discharge.
+**Retry Intonation** only after failed admission or an interrupted turn.
+When the obligee agent is reachable, re-examine the obligation. Retry only
+if the same matter still needs attention and no copy is pending in Omp.
+An interruption after admission can lead to a duplicate Remembrance.
+Silence after a normal turn is not a reason to retry.
+
+Use bounded backoff and **at most five delivery attempts in all** for
+one Remembrance. Duplicate hints and restart do not replenish that budget.
+Exhaustion is visible, not discharge.
 
 #### <a name="ac-interrupt"></a><a name="rmb-crit-interrupt"></a>Acceptance criteria (RMB-CRIT-INTERRUPT)
 
-- Lose a receipt, interrupt the obligee agent during a request and deliver a late
-  hint. No overlapping turn starts.
-- After confirmed termination and reconnection, a retry uses the same Remembrance.
-- Lose every receipt: the sixth attempt is refused, including after restart,
-  and the operator can see the reason.
+- Interrupt a turn during an external request and deliver a late hint.
+  No overlapping turn starts and the request is not repeated.
+- Interrupt after admission but before the model call. On reconnection
+  after confirmed termination, check the current facts. A cleared failure
+  produces no message. A persistent failure warrants another attempt with
+  the same Remembrance, unless Omp still has it queued.
+- Fail admission five times. Even after restart, the sixth attempt is
+  refused and the operator can see why.
 
 ### <a name="holds-stops-handoff-and-discharge-rmb-control"></a><a name="rmb-control"></a><a name="rmb-req-control"></a>Holds, stops and discharge (RMB-REQ-CONTROL)
 
@@ -635,7 +647,8 @@ maintenance. Epic completion requires the coordinated outcome.
 
 - Hold landing only: an unrelated CI failure still warrants attention.
 - Stop before delivery: no request starts.
-- Stop during a request: reject the late receipt and retain the unresolved effect.
+- Stop during a request: a late delivery callback cannot restart work or
+  erase the unresolved effect.
 - Release, re-registration, resume and rollback cannot revive the run or
   repeat the request.
 
@@ -657,7 +670,7 @@ live job and service facts; GitHub is authoritative for remote facts.
   forward notice content to the model through a tool result or summary.
 
 Support registration, changes to the obligee agent’s action or wait,
-Considerance, Examination, Receipt, scoped hold and release, stop,
+Considerance, Examination, scoped hold and release, stop,
 migration, discharge and read-only inspection. A caller cannot supply
 arbitrary commands or turn an Examination into a write.
 
@@ -670,12 +683,12 @@ from absent. Show the following information:
 | What did `rmb` do? | Last Ministration, evidence of its outcome and any unresolved request |
 | Is it being checked? | Coverage, last successful examination and next due time |
 | Why does it need attention? | Reason for attention and failures |
-| What happened after Intonation? | Latest attempt and Receipt, and evidence of action |
+| What happened after Intonation? | Latest delivery attempt, any interruption and separate evidence of action |
 
 #### <a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)
 
 - Inspect a healthy wait, an overdue obligation, a failed read and an
-  unreceived remembrance. The four states are distinguishable without
+  interrupted delivery. The four states are distinguishable without
   external requests or state changes.
 - With two changes to one obligation based on the same revision, only the
   first can commit.
@@ -720,7 +733,7 @@ and work not transferred are unaffected.
 2. Inventory the old actors. **An incomplete inventory prevents the switch.**
 3. Prevent new admissions and account for in-flight work.
 4. Switch authority once. Preserve identity, deadlines, holds, stops, retry
-   budgets, receipts and unresolved effects.
+   budgets and unresolved effects.
 
 Upgrade state under exclusive access with a recoverable backup. On rollback
 preserve newer controls and outcomes; never restore a stale snapshot as live
