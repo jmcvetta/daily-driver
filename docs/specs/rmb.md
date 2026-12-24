@@ -34,12 +34,11 @@ starts Omp.
   - [Intonation](#rmb-req-intonation) · [Criteria](#rmb-crit-intonation)
   - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
-- [Interface, installation and migration](#interface-installation-and-migration)
+- [Interface, installation and transfer](#interface-installation-and-transfer)
   - [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
-  - [Retirement, installation and transfer](#rmb-req-retirement) · [Criteria](#rmb-crit-retirement)
-    - [What `rmb` replaces](#what-rmb-replaces)
-    - [Storage and installation](#storage-and-installation)
-    - [Transfer, upgrade and rollback](#transfer-upgrade-and-rollback)
+  - [What `rmb` replaces](#rmb-req-retirement) · [Criteria](#rmb-crit-retirement)
+  - [Storage and installation](#rmb-req-installation) · [Criteria](#rmb-crit-installation)
+  - [Transfer, upgrade and rollback](#rmb-req-transfer) · [Criteria](#rmb-crit-transfer)
 
 ## Example
 
@@ -129,7 +128,8 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | When is a check needed? | [Considerance](#rmb-req-considerance) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
-| How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Installation and transfer](#rmb-req-retirement) |
+| How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Storage and installation](#rmb-req-installation) |
+| What changes when `rmb` takes over? | [What `rmb` replaces](#rmb-req-retirement) · [Transfer, upgrade and rollback](#rmb-req-transfer) |
 
 ## Obligations and evidence
 
@@ -329,7 +329,7 @@ identities and permission scopes separate. Match the method, URL, query
 parameters, page or cursor, API version and representation headers. For
 GraphQL reads also match the operation, query and variables. If equivalence
 is uncertain, do not share. Never cache a write or store credentials.
-Respect response cache restrictions and the [storage rules](#rmb-req-retirement).
+Respect response cache restrictions and the [storage rules](#rmb-req-installation).
 
 **Revalidate stored data.** Use GitHub’s [conditional GET](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests)
 with the saved `ETag` in `If-None-Match`. A `304 Not Modified` validates
@@ -677,7 +677,7 @@ maintenance. Epic completion requires the coordinated outcome.
 - Release, re-registration, resume and rollback cannot revive the run or
   repeat the request.
 
-## Interface, installation and migration
+## <a name="interface-installation-and-migration"></a>Interface, installation and transfer
 
 ### <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
 
@@ -696,7 +696,7 @@ live job and service facts; GitHub is authoritative for remote facts.
 
 Support registration, changes to the obligee agent’s action or wait,
 Considerance, Examination, scoped hold and release, stop,
-migration, discharge and read-only inspection. A caller cannot supply
+transfer, discharge and read-only inspection. A caller cannot supply
 arbitrary commands or turn an Examination into a write.
 
 **Inspection neither examines nor schedules work.** Distinguish unknown
@@ -719,9 +719,7 @@ from absent. Show the following information:
   first can commit.
 - Reject an incompatible client without changing data.
 
-### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="rmb-req-retirement"></a>Retirement, installation and transfer (RMB-REQ-RETIREMENT)
-
-#### What `rmb` replaces
+### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="what-rmb-replaces"></a><a name="rmb-req-retirement"></a>What `rmb` replaces (RMB-REQ-RETIREMENT)
 
 For each adopted obligation, `rmb` replaces journal-based scheduling, PR and
 review reminders, independent CI and epic backstops, and the managed
@@ -738,7 +736,18 @@ for the same work.
 PRs into their base or close issues. Unrelated reminders, other harnesses
 and work not transferred are unaffected.
 
-#### Storage and installation
+#### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)
+
+- With disposable obligee agents and a local provider, adopt an ordinary
+  PR, a managed PR and an epic. Trigger the old reminders and deadlines.
+  Only `rmb` schedules the next check, initiates branch updates or decides
+  when to intone for the adopted work.
+- Deliver a native CI result. It can inform the next Considerance but
+  cannot independently wake the agent for the same obligation.
+- Leave a second PR under its original watcher and set an unrelated
+  reminder. Both still run as before.
+
+### <a name="storage-and-installation"></a><a name="rmb-req-installation"></a>Storage and installation (RMB-REQ-INSTALLATION)
 
 - **Storage.** Store obligations in an owner-only SQLite store outside Git
   and the plugin cache. Keep the [shared GitHub cache](#rmb-req-cache)
@@ -752,11 +761,33 @@ and work not transferred are unaffected.
 - **Failure.** A missing binary or unreadable obligation store must surface
   a coverage gap, not start another scheduler. An unreadable cache is a miss.
 
-#### Transfer, upgrade and rollback
+#### <a name="rmb-crit-installation"></a>Acceptance criteria (RMB-CRIT-INSTALLATION)
 
-1. Compare the old and new decisions read-only before an authorized transfer.
-2. Inventory the old actors. **An incomplete inventory prevents the switch.**
-3. Prevent new admissions and account for in-flight work.
+- Install from the locked release in a clean environment. Replace the
+  plugin cache and start Omp twice. The installed version still runs
+  without rebuilding. An incompatible version cannot replace it.
+- Store an obligation and cache a GitHub read. Verify that both stores
+  are owner-only, separate and outside Git and the plugin cache. Delete
+  the cache: the obligation survives and the next read fetches fresh data.
+- Make the cache unreadable. The read proceeds without it. Separately
+  remove the binary or deny access to the obligation store. Each failure
+  exposes a coverage gap without starting another scheduler.
+
+### <a name="transfer-upgrade-and-rollback"></a><a name="rmb-req-transfer"></a>Transfer, upgrade and rollback (RMB-REQ-TRANSFER)
+
+**Transfer applies only to work already under watch.** It means `rmb`
+takes over an existing Daily Driver watch for the same obligee agent.
+A new obligation placed directly with `rmb` needs no transfer.
+
+For an authorized transfer:
+
+1. Compare what the existing watcher and `rmb` would do without letting
+   either act on the comparison.
+2. Identify every reminder, scheduler and updater for that work.
+   **An incomplete inventory prevents the switch.**
+3. Stop the old mechanisms from starting new work. Account for requests
+   already in flight. For example, if the old updater has asked GitHub to
+   update a branch, `rmb` must check the outcome, not repeat the request.
 4. Switch authority once. Preserve identity, deadlines, holds, stops, retry
    budgets and unresolved effects.
 
@@ -764,11 +795,13 @@ Upgrade state under exclusive access with a recoverable backup. On rollback
 preserve newer controls and outcomes; never restore a stale snapshot as live
 authority or enable headless recovery through `rmb`.
 
-#### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)
+#### <a name="rmb-crit-transfer"></a>Acceptance criteria (RMB-CRIT-TRANSFER)
 
 Exercise an ordinary PR, a managed PR and an epic with disposable obligee agents
 and a local provider. No live work or credentials are required for these cases.
 
+- Compare decisions without changing either system. Omit an existing
+  watcher from the inventory. Authority stays with the original system.
 - Interrupt transfer before and after the switch. At no point can two
   schedulers intone or two updaters submit requests for the same obligation.
   Carry an outstanding branch update across transfer and rollback without replay.
