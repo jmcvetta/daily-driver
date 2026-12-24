@@ -721,9 +721,14 @@ from absent. Show the following information:
 
 ### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="what-rmb-replaces"></a><a name="rmb-req-retirement"></a><a name="rmb-req-legacy"></a>Legacy System (RMB-REQ-LEGACY)
 
-**The Legacy System and Remembrancer never run in the same Omp session.**
-They operate independently. `rmb` does not read or change Legacy System
-records, import its watches, coordinate with it or take over its requests.
+**The operator only needs to upgrade Daily Driver.** The version loaded
+by Omp determines which system runs. A session that loads the release
+with Remembrancer uses it automatically. There is no separate command,
+setting or handoff.
+
+The Legacy System and Remembrancer never run in the same Omp session.
+`rmb` does not read or change Legacy System records, import its watches,
+coordinate with it or take over its requests.
 
 In a Remembrancer session, the obligee agent places obligations directly
 with `rmb`. On resume, `rmb` continues only its own obligations. It replaces
@@ -742,10 +747,11 @@ are unaffected.
 
 #### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a><a name="rmb-crit-legacy"></a>Acceptance criteria (RMB-CRIT-LEGACY)
 
-- Leave a Legacy System PR watch record on disk. Start a separate
-  Remembrancer session with an empty obligation store. Verify that `rmb`
-  never opens the record and creates no obligation, deadline, branch
-  update or Remembrance from it.
+- Leave a Legacy System PR watch record on disk. Upgrade Daily Driver
+  normally. In a new Omp session, verify that Remembrancer is active
+  without any other setup and the Legacy System is absent. With an empty
+  obligation store, `rmb` never opens the old record and creates no
+  obligation, deadline, branch update or Remembrance from it.
 - In the Remembrancer session, register PR and epic obligations directly
   with `rmb`. Resume that work with the Legacy System and its records
   unavailable. The obligations continue without starting a separate
@@ -761,18 +767,18 @@ are unaffected.
   separate, under the same privacy and location restrictions. The cache
   need not use SQLite. Do not persist credentials or protected instructions;
   skip persistent caching when the data cannot be retained safely.
-- **Build.** Ship the Rust source with Daily Driver. Build from the locked
-  release at installation, not during session startup.
-- **Installation.** Install the versioned binary outside the replaceable
-  cache.
+- **Installation.** Ship the Rust source with Daily Driver. The normal
+  Daily Driver install or update builds `rmb` from the locked release
+  and installs the versioned binary outside the replaceable plugin cache.
+  Do not build it at session startup.
 - **Failure.** A missing binary or unreadable obligation store must surface
   a coverage gap, not start another scheduler. An unreadable cache is a miss.
 
 #### <a name="rmb-crit-installation"></a>Acceptance criteria (RMB-CRIT-INSTALLATION)
 
-- Install from the locked release in a clean environment. Replace the
-  plugin cache and start Omp twice. The installed binary runs without
-  rebuilding.
+- Install Daily Driver in a clean environment without a separate `rmb`
+  install. Replace the plugin cache and start Omp twice. The installed
+  binary runs both times without rebuilding.
 - Store an obligation and cache a GitHub read. Verify that both stores
   are owner-only, separate and outside Git and the plugin cache. Delete
   the cache: the obligation survives and the next read fetches fresh data.
