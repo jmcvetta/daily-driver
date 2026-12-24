@@ -22,7 +22,7 @@ starts Omp.
 - [Obligations and evidence](#obligations-and-evidence)
   - [Obligation identity and lifecycle](#rmb-req-obligation) · [Criteria](#rmb-crit-obligation)
   - [Deadlines and resume](#rmb-req-deadline) · [Criteria](#rmb-crit-deadline)
-  - [What happens during a Considerance](#rmb-req-external) · [Criteria](#rmb-crit-external)
+  - [What happens during a Considerance](#rmb-req-considerance) · [Criteria](#rmb-crit-considerance)
   - [Examination repertoire](#rmb-req-repertoire) · [Criteria](#rmb-crit-repertoire)
   - [Caching GitHub reads](#rmb-req-cache) · [Criteria](#rmb-crit-cache)
   - [Batching GitHub reads](#rmb-req-batch) · [Criteria](#rmb-crit-batch)
@@ -126,7 +126,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
 | What can Remembrancer examine? | [Examination repertoire](#rmb-req-repertoire) |
 | Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
-| When is a check needed? | [Considerance](#rmb-req-external) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
+| When is a check needed? | [Considerance](#rmb-req-considerance) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Delivery to the obligee agent](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
 | How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Installation and transfer](#rmb-req-retirement) |
@@ -185,7 +185,7 @@ replay missed intervals.
   failure produces no stale message. Duplicate late hints do not create
   more copies.
 
-### <a name="scheduling-versus-examination-rmb-external"></a><a name="rmb-external"></a><a name="rmb-req-external"></a>What happens during a Considerance (RMB-REQ-EXTERNAL)
+### <a name="scheduling-versus-examination-rmb-external"></a><a name="rmb-external"></a><a name="rmb-req-external"></a><a name="rmb-req-considerance"></a>What happens during a Considerance (RMB-REQ-CONSIDERANCE)
 
 A deadline, an event or resumption of work can trigger a **Considerance**.
 Several triggers can lead to one Considerance. All outstanding obligations
@@ -222,7 +222,7 @@ to Omp. An event can bring work forward but cannot postpone the deadline
 that covers a lost event. Reading the clock, selecting due work and
 calculating retry times are not Examinations.
 
-#### <a name="ac-external"></a><a name="rmb-crit-external"></a>Acceptance criteria (RMB-CRIT-EXTERNAL)
+#### <a name="ac-external"></a><a name="rmb-crit-external"></a><a name="rmb-crit-considerance"></a>Acceptance criteria (RMB-CRIT-CONSIDERANCE)
 
 1. Select three overdue obligations twice with external reads disabled.
    No examination has occurred, no last-success time has advanced and no
