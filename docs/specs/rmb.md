@@ -36,7 +36,6 @@ starts Omp.
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
 - [Interface and installation](#interface-and-installation)
   - [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
-  - [Legacy System](#rmb-req-legacy) · [Criteria](#rmb-crit-legacy)
   - [Storage and installation](#rmb-req-installation) · [Criteria](#rmb-crit-installation)
 
 ## Example
@@ -101,7 +100,6 @@ flowchart TD
 | **Remembrance** | A message calling a matter to the obligee agent’s attention. |
 | **Intonation** | Communicating a Remembrance to the obligee agent. One Remembrance may take several delivery attempts. |
 | **Discharge** | Ending an Obligation on evidence of completion or explicit termination. |
-| **Legacy System** | Daily Driver’s PR watchers, branch updater, CI and epic timers, and review reminders that predate Remembrancer. |
 
 ## Requirements and acceptance criteria
 
@@ -129,7 +127,6 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
 | How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Storage and installation](#rmb-req-installation) |
-| Does `rmb` inherit existing watches? | [Legacy System](#rmb-req-legacy) |
 
 ## Obligations and evidence
 
@@ -160,7 +157,12 @@ grants permission to act.**
 
 **While connected.** `rmb` runs only within live Omp work for the obligee agent.
 Omp supplies a single session timer for the earliest deadline `rmb` returns.
-The timer carries no independent scheduling policy.
+Only `rmb` schedules checks, branch updates and Intonation retries for
+its obligations. The timer carries no independent scheduling policy.
+Omp’s session journal supplies evidence, not deadlines. A native result
+can trigger a Considerance but cannot independently wake the obligee
+agent for the same work. Unrelated reminders and other harnesses are
+unaffected.
 
 **When Omp disconnects.** End `rmb` processing, including local probes.
 Leave no daemon, timer, branch updater or delivery retry behind. Do not
@@ -169,12 +171,18 @@ An update already submitted to GitHub may still complete.
 
 **On return.** Session exit is neither a stop instruction nor discharge.
 When Omp resumes the work, run one Considerance covering all outstanding
-obligations. Use current facts for overdue work. Reconcile outstanding
-requests and revalidate pending Remembrances before delivery. Do not
-replay missed intervals.
+obligations registered with `rmb`. Use current facts for overdue work.
+Reconcile outstanding requests and revalidate pending Remembrances
+before delivery. Do not replay missed intervals.
 
 #### <a name="ac-deadline"></a><a name="rmb-crit-deadline"></a>Acceptance criteria (RMB-CRIT-DEADLINE)
 
+- Register PR and epic obligations and resume the session. Verify one
+  timer for the earliest deadline, with no separate branch updater,
+  CI timer or epic timer.
+- Deliver a native CI result. It can inform the next Considerance but
+  cannot independently wake the agent for the same obligation. An
+  unrelated reminder still runs as scheduled.
 - Close Omp during CI, drop the completion event and advance through three
   deadlines. There is no surviving `rmb` process, external poll, branch
   update request, Omp launch or provider call from `rmb` during the absence.
@@ -481,7 +489,8 @@ outcome is known.
 The only v1 Ministration is **updating a PR branch from its base**.
 An obligation to keep that branch current establishes the intent to try
 a clean update. Merely examining the PR for CI or review does not.
-Updating the branch is not merging the PR into its base.
+`rmb` does not resolve conflicts, decide readiness, dispatch workers,
+merge PRs into their base or close issues.
 
 | Condition | What `rmb` does |
 | --- | --- |
@@ -719,48 +728,11 @@ from absent. Show the following information:
   first can commit.
 - Reject an incompatible client without changing data.
 
-### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="what-rmb-replaces"></a><a name="rmb-req-retirement"></a><a name="rmb-req-legacy"></a>Legacy System (RMB-REQ-LEGACY)
-
-**The operator only needs to upgrade Daily Driver.** The version loaded
-by Omp determines which system runs. A session that loads the release
-with Remembrancer uses it automatically. There is no separate command,
-setting or handoff.
-
-The Legacy System and Remembrancer never run in the same Omp session.
-`rmb` does not read or change Legacy System records, import its watches,
-coordinate with it or take over its requests.
-
-In a Remembrancer session, the obligee agent places obligations directly
-with `rmb`. On resume, `rmb` continues only its own obligations. It replaces
-journal-based scheduling, PR and review reminders, independent CI and epic
-backstops, and the managed controller’s scheduling and Intonation retries.
-For authorized branch maintenance, `rmb` also replaces the separate
-periodic branch updater.
-
-Keep Omp's session journal for native evidence, not as another source of due
-times. Native results may signal a change but cannot independently intone
-for the same work.
-
-`rmb` does not resolve conflicts, decide readiness, dispatch workers, merge
-PRs into their base or close issues. Unrelated reminders and other harnesses
-are unaffected.
-
-#### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a><a name="rmb-crit-legacy"></a>Acceptance criteria (RMB-CRIT-LEGACY)
-
-- Leave a Legacy System PR watch record on disk. Upgrade Daily Driver
-  normally. In a new Omp session, verify that Remembrancer is active
-  without any other setup and the Legacy System is absent. With an empty
-  obligation store, `rmb` never opens the old record and creates no
-  obligation, deadline, branch update or Remembrance from it.
-- In the Remembrancer session, register PR and epic obligations directly
-  with `rmb`. Resume that work with the Legacy System and its records
-  unavailable. The obligations continue without starting a separate
-  watcher, branch updater, CI timer or epic timer.
-- Deliver a native CI result. It can inform the next Considerance but
-  cannot independently wake the agent for the same obligation. An
-  unrelated reminder still runs as before.
-
 ### <a name="storage-and-installation"></a><a name="rmb-req-installation"></a>Storage and installation (RMB-REQ-INSTALLATION)
+
+**Installing or updating Daily Driver is sufficient.** When Omp loads
+a release that includes Remembrancer, it uses `rmb` automatically.
+No separate command or setting is required.
 
 - **Storage.** Store obligations in an owner-only SQLite store outside Git
   and the plugin cache. Keep the [shared GitHub cache](#rmb-req-cache)
@@ -776,9 +748,12 @@ are unaffected.
 
 #### <a name="rmb-crit-installation"></a>Acceptance criteria (RMB-CRIT-INSTALLATION)
 
-- Install Daily Driver in a clean environment without a separate `rmb`
-  install. Replace the plugin cache and start Omp twice. The installed
-  binary runs both times without rebuilding.
+- Test both a clean Daily Driver installation and a normal update.
+  In each case, start Omp without additional setup and register an
+  obligation. Verify that `rmb` schedules it. Replace the plugin cache
+  and restart Omp. The installed binary runs without rebuilding.
+- Start with an empty obligation store. No check, branch update or
+  Remembrance is scheduled until the obligee agent places an obligation.
 - Store an obligation and cache a GitHub read. Verify that both stores
   are owner-only, separate and outside Git and the plugin cache. Delete
   the cache: the obligation survives and the next read fetches fresh data.
