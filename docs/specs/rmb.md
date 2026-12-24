@@ -23,7 +23,7 @@ starts Omp.
   - [Obligation identity and lifecycle](#rmb-req-obligation) · [Criteria](#rmb-crit-obligation)
   - [Deadlines and resume](#rmb-req-deadline) · [Criteria](#rmb-crit-deadline)
   - [What happens during a Considerance](#rmb-req-considerance) · [Criteria](#rmb-crit-considerance)
-  - [Examination repertoire](#rmb-req-repertoire) · [Criteria](#rmb-crit-repertoire)
+  - [Examination variants and results](#rmb-req-examination) · [Criteria](#rmb-crit-examination)
   - [Caching GitHub reads](#rmb-req-cache) · [Criteria](#rmb-crit-cache)
   - [Batching GitHub reads](#rmb-req-batch) · [Criteria](#rmb-crit-batch)
   - [Fresh evidence and quiet intervals](#rmb-req-evidence) · [Criteria](#rmb-crit-evidence)
@@ -31,7 +31,7 @@ starts Omp.
   - [Operator Notices](#rmb-req-opnote) · [Criteria](#rmb-crit-opnote)
   - [Epic child coverage](#rmb-req-epic) · [Criteria](#rmb-crit-epic)
 - [Ownership and control](#ownership-and-control)
-  - [Delivery to the obligee agent](#rmb-req-owner) · [Criteria](#rmb-crit-owner)
+  - [Intonation](#rmb-req-intonation) · [Criteria](#rmb-crit-intonation)
   - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
 - [Interface, installation and migration](#interface-installation-and-migration)
@@ -124,11 +124,11 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | Question | Go to |
 | --- | --- |
 | What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
-| What can Remembrancer examine? | [Examination repertoire](#rmb-req-repertoire) |
+| What can Remembrancer examine? | [Examination variants and results](#rmb-req-examination) |
 | Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
 | When is a check needed? | [Considerance](#rmb-req-considerance) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
-| Who receives a Remembrance? | [Delivery to the obligee agent](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
+| Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
 | How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Installation and transfer](#rmb-req-retirement) |
 
 ## Obligations and evidence
@@ -240,7 +240,7 @@ calculating retry times are not Examinations.
    that `rmb` processes the second obligation and returns the earliest
    remaining deadline without treating either message as evidence of action.
 
-### <a name="rmb-req-repertoire"></a>Examination repertoire (RMB-REQ-REPERTOIRE)
+### <a name="rmb-req-repertoire"></a><a name="rmb-req-examination"></a>Examination variants and results (RMB-REQ-EXAMINATION)
 
 Remembrancer v1 supports **only these eight examinations**. Daily Driver
 defines and ships them. Adding a variant requires a change to Daily Driver.
@@ -277,7 +277,7 @@ Do not advance the last successful examination time for an obligation that
 still lacks required evidence. Apply the [retry and reporting rules](#rmb-req-evidence)
 to that gap.
 
-#### <a name="rmb-crit-repertoire"></a>Acceptance criteria (RMB-CRIT-REPERTOIRE)
+#### <a name="rmb-crit-repertoire"></a><a name="rmb-crit-examination"></a>Acceptance criteria (RMB-CRIT-EXAMINATION)
 
 - For each row, change a fact at the external source without changing the
   stored result. Examine the subject and verify the new fact, with no
@@ -594,7 +594,7 @@ Check the current graph, worker identities, relevant PRs, capacity and holds.
 
 ## Ownership and control
 
-### <a name="verified-owner-and-receipts-rmb-owner"></a><a name="rmb-owner"></a><a name="rmb-req-owner"></a>Delivery to the obligee agent (RMB-REQ-OWNER)
+### <a name="verified-owner-and-receipts-rmb-owner"></a><a name="rmb-owner"></a><a name="rmb-req-owner"></a><a name="rmb-req-intonation"></a>Intonation (RMB-REQ-INTONATION)
 
 | Actor | Responsibility |
 | --- | --- |
@@ -612,7 +612,7 @@ model input. **The obligee agent never has to acknowledge a Remembrance.**
 Admission to the conversation does not prove that the model saw the message
 or that the agent acted on it.
 
-#### <a name="ac-owner"></a><a name="rmb-crit-owner"></a>Acceptance criteria (RMB-CRIT-OWNER)
+#### <a name="ac-owner"></a><a name="rmb-crit-owner"></a><a name="rmb-crit-intonation"></a>Acceptance criteria (RMB-CRIT-INTONATION)
 
 - Try an unrelated session and a matching session ID in the wrong role.
   Neither receives the message or incurs a model turn.
