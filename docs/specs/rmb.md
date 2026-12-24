@@ -27,15 +27,13 @@ starts Omp.
   - [Examination variants and results](#rmb-req-examination) · [Criteria](#rmb-crit-examination)
   - [Caching GitHub reads](#rmb-req-cache) · [Criteria](#rmb-crit-cache)
   - [Batching GitHub reads](#rmb-req-batch) · [Criteria](#rmb-crit-batch)
-  - [Fresh evidence and quiet intervals](#rmb-req-evidence) · [Criteria](#rmb-crit-evidence)
   - [Ministrations and branch updates](#rmb-req-ministration) · [Criteria](#rmb-crit-ministration)
   - [Operator Notices](#rmb-req-opnote) · [Criteria](#rmb-crit-opnote)
   - [Epic child coverage](#rmb-req-epic) · [Criteria](#rmb-crit-epic)
 - [Ownership and control](#ownership-and-control)
   - [Intonation](#rmb-req-intonation) · [Criteria](#rmb-crit-intonation)
-  - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
-- [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
+  - [Inspection](#rmb-req-inspection) · [Criteria](#rmb-crit-inspection)
 
 ## Example
 
@@ -120,12 +118,13 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | Question | Go to |
 | --- | --- |
 | What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
-| What can Remembrancer examine? | [Examination variants and results](#rmb-req-examination) |
-| Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
-| When is a check needed? | [Considerance](#rmb-req-considerance) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
+| What can Remembrancer examine, and when is the evidence current? | [Examination variants and results](#rmb-req-examination) |
+| Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) |
+| When is a check needed? | [Deadlines and polling intervals](#rmb-req-deadline) · [Considerance](#rmb-req-considerance) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
-| Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
-| How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) |
+| Who receives a Remembrance, and when can delivery be retried? | [Intonation](#rmb-req-intonation) |
+| What suspends or ends work? | [Holds, stops and discharge](#rmb-req-control) |
+| What can the operator see without triggering a check? | [Inspection](#rmb-req-inspection) |
 
 ## Obligations and evidence
 
@@ -144,6 +143,11 @@ which Omp session serves the agent. Repeated registration must not duplicate
 work or erase a stop. **Intonation neither discharges an Obligation nor
 grants permission to act.**
 
+Omp identifies the obligee agent and limits its access to its own work.
+An agent cannot establish its identity by assertion. Session IDs are not
+part of the obligation key. The obligee agent can change the action or
+wait condition. Apply a change only if the expected revision still matches.
+
 Keep obligations in an owner-only SQLite store outside Git and the plugin
 cache. Never persist credentials or protected instructions.
 
@@ -154,6 +158,8 @@ cache. Never persist credentials or protected instructions.
 - Switch Omp sessions for the same work. The obligation, its deadlines,
   controls, pending effects and retry budget are unchanged. Omp must not
   expose it to an unrelated agent.
+- With two changes to one obligation based on the same revision, only the
+  first can commit.
 
 ### <a name="live-owner-deadlines-and-resume-rmb-deadline"></a><a name="rmb-deadline"></a><a name="rmb-req-deadline"></a>Deadlines and resume (RMB-REQ-DEADLINE)
 
@@ -165,6 +171,21 @@ Omp’s session journal supplies evidence, not deadlines. A native result
 can trigger a Considerance but cannot independently wake the obligee
 agent for the same work. Unrelated reminders and other harnesses are
 unaffected.
+
+**Polling intervals.** Honor earlier deadlines. Reset the interval on
+material change. An unchanged healthy wait requires no Intonation.
+
+| Wait | Interval |
+| --- | --- |
+| Healthy CI | 120 seconds |
+| Epic | 600 seconds |
+| Other unchanged PR waits | Start at 120 seconds. Double up to 1,800 seconds. |
+
+**Loss of coverage.** Retry failed or incomplete Examinations with
+bounded backoff. Report a new gap once, without repeated model turns for
+the same unresolved condition. If Remembrancer is unavailable or the
+obligation store is unreadable, Omp reports the gap without starting
+another scheduler.
 
 **When Omp disconnects.** End `rmb` processing, including local probes.
 Leave no daemon, timer, branch updater or delivery retry behind. Do not
@@ -184,6 +205,15 @@ before delivery. Do not replay missed intervals.
 - Register PR and epic obligations and resume the session. Verify one
   timer for the earliest deadline, with no separate branch updater,
   CI timer or epic timer.
+- Keep CI pending and healthy for two intervals. Verify checks every
+  120 seconds and no model requests. An unchanged epic is checked after
+  600 seconds.
+- For an unchanged PR review wait, verify that the interval doubles from
+  120 seconds up to 1,800 seconds. A new review resets it to 120 seconds.
+- Deny successive reads. Verify bounded backoff and one report of lost
+  coverage. Separately make Remembrancer unavailable or deny access to
+  the obligation store. Omp reports each gap without starting a scheduler
+  in Remembrancer’s place.
 - Deliver a native CI result. It can inform the next Considerance but
   cannot independently wake the agent for the same obligation. An
   unrelated reminder still runs as scheduled.
@@ -275,6 +305,18 @@ Select only the variants needed for the obligation. Reuse a result across
 obligations only when it covers the same facts and revision. Examining a
 resource does not change it, spend a model turn or authorize an action.
 
+**Current evidence.** Omp supplies live job and service facts. GitHub is
+authoritative for remote facts. For a PR, assess branch currency, review
+and landing separately. A head or base change invalidates evidence that
+depended on it.
+
+- **Branch comparison.** Compare the current head with the live base tip,
+  not just the base recorded on the PR. Reject the comparison if the base
+  moves during the read.
+- **CI result.** Evaluate check runs, commit statuses and workflow runs for
+  the relevant head. A service exit, timeout, missing checks or an earlier
+  green result cannot prove success.
+
 **A successful examination can reveal a failure.** Distinguish the outcome
 of the read from the state of the resource.
 
@@ -286,8 +328,8 @@ of the read from the state of the resource.
 
 For a failed read or insufficient evidence, mark the affected fact **unknown**.
 Do not advance the last successful examination time for an obligation that
-still lacks required evidence. Apply the [retry and reporting rules](#rmb-req-evidence)
-to that gap.
+still lacks required evidence. Show the gap separately from the last
+successful result and apply the [retry and reporting rules](#rmb-req-deadline).
 
 #### <a name="rmb-crit-repertoire"></a><a name="rmb-crit-examination"></a>Acceptance criteria (RMB-CRIT-EXAMINATION)
 
@@ -300,6 +342,10 @@ to that gap.
   reported test failure is a successful examination of failing CI. Deny
   the read, then omit a required workflow result. Both cases leave CI
   unknown and the last successful examination time unchanged.
+- Move the base during comparison, then deny the next read. Neither
+  result counts as current or advances the last successful Examination.
+  Restore access: check the new base and relevant head before reporting
+  the current condition.
 - Remove a worker from a running-job listing without evidence of termination.
   Its state is unknown. Do not start a replacement on that basis.
 - Observe a named service exit while GitHub is unavailable. The exit proves
@@ -448,38 +494,6 @@ isolated, treat the whole batch as unknown.
 - Repeat with different permission scopes for A and B. Send separate
   requests. For an accepted branch update, observe a separate write and
   a fresh verification request, never a result from the pre-update batch.
-
-### <a name="fresh-evidence-and-quiet-intervals-rmb-evidence"></a><a name="rmb-evidence"></a><a name="rmb-req-evidence"></a>Fresh evidence and quiet intervals (RMB-REQ-EVIDENCE)
-
-For a PR, distinguish branch currency, review and landing.
-
-- **Branch comparison.** Check the current head and actual live base tip,
-  not only the base recorded on the PR. Reject a comparison if the base moves
-  during the read. A head or base change invalidates evidence that depended on it.
-- **CI result.** Evaluate check runs, commit statuses and workflow runs for
-  the relevant head. Service exit, timeout, missing checks and old green
-  results cannot prove success.
-- **Missing evidence.** An unavailable or incomplete read means **unknown**,
-  not unchanged. Show the failure separately from the last successful result
-  and retry with bounded backoff.
-
-| Wait | Interval |
-| --- | --- |
-| Healthy CI | 120 seconds |
-| Epic | 600 seconds |
-| Other unchanged PR waits | Start at 120 seconds. Double up to 1,800 seconds. |
-
-Honor earlier deadlines. Reset on material change. An unchanged healthy wait
-requires no intonation. Report a new loss of coverage once, without repeated
-model turns for the same unresolved condition.
-
-#### <a name="ac-evidence"></a><a name="rmb-crit-evidence"></a>Acceptance criteria (RMB-CRIT-EVIDENCE)
-
-1. Keep CI pending and healthy for two intervals: zero provider requests.
-2. Move the base during the next comparison, then deny the next read.
-   Neither result counts as current or advances the last successful examination.
-3. Restore access: check the new base and relevant head before reporting
-   the current condition.
 
 ### <a name="rmb-req-ministration"></a>Ministrations and branch updates (RMB-REQ-MINISTRATION)
 
@@ -631,20 +645,6 @@ model input. **The obligee agent never has to acknowledge a Remembrance.**
 Admission to the conversation does not prove that the model saw the message
 or that the agent acted on it.
 
-#### <a name="ac-owner"></a><a name="rmb-crit-owner"></a><a name="rmb-crit-intonation"></a>Acceptance criteria (RMB-CRIT-INTONATION)
-
-- Try an unrelated session and a matching session ID in the wrong role.
-  Neither receives the message or incurs a model turn.
-- Reconnect the obligee agent through a different Omp session while
-  the condition still holds. Delivery resumes without an `rmb` handoff.
-- Queue a Remembrance, then admit it to the conversation. Only the second
-  step counts as admission. Inspect the model input: it contains the
-  Remembrance but no tracking ID or request for acknowledgment.
-- Let the turn finish normally without a reply or tool call about the
-  Remembrance. There is no delivery retry. The obligation remains active.
-
-### <a name="interruption-and-bounded-retries-rmb-interrupt"></a><a name="rmb-interrupt"></a><a name="rmb-req-interrupt"></a>Interruption and bounded retries (RMB-REQ-INTERRUPT)
-
 **Before Intonation**, persist the delivery attempt and running state.
 
 **After interruption**, establish that the prior turn has ended before
@@ -663,8 +663,17 @@ Use bounded backoff and **at most five delivery attempts in all** for
 one Remembrance. Duplicate hints and restart do not replenish that budget.
 Exhaustion is visible, not discharge.
 
-#### <a name="ac-interrupt"></a><a name="rmb-crit-interrupt"></a>Acceptance criteria (RMB-CRIT-INTERRUPT)
+#### <a name="ac-owner"></a><a name="rmb-crit-owner"></a><a name="rmb-crit-intonation"></a>Acceptance criteria (RMB-CRIT-INTONATION)
 
+- Try an unrelated session and a matching session ID in the wrong role.
+  Neither receives the message or incurs a model turn.
+- Reconnect the obligee agent through a different Omp session while
+  the condition still holds. Delivery resumes without an `rmb` handoff.
+- Queue a Remembrance, then admit it to the conversation. Only the second
+  step counts as admission. Inspect the model input: it contains the
+  Remembrance but no tracking ID or request for acknowledgment.
+- Let the turn finish normally without a reply or tool call about the
+  Remembrance. There is no delivery retry. The obligation remains active.
 - Interrupt a turn during an external request and deliver a late hint.
   No overlapping turn starts and the request is not repeated.
 - Interrupt after admission but before the model call. On reconnection
@@ -696,30 +705,11 @@ maintenance. Epic completion requires the coordinated outcome.
 - Release, re-registration and resume cannot revive the run or repeat
   the request.
 
-## <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
+### <a name="rmb-req-inspection"></a>Inspection (RMB-REQ-INSPECTION)
 
-Use one Rust executable and crate named `rmb`. The Omp extension invokes it
-through a private, versioned standard-input/output interface. Omp provides
-live job and service facts; GitHub is authoritative for remote facts.
-If `rmb` is missing or the obligation store is unreadable, Omp reports
-a coverage gap without starting another scheduler.
-
-- **Caller.** Omp binds the obligee agent and scopes access to its work.
-  Agents cannot supply their own proof of identity. Session IDs are not
-  part of the obligation key.
-- **Request.** Identify the operation and scope. Changes to existing
-  obligations name the expected revision.
-- **Response.** Return the resulting revision, next due time, separate
-  Operator Notices and Remembrances, and any diagnostic. Omp must not
-  forward notice content to the model through a tool result or summary.
-
-Support registration, changes to the obligee agent’s action or wait,
-Considerance, Examination, scoped hold and release, stop, discharge and
-read-only inspection. A caller cannot supply arbitrary commands or turn
-an Examination into a write.
-
-**Inspection neither examines nor schedules work.** Distinguish unknown
-from absent. Show the following information:
+The operator can inspect an obligation from its recorded state.
+**Inspection neither examines nor schedules work.** It does not change
+the obligation. Distinguish an unknown fact from a confirmed absence.
 
 | Operator question | Inspection fields |
 | --- | --- |
@@ -729,13 +719,11 @@ from absent. Show the following information:
 | Why does it need attention? | Reason for attention and failures |
 | What happened after Intonation? | Latest delivery attempt, any interruption and separate evidence of action |
 
-### <a name="ac-interface"></a><a name="rmb-crit-interface"></a>Acceptance criteria (RMB-CRIT-INTERFACE)
+#### <a name="rmb-crit-inspection"></a>Acceptance criteria (RMB-CRIT-INSPECTION)
 
 - Inspect a healthy wait, an overdue obligation, a failed read and an
   interrupted delivery. The four states are distinguishable without
-  external requests or state changes.
-- With two changes to one obligation based on the same revision, only the
-  first can commit.
-- Reject an incompatible client without changing data.
-- Remove the binary or deny access to the obligation store in separate
-  runs. Each failure exposes a coverage gap without starting another scheduler.
+  external requests, deadline changes or other state changes.
+- Compare an incomplete blocker list with a confirmed empty list.
+  Inspection shows unknown blockers in the first case and no blockers
+  in the second, without querying GitHub.
