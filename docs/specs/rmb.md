@@ -25,6 +25,7 @@ starts Omp.
   - [What happens during a Considerance](#rmb-req-external) · [Criteria](#rmb-crit-external)
   - [Examination repertoire](#rmb-req-repertoire) · [Criteria](#rmb-crit-repertoire)
   - [Caching GitHub reads](#rmb-req-cache) · [Criteria](#rmb-crit-cache)
+  - [Batching GitHub reads](#rmb-req-batch) · [Criteria](#rmb-crit-batch)
   - [Fresh evidence and quiet intervals](#rmb-req-evidence) · [Criteria](#rmb-crit-evidence)
   - [Ministrations and branch updates](#rmb-req-ministration) · [Criteria](#rmb-crit-ministration)
   - [Operator Notices](#rmb-req-opnote) · [Criteria](#rmb-crit-opnote)
@@ -123,7 +124,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | --- | --- |
 | What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
 | What can Remembrancer examine? | [Examination repertoire](#rmb-req-repertoire) |
-| When can a GitHub read be reused? | [Caching GitHub reads](#rmb-req-cache) · [Fresh evidence](#rmb-req-evidence) |
+| How does `rmb` reduce GitHub requests? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
 | When is a check needed? | [Considerance](#rmb-req-external) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Obligee agent and receipts](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
@@ -246,7 +247,7 @@ Neither a plugin nor a caller can register a variant or supply a command to run.
 
 **One Considerance can use several variants.** For example, after a missed CI event,
 check PR status to identify the current head, then CI status for that head.
-Select only the variants needed for the obligation. Share a read across
+Select only the variants needed for the obligation. Reuse a result across
 obligations only when it covers the same facts and revision. Examining a
 resource does not change it, spend a model turn or authorize an action.
 
@@ -284,8 +285,8 @@ to that gap.
 
 ### <a name="rmb-req-cache"></a>Caching GitHub reads (RMB-REQ-CACHE)
 
-All GitHub Examinations use one client for request sharing, pagination,
-conditional requests and rate limits. **A Considerance is not an atomic
+All GitHub Examinations use one client for caching, [batching](#rmb-req-batch),
+pagination, conditional requests and rate limits. **A Considerance is not an atomic
 snapshot of GitHub.** Reuse a read only when it answers the same question
 at the required time.
 
@@ -334,7 +335,8 @@ Use a controlled GitHub endpoint and count requests, not just results.
   that tip, distinct comparisons for distinct heads and a fresh tip read
   after the comparisons. Move the base between reads: reject the comparisons.
 - Change the authorization scope, repository, filter, page or GraphQL
-  variables. No result or in-flight request crosses those boundaries.
+  variables. Neither an in-flight nor a completed read for the original
+  question satisfies the changed one.
 - Start a new Considerance with a saved `ETag`. Verify a network request
   with `If-None-Match`, reuse on `304` and replacement on `200`. Evict
   the entry and verify a normal fetch. A `304` for page one cannot hide
@@ -347,6 +349,39 @@ Use a controlled GitHub endpoint and count requests, not just results.
   GitHub; neither late reply nor old CI evidence can satisfy verification.
 - Change one obligation’s revision during a shared read. Discard its
   obsolete decision but use the result for the other eligible obligations.
+
+### <a name="rmb-req-batch"></a>Batching GitHub reads (RMB-REQ-BATCH)
+
+**Caching answers the same question once. Batching asks different questions
+in one request.** During a Considerance, collect the GitHub reads due now
+across obligations. After removing duplicates, combine compatible reads
+into bounded requests. For example, ask for the blockers of several epic
+children at once. Do not wait for more obligations to become due.
+
+Reads are compatible when they use the same host, authorization identity
+and permission scope, and GitHub can return the required evidence for each
+in one request. Split batches to respect GitHub’s query cost, size and
+rate limits. Keep reads separate when combining them would lose evidence
+or violate [freshness or ordering](#rmb-req-cache). Never batch writes.
+
+**Assess each result separately.** Match each answer to its subject and
+follow that subject’s pagination. A missing page or error leaves the
+affected fact and any conclusion that needs it unknown. Use complete,
+independent answers from the same response. If the failure cannot be
+isolated, treat the whole batch as unknown.
+
+#### <a name="rmb-crit-batch"></a>Acceptance criteria (RMB-CRIT-BATCH)
+
+- At a controlled endpoint that accepts two children per request, ask for
+  the blockers of A, B, C and A again in one Considerance. With single-page
+  answers, observe two requests, each child queried once and the correct
+  blockers for both callers asking about A.
+- Batch A and B. Return a complete list for A and omit B’s second page.
+  A’s list is usable; B’s list and the full epic graph remain incomplete.
+  Fail the initial request instead: neither list is established.
+- Repeat with different permission scopes for A and B. Send separate
+  requests. For a branch update, observe a separate write and a fresh
+  verification request after it, never a result from the pre-update batch.
 
 ### <a name="fresh-evidence-and-quiet-intervals-rmb-evidence"></a><a name="rmb-evidence"></a><a name="rmb-req-evidence"></a>Fresh evidence and quiet intervals (RMB-REQ-EVIDENCE)
 
