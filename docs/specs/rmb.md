@@ -34,11 +34,10 @@ starts Omp.
   - [Intonation](#rmb-req-intonation) · [Criteria](#rmb-crit-intonation)
   - [Interruption and bounded retries](#rmb-req-interrupt) · [Criteria](#rmb-crit-interrupt)
   - [Holds, stops and discharge](#rmb-req-control) · [Criteria](#rmb-crit-control)
-- [Interface, installation and upgrades](#interface-installation-and-upgrades)
+- [Interface and installation](#interface-and-installation)
   - [Command interface and inspection](#rmb-req-interface) · [Criteria](#rmb-crit-interface)
-  - [What `rmb` replaces](#rmb-req-retirement) · [Criteria](#rmb-crit-retirement)
+  - [Legacy System](#rmb-req-legacy) · [Criteria](#rmb-crit-legacy)
   - [Storage and installation](#rmb-req-installation) · [Criteria](#rmb-crit-installation)
-  - [Upgrade and rollback](#rmb-req-upgrade) · [Criteria](#rmb-crit-upgrade)
 
 ## Example
 
@@ -102,6 +101,7 @@ flowchart TD
 | **Remembrance** | A message calling a matter to the obligee agent’s attention. |
 | **Intonation** | Communicating a Remembrance to the obligee agent. One Remembrance may take several delivery attempts. |
 | **Discharge** | Ending an Obligation on evidence of completion or explicit termination. |
+| **Legacy System** | Daily Driver’s PR watchers, branch updater, CI and epic timers, and review reminders that predate Remembrancer. |
 
 ## Requirements and acceptance criteria
 
@@ -129,8 +129,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Intonation](#rmb-req-intonation) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
 | How does Omp use `rmb`? | [Commands and inspection](#rmb-req-interface) · [Storage and installation](#rmb-req-installation) |
-| Does `rmb` inherit existing watches? | [What `rmb` replaces](#rmb-req-retirement) |
-| What survives a change of `rmb` version? | [Upgrade and rollback](#rmb-req-upgrade) |
+| Does `rmb` inherit existing watches? | [Legacy System](#rmb-req-legacy) |
 
 ## Obligations and evidence
 
@@ -675,10 +674,10 @@ maintenance. Epic completion requires the coordinated outcome.
 - Stop before delivery: no request starts.
 - Stop during a request: a late delivery callback cannot restart work or
   erase the unresolved effect.
-- Release, re-registration, resume and rollback cannot revive the run or
-  repeat the request.
+- Release, re-registration and resume cannot revive the run or repeat
+  the request.
 
-## <a name="interface-installation-and-migration"></a><a name="interface-installation-and-transfer"></a>Interface, installation and upgrades
+## <a name="interface-installation-and-migration"></a><a name="interface-installation-and-transfer"></a>Interface and installation
 
 ### <a name="command-interface-and-inspection-rmb-interface"></a><a name="rmb-interface"></a><a name="rmb-req-interface"></a>Command interface and inspection (RMB-REQ-INTERFACE)
 
@@ -720,12 +719,11 @@ from absent. Show the following information:
   first can commit.
 - Reject an incompatible client without changing data.
 
-### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="what-rmb-replaces"></a><a name="rmb-req-retirement"></a>What `rmb` replaces (RMB-REQ-RETIREMENT)
+### <a name="retirement-installation-and-transfer-rmb-retirement"></a><a name="rmb-retirement"></a><a name="what-rmb-replaces"></a><a name="rmb-req-retirement"></a><a name="rmb-req-legacy"></a>Legacy System (RMB-REQ-LEGACY)
 
-**The old Daily Driver watcher and Remembrancer never run in the same
-Omp session.** They operate independently. `rmb` neither reads nor changes
-the old watcher’s records. It does not import watches, coordinate with
-the old watcher or take over requests that watcher started.
+**The Legacy System and Remembrancer never run in the same Omp session.**
+They operate independently. `rmb` does not read or change Legacy System
+records, import its watches, coordinate with it or take over its requests.
 
 In a Remembrancer session, the obligee agent places obligations directly
 with `rmb`. On resume, `rmb` continues only its own obligations. It replaces
@@ -742,16 +740,16 @@ for the same work.
 PRs into their base or close issues. Unrelated reminders and other harnesses
 are unaffected.
 
-#### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a>Acceptance criteria (RMB-CRIT-RETIREMENT)
+#### <a name="ac-retirement"></a><a name="rmb-crit-retirement"></a><a name="rmb-crit-legacy"></a>Acceptance criteria (RMB-CRIT-LEGACY)
 
-- Leave a PR watch record from an old session on disk. Start a separate
+- Leave a Legacy System PR watch record on disk. Start a separate
   Remembrancer session with an empty obligation store. Verify that `rmb`
-  never opens the old record and creates no obligation, deadline, branch
+  never opens the record and creates no obligation, deadline, branch
   update or Remembrance from it.
 - In the Remembrancer session, register PR and epic obligations directly
-  with `rmb`. Resume that work with the old watcher and its records
-  unavailable. The obligations continue without starting the old watcher,
-  a separate branch updater or an independent CI or epic timer.
+  with `rmb`. Resume that work with the Legacy System and its records
+  unavailable. The obligations continue without starting a separate
+  watcher, branch updater, CI timer or epic timer.
 - Deliver a native CI result. It can inform the next Considerance but
   cannot independently wake the agent for the same obligation. An
   unrelated reminder still runs as before.
@@ -766,39 +764,18 @@ are unaffected.
 - **Build.** Ship the Rust source with Daily Driver. Build from the locked
   release at installation, not during session startup.
 - **Installation.** Install the versioned binary outside the replaceable
-  cache. Check compatibility before switching versions.
+  cache.
 - **Failure.** A missing binary or unreadable obligation store must surface
   a coverage gap, not start another scheduler. An unreadable cache is a miss.
 
 #### <a name="rmb-crit-installation"></a>Acceptance criteria (RMB-CRIT-INSTALLATION)
 
 - Install from the locked release in a clean environment. Replace the
-  plugin cache and start Omp twice. The installed version still runs
-  without rebuilding. An incompatible version cannot replace it.
+  plugin cache and start Omp twice. The installed binary runs without
+  rebuilding.
 - Store an obligation and cache a GitHub read. Verify that both stores
   are owner-only, separate and outside Git and the plugin cache. Delete
   the cache: the obligation survives and the next read fetches fresh data.
 - Make the cache unreadable. The read proceeds without it. Separately
   remove the binary or deny access to the obligation store. Each failure
   exposes a coverage gap without starting another scheduler.
-
-### <a name="transfer-upgrade-and-rollback"></a><a name="rmb-req-transfer"></a><a name="rmb-req-upgrade"></a>Upgrade and rollback (RMB-REQ-UPGRADE)
-
-Upgrade and rollback apply only to Remembrancer’s own state.
-
-Upgrade the obligation store under exclusive access with a recoverable
-backup. Preserve obligation identity, deadlines, holds, stops, retry
-budgets and unresolved effects across version changes. On rollback,
-preserve newer controls and outcomes. Never restore a stale snapshot as
-live authority or enable headless recovery.
-
-#### <a name="rmb-crit-transfer"></a><a name="rmb-crit-upgrade"></a>Acceptance criteria (RMB-CRIT-UPGRADE)
-
-- Upgrade with an outstanding `rmb` branch update, then roll back.
-  The request remains accounted for and is not repeated. The obligation
-  retains its identity, deadline and remaining retry budget.
-- Record a hold, a stop and a completed action after the backup. Rollback
-  preserves each change. Restarting cannot revive stopped work or repeat
-  the completed action.
-- Interrupt an upgrade and verify that the backup is recoverable.
-  An incompatible upgrade leaves the prior state readable.
