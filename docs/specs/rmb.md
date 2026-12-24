@@ -81,8 +81,6 @@ flowchart TD
     M -->|Verify outcome| E
     D -->|Inform the operator| N[Display an Operator Notice in Omp]
     D -->|Need agent attention| R[Intone a Remembrance to the obligee agent]
-    N --> D
-    R --> D
     S -->|Nothing due| W[Schedule the next Considerance]
     D -->|No more work due| W
 ```
