@@ -124,7 +124,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | --- | --- |
 | What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
 | What can Remembrancer examine? | [Examination repertoire](#rmb-req-repertoire) |
-| How does `rmb` reduce GitHub requests? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
+| Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) · [Fresh evidence](#rmb-req-evidence) |
 | When is a check needed? | [Considerance](#rmb-req-external) · [PR evidence and intervals](#rmb-req-evidence) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
 | Who receives a Remembrance? | [Obligee agent and receipts](#rmb-req-owner) · [Interrupted delivery](#rmb-req-interrupt) · [Holds, stops and discharge](#rmb-req-control) |
@@ -285,15 +285,32 @@ to that gap.
 
 ### <a name="rmb-req-cache"></a>Caching GitHub reads (RMB-REQ-CACHE)
 
-All GitHub Examinations use one client for caching, [batching](#rmb-req-batch),
-pagination, conditional requests and rate limits. **A Considerance is not an atomic
-snapshot of GitHub.** Reuse a read only when it answers the same question
-at the required time.
+**Omp sessions share a disk cache, not a running service.** Each session
+can examine GitHub independently, even if another session exits or the
+cache is unavailable. Do not start a daemon or a separate cleanup process.
 
-| Lifetime | What the client can reuse |
+| Scope | What the GitHub client can reuse |
 | --- | --- |
-| Within one Considerance | Share one in-flight request among concurrent callers and reuse its successful result in memory. Discard this cache when the Considerance ends. |
-| Across Considerances | For eligible REST `GET` responses, retain the `ETag` and matching data in a bounded private cache. Revalidate with GitHub before reuse. |
+| One Considerance | For REST and GraphQL, share identical in-flight reads and reuse successful results in memory. Discard them at the end of the Considerance. |
+| Across Considerances and local Omp sessions for the same OS user | Share a bounded, private disk cache of eligible REST `GET` results. Revalidate each with GitHub before reuse. |
+
+Keep [batching](#rmb-req-batch) and in-flight requests local to the
+Considerance. Do not persist GraphQL results for reuse or assemble a
+current GraphQL answer from fields observed in different Considerances.
+An obligation’s record of past evidence cannot substitute for a fresh read.
+
+**Store only what the Examination needs.** Keep the request identity,
+`ETag`, matching facts and pagination information together. For example,
+keep a branch tip or a comment’s ID and modification time, not the full
+response. Exclude comment bodies, issue descriptions, diffs and CI logs.
+If a later question needs more than the entry contains, fetch it normally.
+Keep decisions, authority and pending writes out of this disposable cache.
+
+**Use existing free and open-source libraries** for HTTP, caching,
+batching, pagination and rate-limit handling where they meet this
+contract. All GitHub Examinations use one client interface. Remembrancer
+decides which reads are equivalent, which results are complete and fresh,
+and what action is authorized.
 
 **Match the request.** Keep different hosts, repositories, authorization
 identities and permission scopes separate. Match the method, URL, query
@@ -303,14 +320,17 @@ is uncertain, do not share. Never cache a write or store credentials.
 Respect response cache restrictions and the [storage rules](#rmb-req-retirement).
 
 **Revalidate stored data.** Use GitHub’s [conditional GET](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests)
-with the saved `ETag` in `If-None-Match`.
-A `304 Not Modified` validates only the matching stored representation.
-A complete `200 OK` replaces it. Without a usable entry or validator,
-fetch normally. A `304` without matching data cannot establish a fact.
+with the saved `ETag` in `If-None-Match`. A `304 Not Modified` validates
+only the facts paired with the validator sent, not a replacement another
+session wrote during the request. A complete `200 OK` replaces the entry
+atomically. Without a usable entry or validator, fetch normally.
+A `304` without matching data cannot establish a fact; fetch it again
+without the validator.
 A validated page says nothing about later pages. Follow current pagination
 links and verify completeness before treating a collection as complete.
 
-**Preserve freshness.** A required second observation must reach GitHub
+**Preserve freshness.** A Considerance is not an atomic snapshot of
+GitHub. A required second observation must reach GitHub
 after the intervening operation. It cannot reuse the first observation
 or join a request started too early. A new conditional request can satisfy
 this rule. Before submitting a Ministration, invalidate affected reads,
@@ -330,6 +350,22 @@ not the obligation or the record of a pending write.
 
 Use a controlled GitHub endpoint and count requests, not just results.
 
+- Have session A cache a branch tip. In session B, with the same access,
+  verify a conditional request using A’s `ETag`. Close A, change the tip
+  and verify that B sees the change. Close B: no cache process remains.
+- Replace or evict an entry from B while A awaits a `304`. A must use
+  the facts matching the validator it sent or fetch again. Interrupt a
+  writer: readers never see a new validator paired with old facts.
+- Request the same single-page GraphQL result twice in one Considerance.
+  Repeat in a later Considerance and in another session. Observe three
+  network queries in total and no GraphQL response in the disk cache.
+- Include distinctive text in a comment, issue description, diff and CI log.
+  None appears in the cache. Exceed its capacity, then make it unavailable.
+  Verify eviction and continued fresh reads without loss of obligations
+  or replay of a pending write.
+- Inspect the GitHub client and its dependencies. Verify that all variants
+  use the same rules for validation and that a library’s stale-on-error
+  option cannot turn a failed read into current evidence.
 - Ten PRs share a base. In one Considerance, request its initial tip
   concurrently and again after the first reply. Observe one request for
   that tip, distinct comparisons for distinct heads and a fresh tip read
@@ -667,16 +703,16 @@ and work not transferred are unaffected.
 #### Storage and installation
 
 - **Storage.** Store obligations in an owner-only SQLite store outside Git
-  and the plugin cache. Apply the same privacy and location restrictions
-  to persistent GitHub cache entries. Keep only the data needed to reuse
-  the response. Do not persist credentials or protected instructions;
+  and the plugin cache. Keep the [shared GitHub cache](#rmb-req-cache)
+  separate, under the same privacy and location restrictions. The cache
+  need not use SQLite. Do not persist credentials or protected instructions;
   skip persistent caching when the data cannot be retained safely.
 - **Build.** Ship the Rust source with Daily Driver. Build from the locked
   release at installation, not during session startup.
 - **Installation.** Install the versioned binary outside the replaceable
   cache. Check compatibility before switching versions.
-- **Failure.** A missing binary or unreadable store must surface a coverage
-  gap, not start another scheduler.
+- **Failure.** A missing binary or unreadable obligation store must surface
+  a coverage gap, not start another scheduler. An unreadable cache is a miss.
 
 #### Transfer, upgrade and rollback
 
