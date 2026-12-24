@@ -70,17 +70,21 @@ obligee agent. An Operator Notice cannot substitute for a Remembrance.
 
 ## How a live session works
 
+Solid arrows show the flow of work. Dotted arrows show one-way messages.
+After processing all due work, `rmb` returns the earliest remaining
+deadline to Omp.
+
 ```mermaid
 flowchart TD
     T[Deadline, event or resume] --> C[Begin one Considerance]
     C --> S[Select due work across all obligations]
     S -->|Work due| D[Determine what each obligation needs]
-    D -->|Need current facts| E[Examination]
-    E -->|Shared evidence or gap| D
+    D -->|Need facts or verification| E[Examination]
+    E -->|Evidence or gap| D
     D -->|Intent and authority clear| M[Ministration]
-    M -->|Verify outcome| E
-    D -->|Inform the operator| N[Display an Operator Notice in Omp]
-    D -->|Need agent attention| R[Intone a Remembrance to the obligee agent]
+    M -->|Outcome| D
+    D -.->|Inform the operator| N[Display an Operator Notice in Omp]
+    D -.->|Need agent attention| R[Intone a Remembrance to the obligee agent]
     S -->|Nothing due| W[Schedule the next Considerance]
     D -->|No more work due| W
 ```
@@ -189,17 +193,24 @@ are in scope, but only those with work due need processing. Selecting due
 work from local records does not require scanning every record or examining
 every external resource.
 
-For each obligation that needs work, `rmb` may:
+For each obligation with work due, `rmb` decides what it needs. It can
+combine the following actions or take none.
 
-- Conduct an **Examination** to obtain current facts from GitHub or Omp.
-- Perform a **Ministration** on behalf of the obligee agent.
-- Issue an **Operator Notice** through the Omp UI.
-- **Intone a Remembrance** to the obligee agent.
+| Action | What informs the next decision? |
+| --- | --- |
+| Conduct an **Examination** | Current evidence from GitHub or Omp, or a gap in that evidence. |
+| Perform a **Ministration** | The outcome of acting on the obligee agent’s behalf, which may still be pending or unknown. |
+| Issue an **Operator Notice** | No input. Omp displays the message directly to the operator. |
+| **Intone a Remembrance** | No input. The message calls the matter to the obligee agent’s attention. |
 
-These are not mandatory steps or exclusive alternatives. A Considerance
-can end without any of them, combine them or repeat an Examination to
-verify a result. Persist the evidence and its time on the obligation,
-not a queue of Examinations. Only Intonation can request a model turn.
+After each Examination or Ministration, reassess the obligation in light
+of the result. Persist the evidence and its time on the obligation, not a
+queue of Examinations.
+
+Both messages are **one-way outputs**. Neither requires a reply, supplies
+evidence of action or ends the Considerance. Continue processing due work
+without waiting for the operator or the obligee agent. Only Intonation
+can request a model turn.
 
 Share reads, not decisions. Before applying a result to each obligation,
 check that its scope, revision and controls still match. Discard obsolete
@@ -224,6 +235,10 @@ calculating retry times are not Examinations.
 4. Of three outstanding obligations, make two due and leave one for later.
    In one Considerance, process both due obligations, leave the third
    untouched and return the earliest resulting deadline.
+5. Repeat with an Operator Notice for the first due obligation, then in
+   a separate run with a Remembrance. Give no reply in either run. Verify
+   that `rmb` processes the second obligation and returns the earliest
+   remaining deadline without treating either message as evidence of action.
 
 ### <a name="rmb-req-repertoire"></a>Examination repertoire (RMB-REQ-REPERTOIRE)
 
@@ -413,8 +428,8 @@ isolated, treat the whole batch as unknown.
   A’s list is usable; B’s list and the full epic graph remain incomplete.
   Fail the initial request instead: neither list is established.
 - Repeat with different permission scopes for A and B. Send separate
-  requests. For a branch update, observe a separate write and a fresh
-  verification request after it, never a result from the pre-update batch.
+  requests. For an accepted branch update, observe a separate write and
+  a fresh verification request, never a result from the pre-update batch.
 
 ### <a name="fresh-evidence-and-quiet-intervals-rmb-evidence"></a><a name="rmb-evidence"></a><a name="rmb-req-evidence"></a>Fresh evidence and quiet intervals (RMB-REQ-EVIDENCE)
 
@@ -456,6 +471,13 @@ what the obligee agent wants done and the action is within its existing
 authority. A choice that requires judgment belongs to the obligee agent.
 Uncertainty about the outcome of a request is not permission to repeat it.
 
+**When to examine again.** A Ministration does not automatically require
+an Examination. If the response proves success or failure, use that
+result without a redundant read. If the outcome is pending or uncertain,
+use a fresh Examination to establish what happened. A separate decision,
+such as whether to retry, may need new facts even when the previous
+outcome is known.
+
 The only v1 Ministration is **updating a PR branch from its base**.
 An obligation to keep that branch current establishes the intent to try
 a clean update. Merely examining the PR for CI or review does not.
@@ -464,7 +486,7 @@ Updating the branch is not merging the PR into its base.
 | Condition | What `rmb` does |
 | --- | --- |
 | Branch already current | No write, Operator Notice or Remembrance for branch currency. |
-| Behind, clean and authorized | Request a server-side update. Verify the result without a model turn. |
+| Behind, clean and authorized | Request a server-side update. If accepted, verify completion without a model turn. |
 | Update verified | Issue one Operator Notice. Reassess CI and review against the new head. |
 | Conflict or a choice requiring judgment | Do not resolve it. Intone a Remembrance for the obligee agent. |
 | Outcome unknown | Retain the request and check again. Do not report success or repeat the write. |
@@ -481,11 +503,12 @@ A hold on landing alone does not suspend branch maintenance.
 **The fast path.** Use one GitHub `update-branch` request with
 `expected_head_sha` set to the verified head. No local checkout, separate
 watcher, agent turn or model request is needed. This is one **write**;
-the Examinations before and after it are reads.
+the precondition checks and any subsequent verification are reads.
 
-**After the write.** `202 Accepted` means pending, not success. Re-examine
-the PR and branch. Verify that the updated head incorporates the previous
-head and the examined base tip. A different head alone proves neither
+**After the write.** GitHub’s `202 Accepted` means pending, not success.
+This response requires a fresh Examination of the PR and branch.
+Verify that the updated head incorporates the previous head and the
+examined base tip. A different head alone proves neither
 success nor who changed it. Report only what the evidence establishes.
 If the base advanced again, consider the new gap separately. Invalidate
 old head-dependent evidence; a routine update alone does not warrant
@@ -508,6 +531,10 @@ A stopped run may account for prior effects but cannot initiate new work.
 - Repeat with review-only scope, a branch-update hold, a stop before
   admission or missing authority. No update is requested. With only landing
   held, an otherwise authorized clean update still proceeds.
+- Return a definitive rejection that establishes no update was made.
+  Observe no read solely to confirm the rejection. Return `202 Accepted`
+  instead: verify that `rmb` reads the PR and branch again and withholds
+  the success notice until the update is verified.
 - Move the base during comparison or change the head before the write.
   Discard the stale decision or handle GitHub’s rejection; never overwrite
   the new head. A conflict requires a Remembrance, not a local merge.
