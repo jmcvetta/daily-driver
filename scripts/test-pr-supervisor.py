@@ -397,12 +397,9 @@ class GitHubConsumerTests(unittest.TestCase):
         self.fixture.write_text(json.dumps(self.state))
         plugin = self.base / "0.106.0"
         current = self.base / "0.107.0"
-        for version in (plugin, current):
-            (version / "extensions").mkdir(parents=True)
-            for module in ("watch-continuation.mjs", "watch-observation.mjs", "omp-service-inventory.mjs"):
-                shutil.copy(ROOT / "extensions" / module, version / "extensions")
-            (version / "scripts").mkdir()
-            shutil.copy(SCRIPT, version / "scripts")
+        shutil.copytree(ROOT / "extensions", current / "extensions")
+        (current / "scripts").mkdir()
+        shutil.copy(SCRIPT, current / "scripts")
         adapter = (plugin / "extensions/watch-continuation.mjs").as_uri()
         helper = str(current / "scripts/pr-supervisor.py")
         program = """import { installWatchContinuations } from %s;
@@ -458,8 +455,7 @@ if (first.isError || !second.isError) throw Error('receipt single-use contract f
 console.log(JSON.stringify(r.details.snapshot));
 """ % (json.dumps(adapter), json.dumps(helper), json.dumps(str(plugin)))
         def run():
-            if not plugin.exists():
-                shutil.copytree(current, plugin)
+            shutil.copytree(current, plugin)
             return subprocess.run(["node", "--input-type=module", "-e", program],
                                   capture_output=True, text=True, env=self.environment, timeout=20)
         result = run()
