@@ -255,6 +255,7 @@ check-title-gate:
 check-omp-extension:
 	node scripts/check-omp-extension.mjs
 	node scripts/test-rmb-github.mjs
+	node scripts/test-rmb-github-batch.mjs
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs
