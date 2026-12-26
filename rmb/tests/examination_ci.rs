@@ -194,7 +194,14 @@ fn ci_denial_and_omitted_required_workflow_leave_unknown_and_preserve_last_succe
     assert!(!forbidden.apply_to(&mut history, Some(3), Some(H1), None));
     assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(100));
 
-    // Recover on a fresh client after 403 rate-limit cooldown: new head has no checks of its own.
+    // Reopening must not end the cooldown. Expire it only in the disposable fixture.
+    let count = gh.requests().len();
+    let limited = examine(&gh.client(), &ExamineRequest { subjects: vec![ci_query(H2, &[])] }, &native, 330).unwrap();
+    assert!(matches!(limited[0].failure, Some(ReadFailure::RateLimited { .. })));
+    assert_eq!(gh.requests().len(), count);
+    let limits = rusqlite::Connection::open(gh.state.path().join("github-limits/limits.sqlite3")).unwrap();
+    assert_eq!(limits.execute("UPDATE limits SET until_ns=1", []).unwrap(), 1);
+    // After cooldown the new head has no checks of its own.
     let client = gh.client();
     {
         let mut s = state.lock().unwrap();

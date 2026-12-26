@@ -51,12 +51,16 @@ impl<'a> Store<'a> {
         Ok(db)
     }
 
+    /// Distinguishes missing storage on a routed journal from an unused agent.
+    pub fn require_storage(&self) -> Result<(), Error> {
+        private_directory(self.directory, false)?;
+        private_file(&self.path(), false)?;
+        Ok(())
+    }
+
     /// Fences legacy PR and review wakes, including held and stopped responsibilities.
     pub fn covers_pr(&self, identity: &str) -> Result<bool, Error> {
-        let db = match self.open(false, true) {
-            Err(Error::File(e)) if e.kind() == ErrorKind::NotFound => return Ok(false),
-            result => result?,
-        };
+        let db = self.open(false, true)?;
         Ok(db.query_row(
             "SELECT EXISTS(SELECT 1 FROM obligations
              WHERE json_extract(run,'$.workflow') IN ('pr','review-cycle')

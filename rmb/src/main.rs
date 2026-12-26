@@ -33,7 +33,7 @@ struct Envelope {
 enum Operation {
     Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
     Legacy { legacy_pr: String },
-    Native { triggers: Vec<Trigger> },
+    Native { triggers: Vec<Trigger>, #[serde(default)] routed: bool },
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
@@ -201,7 +201,10 @@ fn dispatch() -> Result<Value, Error> {
             let decision = store.context(&context, now_ms()?)?;
             Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
         }
-        Operation::Native { triggers } => {
+        Operation::Native { triggers, routed } => {
+            if routed {
+                store.require_storage()?;
+            }
             let mut trigger = Trigger::default();
             for incoming in triggers {
                 trigger.resume |= incoming.resume;

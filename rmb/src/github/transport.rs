@@ -10,6 +10,7 @@ use url::Url;
 pub(super) struct Transport {
     agent: Agent,
     retry: Mutex<Option<SystemTime>>,
+    shared: super::retry::Limit,
 }
 
 pub(super) struct Reply {
@@ -19,7 +20,7 @@ pub(super) struct Reply {
 }
 
 impl Transport {
-    pub fn new(timeout: Duration) -> Self {
+    pub fn new(timeout: Duration, shared: super::retry::Limit) -> Self {
         let config = Agent::config_builder()
             .timeout_global(Some(timeout))
             .max_redirects(0)
@@ -30,6 +31,7 @@ impl Transport {
         Self {
             agent: Agent::new_with_config(config),
             retry: Mutex::default(),
+            shared,
         }
     }
 
@@ -40,7 +42,12 @@ impl Transport {
             .filter(|t| *t > SystemTime::now())
     }
 
-    fn defer(&self, until: SystemTime) {
+    fn defer(&self, until: SystemTime) -> Result<(), Gap> {
+        self.remember(until);
+        self.shared.save(until)
+    }
+
+    fn remember(&self, until: SystemTime) {
         let mut retry = self.retry.lock().unwrap();
         *retry = (*retry).max(Some(until));
     }
@@ -69,6 +76,9 @@ impl Transport {
         validator: Option<&str>,
         batch: bool,
     ) -> Result<Reply, Gap> {
+        if let Some(until) = self.shared.load()? {
+            self.remember(until);
+        }
         if let Some(deadline) = self.deadline() {
             return Err(Gap::Limited(deadline));
         }
@@ -118,7 +128,7 @@ impl Transport {
                     .and_then(|s| now.checked_add(Duration::from_secs(s)))
                     .or_else(|| httpdate::parse_http_date(value).ok())
                     .unwrap_or(fallback),
-            );
+            )?;
         }
         if header("x-ratelimit-remaining") == Some("0") {
             self.defer(
@@ -126,10 +136,10 @@ impl Transport {
                     .and_then(|s| s.parse().ok())
                     .and_then(|s| UNIX_EPOCH.checked_add(Duration::from_secs(s)))
                     .unwrap_or(fallback),
-            );
+            )?;
         }
         if matches!(status, 403 | 429) && self.deadline().is_none() {
-            self.defer(fallback);
+            self.defer(fallback)?;
         }
         let body = match status {
             304 => None,
@@ -143,7 +153,7 @@ impl Transport {
         };
         if matches!(request, Request::Graph { .. }) && rate_limited_body(&body) {
             let until = self.deadline().unwrap_or(fallback);
-            self.defer(until);
+            self.defer(until)?;
             if batch {
                 return Ok(Reply { headers, body });
             }

@@ -42,29 +42,20 @@ impl<'a> Live<'a> {
         let pr = numbered_pr(reads, repository, number, false)?;
         let mut result = PrEvidence {
             state: pr.state, draft: pr.draft, head: pr.head_sha, base: pr.target_branch,
-            currency: None, ci: None, feedback: None, unresolved_threads: None, matter: None,
+            currency: None, ci: None, ci_digest: None, feedback: None, unresolved_threads: None, matter: None,
         };
-        if result.state != PrLifecycle::Open {
-            return Ok(result);
-        }
-        let source = PullRequest { reads, repository, number, revision: work.record.revision, now: self.now() };
-        let currency = source.currency()?;
-        if currency.head_sha != result.head || currency.base_ref != result.base {
-            return Err(Failure::Incomplete);
-        }
-        if matches!(work.responsibility, Scope::Ci | Scope::Landing) || work.run.standalone_review() {
-            result.ci = Some(source.ci(&result.head, &work.record.required_workflows)?);
-        }
-        if matches!(work.responsibility, Scope::Review | Scope::Landing) {
-            source.feedback(&mut result)?;
+        if result.state == PrLifecycle::Open {
+            let source = PullRequest { reads, repository, number, revision: work.record.revision, now: self.now() };
+            source.inspect_open(work, &mut result)?;
         }
         let after = numbered_pr(reads, repository, number, true)?;
         if after.state != result.state || after.head_sha != result.head || after.target_branch != result.base
             || after.draft != result.draft {
             return Err(Failure::Incomplete);
         }
-        verify_tip(reads, repository, &result.base, &currency.base_tip)?;
-        result.currency = Some(currency);
+        if let Some(currency) = &result.currency {
+            verify_tip(reads, repository, &result.base, &currency.base_tip)?;
+        }
         Ok(result)
     }
 
@@ -72,7 +63,7 @@ impl<'a> Live<'a> {
         let until = self.client.and_then(Client::retry_at)
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
         match until {
-            Some(delay) => Event::ReadLimited(delay.as_millis() as u64),
+            Some(delay) => Event::ReadLimited(delay.as_nanos().div_ceil(1_000_000) as u64),
             None => Event::Failed(failure),
         }
     }
@@ -87,6 +78,21 @@ struct PullRequest<'a> {
 }
 
 impl PullRequest<'_> {
+    fn inspect_open(&self, work: &Inspection<'_>, result: &mut PrEvidence) -> Result<(), Failure> {
+        let currency = self.currency()?;
+        if currency.head_sha != result.head || currency.base_ref != result.base {
+            return Err(Failure::Incomplete);
+        }
+        result.currency = Some(currency);
+        if matches!(work.responsibility, Scope::Ci | Scope::Landing) || work.run.standalone_review() {
+            self.ci(result, &work.record.required_workflows)?;
+        }
+        if matches!(work.responsibility, Scope::Review | Scope::Landing) {
+            self.feedback(result)?;
+        }
+        Ok(())
+    }
+
     fn facts(&self, query: SubjectQuery) -> Result<VariantFacts, Failure> {
         let result = examine_subject(self.reads, &query, &NativePayload::default(), self.now);
         if !result.covers(Some(self.revision), None, None) {
@@ -111,15 +117,22 @@ impl PullRequest<'_> {
         }
     }
 
-    fn ci(&self, head: &str, required: &[String]) -> Result<CiAssessment, Failure> {
+    fn ci(&self, result: &mut PrEvidence, required: &[String]) -> Result<(), Failure> {
         let query = SubjectQuery::CiStatus(CiStatusQuery {
-            repository: self.repository.into(), head_sha: head.into(),
+            repository: self.repository.into(), head_sha: result.head.clone(),
             required_workflows: required.to_vec(), revision: Some(self.revision),
         });
-        match self.facts(query)? {
-            VariantFacts::CiStatus(facts) if facts.head_sha == head => Ok(facts.assessment),
-            _ => Err(Failure::Incomplete),
+        let VariantFacts::CiStatus(facts) = self.facts(query)? else { return Err(Failure::Incomplete) };
+        if facts.head_sha != result.head {
+            return Err(Failure::Incomplete);
         }
+        result.ci = Some(facts.assessment);
+        if !facts.failures.is_empty() {
+            let mut failures: Vec<_> = facts.failures.iter().map(fingerprint).collect();
+            failures.sort_unstable();
+            result.ci_digest = Some(fingerprint(&failures));
+        }
+        Ok(())
     }
 
     fn feedback(&self, result: &mut PrEvidence) -> Result<(), Failure> {
@@ -175,7 +188,7 @@ fn examined(work: &Inspection<'_>, mut facts: PrEvidence) -> (Event, bool) {
     // registration, failed reads and repeated native hints cannot refresh its budget.
     facts.matter = reason.as_ref().map(|why| {
         let same = prior.filter(|old| old.head == facts.head && match why {
-            Attention::CiFailure => old.ci == facts.ci,
+            Attention::CiFailure => old.ci == facts.ci && old.ci_digest == facts.ci_digest,
             Attention::Review => old.feedback == facts.feedback && old.base == facts.base && old.ci != Some(CiAssessment::Failing),
             _ => old.currency == facts.currency,
         });

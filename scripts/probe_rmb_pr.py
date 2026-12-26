@@ -172,68 +172,105 @@ export default pi => {{
         rpc.send({'type': 'get_state', 'id': 'state'})
         return rpc.until(lambda f: f.get('id') == 'state')['data']['sessionFile']
 
-    scenarios['RECOVER_PR'] = [title, register('ci'), register('review'), register('landing'),
-                               register('currency'), register('review', 43, 'review-cycle'), register('ci')]
-    rpc = start()
-    try:
-        rpc.send({'type': 'prompt', 'message': 'RECOVER_PR'})
-        rpc.terminal()
-        original = session(rpc)
-    finally:
-        rpc.close()
-    database, = state.glob('main-*.sqlite')
-    db = sqlite3.connect(database)
+    def register_pending(abrupt):
+        phase = 'ABRUPT_PR' if abrupt else 'NORMAL_PR'
+        scenarios[phase] = [title, register('ci'), register('review'), register('landing'),
+                            register('currency'), register('review', 43, 'review-cycle'), register('ci')]
+        prior = set(state.glob('main-*.sqlite'))
+        source.checks = {42: None, 43: None}
+        rpc = start()
+        try:
+            rpc.send({'type': 'prompt', 'message': phase})
+            rpc.terminal()
+            original = session(rpc)
+            if abrupt:
+                rpc.process.kill()
+        finally:
+            rpc.close()
+        assert rpc.process.returncode == (-9 if abrupt else 0), rpc.process.returncode
+        database, = set(state.glob('main-*.sqlite')) - prior
+        return original, database
+
+    def counters():
+        return len(calls()), len(source.calls), dict(provider.counts), len(events())
+
+    def miss_deadlines():
+        # Scale 120 seconds to 120 ms in this disconnected, private store only.
+        # Cross each deadline on the actual clock; never backdate a record.
+        start_ms = time.time_ns() // 1_000_000
+        with db:
+            db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)", (start_ms + 120,))
+        assert all(r['plan']['due'] == start_ms + 120 for r in records().values())
+        before = counters()
+        source.checks = {42: 'failure', 43: 'failure'}
+        for n in (1, 2, 3):
+            due = start_ms + n * 120
+            assert time.time_ns() // 1_000_000 < due
+            assert not select.select([reader], [], [], (due - time.time_ns() / 1_000_000) / 1000)[0]
+            assert time.time_ns() // 1_000_000 >= due
+            assert before == counters()
+            assert not any(Path(f'/proc/{pid}/exe').resolve() == binary for pid, _ in calls())
+            if n == 2:
+                source.checks[43] = 'success'
+        return before
+
+    db = None
 
     def records():
         return {(json.loads(run)['subject'], json.loads(scope)): json.loads(record)
                 for run, scope, record in db.execute('SELECT * FROM obligations')}
 
     try:
-        initial = records()
-        assert len(initial) == 5 and all(r['last_success'] for r in initial.values()), (initial, source.calls)
-        assert not provider.deliveries
         for abrupt in (False, True):
-            rpc = start('--session', original)
-            try:
-                session(rpc)
-                if abrupt:
-                    rpc.process.kill()
-            finally:
-                rpc.close()
-            before = (len(calls()), len(source.calls), dict(provider.counts), len(events()))
-            source.checks = {42: 'failure', 43: 'failure'}
-            with db:
-                db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)",
-                           (time.time_ns() // 1_000_000 - 360_000,))
-            source.checks[43] = 'success'
-            assert before == (len(calls()), len(source.calls), provider.counts, len(events()))
-            assert not any(Path(f'/proc/{pid}/exe').resolve() == binary for pid, _ in calls())
+            if db is not None:
+                db.close()
+            delivered = len(provider.deliveries)
+            original, database = register_pending(abrupt)
+            db = sqlite3.connect(database)
+            initial = records()
+            assert len(initial) == 5 and all(r['last_success'] for r in initial.values()), (initial, source.calls)
+            assert initial[42, 'ci']['last_pr']['ci'] == initial[43, 'review']['last_pr']['ci'] == 'pending'
+            assert all(r['delivery'] is None for r in initial.values())
+            assert len(provider.deliveries) == delivered
+            before = miss_deadlines()
             rpc = start('--fork' if abrupt else '--session', original)
             try:
-                if not abrupt:
-                    rpc.terminal()
-                    assert select.select([reader], [], [], 6)[0] and os.read(reader, 32) == b'stop'
+                rpc.terminal()
+                assert select.select([reader], [], [], 6)[0] and os.read(reader, 32) == b'stop'
                 resumed = session(rpc)
                 assert (resumed != original) == abrupt
             finally:
                 rpc.close()
             requests = [r for _, r in calls()[before[0]:]]
             assert sum(any(t.get('resume') for t in r.get('triggers', [])) for r in requests) == 1
-            assert len(provider.deliveries) == 1, (provider.counts, provider.deliveries)
-            assert provider.deliveries[0] in (provider.expected, [{'type': 'text', 'text': provider.expected}])
-            assert sum(e['event'] == 'admission' for e in events()) == 1
+            assert len(provider.deliveries) == delivered + 1, (provider.counts, provider.deliveries)
+            assert provider.deliveries[-1] in (provider.expected, [{'type': 'text', 'text': provider.expected}])
+            assert sum(e['event'] == 'admission' for e in events()[before[3]:]) == 1
             assert max(e['timers'] for e in events()) == 1, events()
-            assert sum(provider.counts.values()) - sum(before[2].values()) == (0 if abrupt else 1)
-            assert len([r for r in requests if 'ticket' in r and r['observation']['event'] == 'admission']) == (0 if abrupt else 1)
+            assert sum(provider.counts.values()) - sum(before[2].values()) == 1
+            assert len([r for r in requests if 'ticket' in r and r['observation']['event'] == 'admission']) == 1
             assert sum('/check-runs' in path for _, path in source.calls[before[1]:]) == 2, source.calls[before[1]:]
             current = records()
             assert current[42, 'ci']['delivery']['state'] == 'finished', current
             assert current[43, 'review']['delivery'] is None
+            assert current[43, 'review']['last_pr']['ci'] == 'passing'
             assert all(r['plan']['due'] > time.time_ns() // 1_000_000 for r in current.values())
             assert all(method == 'GET' or (method, path) == ('POST', '/graphql') for method, path in source.calls)
             print('Abrupt' if abrupt else 'Normal', 'exit: 3 missed deadlines, 0 absent calls, 1 resume,',
                   len(current), 'responsibilities,', len(source.calls) - before[1], 'source reads,',
-                  len(provider.deliveries), 'total provider deliveries')
+                  '1 new admission and provider delivery; resolved review quiet')
+            # A separate overdue resume for the same failure must not redeliver.
+            before = miss_deadlines()
+            rpc = start('--session', resumed)
+            try:
+                session(rpc)
+            finally:
+                rpc.close()
+            assert sum('/check-runs' in path for _, path in source.calls[before[1]:]) == 2
+            assert provider.counts == before[2] and len(provider.deliveries) == delivered + 1
+            assert not any(e['event'] == 'admission' for e in events()[before[3]:])
+            assert records()[42, 'ci']['delivery']['attempts'] == 1
+            print('Duplicate overdue resume: no admission or model turn')
         # Replay two identical native hints under the original binding. A second
         # read is due only for the first sequence; neither is a new model turn.
         hints = base / 'hints.mjs'
@@ -253,7 +290,7 @@ export default pi => {{
             rpc.terminal()
         finally:
             rpc.close()
-        assert len(provider.deliveries) == 1 and records()[42, 'ci']['delivery']['attempts'] == 1
+        assert len(provider.deliveries) == 2 and records()[42, 'ci']['delivery']['attempts'] == 1
         assert sum(len(t.get('hints', [])) for _, r in calls()[before[2]:] for t in r.get('triggers', [])) == 2
         assert sum('/check-runs' in path for _, path in source.calls[before[0]:]) == 1
         assert provider.counts['DUPLICATE_HINT'] == 2
@@ -323,5 +360,6 @@ export default pi => pi.on('session_start', (_, ctx) => {{
         finally:
             child.close()
     finally:
-        db.close()
+        if db is not None:
+            db.close()
         os.close(reader)

@@ -272,6 +272,12 @@ else {
 			setTimeout(fn,delay) {timers.set(++nextTimer,{fn,delay});return nextTimer;},
 			clearTimer:id=>timers.delete(id),abort:async()=>{aborted++;}};
 		const schedule = runtimeTools.get("daily_driver_schedule");
+		const fresh = {...timerContext, sessionManager:{...timerContext.sessionManager,getEntries:()=>[]}};
+		const pristine = await schedule.execute("timer",{delaySeconds:60,message:"Legacy-only PR",prUrl:url},undefined,undefined,fresh);
+		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:pristine.details.triggerId});
+		runtime.appendEntry("daily-driver:rmb-route",{version:1});
+		const unpersisted = {...timerContext,sessionManager:{...timerContext.sessionManager,getSessionFile:()=>undefined}};
+		await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"Missing origin",prUrl:url},undefined,undefined,unpersisted),/Missing native Omp agent/);
 		writeFileSync(covered,"");
 		await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"Competing reminder",prUrl:url},undefined,undefined,timerContext),/Remembrancer owns this PR/);
 		assert.equal(timers.size,0,"rmb coverage prevents a second timer");

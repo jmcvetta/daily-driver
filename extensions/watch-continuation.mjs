@@ -322,6 +322,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let epoch = 0;
 	let rmbSession = new AbortController();
 	let triggerRmb;
+	let earlyHints = [];
 	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
 
 	// Native producers can report completion without starting a conversation.
@@ -332,7 +333,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	function rmbResult(ctx, hints) {
 		if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) return;
-		return triggerRmb?.({ hints });
+		if (triggerRmb) return triggerRmb({ hints });
+		for (const hint of hints) earlyHints.push(hint);
+		return resumeRmb(ctx);
 	}
 
 	function resumeRmb(ctx) {
@@ -340,7 +343,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		const manager = ctx.sessionManager;
 		if (!manager?.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
 		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb);
-		return triggerRmb({ resume: true });
+		const hints = earlyHints;
+		earlyHints = [];
+		return triggerRmb({ resume: true, hints });
 	}
 	let timer;
 	let timerContext;
@@ -667,6 +672,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			rmbSession.abort();
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
+			earlyHints = [];
 			journalCache = undefined;
 			clearTimer();
 			epoch++;
@@ -1065,8 +1071,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					}
 					const reply = await invokeRmb(ctx, params, requestSignal, pi, legacy);
 					if (reply.refresh && !lifetime.aborted) {
-						triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
-						await triggerRmb();
+						if (!triggerRmb && earlyHints.length) await resumeRmb(ctx);
+						else {
+							triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
+							await triggerRmb();
+						}
 					}
 					if (lifetime.aborted) throw new Error("Omp watch session changed");
 					return response(JSON.stringify(reply), reply, Boolean(reply.error));
@@ -1281,8 +1290,12 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			return resumeRmb(ctx);
 		});
 	}
+	pi.on("message_end", (_event, ctx) => {
+		if (earlyHints.length && !shutdown && ctx.sessionManager.getSessionId() === sessionId) return resumeRmb(ctx);
+	});
 	pi.on("session_shutdown", () => {
 		shutdown = true;
+		earlyHints = [];
 		rmbSession.abort();
 		journalCache = undefined;
 		epoch++;
@@ -1334,6 +1347,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		// The notification cannot start a nested turn. The same managed timer
 		// rechecks the affected registrations after pending native/user input.
 		arm(ctx, facts);
+		if (earlyHints.length) return resumeRmb(ctx);
 	});
 	pi.on("input", (event, ctx) => {
 		if (!["interactive", "rpc"].includes(event.source) || typeof event.text !== "string") return;

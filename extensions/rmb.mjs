@@ -127,9 +127,19 @@ function nativeJobBundle(api, ctx, jobIds) {
 	return { manager_jobs: managerJobs, available_slots: nativeSlots };
 }
 
-/** Ask Rust before accepting a second native route for a PR. */
+// This native routing marker carries no obligation, subject or decision. Write
+// before registration: a lost response must not reopen the legacy route.
+const ROUTE = "daily-driver:rmb-route";
+function usesRmb(ctx) {
+	const manager = ctx.sessionManager;
+	const entries = manager?.getEntriesView?.() ?? manager?.getEntries?.();
+	if (!entries) throw new Error("Missing native Omp journal");
+	return entries.some(entry => entry.type === "custom" && entry.customType === ROUTE);
+}
+
+/** Ask Rust before accepting legacy work in an Omp journal routed to rmb. */
 export async function allowLegacyPr(ctx, identity, signal) {
-	if (!ctx.sessionManager?.getSessionFile?.()) return true;
+	if (!usesRmb(ctx)) return true;
 	const executable = executablePath();
 	const reply = await exchange(ctx, { legacy_pr: identity }, signal, executable);
 	if (reply.error) throw new Error(reply.error);
@@ -146,6 +156,12 @@ export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 	catch { throw new Error("Invalid rmb request JSON"); }
 	const isExamine = request !== null && typeof request === "object" && !Array.isArray(request) && Object.hasOwn(request, "examine");
 	if (!isExamine) {
+		if (request?.command?.op === "register" && !usesRmb(ctx)) {
+			const agent = binding(ctx);
+			signal?.throwIfAborted();
+			await api.appendEntry(ROUTE, { version: 1 });
+			if (binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) throw new Error("Missing native rmb route");
+		}
 		const reply = await exchange(ctx, { key: params.key, request, legacy }, signal);
 		if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
 		return reply;
@@ -332,7 +348,7 @@ export function connectRmb(ctx, signal, send) {
 				try {
 					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
-					const reply = await exchange(ctx, { triggers }, signal, executable, 120000);
+					const reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000);
 					if (signal.aborted) return;
 					if (reply.error) throw new Error(reply.error);
 					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");

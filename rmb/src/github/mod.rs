@@ -7,6 +7,7 @@ mod batch_tests;
 mod cache;
 mod pages;
 mod request;
+mod retry;
 #[cfg(test)]
 mod tests;
 mod transport;
@@ -38,10 +39,11 @@ struct Writes {
 impl Client {
     /// Keep the disposable cache in its own private child of the state directory.
     pub fn new(access: Access, state: &Path, timeout: Duration) -> Self {
+        let retry = retry::Limit::new(state, &access);
         Self {
             access,
             cache: cache::Cache(state.join("github-cache")),
-            transport: transport::Transport::new(timeout),
+            transport: transport::Transport::new(timeout, retry),
             writes: Mutex::default(),
         }
     }

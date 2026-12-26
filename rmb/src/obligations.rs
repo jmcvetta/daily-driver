@@ -286,6 +286,8 @@ pub struct PrEvidence {
     pub currency: Option<crate::examination::BranchCurrencyFacts>,
     /// Complete CI assessment when requested.
     pub ci: Option<crate::examination::CiAssessment>,
+    /// Stable identity of the current failure set, without logs or comment text.
+    pub ci_digest: Option<Uuid>,
     /// Digest of current feedback without storing comment text.
     pub feedback: Option<Uuid>,
     /// Number of unresolved review threads when checked.
