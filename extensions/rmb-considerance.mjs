@@ -27,11 +27,14 @@ function schedule(record, result, time) {
 	let seconds = 120;
 	if (!gap && record.key.startsWith("embark:")) seconds = 600;
 	else if ((gap || record.scope !== "ci") && prior?.digest === digest) seconds = Math.min(1800, prior.seconds * 2);
-	// An early hint cannot consume the backstop for a lost notification.
+	// An early observation may advance coverage but cannot spend an interval.
+	// Preserve the baseline for the scheduled pass, resetting on change.
+	const early = record.next.due > time;
+	const poll = early ? (prior?.digest === digest ? prior : undefined) : { seconds, digest };
 	let due = time + seconds * 1000;
-	if (record.next.due > time) due = Math.min(due, record.next.due);
+	if (early) due = Math.min(due, record.next.due);
 	if (result.deadline > time) due = Math.min(due, result.deadline);
-	return { poll: { seconds, digest }, next: { ...record.next, due } };
+	return { poll, next: { ...record.next, due } };
 }
 
 // Admission and evidence commits use the selected revision. Never hold a
@@ -52,7 +55,8 @@ async function processDue(store, selected, actions, now, live, report) {
 	if (!current()) return;
 	const time = now();
 	if (!result || (result.scope && result.scope !== scope) || (result.key && result.key !== key) ||
-		!Number.isSafeInteger(result.observedAt) || !["covered", "failed", "incomplete"].includes(result.coverage)) {
+		!Number.isSafeInteger(result.observedAt) || !["covered", "failed", "incomplete"].includes(result.coverage) ||
+		record.pending.some(request => result.observedAt < request.admittedAt)) {
 		result = { coverage: "incomplete", failure: "invalid", observedAt: time };
 	}
 	if (result.observedAt > time || result.observedAt < (record.evidence[scope]?.at ?? 0)) {
@@ -65,9 +69,9 @@ async function processDue(store, selected, actions, now, live, report) {
 		}
 		result = { coverage: "incomplete", failure: "invalid", observedAt: time };
 	}
-	commit("consider", { ...result, ...schedule(record, result, time) });
+	commit("consider", { ...result, subjectRevision: result.revision, ...schedule(record, result, time) });
 	if (result.coverage !== "covered") {
-		if (selected.poll?.digest !== null) report(`Remembrancer coverage gap: ${key} (${responsibility})`);
+		if (!["failed", "incomplete"].includes(selected.coverage)) report(`Remembrancer coverage gap: ${key} (${responsibility})`);
 		return;
 	}
 

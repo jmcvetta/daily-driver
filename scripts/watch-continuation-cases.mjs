@@ -580,6 +580,64 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		const changed = await inspect(s, "landing");
 		assert.equal(changed.next.due - changed.lastSuccess.at, 120000);
 	}));
+	watchCheck("Considerance hints cannot consume a review backoff interval", create => withStore(async (_, root) => {
+		const s = await create({ root, begin: ({ now }) => ({ examine: () => covered(now), decide() {} }) });
+		await place(s, "review", 100);
+		for (const [beforeHint, delay] of [[99, 120000], [119999, 240000]]) {
+			const due = next(s);
+			await s.advance(beforeHint);
+			s.service.hint(s.ctx, await inspect(s, "review"));
+			await s.advance(0);
+			assert.equal(next(s), due);
+			await s.advance(1);
+			assert.equal(next(s), due + delay);
+		}
+	}));
+	watchCheck("Considerance rejects pre-admission observations and leaves effects pending", create => withStore(async (_, root) => {
+		let decisions = 0;
+		const s = await create({ root, now: 1000, begin: () => ({
+			examine(record) {
+				return { coverage: "covered", observedAt: 500,
+					outcomes: [{ request: record.pending[0].request, outcome: "verified" }] };
+			},
+			decide() { decisions++; },
+		}) });
+		await place(s, "currency", 9000);
+		const { agent, revision } = await inspect(s, "currency");
+		await s.close();
+		obligations(agent, () => 1000, root)(PR_RUN, "admit", {
+			responsibility: "currency", scope: "currency", revision, effect: "ministration", matter: delivery.matter,
+		});
+		await s.advance(1000);
+		await s.start();
+		await s.advance(0);
+		const record = await inspect(s, "currency");
+		assert.equal(record.coverage, "incomplete");
+		assert.equal(record.lastSuccess, null);
+		assert.equal(record.ministration.outcome, "pending");
+		assert.equal(record.pending[0].admittedAt, 1000);
+		assert.equal(decisions, 0);
+	}));
+	watchCheck("Considerance retains the subject revision and material after Ministration and resume", create => withStore(async (_, root) => {
+		const revision = { head: "abc", base: "def" };
+		const material = { includesBase: false };
+		const evidence = { scope: "currency", at: 1000, revision, material };
+		let reassessed;
+		const s = await create({ root, now: 1000, begin: ({ now }) => ({
+			examine() { return { ...covered(now), revision, material }; },
+			decide(record, result) {
+				if (result.coverage) return { ministration: delivery.matter };
+				reassessed = record.evidence.currency.lastSuccess;
+			},
+			ministrate() { return { outcome: "verified" }; },
+		}) });
+		await place(s, "currency");
+		await s.advance(0);
+		assert.deepEqual(reassessed, evidence);
+		await s.close();
+		await s.start();
+		assert.deepEqual((await inspect(s, "currency")).lastSuccess, evidence);
+	}));
 	watchCheck("Considerance shares facts without extending coverage to another scope", create => withStore(async (_, root) => {
 		let reads = 0;
 		const decisions = [];

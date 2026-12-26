@@ -378,8 +378,11 @@ through `hint(ctx, { key, responsibility, revision })`, not wake an agent.
 `beginConsiderance` adapter receives the due set, live context, store,
 clock, resume flag and abort signal. Share reads within this pass, not
 decisions. `examine(record)` returns scoped evidence with `coverage`,
-`observedAt`, material facts for change detection, and optionally an earlier
-deadline or confirmed pending outcomes. `decide(record, result)` assesses
+`observedAt`, subject `revision`, a safe `material` projection for inspection
+and change detection, and optionally an earlier deadline or confirmed pending
+outcomes. Never put credentials or protected instructions in that projection.
+Evidence older than a pending request cannot settle it or advance the last
+success. `decide(record, result)` assesses
 committed evidence and reassesses a Ministration outcome. The scheduler
 admits an effect before calling `ministrate` or `intone`; `notice` and
 `intone` do not wait for replies. Delivery owns its eventual callback.

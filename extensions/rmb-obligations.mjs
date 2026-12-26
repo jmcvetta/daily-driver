@@ -98,6 +98,8 @@ function examination(record, input, now) {
 		return;
 	}
 	fact.lastSuccess = { scope, at };
+	if (input.subjectRevision !== undefined) fact.lastSuccess.revision = input.subjectRevision;
+	if (input.material !== undefined) fact.lastSuccess.material = input.material;
 	record.recheck = record.recheck.filter(item => item.scope !== scope || at < item.releasedAt);
 }
 
