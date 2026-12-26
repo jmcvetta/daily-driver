@@ -346,14 +346,11 @@ Pinned versions (verified at runtime, so an unpinned or older tool fails):
   `rust-toolchain.toml` at the root must pin `channel = "1.101.0"` and include
   the `clippy` component; the script runs rustc/Cargo under that file without a
   toolchain override, so Clippy and `make check-rmb` tests use the same toolchain.
-  Clippy runs with `--locked --all-targets` twice. Pass 1 denies the six lints and
-  denies `unfulfilled_lint_expectations`, so Rust itself rejects any unexcepted
-  lint violation and any `#[expect]` that suppresses nothing. Pass 2 uses
-  `--force-warn` on the six lints to count every underlying diagnostic (by exact
-  byte span) without attributes hiding them, and requires that count to equal
-  the number of local `#[expect]` declarations for each rule. Together these
-  prove each `#[expect]` suppresses exactly one diagnostic and no diagnostic was
-  hidden by `#[allow]`, `cfg_attr` or macro-injected suppression.
+  Clippy runs once with `--locked --all-targets` and `--force-warn` on the six
+  lints. `--force-warn` overrides source `#[allow]` and `#[expect]` attributes
+  for diagnostic emission, so every violation appears in the gate's JSON output
+  and no source attribute can hide one. The gate fails every diagnostic not
+  matched one-to-one by `rust-quality-exceptions.json`.
 
 Scope and exclusions:
 
@@ -377,29 +374,22 @@ Scope and exclusions:
 
 Exception policy — narrow, reasoned, never blanket:
 
-- **Clippy limits:** write a direct outer
-  `#[expect(clippy::<lint>, reason = "why this code must exceed the limit")]`
-  naming exactly one governed `clippy::` rule and a reason literal (ordinary or
-  raw string) that decodes to non-whitespace text. Each `#[expect]` is proven to
-  suppress **exactly one** diagnostic of that rule (two-pass count equality
-  above). Consequences: a stale `#[expect]` fails Pass 1's
-  `unfulfilled_lint_expectations`; an `#[expect]` covering two over-limit blocks
-  or two functions fails the Pass 2 count check; `#[allow]` of a governed rule
-  (even if spelled unusually) adds suppressed diagnostics not matched by
-  `#[expect]` and fails the count check; inner crate/module `#![expect]`,
-  `cfg_attr` wrappers, multi-rule `#[expect]`s and missing/empty/escaped-whitespace
-  `reason` strings are rejected directly. Logs print each declared `#[expect]`
-  location, rule and reason on a passing run.
-- **Cognitive complexity and file length:** add an entry to an optional
-  `rust-quality-exceptions.json` array at the repository root. Each entry names
-  `rule` (`"cognitive-complexity"` or `"file-length"`), `path` (exact
-  repository-relative POSIX path), `item` (the exact offending item label printed
-  in the failure output for cognitive complexity, or the same file path for
-  file-length), a non-empty `reason`, and optional `start_line` for a function.
-  Paths and items are literal (no globs). An exception must match exactly one
-  current violation: an unused exception, a duplicate, an ambiguous entry
-  matching several violations, or an entry that does not cover another
-  violation all fail the gate.
+- **All eight rules (Clippy included)** use the optional
+  `rust-quality-exceptions.json` array at the repository root — one reviewable
+  manifest rather than per-attribute suppression whose behavior under `cfg`,
+  macros and `#[allow]` is easy to misjudge. Each entry names `rule` (one of
+  `"cognitive-complexity"`, `"file-length"` or the six `clippy::<name>` rules),
+  `path` (exact repository-relative POSIX path), `item` (the exact `item` value
+  printed in the failure line — e.g. `function Foo::m` for cognitive complexity,
+  the file path for file-length, or `<file>:<line>:<col>` for Clippy — or copy
+  `path`/`rule`/`item` together from the printed `FAIL:` line), a non-empty
+  `reason`, and optional `start_line` and `column` for extra precision. Paths and
+  items are literal (no globs). An exception must match exactly one current
+  violation: an unused, stale or duplicate exception, or one matching several
+  violations, fails the gate and never hides another violation. Clippy itself
+  runs with `--force-warn` so source `#[allow]` or `#[expect]` attributes never
+  suppress findings from the gate. On a passing run every used exception is
+  printed with its reason as `EXCEPTED:`.
 
 ### QC-MODULE-BOUNDARIES — enforced dependency direction
 

@@ -2,29 +2,20 @@
 """Enforce Daily Driver's eight Rust complexity and size limits.
 
 Three tools run on the Rust source tree under ROOT:
-  * cargo clippy (locked, all targets) for six governed lints;
+  * cargo clippy (locked, all targets) for six governed lints, with --force-warn
+    so no source #[allow] or #[expect] attribute can hide a diagnostic;
   * rust-code-analysis-cli for per-function cognitive complexity from its
     metrics JSON (never Clippy's cognitive_complexity lint or module sums);
   * tokei for per-file production code counts excluding blanks and comments.
 
-Clippy exceptions use Rust's own lint machinery plus a two-pass count proof,
-so the gate never parses Rust items itself:
-  1. Pass A runs `-D` on the six lints and `-D unfulfilled_lint_expectations`.
-     Exit 0 proves every unexcepted diagnostic failed nothing because there
-     were none, and every active `#[expect]` suppressed at least one diagnostic.
-  2. Static source scan (comments/strings masked) counts direct outer
-     `#[expect(clippy::<one lint>, reason = "<non-empty>")]` declarations.
-  3. Pass B runs `--force-warn` on the six lints so `#[expect]` cannot hide a
-     diagnostic, and counts distinct diagnostics per rule by exact byte span.
-  4. For each rule, Pass B diagnostic count must equal the `#[expect]` count.
-     Together with Pass A this proves each `#[expect]` suppressed exactly one
-     diagnostic of that rule and nothing was hidden by `#[allow]`, macro
-     attributes, or crate-wide suppression.
+Every unexcepted excess fails the gate. All eight rules share one reviewable
+exception manifest (`rust-quality-exceptions.json`): each entry names rule,
+path, item (exact label printed in the failure output), a non-empty reason and
+optional start_line/column. An entry must match exactly one current violation;
+unused, duplicate or ambiguous entries fail.
 
-Cognitive and file-length exceptions come only from
-`rust-quality-exceptions.json` with the same one-to-one rule. Missing tools,
-tool errors, malformed output, incomplete source coverage, configuration
-drift, or mismatched exception counts all fail the gate.
+Missing tools, tool errors, malformed output, incomplete source coverage or
+configuration drift also fail the gate.
 """
 
 from __future__ import annotations
@@ -68,7 +59,7 @@ CLIPPY_CONFIG_KEYS = {
     "max-fn-params-bools": 3,
 }
 
-EXCEPTION_RULES = frozenset({"cognitive-complexity", "file-length"})
+EXCEPTION_RULES = frozenset({"cognitive-complexity", "file-length", *CLIPPY_LIMITS})
 IGNORED_DIRS = frozenset({".git", "target", "node_modules"})
 TEST_ONLY_DIRS = frozenset({"tests", "benches", "fixtures", "generated"})
 TEST_ONLY_NAMES = ("test.rs", "tests.rs")
@@ -82,13 +73,16 @@ class Violation:
     rule: str
     path: str
     item: str
-    observed: int
+    observed: int | str
     limit: int
     start_line: int | None = None
+    column: int | None = None
+    detail: str = ""
 
     def label(self) -> str:
         where = f"{self.path}:{self.start_line}" if self.start_line else self.path
-        return f"{where}: {self.item}: {self.rule} observed={self.observed} limit={self.limit}"
+        base = f"{where}: {self.item}: {self.rule} observed={self.observed} limit={self.limit}"
+        return f"{base}: {self.detail}" if self.detail else base
 
 
 def run_tool(cmd: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -227,323 +221,81 @@ def check_clippy_config(root: Path) -> list[str]:
     return errors
 
 
-def mask_rust_source(text: str) -> str:
-    """Blank comments, strings and char literals, preserving exact character length."""
-    out = list(text)
-    n = len(text)
-    i = 0
-
-    def blank(start: int, end: int) -> None:
-        for k in range(start, end):
-            if out[k] != "\n":
-                out[k] = " "
-
-    while i < n:
-        ch = text[i]
-        if ch == "/" and i + 1 < n and text[i + 1] == "/":
-            j = text.find("\n", i + 2)
-            j = n if j == -1 else j
-            blank(i, j)
-            i = j
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "*":
-            depth = 1
-            j = i + 2
-            while j < n and depth:
-                if text.startswith("/*", j):
-                    depth += 1
-                    j += 2
-                elif text.startswith("*/", j):
-                    depth -= 1
-                    j += 2
-                else:
-                    j += 1
-            blank(i, j)
-            i = j
-            continue
-        raw_start = i + 1 if (ch == "b" and i + 1 < n and text[i + 1] == "r") else i
-        if text[raw_start] == "r":
-            j = raw_start + 1
-            while j < n and text[j] == "#":
-                j += 1
-            hashes = j - (raw_start + 1)
-            if j < n and text[j] == '"':
-                closing = '"' + "#" * hashes
-                end = text.find(closing, j + 1)
-                end = n if end == -1 else end + len(closing)
-                blank(i, end)
-                i = end
-                continue
-        if ch == "b" and i + 1 < n and text[i + 1] == '"':
-            i += 1
-            continue
-        if ch == '"':
-            j = i + 1
-            while j < n:
-                if text[j] == "\\":
-                    j += 2
-                    continue
-                if text[j] == '"':
-                    j += 1
-                    break
-                j += 1
-            blank(i, min(j, n))
-            i = min(j, n)
-            continue
-        if ch == "'":
-            m = re.match(r"'(?:\\(?:.|u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2})|[^'\\])'", text[i:])
-            if m:
-                end = i + m.end()
-                blank(i, end)
-                i = end
-                continue
-        i += 1
-    return "".join(out)
+def _clippy_observed(message: str, limit: int) -> int | str:
+    """Extract observed value from a Clippy diagnostic message without inventing one."""
+    pair = re.search(r"\((\d+)/(\d+)\)", message)
+    if pair:
+        return int(pair.group(1))
+    more = re.search(r"more than (\d+)", message)
+    if more:
+        return f">{int(more.group(1))}"
+    return f">{limit}"
 
 
-def match_delim(masked: str, open_pos: int) -> int:
-    """Return char position just after the closing delimiter matching `(`, `[` or `{`."""
-    close_for = {"(": ")", "[": "]", "{": "}"}
-    open_ch = masked[open_pos]
-    close_ch = close_for[open_ch]
-    depth = 0
-    j = open_pos
-    while j < len(masked):
-        if masked[j] == open_ch:
-            depth += 1
-        elif masked[j] == close_ch:
-            depth -= 1
-            if depth == 0:
-                return j + 1
-        j += 1
-    return len(masked)
+def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[list[Violation], list[str]]:
+    """Run locked Clippy on all targets with --force-warn so attributes cannot hide findings.
 
-
-def governed_rules_in(text: str) -> set[str]:
-    """Return canonical clippy:: rule ids mentioned in masked attribute text."""
-    found: set[str] = set()
-    for rule in CLIPPY_LIMITS:
-        bare = rule.removeprefix("clippy::")
-        for candidate in (bare, bare.replace("_", "-")):
-            if re.search(rf"(?<![a-zA-Z0-9_]){re.escape(candidate)}(?![a-zA-Z0-9_])", text):
-                found.add(rule)
-    return found
-
-
-def decode_rust_escapes(raw: str) -> str | None:
-    """Decode Rust string escapes; return None on an unrecognized or malformed escape."""
-    out: list[str] = []
-    i = 0
-    while i < len(raw):
-        c = raw[i]
-        if c != "\\":
-            out.append(c)
-            i += 1
-            continue
-        i += 1
-        if i >= len(raw):
-            return None
-        esc = raw[i]
-        simple = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "'": "'", "0": "\0"}
-        if esc in simple:
-            out.append(simple[esc])
-            i += 1
-        elif esc == "x" and i + 2 < len(raw) and all(h in "0123456789abcdefABCDEF" for h in raw[i + 1:i + 3]):
-            val = int(raw[i + 1:i + 3], 16)
-            if val > 0x7F:
-                return None
-            out.append(chr(val))
-            i += 3
-        elif esc == "u" and i + 1 < len(raw) and raw[i + 1] == "{":
-            end = raw.find("}", i + 2)
-            if end == -1:
-                return None
-            hex_digits = raw[i + 2:end].replace("_", "")
-            if not hex_digits or len(hex_digits) > 6 or not all(h in "0123456789abcdefABCDEF" for h in hex_digits):
-                return None
-            try:
-                out.append(chr(int(hex_digits, 16)))
-            except ValueError:
-                return None
-            i = end + 1
-        elif esc in ("\n", "\r"):
-            j = i + 1
-            if esc == "\r" and j < len(raw) and raw[j] == "\n":
-                j += 1
-            while j < len(raw) and raw[j] in " \t\n\r":
-                j += 1
-            i = j
-        else:
-            return None
-    return "".join(out)
-
-
-def extract_literal_at(original: str, pos: int) -> str | None:
-    """Decode an ordinary or raw Rust string literal at or after character position pos."""
-    while pos < len(original) and original[pos].isspace():
-        pos += 1
-    raw_m = re.compile(r'r(#{0,255})"').match(original, pos)
-    if raw_m:
-        closing = '"' + raw_m.group(1)
-        end = original.find(closing, raw_m.end())
-        return original[raw_m.end():end] if end != -1 else None
-    if pos < len(original) and original[pos] == '"':
-        j = pos + 1
-        while j < len(original):
-            if original[j] == "\\":
-                j += 2
-                continue
-            if original[j] == '"':
-                return decode_rust_escapes(original[pos + 1:j])
-            j += 1
-    return None
-
-
-def scan_clippy_expect_declarations(rust_files: list[str], root: Path) -> tuple[dict[str, list[dict]], list[str]]:
-    """Count direct outer `#[expect]` declarations per governed rule.
-
-    Returns (declarations_by_rule, errors). Each declaration is one `expect`
-    naming exactly one governed rule and one non-empty decoded reason.
+    Returns (violations, tool_errors). Violations become unexcepted failures
+    unless matched one-to-one by rust-quality-exceptions.json.
     """
-    by_rule: dict[str, list[dict]] = {rule: [] for rule in CLIPPY_LIMITS}
-    errors: list[str] = []
-    attr_open_re = re.compile(r"#\s*(!?)\s*\[")
-    expect_head_re = re.compile(r"\s*expect\s*\(")
-    allow_head_re = re.compile(r"\s*allow\s*\(")
-
-    for rel in rust_files:
-        original = (root / rel).read_text(encoding="utf-8", errors="replace")
-        masked = mask_rust_source(original)
-        for match in attr_open_re.finditer(masked):
-            inner = match.group(1) == "!"
-            bracket_start = masked.find("[", match.start())
-            end_bracket = match_delim(masked, bracket_start) - 1
-            body_masked = masked[bracket_start + 1:end_bracket]
-            body_original = original[bracket_start + 1:end_bracket]
-            rules = governed_rules_in(body_masked)
-            if not rules:
-                continue
-            sorted_rules = ", ".join(sorted(rules))
-            label = f"{rel} lint attribute for {sorted_rules}"
-
-            if allow_head_re.match(body_masked):
-                errors.append(f"{label}: blanket #[allow] of governed rules is forbidden; use #[expect(clippy::<lint>, reason = \"...\")]")
-                continue
-            expect_m = expect_head_re.match(body_masked)
-            if not expect_m or inner:
-                errors.append(f"{label}: must be a direct outer #[expect(...)] (inner, wrapped/conditional or cfg_attr forms are not accepted)")
-                continue
-            paren_pos = bracket_start + 1 + expect_m.end() - 1
-            paren_end = match_delim(masked, paren_pos)
-            if body_masked[paren_end - (bracket_start + 1):].strip():
-                errors.append(f"{label}: malformed #[expect] (attribute must be exactly #[expect(...)])")
-                continue
-            if len(rules) != 1:
-                errors.append(f"{label}: each #[expect] on governed rules must name exactly one clippy:: rule")
-                continue
-            rule = next(iter(rules))
-            reason_m = re.search(r"\breason\s*=", body_masked)
-            reason = extract_literal_at(body_original, reason_m.end()) if reason_m else None
-            if reason is None or not reason.strip():
-                errors.append(f"{label}: requires a non-empty decoded reason string literal")
-                continue
-            attr_line = masked.count("\n", 0, match.start()) + 1
-            by_rule[rule].append({"path": rel, "line": attr_line, "reason": reason.strip()})
-    return by_rule, errors
-
-
-def _run_clippy_pass(manifest: str, flags: list[str], env: dict[str, str], root: Path) -> tuple[int, set[tuple], list[str]]:
-    """Run one clippy invocation, returning (exit code, distinct lint spans, error lines)."""
-    cmd = [
-        "cargo", "clippy", "--locked", "--all-targets", "--manifest-path", manifest,
-        "--message-format=json", "--", *flags,
-    ]
-    proc = run_tool(cmd, root, env)
-    spans: set[tuple] = set()
-    error_lines: list[str] = []
-    seen_err: set[tuple] = set()
-    manifest_dir = os.path.dirname(manifest)
-
-    for line in proc.stdout.splitlines():
-        if not line.startswith("{"):
-            continue
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError as exc:
-            error_lines.append(f"{manifest}: malformed cargo/clippy JSON line: {exc}")
-            continue
-        if not isinstance(event, dict) or event.get("reason") != "compiler-message":
-            continue
-        message = event.get("message") or {}
-        level = message.get("level")
-        code = (message.get("code") or {}).get("code") or ""
-        primary = next((s for s in message.get("spans", []) if s.get("is_primary")), None)
-        raw_file = str(primary.get("file_name")) if primary and primary.get("file_name") else ""
-        if raw_file and (root / raw_file).is_file():
-            rel_file = rel_posix(raw_file)
-        else:
-            rel_file = rel_posix(os.path.join(manifest_dir, raw_file)) if raw_file else rel_posix(manifest)
-        line_no = int(primary.get("line_start") or 0) if primary else 0
-        text_msg = str(message.get("message") or "")
-
-        if code in CLIPPY_LIMITS and level in ("warning", "error"):
-            byte_start = int(primary.get("byte_start") or 0) if primary else 0
-            byte_end = int(primary.get("byte_end") or byte_start) if primary else byte_start
-            spans.add((code, rel_file, byte_start, byte_end, text_msg))
-        if level == "error":
-            key = (rel_file, line_no, code, text_msg)
-            if key not in seen_err:
-                seen_err.add(key)
-                error_lines.append(
-                    f"{rel_file}:{line_no}: {code}: {text_msg}\n{(message.get('rendered') or '').strip()}"
-                )
-    if proc.returncode != 0 and not error_lines:
-        error_lines.append(f"{manifest} cargo stderr:\n{proc.stderr.strip()[-3000:]}")
-    return proc.returncode, spans, error_lines
-
-
-def run_clippy(manifests: list[str], env: dict[str, str], root: Path, declarations: dict[str, list[dict]]) -> tuple[list[str], int]:
-    """Enforce the six Clippy lints via Pass A lint checks and Pass B exception counts.
-
-    Returns (failures, verified_exception_count).
-    """
-    deny_flags = [arg for lint in CLIPPY_LIMITS for arg in ("-D", lint)] + ["-D", "unfulfilled_lint_expectations"]
     force_flags = [arg for lint in CLIPPY_LIMITS for arg in ("--force-warn", lint)]
+    violations: list[Violation] = []
+    errors: list[str] = []
 
-    pass_a_failed = False
-    failures: list[str] = []
     for manifest in manifests:
-        rc_a, _, errs_a = _run_clippy_pass(manifest, deny_flags, env, root)
-        if rc_a != 0:
-            pass_a_failed = True
-            failures.append(f"{manifest}: Pass A `cargo clippy --locked --all-targets` with six lints denied failed (exit {rc_a}): {len(errs_a)} error(s)")
-            failures.extend(errs_a[:40])
-    if pass_a_failed:
-        return failures, 0
+        cmd = [
+            "cargo", "clippy", "--locked", "--all-targets", "--manifest-path", manifest,
+            "--message-format=json", "--", *force_flags,
+        ]
+        proc = run_tool(cmd, root, env)
+        manifest_dir = os.path.dirname(manifest)
+        seen_lint: set[tuple] = set()
+        seen_err: set[tuple] = set()
+        for line in proc.stdout.splitlines():
+            if not line.startswith("{"):
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError as exc:
+                errors.append(f"{manifest}: malformed cargo/clippy JSON line: {exc}")
+                continue
+            if not isinstance(event, dict) or event.get("reason") != "compiler-message":
+                continue
+            message = event.get("message") or {}
+            level = message.get("level")
+            code = (message.get("code") or {}).get("code") or ""
+            primary = next((s for s in message.get("spans", []) if s.get("is_primary")), None)
+            raw_file = str(primary.get("file_name")) if primary and primary.get("file_name") else ""
+            if raw_file and (root / raw_file).is_file():
+                rel_file = rel_posix(raw_file)
+            else:
+                rel_file = rel_posix(os.path.join(manifest_dir, raw_file)) if raw_file else rel_posix(manifest)
+            line_no = int(primary.get("line_start") or 0) if primary else 0
+            col_no = int(primary.get("column_start") or 0) if primary else 0
+            text_msg = str(message.get("message") or "")
 
-    counts_b: dict[str, int] = {rule: 0 for rule in CLIPPY_LIMITS}
-    for manifest in manifests:
-        rc_b, spans_b, errs_b = _run_clippy_pass(manifest, force_flags, env, root)
-        if rc_b != 0:
-            failures.append(f"{manifest}: Pass B `cargo clippy --force-warn` failed unexpectedly (exit {rc_b})")
-            failures.extend(errs_b[:20])
-            continue
-        for code, *_ in spans_b:
-            counts_b[code] += 1
-    if failures:
-        return failures, 0
+            if code in CLIPPY_LIMITS and level in ("warning", "error"):
+                byte_start = int(primary.get("byte_start") or 0) if primary else 0
+                byte_end = int(primary.get("byte_end") or byte_start) if primary else byte_start
+                key = (code, rel_file, byte_start, byte_end, text_msg)
+                if key not in seen_lint:
+                    seen_lint.add(key)
+                    violations.append(Violation(
+                        rule=code, path=rel_file, item=f"{rel_file}:{line_no}:{col_no}",
+                        observed=_clippy_observed(text_msg, CLIPPY_LIMITS[code]), limit=CLIPPY_LIMITS[code],
+                        start_line=line_no, column=col_no, detail=text_msg,
+                    ))
+            elif level == "error":
+                key = (rel_file, line_no, code, text_msg)
+                if key not in seen_err:
+                    seen_err.add(key)
+                    errors.append(f"{rel_file}:{line_no}: {code}: {text_msg}\n{(message.get('rendered') or '').strip()}")
 
-    for rule, limit in CLIPPY_LIMITS.items():
-        n_diag = counts_b[rule]
-        decls = declarations[rule]
-        n_decl = len(decls)
-        if n_diag != n_decl:
-            failures.append(
-                f"{rule} (limit {limit}): {n_diag} violation diagnostic(s) exist under --force-warn "
-                f"but {n_decl} local #[expect] declaration(s) exist. Each #[expect] must cover exactly "
-                "one diagnostic and #[allow] or broad suppression cannot stand in for narrow #[expect]."
-            )
-    return failures, sum(len(v) for v in declarations.values())
+        if proc.returncode != 0:
+            errors.append(f"{manifest}: `cargo clippy --locked --all-targets --manifest-path {manifest}` failed with exit {proc.returncode}")
+            if proc.stderr.strip():
+                errors.append(f"{manifest} cargo stderr:\n{proc.stderr.strip()[-3000:]}")
+    return violations, errors
 
 
 def cognitive_node_score(node: dict) -> float | None:
@@ -698,7 +450,7 @@ def run_tokei(prod_files: list[str], env: dict[str, str], root: Path) -> tuple[l
 
 
 def load_exceptions(root: Path) -> tuple[list[dict], list[str]]:
-    """Load and validate rust-quality-exceptions.json entries."""
+    """Load and validate rust-quality-exceptions.json entries for all eight rules."""
     path = root / "rust-quality-exceptions.json"
     if not path.exists():
         return [], []
@@ -717,14 +469,14 @@ def load_exceptions(root: Path) -> tuple[list[dict], list[str]]:
             errors.append(f"{label}: entry must be an object")
             continue
         required = {"rule", "path", "item", "reason"}
-        allowed = required | {"start_line"}
+        allowed = required | {"start_line", "column"}
         missing_keys = required - set(entry)
         extra_keys = set(entry) - allowed
         if missing_keys or extra_keys:
             errors.append(f"{label}: missing keys {sorted(missing_keys)} or unknown keys {sorted(extra_keys)}")
             continue
         if entry["rule"] not in EXCEPTION_RULES:
-            errors.append(f"{label}: rule must be one of {sorted(EXCEPTION_RULES)} (use #[expect] for Clippy)")
+            errors.append(f"{label}: rule must be one of the eight governed rules {sorted(EXCEPTION_RULES)}")
             continue
         before = len(errors)
         for key in required:
@@ -739,12 +491,14 @@ def load_exceptions(root: Path) -> tuple[list[dict], list[str]]:
         pure = PurePosixPath(entry["path"])
         if pure.is_absolute() or ".." in pure.parts or rel_posix(entry["path"]) != entry["path"]:
             errors.append(f"{label}: path must be a normalized repository-relative path")
-        if "start_line" in entry and (not isinstance(entry["start_line"], int) or isinstance(entry["start_line"], bool) or entry["start_line"] < 1):
-            errors.append(f"{label}: start_line must be a positive integer")
-        if entry["rule"] == "file-length" and "start_line" in entry:
-            errors.append(f"{label}: start_line is not valid for file-length exceptions")
-        if entry["rule"] == "file-length" and entry["item"] != entry["path"]:
-            errors.append(f"{label}: file-length item must equal path ({entry['path']!r})")
+        for opt in ("start_line", "column"):
+            if opt in entry and (not isinstance(entry[opt], int) or isinstance(entry[opt], bool) or entry[opt] < 1):
+                errors.append(f"{label}: {opt} must be a positive integer")
+        if entry["rule"] == "file-length":
+            if "start_line" in entry or "column" in entry:
+                errors.append(f"{label}: start_line/column are not valid for file-length exceptions")
+            if entry["item"] != entry["path"]:
+                errors.append(f"{label}: file-length item must equal path ({entry['path']!r})")
         if len(errors) == before:
             valid.append(entry)
     return valid, errors
@@ -760,6 +514,7 @@ def match_exceptions(violations: list[Violation], exceptions: list[dict]) -> tup
             v for v in remaining
             if v.rule == exc["rule"] and v.path == exc["path"] and v.item == exc["item"]
             and ("start_line" not in exc or v.start_line == exc["start_line"])
+            and ("column" not in exc or v.column == exc["column"])
         ]
         desc = f"{exc['rule']} {exc['path']} {exc['item']}"
         if not matches:
@@ -769,7 +524,7 @@ def match_exceptions(violations: list[Violation], exceptions: list[dict]) -> tup
             else:
                 errors.append(f"unused exception for {desc} (it excepts no current violation)")
         elif len(matches) > 1:
-            errors.append(f"exception for {desc} matches {len(matches)} violations; narrow it with start_line")
+            errors.append(f"exception for {desc} matches {len(matches)} violations; narrow it with start_line/column")
         else:
             violation = matches[0]
             remaining.remove(violation)
@@ -794,8 +549,6 @@ def main() -> int:
 
     manifests = walk_repo_files(root, names={"Cargo.toml"})
     rust_files = walk_repo_files(root, suffix=".rs")
-    declarations, attribute_errors = scan_clippy_expect_declarations(rust_files, root)
-    failures.extend(attribute_errors)
 
     if rust_files and not manifests:
         failures.append(f"Cargo.toml manifest is missing while Rust sources exist: {', '.join(rust_files[:10])}")
@@ -806,43 +559,35 @@ def main() -> int:
             if not any(d == PurePosixPath(".") or d in pure.parents for d in manifest_dirs):
                 failures.append(f"{rel}: Rust source is not under any Cargo.toml manifest directory")
 
-    clippy_failures: list[str] = []
-    clippy_exc_count = 0
-    if manifests and not attribute_errors:
-        clippy_failures, clippy_exc_count = run_clippy(manifests, env, root, declarations)
-    failures.extend(clippy_failures)
-
-    violations, errors = run_cognitive(rust_files, env, root) if rust_files else ([], [])
+    clippy_violations, clippy_errors = run_clippy(manifests, env, root) if manifests else ([], [])
+    failures.extend(clippy_errors)
+    cog_violations, cog_errors = run_cognitive(rust_files, env, root) if rust_files else ([], [])
+    failures.extend(cog_errors)
     prod_files = [rel for rel in rust_files if is_production_source(root, rel)]
     file_violations, file_errors = run_tokei(prod_files, env, root)
-    violations.extend(file_violations)
-    errors.extend(file_errors)
-    failures.extend(errors)
+    failures.extend(file_errors)
+    violations = clippy_violations + cog_violations + file_violations
 
     exceptions, exception_errors = load_exceptions(root)
     failures.extend(exception_errors)
     unexcepted, match_errors, excepted = match_exceptions(violations, exceptions)
     failures.extend(match_errors)
-
     for violation in unexcepted:
         failures.append(violation.label())
-    if clippy_exc_count and not failures:
-        for rule, decls in sorted(declarations.items()):
-            for decl in decls:
-                print(f"EXCEPTED: {decl['path']}:{decl['line']} #[expect({rule})] (1 diagnostic, verified 1-to-1) — {decl['reason']}")
-    for violation, reason in excepted:
-        print(f"EXCEPTED: {violation.label()} — {reason}")
+
+    if not failures:
+        for violation, reason in excepted:
+            print(f"EXCEPTED: {violation.label()} — {reason}")
 
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}", file=sys.stderr)
-        print(f"check-rust-quality: FAILED ({len(failures)} failure group(s))", file=sys.stderr)
+        print(f"check-rust-quality: FAILED ({len(unexcepted)} unexcepted limit violation(s), {len(failures) - len(unexcepted)} tool/coverage/exception error(s))", file=sys.stderr)
         return 1
 
     print(
         f"check-rust-quality: OK ({len(manifests)} manifest(s), {len(rust_files)} Rust source file(s) analyzed, "
-        f"{len(prod_files)} production file(s) size-checked, "
-        f"{clippy_exc_count + len(excepted)} verified exception(s))"
+        f"{len(prod_files)} production file(s) size-checked, {len(excepted)} exception(s))"
     )
     return 0
 
