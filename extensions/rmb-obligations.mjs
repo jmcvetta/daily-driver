@@ -34,9 +34,13 @@ function register(input, controls) {
 	};
 }
 
+function requiredScope(record, responsibility) {
+	return scopes.includes(record.next.condition) ? record.next.condition : responsibility;
+}
+
 function inspect(agent, key, responsibility, record, now, runRevision) {
 	const overdue = record.lifecycle === "active" && record.next.due <= now;
-	const required = scopes.includes(record.next.condition) ? record.next.condition : responsibility;
+	const required = requiredScope(record, responsibility);
 	const current = record.evidence[required];
 	const coverage = current?.coverage ?? "unknown";
 	const gap = coverage === "failed" || coverage === "incomplete";
@@ -52,7 +56,7 @@ function inspect(agent, key, responsibility, record, now, runRevision) {
 }
 
 // A release is not evidence that the former wait or action is still valid.
-function control(record, action, scope, now) {
+function control(record, action, scope, now, responsibility) {
 	if (action === "stop") {
 		record.lifecycle = "stopped";
 		record.stoppedAt = now;
@@ -65,6 +69,9 @@ function control(record, action, scope, now) {
 		record.holds = record.holds.filter(item => item !== scope);
 		record.recheck = record.recheck.filter(item => item.scope !== scope);
 		record.recheck.push({ scope, releasedAt: now });
+		if (record.next && requiredScope(record, responsibility) === scope) {
+			record.next.due = Math.min(now, record.next.due);
+		}
 	}
 }
 
@@ -91,6 +98,8 @@ function examination(record, input, now) {
 		return;
 	}
 	fact.lastSuccess = { scope, at };
+	if (input.subjectRevision !== undefined) fact.lastSuccess.revision = input.subjectRevision;
+	if (input.material !== undefined) fact.lastSuccess.material = input.material;
 	record.recheck = record.recheck.filter(item => item.scope !== scope || at < item.releasedAt);
 }
 
@@ -136,7 +145,12 @@ function change(record, key, action, input, now) {
 	if (action === "account") return account(record, input, now);
 	if (record.lifecycle !== "active") throw new Error("Obligation is terminal");
 	switch (action) {
-		case "checkpoint": record.next = nextStep(input); break;
+		case "checkpoint": record.next = nextStep(input); delete record.poll; break;
+		case "consider":
+			examination(record, input, now);
+			record.next = nextStep(input.next);
+			record.poll = input.poll;
+			break;
 		case "examine": examination(record, input, now); break;
 		case "admit": admit(record, input, now); break;
 		case "callback": account(record, input, now); break;
@@ -201,7 +215,7 @@ function database(directory, readOnly) {
 export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_HOME || join(homedir(), ".local/state")) {
 	if (!/^[a-f0-9]{64}$/u.test(agent)) throw new Error("Missing obligation binding");
 	const directory = join(root, "daily-driver", "rmb", agent);
-	return (rawKey, action, input) => {
+	function store(rawKey, action, input) {
 		const key = canonicalKey(rawKey, "key", true);
 		const responsibility = choice(input.responsibility, scopes, "responsibility");
 		const readOnly = action === "inspect";
@@ -240,7 +254,9 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 				result = register(input, controls);
 				db.prepare("INSERT INTO obligations VALUES (?, ?, ?)").run(key, responsibility, JSON.stringify(result));
 			} else {
-				if (!record || record.revision !== input.revision) throw new Error("Missing obligation or stale revision");
+				if (!record || record.revision !== input.revision) {
+					throw Object.assign(new Error("Missing obligation or stale revision"), { code: "STALE_REVISION" });
+				}
 				if (["hold", "release", "stop"].includes(action)) {
 					if (record.lifecycle !== "active") throw new Error("Obligation is terminal");
 					if (input.runRevision !== run.revision) throw new Error("Missing or stale run revision");
@@ -250,7 +266,7 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 					for (const item of rows) {
 						const state = item.responsibility === responsibility ? record : JSON.parse(item.record);
 						if (state.lifecycle !== "active") continue;
-						control(state, action, scope, time);
+						control(state, action, scope, time, item.responsibility);
 						save(item.responsibility, state);
 					}
 				} else {
@@ -263,5 +279,22 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 			db.exec("COMMIT");
 			return inspect(agent, key, responsibility, result, time, runRevision);
 		} finally { db.close(); }
+	}
+
+	store.active = () => {
+		const db = database(directory, true);
+		if (!db) return [];
+		try {
+			db.exec("PRAGMA busy_timeout=2000");
+			if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='obligations'").get()) return [];
+			const time = now();
+			return db.prepare(`SELECT work, responsibility, record, revision FROM obligations JOIN runs USING(work)
+				WHERE json_extract(record, '$.lifecycle') = 'active'`).all().map(row => {
+				const record = JSON.parse(row.record);
+				const scope = requiredScope(record, row.responsibility);
+				return { ...inspect(agent, row.work, row.responsibility, record, time, row.revision), scope };
+			});
+		} finally { db.close(); }
 	};
+	return store;
 }

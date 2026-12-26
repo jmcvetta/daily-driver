@@ -63,6 +63,66 @@ class Provider(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
+def deadlines(base, env, server, abrupt):
+    """Resume one disposable native journal after three missed checks."""
+    phase = 'ABRUPT' if abrupt else 'NORMAL'
+    seed, resume = phase + '_SEED', phase + '_RESUME'
+    scopes = ['ci', 'review']
+    STEPS[seed] = [('daily_driver_watch', {'action': 'register', 'key': KEY, 'obligation': {
+        **REGISTER[1]['obligation'], 'condition': scope, 'responsibility': scope, 'due': 120000}})
+                   for scope in scopes]
+    STEPS[resume] = [('daily_driver_watch', {'action': 'inspect', 'key': KEY,
+                     'obligation': {'responsibility': scope}}) for scope in scopes]
+    trace = base / (phase + '.jsonl')
+    adapter = base / (phase + '.js')
+    module = ROOT / 'extensions/watch-continuation.mjs'
+    adapter.write_text(f'''import {{ installWatchContinuations }} from {json.dumps(str(module))};
+import {{ appendFileSync }} from "node:fs";
+export default function (pi) {{
+    const trace = data => appendFileSync({json.dumps(str(trace))}, JSON.stringify(data) + "\\n");
+    installWatchContinuations(pi, {{
+        now: () => Number(process.env.PROOF_TIME),
+        beginConsiderance({{ due, now }}) {{
+            trace({{ pass: due.map(record => record.responsibility) }});
+            return {{
+                examine(record) {{
+                    trace({{ read: record.scope }});
+                    return {{ coverage: "covered", observedAt: now() }};
+                }},
+                decide() {{ return {{}}; }},
+            }};
+        }},
+    }});
+}}
+''')
+    rpc = PROBE['FIXTURE'].Rpc(base, {**env, 'PROOF_TIME': '0'}, extensions=[adapter])
+    try:
+        rpc.send({'type': 'prompt', 'message': seed})
+        rpc.terminal()
+        journal = PROBE['state'](rpc, 'seed', 'get_state')['sessionFile']
+        assert server.counts[seed] == 3
+        if abrupt:
+            rpc.process.kill()
+    finally:
+        rpc.close()
+    assert rpc.process.returncode == (-9 if abrupt else 0)
+    assert not trace.exists()
+    calls = sum(server.counts.values())
+    rpc = PROBE['FIXTURE'].Rpc(base, {**env, 'PROOF_TIME': '360000'}, extensions=[adapter],
+                               extra_args=['--resume', journal])
+    try:
+        rpc.send({'type': 'prompt', 'message': resume})
+        rpc.terminal()
+        assert sum(server.counts.values()) == calls + 3
+        assert [json.loads(line) for line in trace.read_text().splitlines()] == [
+            {'pass': scopes}, {'read': 'ci'}, {'read': 'review'}]
+        for index in range(2):
+            saved = json.loads(server.results[resume, index])['record']
+            assert saved['lastSuccess']['at'] == 360000 and saved['next']['due'] == 480000
+    finally:
+        rpc.close()
+
+
 def proof(base, server):
     home = base / 'home'
     agent = home / '.omp/agent'
@@ -129,6 +189,8 @@ console.log(JSON.stringify(record));
         assert record('OTHER_RMB', 0) is None
     finally:
         rpc.close()
+    for abrupt in (False, True):
+        deadlines(base, env, server, abrupt)
 
 
 if __name__ == '__main__':
@@ -140,4 +202,4 @@ if __name__ == '__main__':
                 proof(Path(temporary), provider)
         finally:
             provider.shutdown()
-    print('Omp obligation fork and main/child isolation passed')
+    print('Omp obligation isolation, fork, normal exit and abrupt exit with single-pass resume passed')
