@@ -291,12 +291,219 @@ fn empty_or_single_due_batch_never_waits_for_more_obligations() {
     let answers = pass.read_batch(10, &[blocker_request(A)]);
     assert_eq!(ok_pages(&answers.get(0)), vec![blockers("A")]);
     assert_eq!(endpoint.count(), 1);
-    // A zero caller limit clamps to one subject per request instead of stalling.
-    endpoint.push_pages("blockedBy", &spec_one("A"));
+    // A is already shared in this Considerance; a zero limit clamps to 1 for B.
     endpoint.push_pages("blockedBy", &spec_one("B"));
     let two = pass.read_batch(0, &[blocker_request(A), blocker_request(B)]);
     assert!(two.complete().is_ok());
-    assert_eq!(endpoint.count(), 3);
+    assert_eq!(
+        endpoint.count(),
+        2,
+        "A reused from Considerance; only B fetched"
+    );
+    assert_eq!(queried(&endpoint.calls()[1].2), vec![B.to_owned()]);
+}
+
+#[test]
+fn considerance_shares_completed_batch_but_fresh_batch_and_new_pass_refetch() {
+    let endpoint = Endpoint::new();
+    let client = endpoint.client();
+    let pass = client.considerance();
+    endpoint.push_pages("blockedBy", &spec_one("A"));
+    assert_eq!(
+        ok_pages(&pass.read_batch(2, &[blocker_request(A)]).get(0)),
+        vec![blockers("A")]
+    );
+    assert_eq!(
+        ok_pages(&pass.read_batch(2, &[blocker_request(A)]).get(0)),
+        vec![blockers("A")]
+    );
+    assert_eq!(
+        endpoint.count(),
+        1,
+        "repeated equivalent batch shares completed answer"
+    );
+
+    let mut updated = PageSpec::new();
+    updated.insert(A, vec![(None, json!([{"id": "fresh-A"}]), None)]);
+    endpoint.push_pages("blockedBy", &updated);
+    assert_eq!(
+        ok_pages(&pass.fresh_batch(2, &[blocker_request(A)]).get(0)),
+        vec![json!([{"id": "fresh-A"}])]
+    );
+    assert_eq!(
+        endpoint.count(),
+        2,
+        "fresh batch makes a new network request"
+    );
+    assert_eq!(
+        ok_pages(&pass.read_batch(2, &[blocker_request(A)]).get(0)),
+        vec![json!([{"id": "fresh-A"}])]
+    );
+    assert_eq!(
+        endpoint.count(),
+        2,
+        "later non-fresh read shares the fresh answer"
+    );
+
+    endpoint.push_pages("blockedBy", &spec_one("A"));
+    let other_pass = client.considerance();
+    assert!(
+        other_pass
+            .read_batch(2, &[blocker_request(A)])
+            .complete()
+            .is_ok()
+    );
+    assert_eq!(
+        endpoint.count(),
+        3,
+        "another Considerance never reuses GraphQL batch answers"
+    );
+}
+
+#[test]
+fn concurrent_and_non_reusable_batches_follow_considerance_inventory() {
+    let endpoint = Endpoint::new();
+    let client = endpoint.client();
+    let pass = client.considerance();
+    let (started_tx, started_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    endpoint.push(move |body, _| {
+        started_tx.send(()).unwrap();
+        release_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        (
+            200,
+            json!({"data": auto_data(body, "blockedBy", &spec_one("A"))}),
+            Vec::new(),
+        )
+    });
+    let (r1, r2) = thread::scope(|scope| {
+        let first = scope.spawn(|| pass.read_batch(2, &[blocker_request(A)]));
+        started_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        let second = scope.spawn(|| pass.read_batch(2, &[blocker_request(A)]));
+        release_tx.send(()).unwrap();
+        (first.join().unwrap(), second.join().unwrap())
+    });
+    assert_eq!(r1.get(0), r2.get(0));
+    assert_eq!(ok_pages(&r1.get(0)), vec![blockers("A")]);
+    assert_eq!(
+        endpoint.count(),
+        1,
+        "concurrent duplicate consumers share one flight"
+    );
+
+    let no_store = vec![("Cache-Control".to_owned(), "no-store".to_owned())];
+    for _ in 0..2 {
+        let s = no_store.clone();
+        endpoint.push(move |body, _| {
+            (
+                200,
+                json!({"data": auto_data(body, "blockedBy", &spec_one("B"))}),
+                s,
+            )
+        });
+    }
+    assert!(pass.read_batch(2, &[blocker_request(B)]).complete().is_ok());
+    assert!(pass.read_batch(2, &[blocker_request(B)]).complete().is_ok());
+    assert_eq!(
+        endpoint.count(),
+        3,
+        "no-store batch answers are not reused after completion"
+    );
+}
+
+#[test]
+fn attributable_rate_limit_error_preserves_complete_sibling_without_more_calls() {
+    let endpoint = Endpoint::new();
+    endpoint.push(|body, _| {
+        let mut data = auto_data(body, "blockedBy", &spec_one("B"));
+        let pa = pos_of(body, A);
+        data.as_object_mut().unwrap().insert(format!("s{pa}"), Value::Null);
+        (200, json!({
+            "data": data,
+            "errors": [{"message": "limited", "type": "RATE_LIMITED", "path": [format!("s{pa}"), "blockedBy"]}]
+        }), Vec::new())
+    });
+    let client = endpoint.client();
+    let pass = client.considerance();
+    let answers = pass.read_batch(2, &[blocker_request(A), blocker_request(B)]);
+    assert!(matches!(answers.get(0), Err(Gap::Limited(_))));
+    assert_eq!(
+        ok_pages(&answers.get(1)),
+        vec![blockers("B")],
+        "complete sibling survives"
+    );
+    assert!(matches!(answers.complete(), Err(Gap::Limited(_))));
+    assert_eq!(endpoint.count(), 1);
+
+    let endpoint = Endpoint::new();
+    endpoint.push(|body, _| {
+        let pa = pos_of(body, A);
+        let pb = pos_of(body, B);
+        let mut data = Map::new();
+        data.insert(format!("s{pa}"), Value::Null);
+        data.insert(format!("s{pb}"), node_value(B, "blockedBy", blockers("B0"), Some("next-page")));
+        (200, json!({
+            "data": data,
+            "errors": [{"message": "limited", "extensions": {"code": "RATE_LIMITED"}, "path": [format!("s{pa}")]}]
+        }), Vec::new())
+    });
+    let client = endpoint.client();
+    let pass = client.considerance();
+    let pending = pass.read_batch(2, &[blocker_request(A), blocker_request(B)]);
+    assert!(matches!(pending.get(0), Err(Gap::Limited(_))));
+    assert!(matches!(pending.get(1), Err(Gap::Limited(_))));
+    assert_eq!(
+        endpoint.count(),
+        1,
+        "unfinished page makes no further call after limit"
+    );
+}
+
+#[test]
+fn repeated_cursor_cycle_or_terminal_cursor_is_rejected() {
+    let endpoint = Endpoint::new();
+    endpoint.push_pages_times(
+        "blockedBy",
+        &{
+            let mut s = PageSpec::new();
+            s.insert(A, vec![(None, blockers("A"), None)]);
+            s.insert(
+                B,
+                vec![
+                    (None, blockers("B0"), Some("c1")),
+                    (Some("c1"), blockers("B1"), Some("c2")),
+                ],
+            );
+            s
+        },
+        2,
+    );
+    endpoint.push(|body, _| {
+        let pb = pos_of(body, B);
+        let mut data = Map::new();
+        data.insert(
+            format!("s{pb}"),
+            json!({
+                "id": B,
+                "blockedBy": {
+                    "nodes": blockers("B2"),
+                    "pageInfo": {"hasNextPage": false, "endCursor": "c1"}
+                }
+            }),
+        );
+        (200, json!({"data": data}), Vec::new())
+    });
+    let client = endpoint.client();
+    let pass = client.considerance();
+    let answers = pass.read_batch(2, &[blocker_request(A), blocker_request(B)]);
+    assert_eq!(ok_pages(&answers.get(0)), vec![blockers("A")]);
+    assert_eq!(answers.get(1), Err(Gap::Incomplete));
+    assert_eq!(answers.complete(), Err(Gap::Incomplete));
+    assert_eq!(
+        endpoint.count(),
+        3,
+        "cycle detected on third response with no fourth call"
+    );
 }
 
 #[test]
@@ -709,6 +916,23 @@ fn invalid_requests_and_introspection_or_injection_are_refused() {
         .is_err()
     );
     assert!(BatchRequest::new("bad\nid", "blockedBy", &["id"], 10).is_err());
+    let long_name = "f".repeat(129);
+    assert_eq!(
+        BatchRequest::new(A, long_name.as_str(), &["id"], 10),
+        Err(Gap::Invalid)
+    );
+    assert_eq!(
+        BatchRequest::new(A, "blockedBy", &[long_name.as_str()], 10),
+        Err(Gap::Invalid)
+    );
+    assert!(super::batch_pages::payload_fits(
+        "query {}",
+        &json!({"a": 1})
+    ));
+    assert!(!super::batch_pages::payload_fits(
+        &"q".repeat(200_000),
+        &json!({})
+    ));
     let many: Vec<&str> = std::iter::repeat_n("id", 33).collect();
     assert_eq!(
         BatchRequest::new(A, "blockedBy", &many, 10),
@@ -727,17 +951,17 @@ fn chunking_splits_by_limit_cost_size_and_preserves_order() {
         .map(|i| BatchRequest::new(format!("id-{i}"), "blockedBy", &["id"], 60).unwrap())
         .collect();
     let group: Vec<usize> = (0..5).collect();
-    let by_limit = super::batch::chunk_group(&items, &group, 2, 1_000, 1_000_000);
+    let by_limit = super::batch_pages::chunk_group(&items, &group, 2, 1_000, 1_000_000);
     assert_eq!(
         by_limit.iter().map(Vec::len).collect::<Vec<_>>(),
         vec![2, 2, 1]
     );
-    let by_cost = super::batch::chunk_group(&items, &group, 5, 120, 1_000_000);
+    let by_cost = super::batch_pages::chunk_group(&items, &group, 5, 120, 1_000_000);
     assert_eq!(
         by_cost.iter().map(Vec::len).collect::<Vec<_>>(),
         vec![2, 2, 1]
     );
-    let by_size = super::batch::chunk_group(&items, &group, 5, 1_000, 500);
+    let by_size = super::batch_pages::chunk_group(&items, &group, 5, 1_000, 500);
     assert_eq!(
         by_size.iter().map(Vec::len).collect::<Vec<_>>(),
         vec![1, 1, 1, 1, 1]

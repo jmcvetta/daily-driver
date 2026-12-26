@@ -395,11 +395,13 @@ earlier reads. While the outcome is unknown, each verification goes to
 GitHub. `Reads::read_batch` collects due subject connection reads without
 waiting for more obligations, removes duplicates and groups compatible
 windows by host, identity, scope, connection and page shape into bounded
-aliased GraphQL queries. Each subject paginates independently and keeps only
-complete answers, attributable errors fail only their subject, and
-unattributable failures or write fences leave affected answers unknown. Batch
-answers are never persisted. These rules are independent of the obligation
-commands above.
+aliased GraphQL queries. Equivalent batch subjects share in-flight work and
+reusable answers inside the same Considerance and write generation (never
+persisted), while `fresh_batch` and write fences force new observations.
+Each subject paginates independently and keeps only complete answers,
+attributable errors fail only their subject, and unattributable failures or
+write fences leave affected answers unknown. These rules are independent of
+the obligation commands above.
 
 `github-cache/` under the state directory holds only bounded REST
 projections, keyed by request and access context. Each page needs its own
