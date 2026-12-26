@@ -1,4 +1,5 @@
 use super::*;
+use super::intonation::{Native, Ticket};
 use crate::privacy::{private_directory, private_file};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use std::{io::ErrorKind, path::Path, time::Duration};
@@ -108,11 +109,15 @@ impl<'a> Store<'a> {
          self.transact(run, scope, Operation::Modify(revision, ChangeKind::Schedule(result)), now)
      }
 
+    pub(super) fn native_event(&self, ticket: &'a Ticket, event: Native, now: u64) -> Result<Inspection<'a>, Error> {
+        self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
+    }
+
     fn transact(
         &self,
         run: &'a Run,
         responsibility: Scope,
-        operation: Operation,
+        operation: Operation<'_>,
         now: u64,
     ) -> Result<Inspection<'a>, Error> {
         let read_only = matches!(operation, Operation::Inspect);
@@ -154,9 +159,7 @@ impl<'a> Store<'a> {
             .optional()?;
         let record = if let Some(saved) = saved {
             let mut record: Record = serde_json::from_str(&saved)?;
-            if let Operation::Modify(expected, change) = operation {
-                record.check_revision(expected)?;
-                record.modify(change, run, responsibility, &mut stopped, now)?;
+            if record.apply_operation(&tx, operation, run, responsibility, &mut stopped, now)? {
                 record.revision += 1;
                 tx.execute(
                     "UPDATE obligations SET record=? WHERE run=? AND responsibility=?",
@@ -198,6 +201,30 @@ impl<'a> Store<'a> {
 }
 
 impl Record {
+    fn apply_operation(
+        &mut self,
+        tx: &rusqlite::Transaction<'_>,
+        operation: Operation<'_>,
+        run: &Run,
+        scope: Scope,
+        stopped: &mut bool,
+        now: u64,
+    ) -> Result<bool, Error> {
+        match operation {
+            Operation::Inspect | Operation::Register(..) => return Ok(false),
+            Operation::Native(ticket, event) => self.observe(ticket, event, *stopped, now)?,
+            Operation::Modify(expected, change) => {
+                self.check_revision(expected)?;
+                let starting = matches!(change, ChangeKind::Event(Event::BeginDelivery(_)));
+                self.modify(change, run, scope, stopped, now)?;
+                if starting {
+                    check_turn(tx)?;
+                }
+            }
+        }
+        Ok(true)
+    }
+
     fn coverage(&self, responsibility: Scope, stopped: bool, now: u64) -> &'static str {
         if stopped {
             "stopped"
@@ -274,7 +301,19 @@ impl Record {
     }
 }
 
-enum Operation {
+// An Omp fork shares the lineage. A stop or a new run does not prove that
+// another turn for that lineage has ended.
+fn check_turn(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
+    let active: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM obligations WHERE
+         json_extract(record,'$.delivery.state') IN ('running','queued','admitted'))",
+        [], |row| row.get(0),
+    )?;
+    if active { Err(Error::Busy) } else { Ok(()) }
+}
+
+enum Operation<'a> {
+    Native(&'a Ticket, Native),
     Inspect,
     Register(Authority, Plan),
     Modify(u64, ChangeKind),
