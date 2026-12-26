@@ -1,0 +1,8 @@
+# Governed Rust complexity limits; scripts/check-rust-quality.py verifies these values.
+too-many-lines-threshold = 100
+# Clippy disables excessive_nesting at zero; 5 is the merge-blocking maximum block nesting level.
+excessive-nesting-threshold = 5
+too-many-arguments-threshold = 7
+type-complexity-threshold = 250
+max-struct-bools = 3
+max-fn-params-bools = 3
