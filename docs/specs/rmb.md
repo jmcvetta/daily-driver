@@ -1,7 +1,8 @@
 # Remembrancer v1
 
-Remembrancer (`rmb`, pronounced “rem-bee”) is part of Daily Driver’s Omp
-extension. An Omp agent places an obligation with Remembrancer. We call
+Remembrancer (`rmb`, pronounced “rem-bee”) is a Rust application connected
+to Omp by Daily Driver’s thin JavaScript extension adapter. An Omp agent
+places an obligation with Remembrancer. We call
 that agent the **obligee agent**. Remembrancer checks
 what needs attention and can keep a PR branch current without a model
 turn. It reports a successful update directly to the operator.
@@ -151,6 +152,22 @@ wait condition. Apply a change only if the expected revision still matches.
 Keep obligations in an owner-only SQLite store outside Git and the plugin
 cache. Never persist credentials or protected instructions.
 
+**Rust implementation boundary.** Ship one `rmb` executable from the `rmb/`
+Cargo crate. Implement all Remembrancer behavior and state in Rust, including
+obligation persistence and revision checks, Considerance scheduling and
+decisions, Examination selection and evidence semantics, caching and batching,
+Ministrations, retry budgets, controls and inspection results. The Omp
+extension’s JavaScript is limited to a thin adapter that supplies verified
+native identity and invokes native timer, job, service, admission,
+cancellation and UI surfaces. It forwards requests and results without
+duplicating Remembrancer decisions or state. Do not implement Remembrancer
+behavior in JavaScript or another language.
+
+Use suitable existing free and open-source Rust crates for SQLite, JSON,
+HTTP, caching, batching, pagination and rate-limit handling where they meet
+this contract. Use Cargo to add, upgrade and pin dependencies and commit the
+lockfile. Do not reinvent established infrastructure.
+
 #### <a name="ac-obligation"></a><a name="rmb-crit-obligation"></a>Acceptance criteria (RMB-CRIT-OBLIGATION)
 
 - Register the same PR responsibility twice, intone a Remembrance and
@@ -160,6 +177,12 @@ cache. Never persist credentials or protected instructions.
   expose it to an unrelated agent.
 - With two changes to one obligation based on the same revision, only the
   first can commit.
+- Inspect the shipped crate and Omp adapter. The `rmb` executable and every
+  Remembrancer decision and durable state transition are implemented in Rust.
+  JavaScript only forwards versioned requests and native Omp evidence and
+  effects; it has no independent obligation store, scheduling policy, evidence
+  decision, retry budget or control state. Run
+  `cargo test --locked --manifest-path rmb/Cargo.toml`.
 
 ### <a name="live-owner-deadlines-and-resume-rmb-deadline"></a><a name="rmb-deadline"></a><a name="rmb-req-deadline"></a>Deadlines and resume (RMB-REQ-DEADLINE)
 
