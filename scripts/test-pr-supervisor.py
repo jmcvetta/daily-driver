@@ -392,6 +392,8 @@ class GitHubConsumerTests(unittest.TestCase):
 
     def test_watch_adapter_invokes_real_helper_against_offline_github(self):
         self.prepare_watch()
+        self.state["responses"]["pulls/7/reviews?per_page=100"] = [[{
+            "id": 17, "state": "PENDING", "body": "Draft review"}]]
         self.fixture.write_text(json.dumps(self.state))
         plugin = self.base / "plugin"
         shutil.copytree(ROOT / "extensions", plugin / "extensions")
@@ -432,6 +434,8 @@ for (let iteration = 0; iteration < 2; iteration++) {
   if (!isDeepStrictEqual(r.details.snapshot.pr, JSON.parse(direct.stdout))) throw Error('helper and adapter differ');
   if (!isDeepStrictEqual(r.details.items, ['currency', 'review', 'landing'])) throw Error('unexpected item IDs');
   if (r.details.snapshot.pr.ci !== (iteration ? 'in_flight' : 'success')) throw Error('stale CI evidence');
+  if (!r.details.snapshot.pr.feedback.some(entry => entry[0] === 'pulls/7/reviews' &&
+      entry[1] === 17 && entry[2] === null && entry[3] === 'PENDING')) throw Error('pending review missing');
   if (!iteration) {
     const fixture = JSON.parse(readFileSync(process.env.SHADOW_FIXTURE, 'utf8'));
     const ref = 'commits/' + 'a'.repeat(40);
