@@ -117,7 +117,7 @@ function nativeJobBundle(api, ctx, jobIds) {
 		return {
 			id, found: true, status: job.status, startTime: job.startTime,
 			endTime: job.endTime ?? null, agentId: job.agentId ?? null, ownerId: job.ownerId ?? null,
-			type: job.type ?? null,
+			type: job.type ?? null, label: job.label ?? null,
 			resultText: typeof job.resultText === "string" ? job.resultText : null,
 			errorText: typeof job.errorText === "string" ? job.errorText : null,
 		};
@@ -291,7 +291,7 @@ async function journalEvidence(ctx, signal, executable) {
 }
 
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
-export function connectRmb(ctx, signal, send) {
+export function connectRmb(ctx, signal, send, api) {
 	let timer;
 	const executable = executablePath();
 	let active;
@@ -323,8 +323,24 @@ export function connectRmb(ctx, signal, send) {
 				try {
 					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
-					const reply = await exchange(ctx, { triggers }, signal, executable);
+					let reply = await exchange(ctx, { triggers }, signal, executable, 30000, MAX_EXAMINE_REQUEST);
 					if (signal.aborted) return;
+					if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
+						// Rust requested native worker/capacity evidence for due epic work.
+						// Rust still owns coverage and scheduling decisions after pass two.
+						signal?.throwIfAborted();
+						const native = {};
+						if (reply.native_sources.includes("jobs")) {
+							native.jobs = nativeJobBundle(api, ctx, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : []);
+						}
+						if (reply.native_sources.includes("services")) {
+							native.services = await readNativeServices(ctx, signal);
+							native.session_id = ctx.sessionManager.getSessionId();
+						}
+						signal?.throwIfAborted();
+						reply = await exchange(ctx, { triggers, native }, signal, executable, 30000, MAX_EXAMINE_REQUEST);
+						if (signal.aborted) return;
+					}
 					if (reply.error) throw new Error(reply.error);
 					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
 					for (const ticket of reply.tickets ?? []) {

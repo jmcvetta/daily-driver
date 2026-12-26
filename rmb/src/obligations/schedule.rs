@@ -160,7 +160,8 @@ impl Store<'_> {
             result => result?,
         };
         let mut query = db.prepare("SELECT run, responsibility, record FROM obligations
-            WHERE NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run)
+            WHERE NOT EXISTS (SELECT 1 FROM stops WHERE
+              json_extract(stops.run,'$.run')=json_extract(obligations.run,'$.run'))
             AND json_extract(record,'$.discharged') IS NULL ORDER BY run,responsibility")?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {
@@ -188,7 +189,9 @@ impl Store<'_> {
                 hints.remove(&(key.clone(), scope)).filter(|id| Some(*id) > prior)
             };
             let available = record.deferred && !trigger.pending;
-            if available || record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
+            if available || record.plan.due <= now || hint.is_some()
+                || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child)))
+            {
                 due.push(Due { run: serde_json::from_str(&key)?, scope, pending: trigger.pending, revision: record.revision, hint });
             }
             Ok(())

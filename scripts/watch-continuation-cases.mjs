@@ -382,9 +382,81 @@ function runRmbNativeAdapterProbe() {
 	}
 }
 
+function runRmbTriggerAdapterProbe() {
+	const root = mkdtempSync(join(tmpdir(), "rmb-trigger-adapter-"));
+	try {
+		const log = join(root, "calls.jsonl");
+		const fakeRmb = join(root, "fake-rmb.mjs");
+		writeFileSync(fakeRmb, [
+			`#!${process.execPath}`,
+			`import { appendFileSync, readFileSync, existsSync } from "node:fs";`,
+			`const file = ${JSON.stringify(log)};`,
+			`let text = "";`,
+			`for await (const chunk of process.stdin) text += chunk;`,
+			`const body = JSON.parse(text);`,
+			`const prior = existsSync(file) ? readFileSync(file, "utf8").trim().split("\\n").filter(Boolean).map(JSON.parse) : [];`,
+			`appendFileSync(file, JSON.stringify(body) + "\\n");`,
+			`let reply;`,
+			`if (body.triggers && !body.native) reply = { version: 1, native_sources: ["jobs"], worker_job_ids: ["bound-job", "foreign-job"] };`,
+			`else if (body.triggers) { const passes = prior.filter(e => e.triggers && e.native).length; reply = { version: 1, deadline: Date.now() + 600000, notice: null, tickets: passes === 0 ? [{ id: "t1", run: "r", scope: "epic", remembrance: "u", revision: 2 }] : [] }; }`,
+			`else if (body.ticket) reply = { version: 1, text: body.observation.event === "dispatch" ? "fixture.example/team/repo#20: uncovered child(ren) #23 needs coordinator attention (no automatic dispatch)." : null };`,
+			`else reply = { version: 1 };`,
+			`process.stdout.write(JSON.stringify(reply));`,
+		].join("\n"), { mode: 0o755 });
+		chmodSync(fakeRmb, 0o755);
+		const probe = [
+			`import assert from "node:assert/strict";`,
+			`import { readFileSync } from "node:fs";`,
+			`import { connectRmb } from ${JSON.stringify(new URL("../extensions/rmb.mjs", import.meta.url).href)};`,
+			`const controller = new AbortController();`,
+			`const timers = [], cleared = [], delivered = [], notices = [];`,
+			`const ctx = {`,
+			`  cwd: ${JSON.stringify(root)}, agent: { kind: "main", id: "Main" }, hasPendingMessages: () => false,`,
+			`  sessionManager: { getSessionId: () => "sess-1", getSessionFile: () => "/iso/s.jsonl", getEntries: () => [1, 2, 3].map(i => ({ id: "e" + i, timestamp: i })), isOwnedElsewhere: () => false },`,
+			`  ui: { notify: (...args) => notices.push(args) },`,
+			`  setTimeout: (cb, delay) => { const id = timers.length + 1; timers.push({ id, delay, cb }); return id; },`,
+			`  clearTimer: id => cleared.push(id),`,
+			`};`,
+			`const jobStore = { "bound-job": { id: "bound-job", status: "running", startTime: 10, agentId: "AgentC", label: "AgentC" }, "foreign-job": { id: "foreign-job", status: "completed", resultText: "FOREIGN_SECRET_NEVER_LEAK" } };`,
+			`const mgr = { availableSlots: 2, getJob: id => jobStore[id] };`,
+			`const session = { asyncJobManager: mgr, getSessionId: () => "sess-1", inspectAsyncJob: id => id === "foreign-job" ? undefined : jobStore[id] };`,
+			`const api = { pi: { AgentRegistry: { global: () => ({ list: () => [{ session }] }) } } };`,
+			`const trigger = connectRmb(ctx, controller.signal, (_s, _t, content) => delivered.push(content), api);`,
+			`await trigger({ hints: [{ key: "k", scope: "epic", sequence: 1 }] });`,
+			`assert.equal(delivered.length, 1, "exactly one Rust-decided coordinator delivery");`,
+			`assert.ok(delivered[0].includes("#23"));`,
+			`assert.equal(timers.length, 1, "one native timer armed");`,
+			`assert.ok(timers[0].delay > 590000 && timers[0].delay <= 600000, "timer delay comes from Rust deadline");`,
+			`await trigger({ hints: [{ key: "k", scope: "epic", sequence: 2 }, { key: "k", scope: "epic", sequence: 2 }] });`,
+			`assert.equal(delivered.length, 1, "native hint never independently wakes agent");`,
+			`assert.deepEqual(cleared, [1], "prior timer replaced rather than stacked");`,
+			`assert.equal(timers.filter(t => !cleared.includes(t.id)).length, 1, "still one live timer");`,
+			`const calls = readFileSync(${JSON.stringify(log)}, "utf8").trim().split("\\n").map(JSON.parse);`,
+			`const triggers = calls.filter(c => c.triggers);`,
+			`assert.equal(triggers.length, 4, "two passes per trigger drain");`,
+			`assert.equal("native" in triggers[0], false, "pass 1 omits native jobs");`,
+			`assert.equal(triggers[1].native.jobs.available_slots, 2);`,
+			`assert.equal(triggers[1].native.jobs.manager_jobs[0].label, "AgentC");`,
+			`assert.equal(triggers[1].native.jobs.manager_jobs[1].found, false);`,
+			`assert.ok(!JSON.stringify(triggers[1].native).includes("FOREIGN_SECRET_NEVER_LEAK"), "foreign job result never crosses adapter");`,
+			`controller.abort();`,
+			`assert.equal(timers.filter(t => !cleared.includes(t.id)).length, 0, "abort clears the one native timer");`,
+		].join("\n");
+		const out = execFileSync(process.execPath, ["--input-type=module", "-e", probe], {
+			encoding: "utf8",
+			timeout: 30000,
+			env: { ...process.env, DAILY_DRIVER_RMB: fakeRmb },
+		});
+		assert.equal(out, "");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
 /** Register offline behavioral regressions for coalescing, hydration, and watch lifecycle safety. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
 	check("rmb adapter forwards native job and service facts without selection or caching", () => runRmbNativeAdapterProbe());
+	check("rmb trigger adapter forwards native jobs only on request and arms one Rust timer", () => runRmbTriggerAdapterProbe());
 	function watchCheck(name, run) {
 		check(`watch continuations: ${name}`, async () => {
 			const sessions = [];

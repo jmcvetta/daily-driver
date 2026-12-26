@@ -1,9 +1,12 @@
+mod live;
+
+use live::Live;
 use rmb::examination::{ExamineRequest, NativePayload, examine_request};
 use rmb::github::{Access, Client};
 use rmb::obligations::{
-    Agent, Command, Error, Event, Failure, Inspection, Outcome, Run, Scope, Store,
+    Agent, Command, Error, Run, Scope, Store,
     intonation::{Native, Ticket},
-    schedule::{Consumer, Decision, Examination, Output, Trigger},
+    schedule::Trigger,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,7 +17,6 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use uuid::Uuid;
 
 const MAX_OBLIGATION_REQUEST: u64 = 64 * 1024;
 const MAX_INPUT: u64 = 512 * 1024;
@@ -31,7 +33,7 @@ struct Envelope {
 #[serde(untagged, deny_unknown_fields)]
 enum Operation {
     Tool { key: String, request: Request },
-    Native { triggers: Vec<Trigger> },
+    Native { triggers: Vec<Trigger>, #[serde(default)] native: Option<NativePayload> },
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
@@ -117,37 +119,34 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     Ok(json!({"version": 1, "evidence": evidence}))
 }
 
-// An unconnected fact source is a gap, never success or permission to act.
-#[derive(Default)]
-struct Live {
-    gaps: usize,
-    tickets: Vec<Ticket>,
+fn merge_triggers(triggers: Vec<Trigger>) -> Trigger {
+    let mut trigger = Trigger::default();
+    for incoming in triggers {
+        trigger.resume |= incoming.resume;
+        trigger.pending |= incoming.pending;
+        trigger.hints.extend(incoming.hints);
+    }
+    trigger
 }
 
-impl Consumer for Live {
-    fn now(&self) -> u64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, native: Option<NativePayload>) -> Result<Value, Error> {
+    let trigger = merge_triggers(triggers);
+    let due = store.select(&trigger, now_ms()?)?;
+    let needs_jobs = due.iter().any(|d| matches!(d.scope, Scope::Epic | Scope::Child));
+    if needs_jobs && native.as_ref().and_then(|n| n.jobs.as_ref()).is_none() {
+        return Ok(json!({
+            "version": 1,
+            "native_sources": ["jobs"],
+            "worker_job_ids": store.bound_worker_jobs()?,
+        }));
     }
-
-    fn examine(&mut self, _: &Inspection<'_>) -> Examination {
-        Examination { evidence: Event::Failed(Failure::Incomplete), changed: false, earlier: None, reconciled: None }
-    }
-
-    fn decide(&mut self, _: &Inspection<'_>) -> Decision {
-        Decision::Wait
-    }
-
-    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome {
-        Outcome::Rejected
-    }
-
-    fn emit(&mut self, work: &Inspection<'_>, output: Output) {
-        match output {
-            Output::Remembrance(id) => self.tickets.push(Ticket::new(work, id)),
-            Output::CoverageGap => self.gaps += 1,
-            Output::OperatorNotice => (),
-        }
-    }
+    let client = github_client(directory).ok();
+    let mut live = Live::new(client.as_ref())
+        .with_store(*store)
+        .with_native(native.unwrap_or_default());
+    let deadline = store.consider(&trigger, &mut live)?;
+    let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
+    Ok(json!({"version": 1, "deadline": deadline, "notice": notices, "tickets": live.tickets}))
 }
 
 fn dispatch() -> Result<Value, Error> {
@@ -161,13 +160,11 @@ fn dispatch() -> Result<Value, Error> {
         return Err(Error::Invalid);
     }
     let directory = state_directory()?;
-    if !matches!(envelope.operation, Operation::Examine { .. })
-        && input.len() as u64 > MAX_OBLIGATION_REQUEST
-    {
+    let large_ok = matches!(envelope.operation, Operation::Examine { .. } | Operation::Native { native: Some(_), .. });
+    if !large_ok && input.len() as u64 > MAX_OBLIGATION_REQUEST {
         return Err(Error::Invalid);
     }
     let store = Store::new(&directory, &envelope.agent)?;
-    let mut live = Live::default();
     match envelope.operation {
         Operation::Examine { key, request } => {
             Run::parse(&key)?;
@@ -176,32 +173,23 @@ fn dispatch() -> Result<Value, Error> {
         Operation::Tool { key, request } => {
             let run = Run::parse(&key)?;
             let refresh = !matches!(request.command, Command::Inspect {});
-            let inspection = store.execute(&run, request.responsibility, request.command, live.now())?;
+            let now = now_ms()?;
+            let inspection = store.execute(&run, request.responsibility, request.command, now)?;
             Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
         }
         Operation::Delivery { ticket, observation } => {
-            let text = store.native(&ticket, observation, live.now())?;
+            let text = store.native(&ticket, observation, now_ms()?)?;
             Ok(json!({"version":1, "text":text}))
         }
         Operation::Journal { journal, observation } => {
-            store.reconcile(&journal, observation, live.now())?;
+            store.reconcile(&journal, observation, now_ms()?)?;
             Ok(json!({"version":1}))
         }
         Operation::Context { context } => {
-            let decision = store.context(&context, live.now())?;
+            let decision = store.context(&context, now_ms()?)?;
             Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
         }
-        Operation::Native { triggers } => {
-            let mut trigger = Trigger::default();
-            for incoming in triggers {
-                trigger.resume |= incoming.resume;
-                trigger.pending |= incoming.pending;
-                trigger.hints.extend(incoming.hints);
-            }
-            let deadline = store.consider(&trigger, &mut live)?;
-            let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
-            Ok(json!({"version":1, "deadline":deadline, "notice":notices, "tickets":live.tickets}))
-        }
+        Operation::Native { triggers, native } => native_reply(&store, &directory, triggers, native),
     }
 }
 

@@ -1,10 +1,12 @@
 use super::*;
 use super::intonation::{Native, Ticket};
+use std::collections::BTreeMap;
 use crate::privacy::{private_directory, private_file};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use std::{io::ErrorKind, path::Path, time::Duration};
 
 /// A single Omp obligee's local store. Each operation opens only the required access.
+#[derive(Clone, Copy)]
 pub struct Store<'a> {
     directory: &'a Path,
     agent: &'a Agent,
@@ -52,13 +54,13 @@ impl<'a> Store<'a> {
     }
 
     /// Applies an obligee request. Re-registration only returns the original record.
-    pub fn execute(
-        &self,
-        run: &'a Run,
+    pub fn execute<'r>(
+        &'r self,
+        run: &'r Run,
         scope: Scope,
         command: Command,
         now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    ) -> Result<Inspection<'r>, Error> {
         use Command::*;
         let operation = match command {
             Inspect {} => Operation::Inspect,
@@ -69,6 +71,14 @@ impl<'a> Store<'a> {
                     return Err(Error::Invalid);
                 }
                 Operation::Register(authority, plan)
+            }
+            Assign { revision, job_id } => {
+                if scope != Scope::Child || job_id.is_empty() || job_id.len() > 200
+                    || job_id.chars().any(char::is_whitespace) || job_id.chars().any(char::is_control)
+                {
+                    return Err(Error::Invalid);
+                }
+                Operation::Modify(revision, ChangeKind::AssignWorker(job_id))
             }
             Change { revision, plan } => Operation::Modify(revision, ChangeKind::Plan(plan)),
             Hold { revision, scope } => Operation::Modify(revision, ChangeKind::Hold(scope)),
@@ -82,14 +92,14 @@ impl<'a> Store<'a> {
     }
 
     /// Commits evidence only against the revision used to make the decision.
-    pub fn record(
-        &self,
-        run: &'a Run,
+    pub fn record<'r>(
+        &'r self,
+        run: &'r Run,
         scope: Scope,
         revision: u64,
         event: Event,
         now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    ) -> Result<Inspection<'r>, Error> {
         self.transact(
             run,
             scope,
@@ -98,28 +108,28 @@ impl<'a> Store<'a> {
         )
     }
 
-     pub(super) fn schedule(
-         &self,
-         run: &'a Run,
+     pub(super) fn schedule<'r>(
+         &'r self,
+         run: &'r Run,
          scope: Scope,
          revision: u64,
          result: schedule::ResultAt,
-     ) -> Result<Inspection<'a>, Error> {
+     ) -> Result<Inspection<'r>, Error> {
          let now = result.observed;
          self.transact(run, scope, Operation::Modify(revision, ChangeKind::Schedule(result)), now)
      }
 
-    pub(super) fn native_event(&self, ticket: &'a Ticket, event: Native, now: u64) -> Result<Inspection<'a>, Error> {
+    pub(super) fn native_event<'r>(&'r self, ticket: &'r Ticket, event: Native, now: u64) -> Result<Inspection<'r>, Error> {
         self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
     }
 
-    fn transact(
-        &self,
-        run: &'a Run,
+    fn transact<'r>(
+        &'r self,
+        run: &'r Run,
         responsibility: Scope,
         operation: Operation<'_>,
         now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    ) -> Result<Inspection<'r>, Error> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
         let mut db = match self.open(create, read_only) {
@@ -144,9 +154,10 @@ impl<'a> Store<'a> {
         }
         let key = serde_json::to_string(run)?;
         let scope = serde_json::to_string(&responsibility)?;
+        let run_group = run.run.to_string();
         let was_stopped: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM stops WHERE run=?)",
-            [&key],
+            "SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?)",
+            [&run_group],
             |row| row.get(0),
         )?;
         let mut stopped = was_stopped;
@@ -295,9 +306,139 @@ impl Record {
                 }
                 self.discharged = Some(reason);
             }
+            ChangeKind::AssignWorker(job_id) => {
+                if responsibility != Scope::Child {
+                    return Err(Error::Fenced);
+                }
+                self.worker_job = Some(job_id);
+                self.plan.due = self.plan.due.min(now);
+            }
             ChangeKind::Event(event) => self.apply(event, now, responsibility)?,
         }
         Ok(())
+    }
+}
+
+/// Worker job bindings and child hold sets for one epic group.
+pub type EpicChildControls = (BTreeMap<u64, String>, crate::epic::ChildHoldMap);
+
+impl Store<'_> {
+    /// Collects worker bindings and holds from durable child rows of one epic run.
+    pub fn epic_child_controls(&self, epic_run: &Run) -> Result<EpicChildControls, Error> {
+        let mut bindings = BTreeMap::new();
+        let mut holds = BTreeMap::new();
+        let rows = self.child_rows()?;
+        for (run, rec) in rows {
+            if run.run != epic_run.run || run.workflow != epic_run.workflow || run.subject == epic_run.subject {
+                continue;
+            }
+            if let Some(job) = &rec.worker_job {
+                bindings.insert(run.subject, job.clone());
+            }
+            holds.insert(run.subject, rec.holds);
+        }
+        Ok((bindings, holds))
+    }
+
+    /// Finds the epic issue number registered in the same run group, if any.
+    pub fn epic_number_for(&self, child_run: &Run) -> Result<Option<u64>, Error> {
+        let db = match self.open(false, true) {
+            Ok(db) => db,
+            Err(Error::File(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let mut query = db.prepare("SELECT run FROM obligations WHERE responsibility = ?1")?;
+        let rows = query.query_map([serde_json::to_string(&Scope::Epic)?], |row| row.get::<_, String>(0))?;
+        for row in rows {
+            let run: Run = serde_json::from_str(&row?)?;
+            if run.run == child_run.run && run.workflow == child_run.workflow {
+                return Ok(Some(run.subject));
+            }
+        }
+        Ok(None)
+    }
+
+    fn child_rows(&self) -> Result<Vec<(Run, Record)>, Error> {
+        let db = match self.open(false, true) {
+            Ok(db) => db,
+            Err(Error::File(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut query = db.prepare("SELECT run, record FROM obligations WHERE responsibility = ?1")?;
+        let rows = query.query_map([serde_json::to_string(&Scope::Child)?], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (run_json, rec_json) = row?;
+            out.push((serde_json::from_str(&run_json)?, serde_json::from_str(&rec_json)?));
+        }
+        Ok(out)
+    }
+
+    /// Lists bound native job IDs so the adapter can look up owner-visible jobs.
+    pub fn bound_worker_jobs(&self) -> Result<Vec<String>, Error> {
+        let mut jobs: Vec<String> = self.child_rows()?.into_iter()
+            .filter_map(|(_, rec)| rec.worker_job).collect();
+        jobs.sort();
+        jobs.dedup();
+        Ok(jobs)
+    }
+
+    /// Ensures durable child coverage rows exist for current open epic children.
+    pub fn ensure_epic_children(&self, epic_run: &Run, open_children: &[u64], now: u64) -> Result<Vec<Run>, Error> {
+        let mut created = Vec::new();
+        for &number in open_children {
+            let child_run = epic_run.for_subject(number);
+            if self.insert_child_row(&child_run, epic_run.subject, now)? {
+                created.push(child_run);
+            }
+        }
+        Ok(created)
+    }
+
+    fn insert_child_row(&self, child_run: &Run, epic: u64, now: u64) -> Result<bool, Error> {
+        let mut db = self.open(true, false)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS obligations (
+                run TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
+                PRIMARY KEY(run, responsibility));
+             CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);",
+        )?;
+        let group_stopped: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?)",
+            [child_run.run.to_string()],
+            |row| row.get(0),
+        )?;
+        if group_stopped {
+            return Err(Error::Ended);
+        }
+        let key = serde_json::to_string(child_run)?;
+        let scope = serde_json::to_string(&Scope::Child)?;
+        let saved: Option<String> = tx.query_row(
+            "SELECT record FROM obligations WHERE run=? AND responsibility=?",
+            params![key, scope], |row| row.get(0),
+        ).optional()?;
+        if let Some(raw) = saved {
+            let rec: Record = serde_json::from_str(&raw)?;
+            if rec.epic.is_none() {
+                let epic_sql = i64::try_from(epic).map_err(|_| Error::Invalid)?;
+                tx.execute(
+                    "UPDATE obligations SET record=json_set(record,'$.epic',?1) WHERE run=?2 AND responsibility=?3",
+                    params![epic_sql, key, scope],
+                )?;
+            }
+            return Ok(false);
+        }
+        let mut record = Record::new(
+            Authority::Observe,
+            Plan { next: Step::WaitDependency, due: now.saturating_add(crate::epic::EPIC_INTERVAL_MS) },
+        );
+        record.epic = Some(epic);
+        tx.execute("INSERT INTO obligations VALUES (?,?,?)", params![key, scope, serde_json::to_string(&record)?])?;
+        tx.commit()?;
+        Ok(true)
     }
 }
 
@@ -326,4 +467,5 @@ enum ChangeKind {
     Discharge(Completion),
     Event(Event),
      Schedule(schedule::ResultAt),
+    AssignWorker(String),
 }

@@ -79,6 +79,16 @@ impl Run {
          (&self.repository, self.subject)
      }
 
+    /// Same workflow, repository and run UUID with another subject issue number.
+    pub fn for_subject(&self, subject: u64) -> Self {
+        Self {
+            workflow: self.workflow.clone(),
+            repository: self.repository.clone(),
+            subject,
+            run: self.run,
+        }
+    }
+
     /// Parses a watch key with an explicit run so restarts cannot invent a run.
     pub fn parse(key: &str) -> Result<Self, Error> {
         static KEY: LazyLock<Regex> = LazyLock::new(|| {
@@ -137,6 +147,7 @@ pub enum Step {
 #[serde(tag = "op", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Command {
     Register { authority: Authority, plan: Plan },
+    Assign { revision: u64, job_id: String },
     Inspect {},
     Change { revision: u64, plan: Plan },
     Hold { revision: u64, scope: Scope },
@@ -166,7 +177,7 @@ pub enum Failure {
 }
 
 /// A successful examination can still identify an actionable failure.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Attention {
     CiFailure,
@@ -295,6 +306,12 @@ pub struct Record {
      /// Durable polling and event history, absent on unscheduled records.
      #[serde(default, skip_serializing_if = "Option::is_none")]
      pub cadence: Option<schedule::Cadence>,
+    /// Bound native Omp job ID for a child coverage record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_job: Option<String>,
+    /// Epic issue number whose coverage group owns this child record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epic: Option<u64>,
 }
 
 impl Record {
@@ -317,6 +334,8 @@ impl Record {
             retired: BTreeSet::new(),
             action_at: None,
              cadence: None,
+            worker_job: None,
+            epic: None,
         }
     }
 

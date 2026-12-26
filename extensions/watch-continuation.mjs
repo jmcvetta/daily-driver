@@ -328,7 +328,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		// A new session may not yet have a persisted native lineage.
 		const manager = ctx.sessionManager;
 		if (!manager?.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
-		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb);
+		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb, pi);
 		return triggerRmb({ resume: true });
 	}
 	let timer;
@@ -1049,7 +1049,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
 					const reply = await invokeRmb(ctx, params, requestSignal, pi);
 					if (reply.refresh && !lifetime.aborted) {
-						triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
+						triggerRmb ??= connectRmb(ctx, lifetime, sendRmb, pi);
 						await triggerRmb();
 					}
 					if (lifetime.aborted) throw new Error("Omp watch session changed");

@@ -1,0 +1,782 @@
+mod support;
+
+use rmb::epic::*;
+use rmb::github::{Access, Client};
+use rmb::obligations::{
+    Agent, Authority, Command, Completion, Event, Inspection, Outcome, Plan, Role, Run, Scope, Step, Store,
+    schedule::{Consumer, Decision, Examination, Output, Trigger},
+};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, HashMap},
+    io::Write,
+    path::Path,
+    process::{Command as Process, Stdio},
+    sync::{Arc, Condvar, Mutex},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use support::exam::{MockGitHub, MockReply, RequestRecord, REPO};
+use uuid::Uuid;
+
+const EPIC: u64 = 20;
+const A: u64 = 21;
+const B: u64 = 22;
+const C: u64 = 23;
+const UUID_S: &str = "fa6a4974-da61-44b9-95e3-7a50f93198ac";
+
+type BatchGate = Arc<(Mutex<(bool, bool)>, Condvar)>;
+
+#[derive(Clone)]
+struct GraphSpec {
+    children: Vec<Value>,
+    blockers: HashMap<u64, Vec<Vec<Value>>>,
+    closing: HashMap<u64, Vec<Vec<Value>>>,
+    fail_blocker_page: HashMap<u64, usize>,
+    omit_blocker_page: HashMap<u64, usize>,
+    fail_sub_page: Option<usize>,
+    bad_parent_for: Option<u64>,
+    fail_initial_batch: bool,
+    omit_closing_page: HashMap<u64, usize>,
+    labels_more: bool,
+    batch_gate: Option<BatchGate>,
+    sub_page_size: usize,
+    epic_open: bool,
+}
+
+impl Default for GraphSpec {
+    fn default() -> Self {
+        Self {
+            children: Vec::new(), blockers: HashMap::new(), closing: HashMap::new(),
+            fail_blocker_page: HashMap::new(), omit_blocker_page: HashMap::new(),
+            fail_sub_page: None, bad_parent_for: None, fail_initial_batch: false,
+            omit_closing_page: HashMap::new(), labels_more: false, batch_gate: None,
+            sub_page_size: 100, epic_open: true,
+        }
+    }
+}
+
+fn child_node(number: u64, open: bool, labels: &[&str]) -> Value {
+    json!({
+        "id": format!("node-{number}"), "number": number,
+        "state": if open { "OPEN" } else { "CLOSED" },
+        "stateReason": if open { Value::Null } else { json!("COMPLETED") },
+        "repository": {"nameWithOwner": REPO},
+        "parent": {"number": EPIC, "repository": {"nameWithOwner": REPO}},
+        "labels": {
+            "nodes": labels.iter().map(|l| json!({"name": l})).collect::<Vec<_>>(),
+            "pageInfo": {"hasNextPage": false},
+        },
+    })
+}
+
+fn blocker(number: u64, open: bool) -> Value {
+    json!({"number": number, "state": if open { "OPEN" } else { "CLOSED" }})
+}
+
+fn conn_page(nodes: &[Value], has_next: bool, cursor: &str) -> Value {
+    json!({
+        "nodes": nodes,
+        "pageInfo": {"hasNextPage": has_next, "endCursor": if has_next { json!(cursor) } else { Value::Null }},
+    })
+}
+
+fn page_index(after: Option<&str>, prefix: &str) -> usize {
+    after.and_then(|s| s.strip_prefix(prefix)).and_then(|s| s.parse().ok()).unwrap_or(0)
+}
+
+fn route_subissues(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
+    let after = req.body["variables"]["after"].as_str();
+    let index = page_index(after, "sub-");
+    if spec.fail_sub_page == Some(index) {
+        return MockReply::ok(json!({"data": null, "errors": [{"message": "sub page denied"}]}));
+    }
+    let chunks: Vec<Vec<Value>> = spec.children.chunks(spec.sub_page_size.max(1)).map(|c| c.to_vec()).collect();
+    let total = chunks.len().max(1);
+    let nodes = chunks.get(index).cloned().unwrap_or_default();
+    let mut nodes = nodes;
+    for node in &mut nodes {
+        let number = node["number"].as_u64().unwrap_or(0);
+        if spec.bad_parent_for == Some(number) {
+            node["parent"]["number"] = json!(999);
+        }
+        if spec.labels_more {
+            node["labels"]["pageInfo"] = json!({"hasNextPage": true});
+        }
+    }
+    MockReply::ok(json!({"data": {"repository": {"issue": {"subIssues": conn_page(&nodes, index + 1 < total, &format!("sub-{}", index + 1))}}}}))
+}
+
+fn blocker_slot(spec: &GraphSpec, pos: usize, child: u64, variables: &Value) -> (Option<Value>, Option<Value>) {
+    let after = variables.get(format!("after{pos}")).and_then(Value::as_str);
+    let index = page_index(after, "blk-");
+    if spec.fail_blocker_page.get(&child) == Some(&index) {
+        return (Some(json!({"id": format!("node-{child}")})), Some(json!({"message": "denied", "path": [format!("s{pos}")]})));
+    }
+    if spec.omit_blocker_page.get(&child) == Some(&index) {
+        return (None, None);
+    }
+    let pages = spec.blockers.get(&child).cloned().unwrap_or_else(|| vec![vec![]]);
+    let nodes = pages.get(index).cloned().unwrap_or_default();
+    let conn = conn_page(&nodes, index + 1 < pages.len(), &format!("blk-{}", index + 1));
+    (Some(json!({"id": format!("node-{child}"), "blockedBy": conn})), None)
+}
+
+fn closing_slot(spec: &GraphSpec, pos: usize, child: u64, variables: &Value) -> Option<Value> {
+    let after = variables.get(format!("after{pos}")).and_then(Value::as_str);
+    let index = page_index(after, "cls-");
+    if spec.omit_closing_page.get(&child) == Some(&index) {
+        return None;
+    }
+    let pages = spec.closing.get(&child).cloned().unwrap_or_else(|| vec![vec![]]);
+    let nodes = pages.get(index).cloned().unwrap_or_default();
+    let conn = conn_page(&nodes, index + 1 < pages.len(), &format!("cls-{}", index + 1));
+    Some(json!({"id": format!("node-{child}"), "closedByPullRequestsReferences": conn}))
+}
+
+fn route_batch(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
+    if spec.fail_initial_batch {
+        return MockReply::status(401, json!({"message": "denied"}));
+    }
+    if let Some(gate) = &spec.batch_gate {
+        let (lock, cv) = gate.as_ref();
+        let mut state = lock.lock().unwrap();
+        state.0 = true;
+        cv.notify_all();
+        while !state.1 {
+            state = cv.wait_timeout(state, Duration::from_secs(5)).unwrap().0;
+        }
+    }
+    let variables = &req.body["variables"];
+    let closing = req.body["query"].as_str().unwrap_or("").contains("closedByPullRequestsReferences");
+    let mut data = serde_json::Map::new();
+    let mut errors = Vec::new();
+    for pos in 0..50 {
+        let Some(node_id) = variables.get(format!("id{pos}")).and_then(Value::as_str) else { continue };
+        let child = node_id.strip_prefix("node-").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        let (slot, error) = if closing {
+            (closing_slot(spec, pos, child, variables), None)
+        } else {
+            blocker_slot(spec, pos, child, variables)
+        };
+        if let Some(slot) = slot { data.insert(format!("s{pos}"), slot); }
+        if let Some(error) = error { errors.push(error); }
+    }
+    let mut body = json!({"data": Value::Object(data)});
+    if !errors.is_empty() {
+        body["errors"] = Value::Array(errors);
+    }
+    MockReply::ok(body)
+}
+
+fn route_graph(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
+    match req.body["operationName"].as_str().unwrap_or("") {
+        "RmbEpicChildren" => route_subissues(spec, req),
+        "RmbBatch" => route_batch(spec, req),
+        _ => MockReply::status(400, json!({"errors": [{"message": "unknown operation"}]})),
+    }
+}
+
+fn graph_server(spec: GraphSpec) -> (MockGitHub, Arc<Mutex<GraphSpec>>) {
+    let shared = Arc::new(Mutex::new(spec));
+    let inner = shared.clone();
+    let gh = MockGitHub::new(move |_, req| {
+        if req.url == "/graphql" {
+            return route_graph(&inner.lock().unwrap(), req);
+        }
+        if req.url.contains("/comments") {
+            return MockReply::ok(json!([]));
+        }
+        if req.url.ends_with("/issues/20") {
+            let open = inner.lock().unwrap().epic_open;
+            return MockReply::ok(json!({
+                "number": 20, "state": if open { "open" } else { "closed" },
+                "state_reason": if open { Value::Null } else { json!("completed") },
+                "labels": [{"name": "epic"}], "body": "Epic", "updated_at": "2026-12-26T00:00:00Z",
+            }));
+        }
+        MockReply::status(404, json!({}))
+    });
+    (gh, shared)
+}
+
+fn three_spec() -> GraphSpec {
+    let mut spec = GraphSpec::default();
+    spec.children = vec![child_node(A, true, &["task"]), child_node(B, true, &["task"]), child_node(C, true, &["task"])];
+    spec.blockers.insert(B, vec![vec![blocker(A, true)]]);
+    spec
+}
+
+fn job_row(id: &str, status: &str, end: Option<u64>) -> Value {
+    json!({
+        "id": id, "found": true, "status": status, "startTime": 100,
+        "endTime": end, "agentId": id, "label": id, "type": "task",
+        "resultText": if end.is_some() { json!("done") } else { Value::Null },
+    })
+}
+
+fn jobs_bundle(rows: Vec<Value>, slots: Option<u64>) -> Value {
+    json!({"manager_jobs": rows, "available_slots": slots})
+}
+
+fn native_jobs(bundle: &Value) -> rmb::examination::NativePayload {
+    serde_json::from_value(json!({"jobs": bundle})).unwrap()
+}
+
+fn bindings(entries: &[(u64, &str)]) -> BTreeMap<u64, String> {
+    entries.iter().map(|(n, id)| (*n, (*id).to_owned())).collect()
+}
+
+fn limits(max_subjects: usize) -> BatchLimits {
+    BatchLimits { max_subjects, page_size: 100 }
+}
+
+fn graphql_calls(gh: &MockGitHub, operation: &str) -> Vec<RequestRecord> {
+    gh.requests().into_iter()
+        .filter(|r| r.url == "/graphql" && r.body["operationName"].as_str() == Some(operation))
+        .collect()
+}
+
+#[test]
+fn batches_a_b_c_and_duplicate_a_in_two_requests_via_coverage_reader() {
+    let gh = graph_server(three_spec()).0;
+    let client = gh.client();
+    let reads = client.considerance();
+    let ids = vec!["node-21".to_owned(), "node-22".to_owned(), "node-23".to_owned(), "node-21".to_owned()];
+    let out = read_open_blockers(&reads, limits(2), &ids);
+    assert_eq!(out.len(), 4);
+    assert_eq!(out[0].as_ref().map(|b| b.len()), Some(0));
+    assert_eq!(out[1].as_ref().map(|b| b.iter().map(|x| x.number).collect::<Vec<_>>()), Some(vec![21]));
+    assert_eq!(out[2].as_ref().map(Vec::len), Some(0));
+    assert_eq!(out[0], out[3], "duplicate caller slot A gets identical complete answer");
+    let batches = graphql_calls(&gh, "RmbBatch");
+    assert_eq!(batches.len(), 2, "A,B,C,A dedups to 3 unique subjects in batches of 2 -> 2 requests");
+    let mut queried = Vec::new();
+    for call in &batches {
+        for key in ["id0", "id1"] {
+            if let Some(id) = call.body["variables"].get(key).and_then(Value::as_str) {
+                queried.push(id.to_owned());
+            }
+        }
+    }
+    queried.sort();
+    assert_eq!(queried, vec!["node-21", "node-22", "node-23"]);
+    assert_eq!(gh.source_mutations(), 0);
+}
+
+#[test]
+fn batch_isolates_page_two_failure_omission_and_permission_scope() {
+    for omit in [false, true] {
+        let mut spec = three_spec();
+        spec.blockers.insert(B, vec![vec![blocker(A, true)], vec![blocker(C, true)]]);
+        if omit {
+            spec.omit_blocker_page.insert(B, 1);
+        } else {
+            spec.fail_blocker_page.insert(B, 1);
+        }
+        let gh = graph_server(spec).0;
+        let client = gh.client();
+        let ids = vec!["node-21".to_owned(), "node-22".to_owned()];
+        let out = read_open_blockers(&client.considerance(), limits(2), &ids);
+        assert_eq!(out[0].as_ref().map(|b| b.len()), Some(0), "A complete answer usable when B page 2 fails (omit={omit})");
+        assert_eq!(out[1], None, "B second page failure leaves B unknown");
+    }
+
+    let denied = graph_server({ let mut s = three_spec(); s.fail_initial_batch = true; s }).0;
+    let out = read_open_blockers(&denied.client().considerance(), limits(2), &["node-21".into(), "node-22".into()]);
+    assert!(out.iter().all(Option::is_none), "failed initial batch establishes neither list");
+
+    // Different permission scopes use separate Clients, separate requests and separate answers.
+    let gh = graph_server(three_spec()).0;
+    let read_client = Client::new(
+        Access::new(&gh.root, "alice".into(), "read".into(), "token-read".into()).unwrap(),
+        gh.state.path(), Duration::from_millis(2000),
+    );
+    let admin_client = Client::new(
+        Access::new(&gh.root, "alice".into(), "admin".into(), "token-admin".into()).unwrap(),
+        gh.state.path(), Duration::from_millis(2000),
+    );
+    let a = read_open_blockers(&read_client.considerance(), limits(2), &["node-22".into()]);
+    let b = read_open_blockers(&admin_client.considerance(), limits(2), &["node-22".into()]);
+    assert_eq!(a, b);
+    let auths: Vec<Option<String>> = graphql_calls(&gh, "RmbBatch").into_iter().map(|r| r.authorization).collect();
+    assert_eq!(auths, vec![Some("Bearer token-read".into()), Some("Bearer token-admin".into())]);
+}
+
+fn epoch_now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64
+}
+
+fn snapshot(spec: GraphSpec, bundle: &Value, binds: &BTreeMap<u64, String>, holds: &BTreeMap<u64, Vec<Scope>>) -> EpicSnapshot {
+    let gh = graph_server(spec).0;
+    let client = gh.client();
+    let native = native_jobs(bundle);
+    let hold_sets: rmb::epic::ChildHoldMap = holds.iter().map(|(k, v)| (*k, v.iter().copied().collect())).collect();
+    let input = SnapshotInputs {
+        native: &native, repository: REPO, epic: EPIC, limits: limits(2),
+        bindings: binds, holds: &hold_sets, now_ms: 1_000,
+    };
+    gather_snapshot(&client.considerance(), &input).unwrap()
+}
+
+fn gather_default(gh: &MockGitHub, bundle: &Value) -> Result<EpicSnapshot, rmb::github::Gap> {
+    let client = gh.client();
+    let native = native_jobs(bundle);
+    let input = SnapshotInputs {
+        native: &native, repository: REPO, epic: EPIC, limits: limits(2),
+        bindings: &BTreeMap::new(), holds: &BTreeMap::new(), now_ms: 10,
+    };
+    gather_snapshot(&client.considerance(), &input)
+}
+
+#[test]
+fn three_child_matrix_varies_capacity_holds_and_blocker_closure() {
+    let binds = bindings(&[(A, "job-a")]);
+    let bundle = jobs_bundle(vec![job_row("job-a", "running", None)], Some(2));
+    let s = snapshot(three_spec(), &bundle, &binds, &BTreeMap::new());
+    assert_eq!(s.child(A).unwrap().verdict(s.workers.capacity), ChildVerdict::CoveredByWorker);
+    assert_eq!(s.child(B).unwrap().verdict(s.workers.capacity), ChildVerdict::Constrained);
+    assert_eq!(s.child(C).unwrap().verdict(s.workers.capacity), ChildVerdict::RunnableUnassigned);
+    assert_eq!(s.uncovered(), vec![C], "intone about C without waiting for A");
+    assert_eq!(s.child(C).unwrap().record_blockers(), Some(vec![]));
+
+    let full = jobs_bundle(vec![job_row("job-a", "running", None)], Some(0));
+    let zero = snapshot(three_spec(), &full, &binds, &BTreeMap::new());
+    assert_eq!(zero.child(C).unwrap().verdict(zero.workers.capacity), ChildVerdict::CapacityFull);
+    assert!(zero.uncovered().is_empty());
+
+    let unknown_cap = snapshot(three_spec(), &jobs_bundle(vec![job_row("job-a", "running", None)], None), &binds, &BTreeMap::new());
+    assert_eq!(unknown_cap.child(C).unwrap().verdict(unknown_cap.workers.capacity), ChildVerdict::Unknown);
+    assert!(unknown_cap.uncovered().is_empty(), "unknown capacity never intones as free capacity");
+
+    let mut holds = BTreeMap::new();
+    holds.insert(C, vec![Scope::Child]);
+    let held = snapshot(three_spec(), &bundle, &binds, &holds);
+    assert_eq!(held.child(C).unwrap().verdict(held.workers.capacity), ChildVerdict::Constrained);
+    assert!(held.uncovered().is_empty(), "child hold suspends C coverage");
+
+    // Landing-only hold on child does not suspend child implementation coverage.
+    let mut landing_only_map = BTreeMap::new();
+    landing_only_map.insert(C, vec![Scope::Landing]);
+    let landing = snapshot(three_spec(), &bundle, &binds, &landing_only_map);
+    assert_eq!(landing.uncovered(), vec![C], "hold on landing alone does not hold child coverage");
+
+    let mut closed_a = three_spec();
+    closed_a.blockers.insert(B, vec![vec![blocker(A, false)]]);
+    let after_close = snapshot(closed_a, &bundle, &binds, &BTreeMap::new());
+    assert_eq!(after_close.child(B).unwrap().record_blockers(), Some(vec![]), "verified blocker closure unblocks B");
+    assert_eq!(after_close.child(B).unwrap().verdict(after_close.workers.capacity), ChildVerdict::RunnableUnassigned);
+}
+
+#[test]
+fn lost_result_absent_job_and_research_without_pr_have_exact_semantics() {
+    // Worker exit without issue closure: A's job is not live, B still waits on A's open blocker.
+    let mut job = job_row("job-a", "completed", Some(500));
+    job["child_issue"] = json!(A);
+    let binds = bindings(&[]);
+    let exited = snapshot(three_spec(), &jobs_bundle(vec![job], Some(2)), &binds, &BTreeMap::new());
+    assert!(exited.child(A).unwrap().live_jobs.is_empty(), "terminated worker never covers A");
+    assert_eq!(exited.child(B).unwrap().verdict(exited.workers.capacity), ChildVerdict::Constrained);
+
+    // Missing job from native listing is unknown, never termination.
+    let inventory = parse_worker_inventory(Some(&jobs_bundle(vec![], Some(2))));
+    assert!(inventory.complete && inventory.jobs.is_empty());
+    let found_false = parse_worker_inventory(Some(&jobs_bundle(vec![json!({"id":"gone","found":false})], Some(2))));
+    assert_eq!(found_false.jobs[0].condition, JobCondition::Unknown);
+    assert!(!job_covers_child(&found_false.jobs[0], A, Some("gone")));
+
+    // Absent worker for A while A open and runnable: coordinator attention only, no dispatch action exists.
+    let absent_a = snapshot(three_spec(), &jobs_bundle(vec![], Some(2)), &binds, &BTreeMap::new());
+    assert!(absent_a.uncovered().contains(&A) && absent_a.uncovered().contains(&C));
+
+    // Research child needs no PR for progress and is not stalled by absent PR alone.
+    let mut research = three_spec();
+    research.children[2] = child_node(C, true, &["research"]);
+    research.closing.insert(C, vec![vec![]]);
+    let r_bundle = jobs_bundle(vec![job_row("job-r", "running", None)], Some(1));
+    let r_running = snapshot(research, &r_bundle, &bindings(&[(C, "job-r")]), &BTreeMap::new());
+    let rc = r_running.child(C).unwrap();
+    assert_eq!(rc.kind.as_deref(), Some("research"));
+    assert_eq!(rc.open_pull_requests, Some(vec![]));
+    assert_eq!(rc.verdict(r_running.workers.capacity), ChildVerdict::CoveredByWorker);
+    assert!(!rc.needs_coordinator(r_running.workers.capacity));
+}
+
+#[test]
+fn partial_stale_and_empty_graphs_never_establish_coordinated_completion() {
+    let bundle = jobs_bundle(vec![], Some(1));
+    let gh = graph_server({ let mut s = three_spec(); s.bad_parent_for = Some(B); s }).0;
+    let err = gather_default(&gh, &bundle);
+    assert_eq!(err.err(), Some(rmb::github::Gap::Incomplete), "parent mismatch invalidates membership");
+
+    let partial = graph_server({ let mut s = three_spec(); s.sub_page_size = 2; s.fail_sub_page = Some(1); s }).0;
+    let partial_out = gather_default(&partial, &bundle);
+    assert_eq!(partial_out.err(), Some(rmb::github::Gap::Incomplete), "partial page 2 leaves full graph incomplete");
+
+    let empty_spec = GraphSpec { epic_open: false, ..GraphSpec::default() };
+    let empty = graph_server(empty_spec).0;
+    let snap = gather_default(&empty, &bundle).unwrap();
+    assert!(snap.children.is_empty() && !snap.coordinated_outcome && snap.completion().is_none());
+    assert!(snap.uncovered().is_empty(), "empty child list intones nothing");
+
+    let dir = tempfile::tempdir().unwrap();
+    let state_dir = dir.path().join("state");
+    let agent = Agent { role: Role::Main, lineage: "ab".repeat(32) };
+    let store = Store::new(&state_dir, &agent).unwrap();
+    let run = Run::parse(&format!("embark:fixture.example/acme/widgets#{EPIC}:run:{UUID_S}")).unwrap();
+    let view = store.execute(&run, Scope::Epic, Command::Register {
+        authority: Authority::Observe, plan: Plan { next: Step::Examine, due: 1 },
+    }, 10).unwrap();
+    let ev = Event::Examined { blockers: None, attention: None, completion: snap.completion() };
+    store.record(&run, Scope::Epic, view.record.revision, ev, 20).unwrap();
+    let after = store.execute(&run, Scope::Epic, Command::Inspect {}, 30).unwrap();
+    assert_eq!(
+        store.execute(&run, Scope::Epic, Command::Discharge { revision: after.record.revision, reason: Completion::Coordinated }, 40).unwrap_err().to_string(),
+        "Control, authority or evidence prevents this transition",
+    );
+    assert!(store.execute(&run, Scope::Epic, Command::Discharge { revision: after.record.revision, reason: Completion::Terminated }, 50).is_ok());
+}
+
+fn agent_json() -> Value {
+    json!({"role": "main", "lineage": "cd".repeat(32)})
+}
+
+fn epic_key(number: u64) -> String {
+    format!("embark:fixture.example/acme/widgets#{number}:run:{UUID_S}")
+}
+
+fn rmb_raw(state: &Path, endpoint: &str, body: &Value) -> Value {
+    let mut child = Process::new(env!("CARGO_BIN_EXE_rmb"))
+        .env("XDG_STATE_HOME", state)
+        .env("RMB_GITHUB_ENDPOINT", endpoint)
+        .env("RMB_GITHUB_TOKEN", "local-only-token")
+        .env("RMB_GITHUB_SCOPE", "epic-test")
+        .env_remove("RMB_OMP_PID")
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().unwrap();
+    child.stdin.take().unwrap().write_all(body.to_string().as_bytes()).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "rmb failed: {}", String::from_utf8_lossy(&out.stderr));
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+fn rmb_ok(state: &Path, endpoint: &str, body: &Value) -> Value {
+    let reply = rmb_raw(state, endpoint, body);
+    assert!(reply.get("error").is_none(), "unexpected rmb error: {reply}");
+    reply
+}
+
+fn tool(state: &Path, endpoint: &str, key: &str, scope: &str, command: Value) -> Value {
+    let body = json!({"version": 1, "agent": agent_json(), "key": key,
+        "request": {"responsibility": scope, "command": command}});
+    rmb_ok(state, endpoint, &body)
+}
+
+fn inspect(state: &Path, endpoint: &str, key: &str, scope: &str) -> Value {
+    tool(state, endpoint, key, scope, json!({"op": "inspect"}))["inspection"].clone()
+}
+
+fn native_pass(state: &Path, endpoint: &str, triggers: Value, jobs: Option<Value>) -> Value {
+    let mut body = json!({"version": 1, "agent": agent_json(), "triggers": triggers});
+    if let Some(jobs) = jobs {
+        body["native"] = json!({"jobs": jobs});
+    }
+    rmb_ok(state, endpoint, &body)
+}
+
+fn finish_delivery(state: &Path, endpoint: &str, ticket: &Value) -> String {
+    let text = rmb_ok(state, endpoint, &json!({"version": 1, "agent": agent_json(), "ticket": ticket,
+        "observation": {"event": "dispatch", "pending": false}}))["text"].as_str().unwrap().to_owned();
+    for observation in [json!({"event": "admission"}), json!({"event": "terminal", "reason": "stop"})] {
+        rmb_ok(state, endpoint, &json!({"version": 1, "agent": agent_json(), "ticket": ticket, "observation": observation}));
+    }
+    text
+}
+
+#[test]
+fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let pr_key = "pr:fixture.example/acme/widgets#42:run:11111111-2222-4333-8444-555555555555".to_owned();
+    let pr_due = epoch_now() + 120_000;
+    tool(dir.path(), ep, &pr_key, "currency", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "wait-review", "due": pr_due},
+    }));
+
+    let calls_before = gh.requests().len();
+    let pass1 = native_pass(dir.path(), ep, json!([{}]), None);
+    assert_eq!(pass1["native_sources"], json!(["jobs"]));
+    assert_eq!(gh.requests().len(), calls_before, "native_sources pass one performs zero GitHub reads");
+    assert_eq!(inspect(dir.path(), ep, &epic_key(EPIC), "epic")["record"]["last_success"], Value::Null);
+
+    // Pass 2 with explicit child_issue assignment on job-a so A is covered immediately.
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![job_a], Some(3));
+    let before_batch = graphql_calls(&gh, "RmbBatch").len();
+    let pass2 = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
+    assert_eq!(graphql_calls(&gh, "RmbBatch").len() - before_batch, 2, "one blocker batch + one closing-PR batch for whole epic");
+    assert_eq!(pass2["tickets"].as_array().unwrap().len(), 1, "one coordinator ticket about C: {pass2}");
+    let deadline = pass2["deadline"].as_u64().unwrap();
+    assert!(deadline <= pr_due && deadline >= pr_due - 2_000, "earliest combined epic+PR deadline returned: {deadline} vs {pr_due}");
+    let text = finish_delivery(dir.path(), ep, &pass2["tickets"][0]);
+    assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{A}")), "message names uncovered C only: {text}");
+    assert!(text.contains("no automatic dispatch"));
+
+    // Duplicate hints for the settled matter never replenish or repeat Intonation.
+    for seq in [7, 7, 8] {
+        let repeat = native_pass(dir.path(), ep, json!([{"hints": [{"key": epic_key(EPIC), "scope": "epic", "sequence": seq}]}]), Some(bundle.clone()));
+        assert!(repeat["tickets"].as_array().unwrap().is_empty(), "settled matter not intoned twice: {repeat}");
+    }
+
+    // Worker job also bound durably via Assign on child row: assign A -> already covered, then unbind scenario.
+    let child_a = inspect(dir.path(), ep, &epic_key(A), "child");
+    assert_eq!(child_a["record"]["epic"], json!(EPIC));
+    let assigned = tool(dir.path(), ep, &epic_key(A), "child", json!({
+        "op": "assign", "revision": child_a["record"]["revision"], "job_id": "job-a",
+    }));
+    assert_eq!(assigned["inspection"]["record"]["worker_job"], json!("job-a"));
+
+    // Healthy epic deadline on its own is ~600s away (600s interval with no earlier PR deadline).
+    let ins = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
+    let epic_due = ins["record"]["plan"]["due"].as_u64().unwrap();
+    let now = epoch_now();
+    assert!(epic_due >= now + 590_000 && epic_due <= now + 601_000, "epic healthy 600s deadline: {}", epic_due.saturating_sub(now));
+
+    // Resume rechecks epic graph and workers once in one Considerance and zero PR reads.
+    let before_sub = graphql_calls(&gh, "RmbEpicChildren").len();
+    let before_batch = graphql_calls(&gh, "RmbBatch").len();
+    let before_pulls = gh.requests().iter().filter(|r| r.url.contains("/pulls")).count();
+    let resumed = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
+    assert_eq!(graphql_calls(&gh, "RmbEpicChildren").len() - before_sub, 1, "one graph read on resume");
+    assert_eq!(graphql_calls(&gh, "RmbBatch").len() - before_batch, 2, "epic and all child rows share one batched read pass on resume");
+    assert_eq!(gh.requests().iter().filter(|r| r.url.contains("/pulls")).count(), before_pulls, "untouched PR still not read");
+    assert!(resumed["tickets"].as_array().unwrap().is_empty(), "healthy resumed epic with C unchanged matter stays quiet");
+    assert!(gh.source_mutations() == 0);
+    assert!(gh.requests().iter().all(|r| r.method == "GET" || r.url == "/graphql"));
+}
+
+#[test]
+fn stdio_unknown_sibling_capacity_holds_and_stop_never_dispatch_or_duplicate_wake() {
+    let mut spec = three_spec();
+    spec.blockers.insert(B, vec![vec![blocker(A, true)], vec![]]);
+    spec.omit_blocker_page.insert(B, 1);
+    let (gh, shared) = graph_server(spec);
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![job_a], Some(2));
+
+    let pass = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
+    assert_eq!(pass["tickets"].as_array().unwrap().len(), 1, "unknown sibling B never suppresses independent C: {pass}");
+    let text = finish_delivery(dir.path(), ep, &pass["tickets"][0]);
+    assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{B}")), "names C not unknown B: {text}");
+
+    let before_http = gh.requests().len();
+    let b_view = inspect(dir.path(), ep, &epic_key(B), "child");
+    assert_eq!(b_view["record"]["blockers"], Value::Null, "B blockers unknown, not empty");
+    assert_eq!(b_view["record"]["last_success"], Value::Null, "failed B blocker read does not advance last_success");
+    assert_eq!(b_view["record"]["failure"][0], json!("incomplete"));
+    let c_view = inspect(dir.path(), ep, &epic_key(C), "child");
+    assert_eq!(c_view["record"]["blockers"], json!([]), "C confirmed empty blockers");
+    assert!(c_view["record"]["last_success"].is_u64());
+    let b_again = inspect(dir.path(), ep, &epic_key(B), "child");
+    assert_eq!(b_again["record"]["revision"], b_view["record"]["revision"]);
+    assert_eq!(gh.requests().len(), before_http, "read-only inspection performs zero external queries");
+
+    // Hold C on Child scope: once B blockers complete, C held suppresses coordinator wake.
+    shared.lock().unwrap().omit_blocker_page.clear();
+    let c_rev = c_view["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(C), "child", json!({"op": "hold", "revision": c_rev, "scope": "child"}));
+    let held_c = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert!(held_c["tickets"].as_array().unwrap().is_empty(), "held C not intoned");
+
+    // Release C: recheck runs fresh facts but never repeats a wake for unchanged matter C.
+    let c_after_hold = inspect(dir.path(), ep, &epic_key(C), "child");
+    tool(dir.path(), ep, &epic_key(C), "child", json!({"op": "release", "revision": c_after_hold["record"]["revision"], "scope": "child"}));
+    let released = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert!(released["tickets"].as_array().unwrap().is_empty(), "release of unchanged already-intoned C does not repeat wake");
+    assert_eq!(inspect(dir.path(), ep, &epic_key(C), "child")["record"]["recheck"], json!([]));
+
+    // B's blocker A closes on GitHub -> B newly uncovered alongside C -> new matter, one ticket for both.
+    shared.lock().unwrap().blockers.insert(B, vec![vec![blocker(A, false)]]);
+    let changed = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert_eq!(changed["tickets"].as_array().unwrap().len(), 1, "changed uncovered set intones once: {changed}");
+    let text2 = finish_delivery(dir.path(), ep, &changed["tickets"][0]);
+    assert!(text2.contains(&format!("#{B}, #{C}")), "message names B and C: {text2}");
+
+    // Hold Delivery on epic blocks BeginDelivery even when new child D appears uncovered.
+    add_child_d(&shared);
+    let e_view = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
+    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({"op": "hold", "revision": e_view["record"]["revision"], "scope": "delivery"}));
+    let held_d = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert!(held_d["tickets"].as_array().unwrap().is_empty(), "delivery hold suspends epic Intonation: {held_d}");
+
+    // Stop fences whole run group (epic and child coverage rows).
+    let e_cur = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
+    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({"op": "stop", "revision": e_cur["record"]["revision"]}));
+    let stopped = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
+    assert!(stopped["tickets"].as_array().unwrap().is_empty() && stopped["deadline"].is_null(), "stopped group has no due work or timer");
+}
+
+fn add_child_d(shared: &Arc<Mutex<GraphSpec>>) {
+    let mut spec = shared.lock().unwrap();
+    if !spec.children.iter().any(|c| c["number"] == json!(24)) {
+        spec.children.push(child_node(24, true, &["task"]));
+    }
+}
+
+#[test]
+fn stdio_unknown_capacity_reports_gap_once_without_intoning() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let unknown_cap = jobs_bundle(vec![], None);
+    let first = native_pass(dir.path(), ep, json!([{}]), Some(unknown_cap.clone()));
+    assert!(first["tickets"].as_array().unwrap().is_empty(), "unknown capacity never intones for dispatch");
+    assert!(first["notice"].is_string(), "first new gap reported once: {first}");
+    let second = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(unknown_cap));
+    assert!(second["tickets"].as_array().unwrap().is_empty() && second["notice"].is_null(), "unchanged gap not reported repeatedly: {second}");
+    let epic_view = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
+    assert_eq!(epic_view["record"]["last_success"], Value::Null);
+    assert_eq!(epic_view["coverage"], "failed");
+}
+
+fn pr_node(number: u64, state: &str) -> Value {
+    json!({
+        "number": number, "state": state, "merged": state == "MERGED",
+        "headRefName": format!("issue-{number}"),
+    })
+}
+
+#[test]
+fn historical_closed_pr_with_current_pr_and_nested_pr_or_label_gaps() {
+    // Installed watch #1556 pattern: historical merged #1537 + current open #1555.
+    let mut spec = three_spec();
+    spec.closing.insert(C, vec![
+        vec![pr_node(1537, "MERGED"), pr_node(1536, "CLOSED")],
+        vec![pr_node(1555, "OPEN")],
+    ]);
+    let gh = graph_server(spec.clone()).0;
+    let client = gh.client();
+    let bundle = jobs_bundle(vec![job_row("job-c", "running", None)], Some(1));
+    let native = native_jobs(&bundle);
+    let input = SnapshotInputs {
+        native: &native, repository: REPO, epic: EPIC, limits: limits(2),
+        bindings: &BTreeMap::new(), holds: &BTreeMap::new(), now_ms: 10,
+    };
+    let full = gather_snapshot(&client.considerance(), &input).unwrap();
+    assert_eq!(full.child(C).unwrap().open_pull_requests, Some(vec![1555]),
+        "current open PR #1555 used; historical merged #1537 and closed #1536 not treated as current");
+
+    // Nested gap: current PR sits on omitted page 2 -> current PR facts unknown, A unaffected.
+    let mut gap_spec = spec;
+    gap_spec.omit_closing_page.insert(C, 1);
+    let gap_gh = graph_server(gap_spec).0;
+    let gap_snap = gather_default(&gap_gh, &bundle).unwrap();
+    assert_eq!(gap_snap.child(C).unwrap().open_pull_requests, None, "omitted current-PR page leaves PR list unknown");
+    assert_eq!(gap_snap.child(A).unwrap().open_pull_requests, Some(vec![]), "sibling PR answer stays independent");
+
+    // Nested gap on labels pagination leaves child kind/labels unproven (never guessed).
+    let label_gh = graph_server({ let mut s = three_spec(); s.labels_more = true; s }).0;
+    assert_eq!(gather_default(&label_gh, &bundle).err(), Some(rmb::github::Gap::Incomplete));
+}
+
+struct SnapshotConsumer<'a> {
+    client: &'a rmb::github::Client,
+    native: rmb::examination::NativePayload,
+}
+
+impl Consumer for SnapshotConsumer<'_> {
+    fn now(&self) -> u64 { epoch_now() }
+
+    fn examine(&mut self, work: &Inspection<'_>) -> Examination {
+        let (full_repo, _) = work.run.subject();
+        let repo = full_repo.split_once('/').map_or(full_repo, |(_, r)| r);
+        let input = SnapshotInputs {
+            native: &self.native, repository: repo, epic: EPIC, limits: limits(2),
+            bindings: &BTreeMap::new(), holds: &BTreeMap::new(), now_ms: self.now(),
+        };
+        match gather_snapshot(&self.client.considerance(), &input) {
+            Ok(snap) => match snap.child(work.run.subject().1) {
+                Some(cov) if cov.blockers.is_some() => Examination {
+                    evidence: Event::Examined { blockers: cov.record_blockers(), attention: None, completion: None },
+                    changed: true, earlier: None, reconciled: None,
+                },
+                _ => Examination {
+                    evidence: Event::Failed(rmb::obligations::Failure::Incomplete),
+                    changed: false, earlier: None, reconciled: None,
+                },
+            },
+            Err(_) => Examination {
+                evidence: Event::Failed(rmb::obligations::Failure::Incomplete),
+                changed: false, earlier: None, reconciled: None,
+            },
+        }
+    }
+
+    fn decide(&mut self, _: &Inspection<'_>) -> Decision { Decision::Wait }
+    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome { Outcome::Rejected }
+    fn emit(&mut self, _: &Inspection<'_>, _: Output) {}
+}
+
+#[test]
+fn revision_change_during_pending_batch_discards_only_stale_child_decision() {
+    let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
+    let mut spec = three_spec();
+    spec.batch_gate = Some(gate.clone());
+    let gh = graph_server(spec).0;
+    let dir = tempfile::tempdir().unwrap();
+    let state_dir = dir.path().join("state");
+    let agent = Agent { role: Role::Main, lineage: "ef".repeat(32) };
+    let store = Store::new(&state_dir, &agent).unwrap();
+    let base_run = Run::parse(&epic_key(EPIC)).unwrap();
+    for subject in [B, C] {
+        let run = base_run.for_subject(subject);
+        store.execute(&run, Scope::Child, Command::Register {
+            authority: Authority::Observe, plan: Plan { next: Step::WaitWorker, due: 1 },
+        }, 10).unwrap();
+    }
+    let client = gh.client();
+    let native = native_jobs(&jobs_bundle(vec![], Some(2)));
+    let consumer_cell = Mutex::new(SnapshotConsumer { client: &client, native });
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut consumer = consumer_cell.lock().unwrap();
+            store.consider(&Trigger::default(), &mut *consumer).unwrap();
+        });
+        // Wait until the batch HTTP request is in flight and blocked on the endpoint.
+        let (lock, cv) = gate.as_ref();
+        let mut state = lock.lock().unwrap();
+        while !state.0 {
+            state = cv.wait_timeout(state, Duration::from_secs(5)).unwrap().0;
+        }
+        drop(state);
+        // Concurrent write bumps child C's revision while batch is pending.
+        let c_run = base_run.for_subject(C);
+        store.execute(&c_run, Scope::Child, Command::Assign {
+            revision: 1, job_id: "concurrent-job-C".to_owned(),
+        }, 50).unwrap();
+        let mut state = lock.lock().unwrap();
+        state.1 = true;
+        cv.notify_all();
+    });
+    let b_run = base_run.for_subject(B);
+    let c_run = base_run.for_subject(C);
+    let b_rec = store.execute(&b_run, Scope::Child, Command::Inspect {}, 100).unwrap();
+    let c_rec = store.execute(&c_run, Scope::Child, Command::Inspect {}, 100).unwrap();
+    assert_eq!(b_rec.record.blockers, Some(vec![A]), "unaffected child B committed complete batch evidence");
+    assert!(b_rec.record.last_success.is_some());
+    assert_eq!(c_rec.record.worker_job.as_deref(), Some("concurrent-job-C"), "concurrent write preserved");
+    assert!(c_rec.record.last_success.is_none(), "stale decision for changed child C discarded, not committed");
+}
