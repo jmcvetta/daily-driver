@@ -103,7 +103,7 @@ async function deliver(send, ctx, signal, ticket) {
 
 /** Forward native conversation and terminal events in order, including cancellation. */
 export function installIntonation(pi, lifetime, refresh) {
-	let events = Promise.resolve();
+	let events;
 	// Omp can include historical custom messages in agent_end, even on a
 	// fork. Correlate callbacks only with this live send, never a replay.
 	let callback;
@@ -113,14 +113,17 @@ export function installIntonation(pi, lifetime, refresh) {
 	}
 	function forward(ctx, ticket, observation) {
 		const signal = lifetime();
-		events = events.then(async () => {
+		const pending = Promise.resolve(events).then(async () => {
 			const reply = await exchange(ctx, { ticket, observation }, signal);
 			if (reply.error) throw new Error(reply.error);
 			if (observation.event === "terminal") await refresh();
 		}).catch(error => {
 			if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
+		}).finally(() => {
+			if (events === pending) events = undefined;
 		});
-		return events;
+		events = pending;
+		return pending;
 	}
 	// A child can shut down as soon as its terminal RPC frame is visible.
 	// Drain observations already reported by Omp before releasing its binding.
