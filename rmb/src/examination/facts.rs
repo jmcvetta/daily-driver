@@ -269,11 +269,10 @@ pub struct WorkerJobEvidence {
     pub ended_at_ms: Option<u64>,
 }
 
-/// Worker status facts including native inventory capacity context.
+/// Worker status facts with native `availableSlots` capacity context and no inferred global count.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkerStatusFacts {
     pub workers: Vec<WorkerJobEvidence>,
-    pub running_jobs: u64,
     pub available_capacity: Option<u64>,
     pub queued_deliveries: Option<u64>,
 }

@@ -82,14 +82,9 @@ pub(crate) fn assess_workers(
             workers.push(worker_evidence(manager_jobs, job_id)?);
         }
     }
-    let running_jobs = workers
-        .iter()
-        .filter(|w| w.state == WorkerJobState::Running)
-        .count() as u64;
     Ok((
         VariantFacts::WorkerStatus(WorkerStatusFacts {
             workers,
-            running_jobs,
             available_capacity: Some(available),
             queued_deliveries: None,
         }),

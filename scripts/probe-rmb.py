@@ -237,7 +237,7 @@ def exercise(server, base):
     assert "LIVE_CHILD_RESULT_1527_OK" in (workers[0]["result"] or ""), workers
     slots = live["facts"]["available_capacity"]
     assert isinstance(slots, int) and 0 <= slots <= 100, live["facts"]
-    assert live["facts"]["running_jobs"] == 0, live["facts"]
+    assert "running_jobs" not in live["facts"], live["facts"]
     print("Live Omp native job resultText and native availableSlots capacity verified")
     lifecycle(base, env, original, database, extension, server)
     intonation(base, env, extension, server)

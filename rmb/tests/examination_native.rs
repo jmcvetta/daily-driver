@@ -57,7 +57,6 @@ fn worker_status_reports_running_terminated_result_and_capacity() {
     assert_eq!(facts.workers[1].state, WorkerJobState::Terminated);
     assert_eq!(facts.workers[1].outcome, Some(WorkerOutcome::Completed));
     assert_eq!(facts.workers[1].result.as_deref(), Some("passed 42 tests"));
-    assert_eq!(facts.running_jobs, 1, "one running worker among reported workers");
     assert_eq!(facts.available_capacity, Some(3), "native availableSlots value used directly");
     assert_eq!(native.calls(), (1, 0));
 }
