@@ -1,6 +1,6 @@
 // createBlockerReader batches independent blocker connections within one Considerance.
 export function createBlockerReader(state) {
-	const { api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable } = state;
+	const { api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable, failedGraphQLError } = state;
 	const blockerReads = new Map();
 	const latest = new Map();
 	const batches = new Map();
@@ -100,13 +100,28 @@ export function createBlockerReader(state) {
 						return;
 					}
 					const value = response.value;
-					if (value?.errors?.some(error => error.type === "RATE_LIMITED") && !retryAt) {
+					if (value?.errors && !Array.isArray(value.errors)) break;
+					const errors = value?.errors ?? [];
+					if (errors.some(error => error?.type === "RATE_LIMITED") && !retryAt) {
 						limits.set(remaining[0].rateKey, now() + 60000);
 					}
-					if (!value?.data || typeof value.data !== "object" ||
-						Array.isArray(value.data) || (value.errors && !Array.isArray(value.errors)) ||
-						value.errors?.some(error => !Array.isArray(error.path) ||
-							!/^s(?:0|[1-9]\d*)$/.test(error.path[0]) || Number(error.path[0].slice(1)) >= remaining.length)) break;
+					const globalErrors = errors.filter(error => !Array.isArray(error.path) || !error.path.length);
+					if (globalErrors.length) {
+						if (globalErrors.some(failedGraphQLError)) {
+							for (const item of remaining) finish(item, { ...failed, retryAt: limits.get(item.rateKey) });
+							return;
+						}
+						break;
+					}
+					if (errors.some(error => !/^s(?:0|[1-9]\d*)$/.test(error.path[0]) ||
+						Number(error.path[0].slice(1)) >= remaining.length)) break;
+					if (!value?.data || typeof value.data !== "object" || Array.isArray(value.data)) {
+						for (const [index, item] of remaining.entries()) {
+							const denied = errors.some(error => error.path[0] === `s${index}` && failedGraphQLError(error));
+							finish(item, denied ? { ...failed, retryAt: limits.get(item.rateKey) } : unknown);
+						}
+						return;
+					}
 					const seenSubjects = new Set();
 					let ambiguous = false;
 					for (const [index, item] of remaining.entries()) {
@@ -135,8 +150,9 @@ export function createBlockerReader(state) {
 							blockerReads.delete(item.key);
 						}
 						try {
-							const error = value.errors?.find(error => error.path[0] === alias);
-							if (error?.type === "RATE_LIMITED") {
+							const error = errors.find(error => error.path[0] === alias && failedGraphQLError(error)) ??
+								errors.find(error => error.path[0] === alias);
+							if (failedGraphQLError(error)) {
 								finish(item, { ...failed, retryAt: limits.get(item.rateKey) });
 								continue;
 							}

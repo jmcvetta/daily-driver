@@ -210,12 +210,38 @@ test("page one cannot establish page two; only projected facts survive", async t
 	last = page(3);
 	assert.deepEqual(await observe(client, comments), ok([fact(1), fact(3)]));
 	last = { status: 404 };
-	assert.deepEqual(await observe(client, comments), { known: false, retryAt: 11000 });
+	assert.deepEqual(await observe(client, comments), { known: false, reason: "failed", retryAt: 11000 });
 	assert.deepEqual(endpoint.calls.slice(1).map(c => c.validator), [undefined, undefined, '"page-1"', '"page-2"', '"page-1"', '"page-3"']);
 	const bytes = readFileSync(endpoint.db);
 	for (const secret of [access.token, "private-comment", "private-description", "private-ci-log", "private-diff"]) {
 		assert.ok(!bytes.includes(secret));
 	}
+});
+
+test("GraphQL authorization and rate errors are failed reads, partial responses are insufficient", async t => {
+	const endpoint = await fixture(t);
+	let now = 1000;
+	const client = endpoint.client({ now: () => now });
+	endpoint.handle = () => ({ value: { errors: [{ type: "FORBIDDEN" }] } });
+	assert.deepEqual(await observe(client, query), { known: false, reason: "failed", retryAt: 11000 });
+	now = 11000;
+	endpoint.handle = () => ({ value: { errors: [{ type: "RATE_LIMITED" }] } });
+	assert.deepEqual(await observe(client, query), { known: false, reason: "failed", retryAt: 71000 });
+	now = 71000;
+	endpoint.handle = () => ({ value: { data: {}, errors: [{ type: "OTHER" }] } });
+	assert.deepEqual(await observe(client, query), { known: false, reason: "insufficient", retryAt: 91000 });
+});
+
+test("wrapped inventories require all pages and matching total counts", async t => {
+	const endpoint = await fixture(t);
+	const client = endpoint.client({ now: () => 1000 });
+	const question = { ...tip, path: "actions/runs?per_page=1", projection: "collection:workflow_runs" };
+	endpoint.handle = call => call.path.includes("page=2")
+		? { value: { total_count: 2, workflow_runs: [{ id: 2 }] } }
+		: { value: { total_count: 2, workflow_runs: [{ id: 1 }] }, headers: { link: "<?per_page=1&page=2>; rel=\"next\"" } };
+	assert.deepEqual(await observe(client, question), ok([{ id: 1 }, { id: 2 }]));
+	endpoint.handle = () => ({ value: { total_count: 2, workflow_runs: [] } });
+	assert.deepEqual(await observe(client, question), { known: false, reason: "insufficient", retryAt: 11000 });
 });
 
 test("eviction, cache loss and insecure directories leave separate durable state intact", async t => {
@@ -257,7 +283,7 @@ test("no-store, missing validators and failed observations never supply stale ev
 	for (const [failure, delayMs] of [[{ status: 401 }, 10000], [{ value: {} }, 20000], [{ status: 500 }, 40000],
 		[{ status: 502 }, 80000], [{ status: 503 }, 120000]]) {
 		endpoint.handle = () => failure;
-		const expected = { known: false, retryAt: now + delayMs };
+		const expected = { known: false, reason: failure.value ? "insufficient" : "failed", retryAt: now + delayMs };
 		assert.deepEqual(await observe(client), expected);
 		assert.equal(endpoint.calls.at(-1).validator, '"one"');
 		now = expected.retryAt - 1;
@@ -270,7 +296,7 @@ test("no-store, missing validators and failed observations never supply stale ev
 	assert.deepEqual(await observe(client), ok(first));
 	const gate = delay();
 	endpoint.handle = () => ({ gate });
-	assert.deepEqual(await observe(endpoint.client({ timeout: 100, now: () => now })), { known: false, retryAt: now + 10000 });
+	assert.deepEqual(await observe(endpoint.client({ timeout: 100, now: () => now })), { known: false, reason: "failed", retryAt: now + 10000 });
 	gate.release.resolve();
 	assert.equal(endpoint.calls.length, 11);
 });
@@ -284,7 +310,7 @@ test("a rate limit blocks new requests but not completed or in-flight reads in t
 	const pending = pass.read(other);
 	await gate.arrived.promise;
 	endpoint.handle = () => ({ status: 429, headers: { "retry-after": "30" } });
-	const limited = { known: false, retryAt: 31000 };
+	const limited = { known: false, reason: "failed", retryAt: 31000 };
 	assert.deepEqual(await pass.read(query), limited);
 	assert.deepEqual(await pass.read(tip), ok(first));
 	const shared = pass.read(other);
@@ -301,9 +327,9 @@ test("rate deadlines apply across passes, even to fresh verification", async t =
 	await observe(client);
 	endpoint.status = 429;
 	endpoint.headers = { "retry-after": "5", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "110" };
-	assert.deepEqual(await observe(client), { known: false, retryAt: 110000 });
+	assert.deepEqual(await observe(client), { known: false, reason: "failed", retryAt: 110000 });
 	now = 109999;
-	assert.deepEqual(await observe(client, { ...tip, fresh: true }), { known: false, retryAt: 110000 });
+	assert.deepEqual(await observe(client, { ...tip, fresh: true }), { known: false, reason: "failed", retryAt: 110000 });
 	assert.equal(endpoint.calls.length, 2);
 	now++;
 	Object.assign(endpoint, { status: 200, headers: {}, value: branch(second), etag: '"two"' });
