@@ -137,6 +137,10 @@ not from an unrelated target repository. Use Bash service mode with `name`
 and `ready` is `{"log": "keep-current-started"}`. Use a literal path in the
 leading `cd`, not a variable, subshell, or later shell-internal directory
 change: Omp records that leading directory as the native service directory.
+Do not use `cd --` here, even though the task-worktree route uses it for finite
+Bash calls: Omp may record the session project instead of the task worktree.
+If observation reports this mismatch, inspect the owned service and reconcile
+its PR and authority before stopping and relaunching it with the form above.
 Do not pass a `cwd` parameter. Omit `async` and `timeout`.
 The marker proves launch only, not a successful update.
 
@@ -146,6 +150,15 @@ launch read it again. If it already exited, handle the exit as described below.
 Otherwise write `detached` to `proc://<name>/mode` and read it back to confirm
 `detached=true`. On mode failure or missing confirmation, kill the service
 and report the failure. Never claim durability without confirmation.
+
+Before recording the service in a watch registration or checkpoint, inspect
+`omp ps list --json --dir <session-project-directory>`. Require exactly one
+matching service with the registered key, the task worktree as `cwd`, the
+current session as `owner`, and a nonblank state. If the directory is wrong,
+reconcile the PR and authority, stop the owned service, and relaunch it using
+the exact leading `cd <worktree>` form above. Repeat the inventory check before
+recording it. Missing or ambiguous identity is not permission to stop another
+session's service or establish a quiet wait.
 
 The script ticks every two minutes and requests an expected-head update only
 for proven stale ancestry, including while CI is in flight. It never judges CI,

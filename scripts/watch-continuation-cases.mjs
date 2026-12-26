@@ -835,16 +835,32 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const s = await create();
 			const worktree = "/offline/issue-1065";
 			process.env.WATCH_TEST_PROJECT = s.ctx.cwd;
-			const actor = { key: "currency-service", cwd: worktree, owner: "watch-session", state: "ready", policy: { hold: "detached" } };
-			const envelope = units => ({ daemon: {}, reports: [{ scope: { kind: "project", dir: process.env.WATCH_TEST_PROJECT }, units }] });
+			// Sanitized from an Omp 19.8.14 detached Bash service in a separate worktree.
+			const actor = { kind: "proc", scope: { kind: "project", dir: s.ctx.cwd }, key: "currency-service",
+				label: "currency-service", cwd: worktree, owner: "watch-session", state: "ready",
+				policy: { hold: "detached", survive: "detached" }, supervised: true };
+			const envelope = units => ({ daemon: {}, reports: [{ scope: { kind: "global" }, units: [] },
+				{ scope: { kind: "project", dir: process.env.WATCH_TEST_PROJECT }, units }] });
 			const listing = value => writeFileSync(inventory, JSON.stringify(value));
-			ok(await s.register(PR, prState({ workers: [] }), 120));
-			listing(envelope([actor]));
+			ok(await s.register(PR, prState({ workers: [], services: ["currency-service", "ci-service"] }), 120));
+			listing(envelope([actor, { ...actor, key: "ci-service", state: "exited" }]));
+			ok(await s.call({ action: "checkpoint", key: PR, state: prState({ workers: [], services: ["currency-service"] }) }));
+			listing(envelope([actor, { ...actor, key: "ci-service", state: "exited" }]));
 			const observed = ok(await s.call({ action: "observe", key: PR }));
 			assert.deepEqual(observed.details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
-			const checkpoint = { action: "checkpoint", key: PR, receipt: observed.details.receipt, wait: { kind: "ci", deadlines: [1_000_000] } };
+			assert.deepEqual(observed.details.items, ["currency", "review", "landing"]);
+			const disposition = { action: "disposition", key: PR, receipt: observed.details.receipt,
+				items: ["currency", "review", "landing"].map(item => ({ item, kind: "uncovered" })) };
+			ok(await s.call(disposition));
+			rejected(await s.call(disposition), /receipt/u);
+			const fresh = ok(await s.call({ action: "observe", key: PR }));
+			const checkpoint = { action: "checkpoint", key: PR, receipt: fresh.details.receipt, wait: { kind: "ci", deadlines: [1_000_000] } };
 			ok(await s.call(checkpoint));
 			rejected(await s.call(checkpoint), /receipt/u);
+			for (const supported of [[actor], { processes: [actor] }, { services: [actor] }]) {
+				listing(supported);
+				assert.deepEqual(ok(await s.call({ action: "observe", key: PR })).details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
+			}
 			for (const status of ["exited", "failed"]) {
 			 listing(envelope([{ ...actor, state: status }]));
 			 const unhealthy = ok(await s.call({ action: "observe", key: PR }));
@@ -858,6 +874,10 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			ok(await sameProject.register(PR, prState({ workers: [] }), 120));
 			assert.deepEqual(ok(await sameProject.call({ action: "observe", key: PR })).details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
 			process.env.WATCH_TEST_PROJECT = s.ctx.cwd;
+			listing(envelope([{ ...actor, cwd: s.ctx.cwd }]));
+			const wrongWorktree = await s.call({ action: "observe", key: PR });
+			rejected(wrongWorktree, /service.*worktree.*literal.*cd/iu);
+			assert.equal(wrongWorktree.details?.receipt, undefined);
 			for (const invalid of [
 				{ reports: [{ units: null }] }, envelope([]), envelope([actor, actor]),
 				envelope([{ ...actor, owner: "foreign" }]), envelope([{ ...actor, cwd: "/foreign" }]),
