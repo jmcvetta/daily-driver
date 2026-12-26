@@ -756,6 +756,7 @@ permission requirements.
 | --- | --- | --- |
 | Source and task changes | Git repositories and registered worktrees | Durable task execution state; the primary checkout stays unchanged. |
 | Issues, PRs, reviews, checks | GitHub | Authoritative remote workflow and readiness evidence. |
+| Remembrancer GitHub reads | [`rmb-github.mjs`](../extensions/rmb-github.mjs), private `~/.cache/daily-driver/rmb-github/reads.sqlite` | Each Considerance shares identical reads in memory. Sessions revalidate bounded REST projections with GitHub before reuse. Deleting this cache removes no obligation or pending write. |
 | Session identity and transcript | Harness session manager and journal | Owner binding, native evidence references, routing, and recovery. |
 | Structured owner watch records | Omp session journal (`daily-driver-watch` custom entries) plus one in-process timer | Records, holds, dispositions, and quiet baselines are journaled and rebuild on same-session resume. One-use receipts and the timer handle are process-local; timers stop at shutdown and nothing polls across shutdown. |
 | Detached currency watch state | Git common directory `daily-driver-pr-currency/` (or supervisor store) | Retained expected-head update requests prevent duplicate server merges across service restarts. Local to one clone unless the supervisor store is used. |
