@@ -1,0 +1,289 @@
+use super::*;
+use std::{fs::File, io::ErrorKind};
+
+/// Polling history is part of the same revision as the evidence it describes.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct Cadence {
+    pub(super) interval: u64,
+    hint: Option<u64>,
+}
+
+/// A native hint identifies a subject and a monotonic event sequence, not a decision.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trigger {
+    /// Reconcile uncertain effects and outstanding delivery before reuse.
+    #[serde(default)]
+    pub resume: bool,
+    /// Events for other subjects cannot change this obligation's deadline.
+    #[serde(default)]
+    pub hints: Vec<Hint>,
+}
+
+/// Identifies a native result without accepting any model-supplied evidence.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hint {
+    /// Explicit run key of the source.
+    pub key: String,
+    /// Responsibility covered by this event.
+    pub scope: Scope,
+    /// Increasing identifier from the event source, stable across replay.
+    pub sequence: u64,
+}
+
+/// A local selection owns no open transaction and conveys no authority to act.
+pub struct Due {
+    /// Run to re-read before external work.
+    pub run: Run,
+    /// Only this responsibility can consume the result.
+    pub scope: Scope,
+    revision: u64,
+    hint: Option<u64>,
+}
+
+/// A complete examination may establish an earlier independent deadline.
+pub struct Examination {
+    /// Only Examined or Failed is accepted. No write or delivery callbacks.
+    pub evidence: Event,
+    /// A change in the facts resets stable polling.
+    pub changed: bool,
+    /// Earlier coverage required by the consumer, in Unix milliseconds.
+    pub earlier: Option<u64>,
+    /// Outcome verified for a previously submitted request, never a new request.
+    pub reconciled: Option<(Uuid, Outcome)>,
+}
+
+/// One-way effects are distinct from evidence of action.
+#[derive(Debug, PartialEq)]
+pub enum Output {
+    CoverageGap,
+    OperatorNotice,
+    Remembrance(Uuid),
+}
+
+/// The consumer chooses from current facts; only the scheduler admits the effect.
+pub enum Decision {
+    Wait,
+    Update(Uuid),
+    Emit(Output),
+}
+
+/// Consumer callbacks run outside SQLite. Share facts in the consumer, not decisions.
+pub trait Consumer {
+    /// Returns wall time in Unix milliseconds at selection and after each result.
+    fn now(&self) -> u64;
+    /// Revalidate current facts, including outstanding requests and pending delivery.
+    fn examine(&mut self, work: &Inspection<'_>) -> Examination;
+    /// Reassess after an examination or update against the committed state.
+    fn decide(&mut self, work: &Inspection<'_>) -> Decision;
+    /// Submit only the admitted request; uncertainty is an outcome, not permission to repeat.
+    fn update(&mut self, work: &Inspection<'_>, request: Uuid) -> Outcome;
+    /// Enqueue a one-way output without waiting for a reply.
+    fn emit(&mut self, work: &Inspection<'_>, output: Output);
+}
+
+pub(super) struct ResultAt {
+    pub observed: u64,
+    examination: Examination,
+    hint: Option<u64>,
+}
+
+impl Record {
+    fn resume_due(&self) -> bool {
+        self.pending().is_some() || self.delivery.as_ref().is_some_and(|d| {
+            matches!(d.state, DeliveryState::Running | DeliveryState::Admitted)
+                || (d.remaining > 0 && d.state != DeliveryState::Finished)
+        })
+    }
+
+    fn interval(&self, scope: Scope, run: &Run, result: &Examination) -> u64 {
+        let last = self.cadence.as_ref().map_or(0, |c| c.interval);
+        if matches!(result.evidence, Event::Failed(_)) {
+            return if self.failure.is_some() { last.saturating_mul(2).clamp(30_000, 1_800_000) } else { 30_000 };
+        }
+        if run.workflow == "embark" || scope == Scope::Epic {
+            return 600_000;
+        }
+        if scope == Scope::Ci || matches!(self.plan.next, Step::WaitCi)
+            || result.changed || self.failure.is_some() || !self.recheck.is_empty() {
+            return 120_000;
+        }
+        last.saturating_mul(2).clamp(120_000, 1_800_000)
+    }
+
+    pub(super) fn reschedule(&mut self, result: ResultAt, scope: Scope, run: &Run) -> Result<(), Error> {
+        let ResultAt { observed, examination, hint } = result;
+        if !matches!(examination.evidence, Event::Examined { .. } | Event::Failed(_)) {
+            return Err(Error::Invalid);
+        }
+        let interval = self.interval(scope, run, &examination);
+        let mut due = observed.saturating_add(interval);
+        let early = self.plan.due > observed && self.plan.due <= due;
+        if early {
+            due = self.plan.due;
+        }
+        // A hint or resume that leaves the timer in place did not consume a
+        // polling interval. Still reset on change, recovery or a new gap.
+        let failed = matches!(examination.evidence, Event::Failed(_));
+        let preserve = early && self.failure.is_some() == failed
+            && (failed || (!examination.changed && self.recheck.is_empty()));
+        if let Some(earlier) = examination.earlier {
+            due = due.min(earlier);
+        }
+        if let Some((id, outcome)) = examination.reconciled {
+            self.apply(Event::UpdateResult(id, outcome), observed, scope)?;
+        }
+        self.apply(examination.evidence, observed, scope)?;
+        self.plan.due = due;
+        let cadence = self.cadence.get_or_insert_default();
+        if !preserve {
+            cadence.interval = interval;
+        }
+        cadence.hint = hint.or(cadence.hint);
+        Ok(())
+    }
+}
+
+impl Store<'_> {
+    fn active(&self, mut visit: impl FnMut(String, Scope, Record) -> Result<(), Error>) -> Result<(), Error> {
+        let db = match self.open(false, true) {
+            Err(Error::File(e)) if e.kind() == ErrorKind::NotFound => return Ok(()),
+            result => result?,
+        };
+        let mut query = db.prepare("SELECT run, responsibility, record FROM obligations
+            WHERE NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run)
+            AND json_extract(record,'$.discharged') IS NULL ORDER BY run,responsibility")?;
+        let mut rows = query.query([])?;
+        while let Some(row) = rows.next()? {
+            let scope = serde_json::from_str(&row.get::<_, String>(1)?)?;
+            let record: Record = serde_json::from_str(&row.get::<_, String>(2)?)?;
+            if !record.holds.contains(&scope) {
+                visit(row.get(0)?, scope, record)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Selects local work without performing or recording an examination.
+    pub fn select(&self, trigger: &Trigger, now: u64) -> Result<Vec<Due>, Error> {
+        let mut hints = std::collections::BTreeMap::new();
+        for event in &trigger.hints {
+            let key = serde_json::to_string(&Run::parse(&event.key)?)?;
+            let value = hints.entry((key, event.scope)).or_insert(event.sequence);
+            *value = (*value).max(event.sequence);
+        }
+        let mut due = Vec::new();
+        self.active(|key, scope, record| {
+            let prior = record.cadence.as_ref().and_then(|c| c.hint);
+            let hint = if hints.is_empty() { None } else {
+                hints.remove(&(key.clone(), scope)).filter(|id| Some(*id) > prior)
+            };
+            if record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
+                due.push(Due { run: serde_json::from_str(&key)?, scope, revision: record.revision, hint });
+            }
+            Ok(())
+        })?;
+        Ok(due)
+    }
+
+    /// Returns the earliest remaining actionable deadline, including concurrent changes.
+    pub fn deadline(&self) -> Result<Option<u64>, Error> {
+        let mut next = None;
+        self.active(|_, _, record| {
+            next = Some(record.plan.due.min(next.unwrap_or(u64::MAX)));
+            Ok(())
+        })?;
+        Ok(next)
+    }
+
+    /// Serializes passes per lineage, without blocking control transactions during reads.
+    pub fn consider(&self, trigger: &Trigger, consumer: &mut impl Consumer) -> Result<Option<u64>, Error> {
+        match self.open(false, true) {
+            Err(Error::File(e)) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            result => drop(result?),
+        }
+        // flock is independent of SQLite's POSIX byte-range locks. Process exit
+        // releases it even on abrupt disconnect; there is no durable work queue.
+        let lease = File::open(self.path())?;
+        lease.lock()?;
+        for due in self.select(trigger, consumer.now())? {
+            match self.process(&due, consumer) {
+                Ok(()) | Err(Error::Stale | Error::Ended | Error::Fenced) => (),
+                Err(error) => return Err(error),
+            }
+        }
+        self.deadline()
+    }
+
+    fn process(&self, due: &Due, consumer: &mut impl Consumer) -> Result<(), Error> {
+        let current = self.current(due, due.revision, consumer.now())?;
+        let examination = consumer.examine(&current);
+        let result = ResultAt { examination, observed: consumer.now(), hint: due.hint };
+        let fresh = self.schedule(&due.run, due.scope, due.revision, result)?;
+        if fresh.record.failure.is_some() {
+            if current.record.failure.is_none() {
+                self.output(due, fresh.record.revision, Output::CoverageGap, consumer)?;
+            }
+            return Ok(());
+        }
+        match consumer.decide(&fresh) {
+            Decision::Wait => Ok(()),
+            Decision::Emit(output) => self.output(due, fresh.record.revision, output, consumer),
+            Decision::Update(id) => self.update(due, fresh.record.revision, id, consumer),
+        }
+    }
+
+    fn current<'a>(&'a self, due: &'a Due, revision: u64, now: u64) -> Result<Inspection<'a>, Error> {
+        let work = self.execute(&due.run, due.scope, Command::Inspect {}, now)?;
+        if work.stopped || work.record.discharged.is_some() || work.record.holds.contains(&due.scope) {
+            return Err(Error::Ended);
+        }
+        if work.record.revision != revision {
+            return Err(Error::Stale);
+        }
+        Ok(work)
+    }
+
+    fn update(&self, due: &Due, revision: u64, id: Uuid, consumer: &mut impl Consumer) -> Result<(), Error> {
+        let admitted = self.record(&due.run, due.scope, revision, Event::BeginUpdate(id), consumer.now())?;
+        let outcome = consumer.update(&admitted, id);
+        let observed = consumer.now();
+        // A stale result leaves the admission pending for fresh reconciliation.
+        let fresh = self.record(
+            &due.run, due.scope, admitted.record.revision, Event::UpdateResult(id, outcome), observed,
+        )?;
+        if let Decision::Emit(output) = consumer.decide(&fresh) {
+            self.output(due, fresh.record.revision, output, consumer)?;
+        }
+        Ok(())
+    }
+
+    fn output(&self, due: &Due, revision: u64, output: Output, consumer: &mut impl Consumer) -> Result<(), Error> {
+        let work = match output {
+            Output::Remembrance(id) => self.record(&due.run, due.scope, revision, Event::BeginDelivery(id), consumer.now())?,
+            _ => self.current(due, revision, consumer.now())?,
+        };
+        consumer.emit(&work, output);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unresolved_delivery_requires_revalidation_but_spent_budget_does_not() {
+        let mut record = Record::new(Authority::Observe, Plan { next: Step::WaitReview, due: 100 });
+        let message = Uuid::from_u128(1);
+        for attempt in 1..=5 {
+            record.apply(Event::BeginDelivery(message), attempt, Scope::Review).unwrap();
+            assert!(record.resume_due());
+            record.apply(
+                Event::DeliveryResult(message, DeliveryState::Interrupted), attempt, Scope::Review,
+            ).unwrap();
+            assert_eq!(record.resume_due(), attempt < 5);
+        }
+    }
+}

@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
+const MAX_REQUEST = 65536;
+
 // Omp gives unrelated main agents the same id. A native fork preserves the
 // original journal entries, not the session id. Use metadata only: no text,
 // session path, prompt, model-supplied owner or mutable session title.
@@ -29,20 +31,29 @@ export async function invokeRmb(ctx, params, signal) {
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
 		throw new Error("Expected only action, key and request");
 	}
-	const session = ctx.sessionManager?.getSessionId?.();
-	const agent = binding(ctx);
-	const executable = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
-	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
 	let request;
 	try { request = JSON.parse(params.request); }
 	catch { throw new Error("Invalid rmb request JSON"); }
-	const input = JSON.stringify({ version: 1, agent, key: params.key, request });
-	if (Buffer.byteLength(input) > 65536) throw new Error("Oversized rmb request");
+	const reply = await exchange(ctx, { key: params.key, request }, signal);
+	if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+	return reply;
+}
+
+function executablePath() {
+	return process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
+}
+
+async function exchange(ctx, operation, signal, executable = executablePath()) {
+	const session = ctx.sessionManager?.getSessionId?.();
+	const agent = binding(ctx);
+	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
+	const input = JSON.stringify({ version: 1, agent, ...operation });
+	if (Buffer.byteLength(input) > MAX_REQUEST) throw new Error("Oversized rmb request");
 	signal?.throwIfAborted();
 	const raw = await new Promise((resolve, reject) => {
 		const child = execFile(executable, [], {
 			timeout: 5000, killSignal: "SIGKILL", maxBuffer: 256 * 1024,
-			env: { HOME: homedir(), XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME },
+			env: { HOME: homedir(), XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, RMB_OMP_PID: String(process.pid) },
 		}, (error, stdout) => {
 			signal?.removeEventListener("abort", cancel);
 			if (signal?.aborted) reject(new Error("Omp agent changed or cancelled rmb request"));
@@ -62,6 +73,73 @@ export async function invokeRmb(ctx, params, signal) {
 	let reply;
 	try { reply = JSON.parse(raw); }
 	catch { throw new Error("Invalid rmb response JSON"); }
-	if (reply?.version !== 1 || !(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+	if (reply?.version !== 1) throw new Error("Invalid rmb protocol response");
 	return reply;
+}
+
+/** Forward native triggers and replace the one live timer with Rust's deadline. */
+export function connectRmb(ctx, signal) {
+	let timer;
+	const executable = executablePath();
+	let active;
+	const pending = [];
+	// Reserve the fixed version, native role, 64-byte lineage and array
+	// delimiters. Count each frame's UTF-8 bytes including its separator.
+	const capacity = MAX_REQUEST - 256;
+	let remaining = 0;
+	function enqueue(frame) {
+		const bytes = Buffer.byteLength(JSON.stringify(frame)) + 1;
+		if (bytes > capacity) throw new Error("Oversized rmb event");
+		if (!pending.length || bytes > remaining) {
+			pending.push([]);
+			remaining = capacity;
+		}
+		pending.at(-1).push(frame);
+		remaining -= bytes;
+	}
+	function clear() {
+		if (timer !== undefined) ctx.clearTimer(timer);
+		timer = undefined;
+	}
+	signal.addEventListener("abort", clear, { once: true });
+	async function drain() {
+		try {
+			while (pending.length && !signal.aborted) {
+				// Forward arrivals together. Only Rust interprets or combines them.
+				const triggers = pending.shift();
+				try {
+					const reply = await exchange(ctx, { triggers }, signal, executable);
+					if (signal.aborted) return;
+					if (reply.error) throw new Error(reply.error);
+					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
+					if (pending.length || reply.deadline === null) continue;
+					if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
+					// Native timers use a signed 32-bit millisecond delay.
+					const delay = Math.min(2_147_483_647, Math.max(0, reply.deadline - Date.now()));
+					const id = ctx.setTimeout(() => {
+						if (timer === id) return trigger();
+					}, delay);
+					timer = id;
+				} catch (error) {
+					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+				}
+			}
+		} finally {
+			active = undefined;
+		}
+	}
+	function trigger(event = {}) {
+		if (signal.aborted) return;
+		if (event.hints?.length) {
+			const { hints, ...header } = event;
+			enqueue({ ...header, hints: [hints[0]] });
+			for (let i = 1; i < hints.length; i++) enqueue({ hints: [hints[i]] });
+		} else {
+			enqueue(event);
+		}
+		clear();
+		active ??= drain();
+		return active;
+	}
+	return trigger;
 }
