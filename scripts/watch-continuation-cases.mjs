@@ -364,7 +364,10 @@ print('{"version":1,"inspection":{}}')
 		try {
 			writeFileSync(executable, `#!/usr/bin/python3
 import json, sys, time
-requests = json.load(sys.stdin)["triggers"]
+raw = sys.stdin.buffer.read(65537)
+if len(raw) > 65536:
+    sys.exit("request exceeds the native 64 KiB limit")
+requests = json.loads(raw)["triggers"]
 if any(request.get("resume") or request.get("hints") for request in requests):
     sequences = [hint["sequence"] for request in requests for hint in request.get("hints", [])]
     print(json.dumps({"version":1,"deadline":int(time.time()*1000) + 60000,"notice":str(sequences)}))
@@ -380,6 +383,7 @@ else:
 			const batch = Array.from({ length: 700 }, (_, sequence) => ({ key: PR_RUN, scope: "ci", sequence }));
 			await Promise.all([hint(4), s.service.rmbResult(s.ctx, batch.slice(0, 350)), s.service.rmbResult(s.ctx, batch.slice(350))]);
 			const replies = s.diagnostics.slice(3).map(([notice]) => JSON.parse(notice));
+			assert.ok(replies.length > 1, "the burst must span multiple bounded native requests");
 			assert.deepEqual(replies.flat(), batch.map(item => item.sequence));
 			assert.equal(s.timers.size, 2);
 			assert.ok(s.timers.has(reminder));
