@@ -58,7 +58,7 @@ function holdWorkerPrReads(graph) {
 	return {
 		started,
 		invoke(_stage, _command, args) {
-			if (args[1] !== "watch-observe") return graph;
+			if (!args.includes("watch-observe")) return graph;
 			const number = Number(args.at(-1));
 			started.push(number);
 			return new Promise(resolve => pending.set(number, resolve));
@@ -827,7 +827,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const pr = join(root, "pr.json");
 			writeFileSync(pr, JSON.stringify({ identity: "offline", head: "one", base: "main", base_sha: "base", state: "OPEN", currency: "current", ancestry: {}, ci: "in_flight", inventory: {}, failures: [], metadata: {}, feedback: [] }));
 			writeFileSync(join(bin, "omp"), `#!/bin/sh\nif [ "$5" = "$WATCH_TEST_PROJECT" ]; then exec /bin/cat "$WATCH_TEST_INVENTORY"; fi\nprintf '%s\n' '{"reports":[]}'\n`);
-			writeFileSync(join(bin, "python3"), `#!/bin/sh\nexec /bin/cat ${JSON.stringify(pr)}\n`);
+			writeFileSync(join(bin, "python3"), `#!/bin/sh\n/bin/cat >/dev/null\nexec /bin/cat ${JSON.stringify(pr)}\n`);
 			chmodSync(join(bin, "omp"), 0o755);
 			chmodSync(join(bin, "python3"), 0o755);
 			process.env.PATH = bin + delimiter + priorPath;
@@ -901,7 +901,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 				["echo synthetic-secret; echo synthetic-secret >&2; exit 7", /PR snapshot invocation: command failed/u],
 				["echo '{\"protocol\":\"daily-driver-pr-watch-error-v1\",\"reason\":\"evidence changed\"}'; exit 2", /PR snapshot invocation: evidence changed/u],
 			]) {
-				writeFileSync(join(bin, "python3"), "#!/bin/sh\n" + script + "\n");
+				writeFileSync(join(bin, "python3"), "#!/bin/sh\n/bin/cat >/dev/null\n" + script + "\n");
 				const result = await withoutServices.call({ action: "observe", key: PR });
 				rejected(result, expected);
 				assert.equal(result.details.receipt, undefined);
@@ -1182,7 +1182,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		const s = await create({ observe: (record, ctx) => observeWatch(record, ctx, (...args) => {
 			if (fail) return reads.invoke(...args);
 			const command = args[2];
-			return command[1] === "watch-observe" ? workerPrSnapshot(Number(command.at(-1))) : graph;
+			return command.includes("watch-observe") ? workerPrSnapshot(Number(command.at(-1))) : graph;
 		}) });
 		s.ctx.getAsyncJobSnapshot = () => jobs;
 		ok(await s.register(EPIC, state({ services: [], workers })));

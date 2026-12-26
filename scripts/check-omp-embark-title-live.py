@@ -649,7 +649,7 @@ def check_quiet_expiry(omp: str, root: Path) -> None:
                 "base": "master", "base_sha": "b" * 40, "state": "OPEN", "currency": "current", "ancestry": None,
                 "ci": "in_flight", "failures": [], "metadata": {"draft": True}, "inventory": {}, "feedback": []}
     python = bin_dir / "python3"
-    python.write_text("#!/bin/sh\ncase \"$2\" in watch-observe) printf '%s\\n' " +
+    python.write_text("#!/bin/sh\ncase \"$3\" in watch-observe) cat >/dev/null; printf '%s\\n' " +
                       shlex.quote(json.dumps(snapshot)) + ";; *) exec " +
                       shlex.quote(sys.executable) + " \"$@\";; esac\n", encoding="utf-8")
     python.chmod(0o755)
