@@ -97,7 +97,7 @@ class Provider(BaseHTTPRequestHandler):
         messages = json.loads(self.rfile.read(int(self.headers["Content-Length"])))['messages']
         phase = next((phase for message in reversed(messages) if message["role"] == "user"
                       for phase in SCENARIOS if phase in str(message["content"])), None)
-        if messages[-1]["role"] == "user" and TEXT in str(messages[-1]["content"]):
+        if messages[-1]["role"] == "user" and getattr(self.server, "expected", TEXT) in str(messages[-1]["content"]):
             self.server.deliveries.append(messages[-1]["content"])
             phase = "DELIVERY"
         results = self.server.results
@@ -158,6 +158,10 @@ def exercise(server, base):
             return rpc.until(lambda f: f.get("id") == phase and f.get("type") == "response")["data"]["sessionFile"]
         finally:
             rpc.close()
+
+    if sys.argv[1:] == ["--pr"]:
+        from probe_rmb_pr import proof
+        return proof(base, env, extension, server, Rpc, SCENARIOS, TITLE, KEY)
 
     if sys.argv[1:] == ["--intonation"]:
         (home / "state").mkdir()

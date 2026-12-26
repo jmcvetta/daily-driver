@@ -440,8 +440,14 @@ fn agent_json() -> Value {
     json!({"role": "main", "lineage": "cd".repeat(32)})
 }
 
-fn epic_key(number: u64) -> String {
-    format!("embark:fixture.example/acme/widgets#{number}:run:{UUID_S}")
+fn epic_key(endpoint: &str, number: u64) -> String {
+    let url = url::Url::parse(endpoint).unwrap();
+    let host = url.host_str().unwrap_or("127.0.0.1");
+    let authority = match url.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_owned(),
+    };
+    format!("embark:{authority}/acme/widgets#{number}:run:{UUID_S}")
 }
 
 fn rmb_raw(state: &Path, endpoint: &str, body: &Value) -> Value {
@@ -497,7 +503,7 @@ fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
     let (gh, _) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();
     let ep = gh.root.as_str();
-    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
     let pr_key = "pr:fixture.example/acme/widgets#42:run:11111111-2222-4333-8444-555555555555".to_owned();
@@ -510,7 +516,7 @@ fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
     let pass1 = native_pass(dir.path(), ep, json!([{}]), None);
     assert_eq!(pass1["native_sources"], json!(["jobs"]));
     assert_eq!(gh.requests().len(), calls_before, "native_sources pass one performs zero GitHub reads");
-    assert_eq!(inspect(dir.path(), ep, &epic_key(EPIC), "epic")["record"]["last_success"], Value::Null);
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["last_success"], Value::Null);
 
     // Pass 2 with explicit child_issue assignment on job-a so A is covered immediately.
     let mut job_a = job_row("job-a", "running", None);
@@ -528,20 +534,20 @@ fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
 
     // Duplicate hints for the settled matter never replenish or repeat Intonation.
     for seq in [7, 7, 8] {
-        let repeat = native_pass(dir.path(), ep, json!([{"hints": [{"key": epic_key(EPIC), "scope": "epic", "sequence": seq}]}]), Some(bundle.clone()));
+        let repeat = native_pass(dir.path(), ep, json!([{"hints": [{"key": epic_key(ep, EPIC), "scope": "epic", "sequence": seq}]}]), Some(bundle.clone()));
         assert!(repeat["tickets"].as_array().unwrap().is_empty(), "settled matter not intoned twice: {repeat}");
     }
 
     // Worker job also bound durably via Assign on child row: assign A -> already covered, then unbind scenario.
-    let child_a = inspect(dir.path(), ep, &epic_key(A), "child");
+    let child_a = inspect(dir.path(), ep, &epic_key(ep, A), "child");
     assert_eq!(child_a["record"]["epic"], json!(EPIC));
-    let assigned = tool(dir.path(), ep, &epic_key(A), "child", json!({
+    let assigned = tool(dir.path(), ep, &epic_key(ep, A), "child", json!({
         "op": "assign", "revision": child_a["record"]["revision"], "job_id": "job-a",
     }));
     assert_eq!(assigned["inspection"]["record"]["worker_job"], json!("job-a"));
 
     // Healthy epic deadline on its own is ~600s away (600s interval with no earlier PR deadline).
-    let ins = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
+    let ins = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic");
     let epic_due = ins["record"]["plan"]["due"].as_u64().unwrap();
     let now = epoch_now();
     assert!(epic_due >= now + 590_000 && epic_due <= now + 601_000, "epic healthy 600s deadline: {}", epic_due.saturating_sub(now));
@@ -567,7 +573,7 @@ fn stdio_unknown_sibling_capacity_holds_and_stop_never_dispatch_or_duplicate_wak
     let (gh, shared) = graph_server(spec);
     let dir = tempfile::tempdir().unwrap();
     let ep = gh.root.as_str();
-    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
     let mut job_a = job_row("job-a", "running", None);
@@ -580,30 +586,30 @@ fn stdio_unknown_sibling_capacity_holds_and_stop_never_dispatch_or_duplicate_wak
     assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{B}")), "names C not unknown B: {text}");
 
     let before_http = gh.requests().len();
-    let b_view = inspect(dir.path(), ep, &epic_key(B), "child");
+    let b_view = inspect(dir.path(), ep, &epic_key(ep, B), "child");
     assert_eq!(b_view["record"]["blockers"], Value::Null, "B blockers unknown, not empty");
     assert_eq!(b_view["record"]["last_success"], Value::Null, "failed B blocker read does not advance last_success");
     assert_eq!(b_view["record"]["failure"][0], json!("incomplete"));
-    let c_view = inspect(dir.path(), ep, &epic_key(C), "child");
+    let c_view = inspect(dir.path(), ep, &epic_key(ep, C), "child");
     assert_eq!(c_view["record"]["blockers"], json!([]), "C confirmed empty blockers");
     assert!(c_view["record"]["last_success"].is_u64());
-    let b_again = inspect(dir.path(), ep, &epic_key(B), "child");
+    let b_again = inspect(dir.path(), ep, &epic_key(ep, B), "child");
     assert_eq!(b_again["record"]["revision"], b_view["record"]["revision"]);
     assert_eq!(gh.requests().len(), before_http, "read-only inspection performs zero external queries");
 
     // Hold C on Child scope: once B blockers complete, C held suppresses coordinator wake.
     shared.lock().unwrap().omit_blocker_page.clear();
     let c_rev = c_view["record"]["revision"].as_u64().unwrap();
-    tool(dir.path(), ep, &epic_key(C), "child", json!({"op": "hold", "revision": c_rev, "scope": "child"}));
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "hold", "revision": c_rev, "scope": "child"}));
     let held_c = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
     assert!(held_c["tickets"].as_array().unwrap().is_empty(), "held C not intoned");
 
     // Release C: recheck runs fresh facts but never repeats a wake for unchanged matter C.
-    let c_after_hold = inspect(dir.path(), ep, &epic_key(C), "child");
-    tool(dir.path(), ep, &epic_key(C), "child", json!({"op": "release", "revision": c_after_hold["record"]["revision"], "scope": "child"}));
+    let c_after_hold = inspect(dir.path(), ep, &epic_key(ep, C), "child");
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "release", "revision": c_after_hold["record"]["revision"], "scope": "child"}));
     let released = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
     assert!(released["tickets"].as_array().unwrap().is_empty(), "release of unchanged already-intoned C does not repeat wake");
-    assert_eq!(inspect(dir.path(), ep, &epic_key(C), "child")["record"]["recheck"], json!([]));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["recheck"], json!([]));
 
     // B's blocker A closes on GitHub -> B newly uncovered alongside C -> new matter, one ticket for both.
     shared.lock().unwrap().blockers.insert(B, vec![vec![blocker(A, false)]]);
@@ -614,14 +620,14 @@ fn stdio_unknown_sibling_capacity_holds_and_stop_never_dispatch_or_duplicate_wak
 
     // Hold Delivery on epic blocks BeginDelivery even when new child D appears uncovered.
     add_child_d(&shared);
-    let e_view = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
-    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({"op": "hold", "revision": e_view["record"]["revision"], "scope": "delivery"}));
+    let e_view = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic");
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({"op": "hold", "revision": e_view["record"]["revision"], "scope": "delivery"}));
     let held_d = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
     assert!(held_d["tickets"].as_array().unwrap().is_empty(), "delivery hold suspends epic Intonation: {held_d}");
 
     // Stop fences whole run group (epic and child coverage rows).
-    let e_cur = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
-    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({"op": "stop", "revision": e_cur["record"]["revision"]}));
+    let e_cur = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic");
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({"op": "stop", "revision": e_cur["record"]["revision"]}));
     let stopped = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
     assert!(stopped["tickets"].as_array().unwrap().is_empty() && stopped["deadline"].is_null(), "stopped group has no due work or timer");
 }
@@ -638,7 +644,7 @@ fn stdio_unknown_capacity_reports_gap_once_without_intoning() {
     let (gh, _) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();
     let ep = gh.root.as_str();
-    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
     let unknown_cap = jobs_bundle(vec![], None);
@@ -647,7 +653,7 @@ fn stdio_unknown_capacity_reports_gap_once_without_intoning() {
     assert!(first["notice"].is_string(), "first new gap reported once: {first}");
     let second = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(unknown_cap));
     assert!(second["tickets"].as_array().unwrap().is_empty() && second["notice"].is_null(), "unchanged gap not reported repeatedly: {second}");
-    let epic_view = inspect(dir.path(), ep, &epic_key(EPIC), "epic");
+    let epic_view = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic");
     assert_eq!(epic_view["record"]["last_success"], Value::Null);
     assert_eq!(epic_view["coverage"], "failed");
 }
@@ -740,7 +746,8 @@ fn revision_change_during_pending_batch_discards_only_stale_child_decision() {
     let state_dir = dir.path().join("state");
     let agent = Agent { role: Role::Main, lineage: "ef".repeat(32) };
     let store = Store::new(&state_dir, &agent).unwrap();
-    let base_run = Run::parse(&epic_key(EPIC)).unwrap();
+    let ep = gh.root.as_str();
+    let base_run = Run::parse(&epic_key(ep, EPIC)).unwrap();
     for subject in [B, C] {
         let run = base_run.for_subject(subject);
         store.execute(&run, Scope::Child, Command::Register {
@@ -786,25 +793,25 @@ fn epic_hint_considerance_refreshes_non_due_child_blockers() {
     let (gh, shared) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();
     let ep = gh.root.as_str();
-    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
     let mut job_a = job_row("job-a", "running", None);
     job_a["child_issue"] = json!(A);
     let bundle = jobs_bundle(vec![job_a], Some(3));
     native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
-    assert_eq!(inspect(dir.path(), ep, &epic_key(B), "child")["record"]["blockers"], json!([A]));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, B), "child")["record"]["blockers"], json!([A]));
 
     // Push child B's own timer far into the future; only epic has a hint.
-    let b_before = inspect(dir.path(), ep, &epic_key(B), "child");
-    tool(dir.path(), ep, &epic_key(B), "child", json!({
+    let b_before = inspect(dir.path(), ep, &epic_key(ep, B), "child");
+    tool(dir.path(), ep, &epic_key(ep, B), "child", json!({
         "op": "change", "revision": b_before["record"]["revision"],
         "plan": {"next": "wait-dependency", "due": epoch_now() + 600_000},
     }));
     shared.lock().unwrap().blockers.insert(B, vec![vec![blocker(A, false)]]);
-    let hint = json!([{"hints": [{"key": epic_key(EPIC), "scope": "epic", "sequence": 42}]}]);
+    let hint = json!([{"hints": [{"key": epic_key(ep, EPIC), "scope": "epic", "sequence": 42}]}]);
     native_pass(dir.path(), ep, hint, Some(bundle));
-    let after = inspect(dir.path(), ep, &epic_key(B), "child");
+    let after = inspect(dir.path(), ep, &epic_key(ep, B), "child");
     assert_eq!(after["record"]["blockers"], json!([]), "child row refreshed from epic Considerance despite later child timer");
     assert!(after["record"]["last_success"].as_u64() > b_before["record"]["last_success"].as_u64());
 }

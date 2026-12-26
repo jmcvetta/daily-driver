@@ -4,7 +4,7 @@ use live::Live;
 use rmb::examination::{ExamineRequest, NativePayload, examine_request};
 use rmb::github::{Access, Client};
 use rmb::obligations::{
-    Agent, Command, Error, Run, Scope, Store,
+    Agent, Authority, Command, Error, Run, Scope, Store,
     intonation::{Native, Ticket},
     schedule::Trigger,
 };
@@ -32,8 +32,13 @@ struct Envelope {
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Operation {
-    Tool { key: String, request: Request },
-    Native { triggers: Vec<Trigger>, #[serde(default)] native: Option<NativePayload> },
+    Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
+    Legacy { legacy_pr: String },
+    Native {
+        triggers: Vec<Trigger>,
+        #[serde(default)] routed: bool,
+        #[serde(default)] native: Option<NativePayload>,
+    },
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
@@ -45,6 +50,8 @@ enum Operation {
 struct Request {
     responsibility: Scope,
     command: Command,
+    #[serde(default)]
+    required_workflows: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +126,45 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     Ok(json!({"version": 1, "evidence": evidence}))
 }
 
+fn check_registration(run: &Run, request: &Request, legacy: &[String]) -> Result<(), Error> {
+    if !matches!(request.command, Command::Register { .. }) || !run.is_pr() {
+        return Ok(());
+    }
+    let (repo, number) = run.subject();
+    let identity = format!("{repo}/{number}");
+    if legacy.iter().any(|item| identity.eq_ignore_ascii_case(item)) {
+        return Err(Error::Fenced);
+    }
+    if run.standalone_review() && request.responsibility != Scope::Review {
+        return Err(Error::Invalid);
+    }
+    if !matches!(request.responsibility, Scope::Ci | Scope::Review | Scope::Currency | Scope::Landing) {
+        return Err(Error::Invalid);
+    }
+    Ok(())
+}
+
+fn tool_reply(store: &Store<'_>, run: &Run, request: Request, legacy: &[String]) -> Result<Value, Error> {
+    check_registration(run, &request, legacy)?;
+    let refresh = !matches!(request.command, Command::Inspect {});
+    let scope = request.responsibility;
+    let inspection = if request.required_workflows.is_empty() {
+        store.execute(run, scope, request.command, now_ms()?)?
+    } else {
+        let Command::Register { authority: Authority::Observe, plan } = request.command else {
+            return Err(Error::Invalid);
+        };
+        let workflows = request.required_workflows;
+        if !run.is_pr() || workflows.len() > 32 || workflows.iter().any(|w| {
+            w.is_empty() || w.len() > 200 || w.chars().any(char::is_control)
+        }) {
+            return Err(Error::Invalid);
+        }
+        store.register_ci(run, scope, plan, workflows, now_ms()?)?
+    };
+    Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
+}
+
 fn merge_triggers(triggers: Vec<Trigger>) -> Trigger {
     let mut trigger = Trigger::default();
     for incoming in triggers {
@@ -129,7 +175,10 @@ fn merge_triggers(triggers: Vec<Trigger>) -> Trigger {
     trigger
 }
 
-fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, native: Option<NativePayload>) -> Result<Value, Error> {
+fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, routed: bool, native: Option<NativePayload>) -> Result<Value, Error> {
+    if routed {
+        store.require_storage()?;
+    }
     let trigger = merge_triggers(triggers);
     let due = store.select(&trigger, now_ms()?)?;
     let needs_jobs = due.iter().any(|d| matches!(d.scope, Scope::Epic | Scope::Child));
@@ -145,7 +194,7 @@ fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, nat
         .with_store(*store)
         .with_native(native.unwrap_or_default());
     let deadline = store.consider(&trigger, &mut live)?;
-    let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
+    let notices = live.notice();
     Ok(json!({"version": 1, "deadline": deadline, "notice": notices, "tickets": live.tickets}))
 }
 
@@ -170,12 +219,12 @@ fn dispatch() -> Result<Value, Error> {
             Run::parse(&key)?;
             examine_reply(request, &directory)
         }
-        Operation::Tool { key, request } => {
+        Operation::Legacy { legacy_pr } => {
+            Ok(json!({"version":1, "allow": !store.covers_pr(&legacy_pr)?}))
+        }
+        Operation::Tool { key, request, legacy } => {
             let run = Run::parse(&key)?;
-            let refresh = !matches!(request.command, Command::Inspect {});
-            let now = now_ms()?;
-            let inspection = store.execute(&run, request.responsibility, request.command, now)?;
-            Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
+            tool_reply(&store, &run, request, &legacy)
         }
         Operation::Delivery { ticket, observation } => {
             let text = store.native(&ticket, observation, now_ms()?)?;
@@ -189,7 +238,7 @@ fn dispatch() -> Result<Value, Error> {
             let decision = store.context(&context, now_ms()?)?;
             Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
         }
-        Operation::Native { triggers, native } => native_reply(&store, &directory, triggers, native),
+        Operation::Native { triggers, routed, native } => native_reply(&store, &directory, triggers, routed, native),
     }
 }
 

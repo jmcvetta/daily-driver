@@ -13,6 +13,7 @@ const root = mkdtempSync(join(tmpdir(), "pr-supervisor-tools-"));
 const priorPath = process.env.PATH;
 const priorPythonLog = process.env.PR_SUPERVISOR_TEST_PYTHON_LOG;
 const priorDatabase = process.env.DAILY_DRIVER_PR_SUPERVISOR;
+const priorRmb = process.env.DAILY_DRIVER_RMB;
 try {
 	const primary = join(root, "repository");
 	const worktree = join(root, "task");
@@ -238,7 +239,26 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 			host.once("error",reject);
 			host.once("exit",code=>{clearTimeout(deadline);reject(new Error(`fixture controller exited ${code}`));});
 		});
-		const events = new Map(), runtimeTools = new Map(), timers = new Map(), sent = [], entries = [];
+		const events = new Map(), runtimeTools = new Map(), timers = new Map(), sent = [];
+		const entries = [1,2,3].map(id => ({type:"message",id:String(id),timestamp:`2026-01-01T00:00:0${id}Z`,data:{}}));
+		// Keep the legacy handoff test independent of the user's installed rmb and store.
+		const rmb = join(bin, "rmb");
+		const covered = join(root, "covered");
+		writeFileSync(rmb, `#!${process.execPath}
+import { existsSync } from "node:fs";
+import assert from "node:assert/strict";
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const request = JSON.parse(input);
+assert.equal(request.agent.role, "main");
+assert.equal(request.version, 1);
+if (request.triggers) process.stdout.write(JSON.stringify({version:1,deadline:null}));
+else {
+ assert.equal(request.legacy_pr, "isolated.example/fixture/project/7");
+ process.stdout.write(JSON.stringify({version:1,allow:!existsSync(${JSON.stringify(covered)})}));
+}
+`, {mode:0o755});
+		process.env.DAILY_DRIVER_RMB = rmb;
 		let nextTimer = 0, aborted = 0;
 		const runtime = {zod:pi.zod,on(name,handler) {events.set(name,[...(events.get(name)??[]),handler]);},
 			registerTool:tool=>runtimeTools.set(tool.name,tool),registerCommand() {},
@@ -252,6 +272,16 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 			setTimeout(fn,delay) {timers.set(++nextTimer,{fn,delay});return nextTimer;},
 			clearTimer:id=>timers.delete(id),abort:async()=>{aborted++;}};
 		const schedule = runtimeTools.get("daily_driver_schedule");
+		const fresh = {...timerContext, sessionManager:{...timerContext.sessionManager,getEntries:()=>[]}};
+		const pristine = await schedule.execute("timer",{delaySeconds:60,message:"Legacy-only PR",prUrl:url},undefined,undefined,fresh);
+		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:pristine.details.triggerId});
+		runtime.appendEntry("daily-driver:rmb-route",{version:1});
+		const unpersisted = {...timerContext,sessionManager:{...timerContext.sessionManager,getSessionFile:()=>undefined}};
+		await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"Missing origin",prUrl:url},undefined,undefined,unpersisted),/Missing native Omp agent/);
+		writeFileSync(covered,"");
+		await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"Competing reminder",prUrl:url},undefined,undefined,timerContext),/Remembrancer owns this PR/);
+		assert.equal(timers.size,0,"rmb coverage prevents a second timer");
+		rmSync(covered);
 		const original = (await schedule.execute("timer",{delaySeconds:60,message:"Original owner continuation",prUrl:url},undefined,undefined,timerContext)).details.triggerId;
 		const watchState = {workflow:"pr",host:"isolated.example",repository:"fixture/project",number:7,
 			ownerIssue:7,branch:"task",worktree,nextAction:"Read current fixture evidence",authorityRefs:["issue://7"],
@@ -466,6 +496,8 @@ else:
 	console.log("PR runtime controls: legacy read reuse, registration/adoption, owner isolation, missing host, holds/stops and safe metadata passed");
 } finally {
 	process.env.PATH = priorPath;
+	if (priorRmb === undefined) delete process.env.DAILY_DRIVER_RMB;
+	else process.env.DAILY_DRIVER_RMB = priorRmb;
 	if (priorDatabase === undefined) delete process.env.DAILY_DRIVER_PR_SUPERVISOR;
 	else process.env.DAILY_DRIVER_PR_SUPERVISOR = priorDatabase;
 	if (priorPythonLog === undefined) delete process.env.PR_SUPERVISOR_TEST_PYTHON_LOG;

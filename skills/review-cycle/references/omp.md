@@ -208,6 +208,25 @@ watch or merge the PR.
 The wait
 ========
 
+For new work use the [live PR responsibilities](../../pr/references/omp.md#live-pr-responsibilities)
+route. A PR owner reuses the existing `review` and `ci` responsibilities.
+A standalone review registers `review` alone under
+`review-cycle:<host>/<owner>/<repo>#<number>:run:<uuid>` with authority
+`observe` and plan `{next:"wait-review",due:Date.now()}`. It checks both
+current-head CI and feedback. Use the same `rmb` request, inspection and
+control formats as the PR owner. When the standalone assignment ends,
+explicitly discharge its responsibility with
+`{op:"discharge",revision,reason:"terminated"}`; never discharge borrowed
+PR maintenance at review completion.
+
+Do not pair this route with the legacy wait, service, journal, checkpoint
+or reminder instructions below. Only Rust schedules checks and delivery.
+A native result is a hint, not evidence of success or permission to act.
+After a wake, apply the same three-source current-head verdict and review
+gates. If a read is incomplete, report the gap; do not create another watch.
+The following transport instructions apply only to managed or existing
+legacy work.
+
 For a PR transferred to the [opt-in active supervisor](../../pr/references/omp.md#opt-in-active-supervision),
 that actor owns the single durable observation/delivery route. Do not start the
 legacy CI service or owner fallback below alongside it. Handle a supervisor

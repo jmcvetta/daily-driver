@@ -74,6 +74,16 @@ pub struct Run {
 }
 
 impl Run {
+    /// Whether this run covers PR work rather than an epic or child.
+    pub fn is_pr(&self) -> bool {
+        self.workflow == "pr" || self.standalone_review()
+    }
+
+    /// Standalone review includes CI; a borrowed review uses the owner's CI responsibility.
+    pub fn standalone_review(&self) -> bool {
+        self.workflow == "review-cycle"
+    }
+
      /// Identifies the remote subject for shared fact reads, independent of run.
      pub fn subject(&self) -> (&str, u64) {
          (&self.repository, self.subject)
@@ -181,6 +191,7 @@ pub enum Failure {
 #[serde(rename_all = "kebab-case")]
 pub enum Attention {
     CiFailure,
+    Behind,
     Conflict,
     Stalled,
     Review,
@@ -252,6 +263,10 @@ pub struct Ministration {
 
 /// Callbacks from Rust operations, never accepted from the model-facing protocol.
 pub enum Event {
+    /// Current PR evidence, including any independently verified terminal state.
+    PullRequest(Box<PrEvidence>, Option<Attention>),
+    /// Respect a server-imposed retry deadline even after a restart.
+    ReadLimited(u64),
     Examined {
         blockers: Option<Vec<u64>>,
         attention: Option<Attention>,
@@ -267,6 +282,31 @@ pub enum Event {
     ActionObserved,
 }
 
+/// Current facts or, during a gap, the previous successful PR observation.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PrEvidence {
+    /// PR lifecycle, independent of draft and readiness.
+    pub state: crate::examination::PrLifecycle,
+    /// Whether the PR is a draft, not a landing decision.
+    pub draft: bool,
+    /// Exact commit examined.
+    pub head: String,
+    /// Target branch at the time of the examination.
+    pub base: String,
+    /// Live comparison, absent for terminal PRs.
+    pub currency: Option<crate::examination::BranchCurrencyFacts>,
+    /// Complete CI assessment when requested.
+    pub ci: Option<crate::examination::CiAssessment>,
+    /// Stable identity of the current failure set, without logs or comment text.
+    pub ci_digest: Option<Uuid>,
+    /// Digest of current feedback without storing comment text.
+    pub feedback: Option<Uuid>,
+    /// Number of unresolved review threads when checked.
+    pub unresolved_threads: Option<usize>,
+    /// Identity of a matter across retries and duplicate native hints.
+    pub matter: Option<Uuid>,
+}
+
 /// The durable portion of an inspection. None means unknown, not an empty list.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Record {
@@ -274,6 +314,9 @@ pub struct Record {
     pub revision: u64,
     /// Maximum permission accepted on registration.
     pub authority: Authority,
+    /// Workflow names or file stems known to be required for this responsibility.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_workflows: Vec<String>,
     /// Next action or wait and its deadline.
     pub plan: Plan,
     /// Scopes held until explicit release.
@@ -286,6 +329,12 @@ pub struct Record {
     pub discharged: Option<Completion>,
     /// Time of the most recent successful examination.
     pub last_success: Option<u64>,
+    /// Facts as of last_success; a subsequent failure leaves coverage unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_pr: Option<Box<PrEvidence>>,
+    /// Time before which GitHub prohibited another request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_after: Option<u64>,
     /// Latest failed read and when it occurred.
     pub failure: Option<(Failure, u64)>,
     /// Complete blocker list or unknown.
@@ -319,12 +368,15 @@ impl Record {
         Self {
             revision: 1,
             authority,
+            required_workflows: Vec::new(),
             plan,
             holds: BTreeSet::new(),
             recheck: BTreeSet::new(),
             completion: None,
             discharged: None,
             last_success: None,
+            last_pr: None,
+            retry_after: None,
             failure: None,
             blockers: None,
             attention: None,
@@ -355,8 +407,29 @@ impl Record {
 
     fn apply(&mut self, event: Event, now: u64, responsibility: Scope) -> Result<(), Error> {
         match event {
-            Event::Examined { .. } | Event::Failed(_) if self.holds.contains(&responsibility) => {
+            Event::Examined { .. } | Event::PullRequest(..) | Event::ReadLimited(_) | Event::Failed(_) if self.holds.contains(&responsibility) => {
                 return Err(Error::Fenced);
+            }
+            Event::PullRequest(facts, attention) => {
+                use crate::examination::PrLifecycle;
+                let completion = match facts.state {
+                    PrLifecycle::Merged => Some(Completion::Merged),
+                    PrLifecycle::Closed => Some(Completion::Closed),
+                    PrLifecycle::Open => None,
+                };
+                self.apply(Event::Examined { blockers: None, attention, completion }, now, responsibility)?;
+                if let Some(delivery) = &mut self.delivery
+                    && facts.matter != Some(delivery.remembrance) {
+                    delivery.retry_at = None;
+                }
+                self.last_pr = Some(facts);
+                if self.pending().is_none() {
+                    self.discharged = completion;
+                }
+            }
+            Event::ReadLimited(at) => {
+                self.apply(Event::Failed(Failure::RateLimited), now, responsibility)?;
+                self.retry_after = Some(at);
             }
             Event::Examined {
                 blockers,
@@ -364,6 +437,7 @@ impl Record {
                 completion,
             } => {
                 self.last_success = Some(now);
+                self.retry_after = None;
                 self.failure = None;
                 self.blockers = blockers;
                 self.attention = attention;
@@ -372,6 +446,8 @@ impl Record {
             }
             Event::Failed(failure) => {
                 self.failure = Some((failure, now));
+                self.attention = None;
+                self.retry_after = None;
                 self.blockers = None;
                 self.completion = None;
             }

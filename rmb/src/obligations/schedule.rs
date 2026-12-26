@@ -114,8 +114,8 @@ fn primary_selection(
         let prior = record.cadence.as_ref().and_then(|c| c.hint);
         let hint = hints.get(&(key.clone(), *scope)).copied().filter(|id| Some(*id) > prior);
         let available = record.deferred && !trigger.pending;
-        if available || record.plan.due <= now || hint.is_some()
-            || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child))) {
+        if record.retry_after.is_none_or(|at| at <= now) && (available || record.plan.due <= now || hint.is_some()
+            || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child)))) {
             let run: Run = serde_json::from_str(key)?;
             if *scope == Scope::Epic { out.epic_groups.insert(run.run); }
             if *scope == Scope::Child { out.child_subjects.insert(run.subject); }
@@ -128,10 +128,12 @@ fn primary_selection(
 fn append_group_children(
     rows: &[(String, Scope, Record)],
     trigger: &Trigger,
+    now: u64,
     out: &mut PrimarySelection,
 ) -> Result<(), Error> {
     for (key, scope, record) in rows {
-        if *scope != Scope::Child || record.holds.contains(&Scope::Child) {
+        if *scope != Scope::Child || record.holds.contains(&Scope::Child)
+            || record.retry_after.is_some_and(|at| at > now) {
             continue;
         }
         let run: Run = serde_json::from_str(key)?;
@@ -152,19 +154,22 @@ impl Record {
     fn resume_due(&self) -> bool {
         self.pending().is_some() || self.delivery.as_ref().is_some_and(|d| {
             d.active()
-                || (d.remaining > 0 && d.state != DeliveryState::Finished)
+                || (d.remaining > 0 && d.state != DeliveryState::Finished
+                    && self.last_pr.as_ref().is_none_or(|pr| pr.matter == Some(d.remembrance)))
         })
     }
 
     fn interval(&self, scope: Scope, run: &Run, result: &Examination) -> u64 {
         let last = self.cadence.as_ref().map_or(0, |c| c.interval);
-        if matches!(result.evidence, Event::Failed(_)) {
+        if matches!(result.evidence, Event::Failed(_) | Event::ReadLimited(_)) {
             return if self.failure.is_some() { last.saturating_mul(2).clamp(30_000, 1_800_000) } else { 30_000 };
         }
         if run.workflow == "embark" || scope == Scope::Epic {
             return 600_000;
         }
-        if scope == Scope::Ci || matches!(self.plan.next, Step::WaitCi)
+        let pending_ci = matches!(&result.evidence, Event::PullRequest(pr, _)
+            if pr.ci == Some(crate::examination::CiAssessment::Pending));
+        if pending_ci || scope == Scope::Ci || matches!(self.plan.next, Step::WaitCi)
             || result.changed || self.failure.is_some() || !self.recheck.is_empty() {
             return 120_000;
         }
@@ -173,7 +178,7 @@ impl Record {
 
     pub(super) fn reschedule(&mut self, result: ResultAt, scope: Scope, run: &Run) -> Result<(), Error> {
         let ResultAt { observed, examination, hint } = result;
-        if !matches!(examination.evidence, Event::Examined { .. } | Event::Failed(_)) {
+        if !matches!(examination.evidence, Event::Examined { .. } | Event::PullRequest(..) | Event::ReadLimited(_) | Event::Failed(_)) {
             return Err(Error::Invalid);
         }
         let interval = self.interval(scope, run, &examination);
@@ -184,7 +189,7 @@ impl Record {
         }
         // A hint or resume that leaves the timer in place did not consume a
         // polling interval. Still reset on change, recovery or a new gap.
-        let failed = matches!(examination.evidence, Event::Failed(_));
+        let failed = matches!(examination.evidence, Event::Failed(_) | Event::ReadLimited(_));
         let preserve = early && self.failure.is_some() == failed
             && (failed || (!examination.changed && self.recheck.is_empty()));
         if let Some(earlier) = examination.earlier {
@@ -198,7 +203,7 @@ impl Record {
         if let Some(retry) = self.delivery.as_ref().and_then(|d| d.retry_at).filter(|at| *at > observed) {
             due = due.min(retry);
         }
-        self.plan.due = due;
+        self.plan.due = due.max(self.retry_after.unwrap_or_default());
         let cadence = self.cadence.get_or_insert_default();
         if !preserve {
             cadence.interval = interval;
@@ -238,7 +243,7 @@ impl Store<'_> {
             Ok(())
         })?;
         let mut selection = primary_selection(&rows, &hints, trigger, now)?;
-        append_group_children(&rows, trigger, &mut selection)?;
+        append_group_children(&rows, trigger, now, &mut selection)?;
         Ok(selection.due)
     }
 
@@ -246,7 +251,8 @@ impl Store<'_> {
     pub fn deadline(&self) -> Result<Option<u64>, Error> {
         let mut next = None;
         self.active(|_, _, record| {
-            next = Some(record.plan.due.min(next.unwrap_or(u64::MAX)));
+            let due = record.plan.due.max(record.retry_after.unwrap_or_default());
+            next = Some(due.min(next.unwrap_or(u64::MAX)));
             Ok(())
         })?;
         Ok(next)

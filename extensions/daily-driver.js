@@ -56,6 +56,7 @@ import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
 import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
+import { allowLegacyPr } from "./rmb.mjs";
 import { getModelInstructions } from "./model-instructions.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -3152,7 +3153,12 @@ export default function dailyDriverExtension(pi, {
 		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
 		const { host, repository, number } = record.state;
 		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
-	}, drainPr: identity => conflictTool.drain(identity) });
+	}, drainPr: identity => conflictTool.drain(identity),
+	reminderPrs(ctx) {
+		const session = ctx.sessionManager.getSessionId();
+		return [...TRIGGERS.values()].filter(entry => entry.ctx.sessionManager.getSessionId() === session)
+			.map(entry => entry.params.pr ?? entry.params.identity).filter(Boolean);
+	} });
 	const undertakingRouting = installUndertakingRouting(
 		pi,
 		settingsFor,
@@ -3907,8 +3913,12 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
 			const {prUrl, ...reminder} = params;
-			// The binding only identifies the reminder; it does not change how it fires.
-			if (prUrl !== undefined) reminder.pr = pullRequestIdentity(prUrl).identity;
+			if (prUrl !== undefined) {
+				reminder.pr = pullRequestIdentity(prUrl).identity;
+				if (!await allowLegacyPr(ctx, reminder.pr, _signal)) {
+					throw new Error("Remembrancer owns this PR; do not schedule an independent reminder");
+				}
+			}
 			const triggerId = scheduleReminder(ctx, reminder);
 			return {
 				content: [

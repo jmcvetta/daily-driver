@@ -187,6 +187,7 @@ impl Store<'_> {
         }
         let reason = match work.record.attention {
             Some(Attention::CiFailure) => "CI failed",
+            Some(Attention::Behind) => "The branch is behind its base",
             Some(Attention::Conflict) => "The branch has a conflict",
             Some(Attention::Stalled) => "Work has stalled",
             Some(Attention::Review) => "Review needs attention",

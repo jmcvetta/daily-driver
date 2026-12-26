@@ -7,6 +7,7 @@ mod batch_tests;
 mod cache;
 mod pages;
 mod request;
+mod retry;
 #[cfg(test)]
 mod tests;
 mod transport;
@@ -38,10 +39,11 @@ struct Writes {
 impl Client {
     /// Keep the disposable cache in its own private child of the state directory.
     pub fn new(access: Access, state: &Path, timeout: Duration) -> Self {
+        let retry = retry::Limit::new(state, &access);
         Self {
             access,
             cache: cache::Cache(state.join("github-cache")),
-            transport: transport::Transport::new(timeout),
+            transport: transport::Transport::new(timeout, retry),
             writes: Mutex::default(),
         }
     }
@@ -97,6 +99,13 @@ pub struct Reads<'a> {
 }
 
 impl Reads<'_> {
+    /// Checks the web identity against this client's GitHub API host.
+    pub fn serves(&self, host: &str) -> bool {
+        let endpoint = &self.client.access.endpoint;
+        let api = &endpoint[url::Position::BeforeHost..url::Position::AfterPort];
+        api == host || (api == "api.github.com" && host == "github.com")
+    }
+
     /// Share the exact question unless access is uncertain or verification is pending.
     pub fn read(&self, request: &Request) -> Result<Pages, Gap> {
         self.observe(request, false)

@@ -583,6 +583,19 @@ if any(request.get("resume") or request.get("hints") for request in requests):
 else:
     print(json.dumps({"version":1,"error":"Obligation database unavailable"}))
 `, { mode: 0o700 });
+			const starting = await create();
+			starting.ctx.sessionManager.getSessionFile = () => join(root, "starting.jsonl");
+			await starting.service.rmbResult(starting.ctx, [{ key: PR_RUN, scope: "ci", sequence: 73 }]);
+			assert.equal(starting.timers.size, 0);
+			for (const id of [1, 2, 3]) starting.appendRow({ id: String(id), timestamp: id });
+			await using(executable, () => starting.fire("message_end"));
+			assert.deepEqual(starting.diagnostics.map(([notice]) => notice), ["[73]"]);
+			assert.equal(starting.timers.size, 1);
+			await starting.fire("agent_end");
+			assert.deepEqual(starting.diagnostics.map(([notice]) => notice),
+				["[73]", "Remembrancer unavailable: Obligation database unavailable"]);
+			assert.equal(starting.timers.size, 0, "the ordinary terminal refresh received no new hint");
+			assert.deepEqual(starting.sent, []);
 			let reminders = 0;
 			const reminder = s.ctx.setTimeout(() => reminders++, 1);
 			const resumed = using(executable, () => s.fire("session_start"));

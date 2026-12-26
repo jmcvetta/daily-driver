@@ -3,7 +3,7 @@ use rmb::epic::{
     BatchLimits, ChildCoverage, EpicSnapshot, SnapshotInputs, coverage_remembrance,
     failure_for_gap, gather_snapshot,
 };
-use rmb::github::{Client, Gap};
+use rmb::github::Gap;
 use rmb::obligations::{Attention, Event, Failure, Inspection, Run, Scope};
 use rmb::obligations::schedule::{Decision, Examination, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -32,13 +32,17 @@ fn now_ms() -> u64 {
 impl Live<'_> {
     fn snapshot_for(&mut self, epic_run: &Run) -> Result<EpicSnapshot, Gap> {
         let (full_repo, epic_number) = epic_run.subject();
-        let repository = full_repo.split_once('/').map_or(full_repo, |(_, r)| r).to_owned();
+        let (host, owner_repo) = full_repo.split_once('/').ok_or(Gap::Invalid)?;
+        let repository = owner_repo.to_owned();
+        let reads = self.reads.as_ref().ok_or(Gap::Incomplete)?;
+        if !reads.serves(host) {
+            return Err(Gap::Http(403));
+        }
         if let Some(cached) = self.epic_snapshot.as_ref()
             && cached.epic_number == epic_number && cached.repository == repository
         {
             return Ok(cached.clone());
         }
-        let reads = self.reads.as_ref().ok_or(Gap::Incomplete)?;
         let native = self.native.clone().unwrap_or_default();
         let (bindings, holds) = match &self.store {
             Some(store) => store.epic_child_controls(epic_run).map_err(|_| Gap::Incomplete)?,
@@ -70,9 +74,8 @@ impl Live<'_> {
         let snapshot = match self.snapshot_for(work.run) {
             Ok(snapshot) => snapshot,
             Err(gap) => {
-                let failure = failure_for_gap(&gap);
-                let earlier = if matches!(failure, Failure::RateLimited) { retry_at_ms(self) } else { None };
-                return Examination { evidence: Event::Failed(failure), changed: false, earlier, reconciled: None };
+                let evidence = self.gap(failure_for_gap(&gap));
+                return Examination { evidence, changed: false, earlier: None, reconciled: None };
             }
         };
         self.sync_children(work.run, &snapshot, now_ms());
@@ -103,9 +106,8 @@ impl Live<'_> {
         let snapshot = match self.snapshot_for(&epic_run) {
             Ok(snapshot) => snapshot,
             Err(gap) => {
-                return Examination {
-                    evidence: Event::Failed(failure_for_gap(&gap)), changed: false, earlier: None, reconciled: None,
-                };
+                let evidence = self.gap(failure_for_gap(&gap));
+                return Examination { evidence, changed: false, earlier: None, reconciled: None };
             }
         };
         let Some(coverage) = snapshot.child(work.run.subject().1) else { return incomplete() };
@@ -140,9 +142,4 @@ impl Live<'_> {
         let id = coverage_remembrance(repo, epic, &uncovered);
         Decision::Emit(Output::Remembrance(id))
     }
-}
-
-fn retry_at_ms(live: &Live<'_>) -> Option<u64> {
-    let at = live.client.and_then(Client::retry_at)?;
-    at.duration_since(UNIX_EPOCH).ok().and_then(|d| u64::try_from(d.as_millis()).ok())
 }
