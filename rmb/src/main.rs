@@ -34,6 +34,7 @@ struct Envelope {
 enum Operation {
     Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
     Legacy { legacy_pr: String },
+    LegacyEpic { legacy_epic: String },
     Native {
         triggers: Vec<Trigger>,
         #[serde(default)] routed: bool,
@@ -221,6 +222,9 @@ fn dispatch() -> Result<Value, Error> {
         }
         Operation::Legacy { legacy_pr } => {
             Ok(json!({"version":1, "allow": !store.covers_pr(&legacy_pr)?}))
+        }
+        Operation::LegacyEpic { legacy_epic } => {
+            Ok(json!({"version":1, "allow": !store.covers_epic(&legacy_epic)?}))
         }
         Operation::Tool { key, request, legacy } => {
             let run = Run::parse(&key)?;

@@ -146,6 +146,15 @@ export async function allowLegacyPr(ctx, identity, signal) {
 	return reply.allow === true;
 }
 
+/** Ask Rust whether a legacy epic watch key is still unowned by Remembrancer. */
+export async function allowLegacyEpic(ctx, identity, signal) {
+	if (!usesRmb(ctx)) return true;
+	const executable = executablePath();
+	const reply = await exchange(ctx, { legacy_epic: identity }, signal, executable);
+	if (reply.error) throw new Error(reply.error);
+	return reply.allow === true;
+}
+
 /** Forward one bounded request, returning only to the originating live Omp agent. */
 export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {

@@ -89,8 +89,8 @@ pub trait Consumer {
 
 struct PrimarySelection {
     due: Vec<Due>,
-    epic_groups: std::collections::BTreeSet<Uuid>,
-    child_subjects: std::collections::BTreeSet<u64>,
+    epic_groups: std::collections::BTreeSet<(Uuid, String)>,
+    child_subjects: std::collections::BTreeSet<(Uuid, String, u64)>,
 }
 
 fn hint_sequences(trigger: &Trigger) -> Result<std::collections::BTreeMap<(String, Scope), u64>, Error> {
@@ -117,8 +117,10 @@ fn primary_selection(
         if record.retry_after.is_none_or(|at| at <= now) && (available || record.plan.due <= now || hint.is_some()
             || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child)))) {
             let run: Run = serde_json::from_str(key)?;
-            if *scope == Scope::Epic { out.epic_groups.insert(run.run); }
-            if *scope == Scope::Child { out.child_subjects.insert(run.subject); }
+            if *scope == Scope::Epic { out.epic_groups.insert((run.run, run.repository.clone())); }
+            if *scope == Scope::Child {
+                out.child_subjects.insert((run.run, run.repository.clone(), run.subject));
+            }
             out.due.push(Due { run, scope: *scope, pending: trigger.pending, revision: record.revision, hint });
         }
     }
@@ -137,7 +139,9 @@ fn append_group_children(
             continue;
         }
         let run: Run = serde_json::from_str(key)?;
-        if out.epic_groups.contains(&run.run) && out.child_subjects.insert(run.subject) {
+        if out.epic_groups.contains(&(run.run, run.repository.clone()))
+            && out.child_subjects.insert((run.run, run.repository.clone(), run.subject))
+        {
             out.due.push(Due { run, scope: *scope, pending: trigger.pending, revision: record.revision, hint: None });
         }
     }
@@ -348,6 +352,27 @@ impl Store<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_children_deduplicate_by_run_repository_and_subject() {
+        let uuid_a = Uuid::from_u128(11);
+        let uuid_b = Uuid::from_u128(12);
+        let mk = |run_id: Uuid, repo: &str, subject: u64, scope: Scope, due: u64| {
+            let run = Run { workflow: "embark".into(), repository: repo.into(), subject, run: run_id };
+            (serde_json::to_string(&run).unwrap(), scope, Record::new(Authority::Observe, Plan { next: Step::Examine, due }))
+        };
+        let rows = vec![
+            mk(uuid_a, "host/acme/widgets", 7, Scope::Epic, 1),
+            mk(uuid_b, "host/other/widgets", 7, Scope::Epic, 1),
+            mk(uuid_a, "host/acme/widgets", 23, Scope::Child, 50_000),
+            mk(uuid_b, "host/other/widgets", 23, Scope::Child, 50_000),
+        ];
+        let trigger = Trigger::default();
+        let mut selection = primary_selection(&rows, &Default::default(), &trigger, 100).unwrap();
+        assert_eq!(selection.due.len(), 2, "only the two epics are initially due");
+        append_group_children(&rows, &trigger, 100, &mut selection).unwrap();
+        assert_eq!(selection.due.len(), 4, "both non-due sibling #23 rows added despite matching subject number");
+    }
 
     #[test]
     fn unresolved_delivery_requires_revalidation_but_spent_budget_does_not() {

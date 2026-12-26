@@ -1,6 +1,6 @@
 use super::{
-    Blocker, ChildCoverage, ChildHoldMap, ClosingPr, PullRequestLife, WorkerBindings, WorkerInventory,
-    child_held, job_covers_child, open_blocker_numbers, parse_worker_inventory,
+    Blocker, ChildCoverage, ChildHoldMap, ClosingPr, JobCondition, PullRequestLife, WorkerBindings,
+    WorkerInventory, child_held, job_covers_child, open_blocker_numbers, parse_worker_inventory,
 };
 use crate::examination::{
     IssueState, IssueStatusQuery, NativePayload, SubjectQuery, VariantFacts, examine_subject,
@@ -18,9 +18,18 @@ const SUB_ISSUES_QUERY: &str = r#"query RmbEpicChildren($owner: String!, $name: 
           id number state stateReason
           repository { nameWithOwner }
           parent { number repository { nameWithOwner } }
-          labels(first: 50) { nodes { name } pageInfo { hasNextPage } }
+          labels(first: 50) { nodes { name } pageInfo { hasNextPage endCursor } }
         }
       }
+    }
+  }
+}"#;
+
+const LABELS_QUERY: &str = r#"query RmbEpicChildLabels($id: ID!, $after: String) {
+  node(id: $id) {
+    ... on Issue {
+      id
+      labels(first: 100, after: $after) { nodes { name } pageInfo { hasNextPage endCursor } }
     }
   }
 }"#;
@@ -40,6 +49,8 @@ pub struct ChildNode {
     pub state_reason: Option<String>,
     /// Issue kind label such as `research` or `task`, when labelled.
     pub kind: Option<String>,
+    /// Whether all label pages were read completely (false means kind unknown).
+    pub labels_complete: bool,
 }
 
 /// Bounded batching parameters; controlled tests set `max_subjects` to 2.
@@ -116,13 +127,17 @@ pub fn read_membership(
             .and_then(Value::as_object).ok_or(Gap::Incomplete)?;
         let items = page.get("nodes").and_then(Value::as_array).ok_or(Gap::Incomplete)?;
         for item in items {
-            nodes.push(parse_child(item, epic, repository)?);
+            nodes.push(parse_child(reads, item, epic, repository)?);
         }
         let info = page.get("pageInfo").and_then(Value::as_object).ok_or(Gap::Incomplete)?;
-        if info.get("hasNextPage").and_then(Value::as_bool) != Some(true) {
-            nodes.sort_by_key(|c| c.number);
-            nodes.dedup_by_key(|c| c.number);
-            return Ok(nodes);
+        match info.get("hasNextPage").and_then(Value::as_bool) {
+            Some(false) => {
+                nodes.sort_by_key(|c| c.number);
+                nodes.dedup_by_key(|c| c.number);
+                return Ok(nodes);
+            }
+            Some(true) => {}
+            None => return Err(Gap::Incomplete),
         }
         let next = info.get("endCursor").and_then(Value::as_str)
             .filter(|c| !c.is_empty()).ok_or(Gap::Incomplete)?;
@@ -134,7 +149,49 @@ pub fn read_membership(
     Err(Gap::Incomplete)
 }
 
-fn parse_child(value: &Value, epic: u64, repository: &str) -> Result<ChildNode, Gap> {
+type LabelPage = (Vec<String>, bool, Option<String>);
+
+fn label_page(value: Option<&Value>) -> Option<LabelPage> {
+    let obj = value?.as_object()?;
+    let names: Vec<String> = obj.get("nodes")?.as_array()?.iter()
+        .map(|n| n.get("name").and_then(Value::as_str).map(str::to_owned)).collect::<Option<Vec<_>>>()?;
+    let info = obj.get("pageInfo")?.as_object()?;
+    let has_next = info.get("hasNextPage").and_then(Value::as_bool)?;
+    let cursor = info.get("endCursor").and_then(Value::as_str).map(str::to_owned);
+    Some((names, has_next, cursor))
+}
+
+fn child_label_names(reads: &Reads<'_>, repository: &str, id: &str, initial: Option<&Value>) -> Option<Vec<String>> {
+    let (mut names, mut has_next, mut cursor) = label_page(initial)?;
+    let mut seen = BTreeSet::new();
+    for _ in 0..100 {
+        if !has_next {
+            return Some(names);
+        }
+        let after = cursor.as_deref().filter(|c| !c.is_empty())?;
+        if !seen.insert(after.to_owned()) {
+            return None;
+        }
+        let pages = reads.read(&Request::Graph {
+            repository: repository.to_owned(),
+            operation: "RmbEpicChildLabels".to_owned(),
+            query: LABELS_QUERY.to_owned(),
+            variables: json!({ "id": id, "after": after }),
+        }).ok()?;
+        let data = pages.first()?;
+        let node = data.get("node")?;
+        if node.get("id").and_then(Value::as_str) != Some(id) {
+            return None;
+        }
+        let (more, next_flag, next_cursor) = label_page(node.get("labels"))?;
+        names.extend(more);
+        has_next = next_flag;
+        cursor = next_cursor;
+    }
+    None
+}
+
+fn parse_child(reads: &Reads<'_>, value: &Value, epic: u64, repository: &str) -> Result<ChildNode, Gap> {
     let obj = value.as_object().ok_or(Gap::Incomplete)?;
     let id = obj.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or(Gap::Incomplete)?;
     let number = obj.get("number").and_then(Value::as_u64).filter(|n| *n > 0).ok_or(Gap::Incomplete)?;
@@ -153,20 +210,14 @@ fn parse_child(value: &Value, epic: u64, repository: &str) -> Result<ChildNode, 
         Some("CLOSED") => false,
         _ => return Err(Gap::Incomplete),
     };
-    let labels_conn = obj.get("labels").and_then(Value::as_object).ok_or(Gap::Incomplete)?;
-    if labels_conn.get("pageInfo").and_then(|p| p.get("hasNextPage"))
-        .and_then(Value::as_bool) != Some(false)
-    {
-        return Err(Gap::Incomplete);
-    }
-    let labels: Vec<&str> = labels_conn.get("nodes")
-        .and_then(Value::as_array).into_iter().flatten()
-        .filter_map(|l| l.get("name").and_then(Value::as_str)).collect();
-    let kind = labels.iter().find(|l| is_kind_label(l)).map(|s| (*s).to_owned());
+    let label_names = child_label_names(reads, repository, id, obj.get("labels"));
+    let labels_complete = label_names.is_some();
+    let kind = label_names.as_ref()
+        .and_then(|names| names.iter().find(|l| is_kind_label(l))).cloned();
     Ok(ChildNode {
         id: id.to_owned(), number, repository: child_repo.to_owned(), open,
         state_reason: obj.get("stateReason").and_then(Value::as_str).map(|s| s.to_ascii_lowercase()),
-        kind,
+        kind, labels_complete,
     })
 }
 
@@ -288,14 +339,18 @@ pub fn gather_snapshot(
             .filter(|p| p.life == PullRequestLife::Open).map(|p| p.number).collect()))
     }).collect();
     let workers = parse_worker_inventory(input.native.jobs.as_ref());
+    let ambiguous = ambiguous_bindings(input.bindings);
     let coverage = children.iter().map(|child| {
         let open_blockers = if child.open { blockers_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
+        let open_prs = if child.open { prs_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
+        let worker_unknown = !workers.complete || !child.labels_complete
+            || bound_job_unknown(input.bindings.get(&child.number), &workers, &ambiguous);
         ChildCoverage {
             number: child.number, open: child.open, blockers: open_blockers,
-            open_pull_requests: prs_map.get(&child.number).cloned().flatten(),
+            open_pull_requests: open_prs,
             kind: child.kind.clone(),
-            live_jobs: running_jobs_for(child.number, &workers, input.bindings),
-            worker_unknown: !workers.complete,
+            live_jobs: running_jobs_for(child.number, &workers, input.bindings, &ambiguous),
+            worker_unknown,
             held: input.holds.get(&child.number).is_some_and(child_held),
         }
     }).collect();
@@ -307,8 +362,38 @@ pub fn gather_snapshot(
     })
 }
 
-fn running_jobs_for(child: u64, workers: &WorkerInventory, bindings: &WorkerBindings) -> Vec<String> {
+fn ambiguous_bindings(bindings: &WorkerBindings) -> BTreeSet<String> {
+    let mut owner = BTreeMap::<&str, u64>::new();
+    let mut duplicates = BTreeSet::new();
+    for (child, job) in bindings {
+        if let Some(first) = owner.insert(job.as_str(), *child)
+            && first != *child
+        {
+            duplicates.insert(job.clone());
+        }
+    }
+    duplicates
+}
+
+fn bound_job_unknown(bound: Option<&String>, workers: &WorkerInventory, ambiguous: &BTreeSet<String>) -> bool {
+    let Some(bound) = bound.map(String::as_str) else { return false };
+    if ambiguous.contains(bound) {
+        return true;
+    }
+    let matching: Vec<&super::WorkerJob> = workers.jobs.iter().filter(|job| job.id == bound).collect();
+    matching.is_empty() || matching.iter().any(|job| job.condition == JobCondition::Unknown)
+}
+
+fn running_jobs_for(
+    child: u64,
+    workers: &WorkerInventory,
+    bindings: &WorkerBindings,
+    ambiguous: &BTreeSet<String>,
+) -> Vec<String> {
     let bound = bindings.get(&child).map(String::as_str);
+    if bound.is_some_and(|id| ambiguous.contains(id)) {
+        return Vec::new();
+    }
     let mut ids: Vec<String> = workers.jobs.iter()
         .filter(|job| job_covers_child(job, child, bound))
         .map(|job| job.id.clone()).collect();
@@ -330,7 +415,7 @@ fn epic_closed_completed(
     match examine_subject(reads, &query, native, now_ms).facts {
         Some(VariantFacts::IssueStatus(f)) => {
             f.state == IssueState::Closed
-                && f.state_reason.as_deref().is_none_or(|r| r == "completed")
+                && f.state_reason.as_deref().is_some_and(|r| r.eq_ignore_ascii_case("completed"))
         }
         _ => false,
     }

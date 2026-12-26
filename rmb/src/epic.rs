@@ -20,6 +20,19 @@ pub use graph::{
 /// Holds per child issue number used in coverage decisions.
 pub type ChildHoldMap = std::collections::BTreeMap<u64, std::collections::BTreeSet<Scope>>;
 
+/// Durable coordinator notice identity for one occurrence of an uncovered set.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoverageNotice {
+    /// Remembrance identity shared by retries of this occurrence.
+    pub id: Uuid,
+    /// Monotonic occurrence number after each verified clearance.
+    pub generation: u64,
+    /// Whether this occurrence has not yet been verified cleared.
+    pub active: bool,
+    /// Uncovered child numbers whose matter this identity tracks.
+    pub children: Vec<u64>,
+}
+
 /// Healthy epic polling interval in milliseconds (600 seconds).
 pub const EPIC_INTERVAL_MS: u64 = 600_000;
 /// Default maximum child subjects per aliased GraphQL batch request.
@@ -109,7 +122,7 @@ pub struct ChildCoverage {
     pub kind: Option<String>,
     /// Running native job IDs matched to this child and no other child.
     pub live_jobs: Vec<String>,
-    /// True when native worker or capacity facts could not be established.
+    /// True when worker, capacity, binding or label facts are unknown for this child.
     pub worker_unknown: bool,
     /// True when coverage of this child is held by its own controls.
     pub held: bool,
@@ -207,47 +220,41 @@ pub fn parse_worker_inventory(bundle: Option<&Value>) -> WorkerInventory {
 fn parse_job_row(row: &Value) -> Option<WorkerJob> {
     let object = row.as_object()?;
     let id = object.get("id")?.as_str().filter(|s| !s.is_empty())?.to_owned();
+    let label = object.get("label").and_then(Value::as_str).map(str::to_owned);
+    let agent_id = object.get("agentId").and_then(Value::as_str).map(str::to_owned);
+    let child_issue = object
+        .get("child_issue")
+        .or_else(|| object.get("issue"))
+        .and_then(Value::as_u64);
     if object.get("found").and_then(Value::as_bool) == Some(false) {
-        return Some(WorkerJob {
-            id,
-            condition: JobCondition::Unknown,
-            label: None,
-            agent_id: None,
-            child_issue: None,
-        });
+        return Some(WorkerJob { id, condition: JobCondition::Unknown, label, agent_id, child_issue });
     }
-    let status = object.get("status").and_then(Value::as_str)?;
-    let condition = match status {
-        "running" => JobCondition::Running,
-        "completed" | "failed" | "cancelled"
+    let condition = match object.get("status").and_then(Value::as_str) {
+        Some("running") => JobCondition::Running,
+        Some("completed" | "failed" | "cancelled")
             if object.get("endTime").and_then(Value::as_u64).is_some() =>
         {
             JobCondition::Terminated
         }
         _ => JobCondition::Unknown,
     };
-    Some(WorkerJob {
-        id,
-        condition,
-        label: object.get("label").and_then(Value::as_str).map(str::to_owned),
-        agent_id: object.get("agentId").and_then(Value::as_str).map(str::to_owned),
-        child_issue: object
-            .get("child_issue")
-            .or_else(|| object.get("issue"))
-            .and_then(Value::as_u64),
-    })
+    Some(WorkerJob { id, condition, label, agent_id, child_issue })
 }
 
-/// Return true only when this running job is bound to `child` and no other child.
+/// Return true only when this exact running job ID covers the bound child.
 pub fn job_covers_child(job: &WorkerJob, child: u64, bound_job: Option<&str>) -> bool {
     if job.condition != JobCondition::Running {
         return false;
     }
-    if job.child_issue.is_some() {
-        return job.child_issue == Some(child);
+    if let Some(explicit) = job.child_issue
+        && explicit != child
+    {
+        return false;
     }
-    let Some(bound) = bound_job else { return false };
-    job.id == bound || job.agent_id.as_deref() == Some(bound) || job.label.as_deref() == Some(bound)
+    match bound_job {
+        Some(bound) => job.id == bound,
+        None => job.child_issue == Some(child),
+    }
 }
 
 /// Hold scopes that suspend coordinator coverage of an individual child.
@@ -259,11 +266,11 @@ pub fn child_held(holds: &BTreeSet<Scope>) -> bool {
 
 /// Stable Remembrance identity for one uncovered-child set so hints and
 /// restarts never replenish retry budgets or repeat a settled notification.
-pub fn coverage_remembrance(repository: &str, epic: u64, children: &[u64]) -> Uuid {
+pub fn coverage_remembrance(repository: &str, epic: u64, children: &[u64], generation: u64) -> Uuid {
     let mut sorted = children.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
-    let digest = Sha256::digest(format!("rmb-epic-coverage:{repository}:{epic}:{sorted:?}").as_bytes());
+    let digest = Sha256::digest(format!("rmb-epic-coverage:{repository}:{epic}:{generation}:{sorted:?}").as_bytes());
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest[..16]);
     bytes[6] = (bytes[6] & 0x0f) | 0x40;

@@ -153,7 +153,8 @@ function fixture(options = {}) {
 		...managed,
 	};
 	const service = installWatchContinuations(pi, { now: () => now, ...(options.observe ? { observe: options.observe } : {}),
-		...(options.supervisor ? { supervisor: options.supervisor } : {}) });
+		...(options.supervisor ? { supervisor: options.supervisor } : {}),
+		...(options.allowEpic ? { allowEpic: options.allowEpic } : {}) });
 	async function fire(name, payload = {}) {
 		let result;
 		for (const handler of handlers.get(name) ?? []) result = await handler({ type: name, ...payload }, ctx) ?? result;
@@ -457,6 +458,28 @@ function runRmbTriggerAdapterProbe() {
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
 	check("rmb adapter forwards native job and service facts without selection or caching", () => runRmbNativeAdapterProbe());
 	check("rmb trigger adapter forwards native jobs only on request and arms one Rust timer", () => runRmbTriggerAdapterProbe());
+	check("rmb owns epic key and fences legacy register, observe, checkpoint and legacy timer wakes", async () => {
+		let rmbOwns = false;
+		const allowEpic = async () => !rmbOwns;
+		const legacyKey = "embark:fixture.example/team/repo#20";
+		const epicState = {
+			workflow: "embark", host: "fixture.example", repository: "team/repo", number: 20,
+			nextAction: "wait for children", authorityRefs: ["https://github.com/team/repo/issues/20"],
+		};
+		const s = fixture({ allowEpic, observe: async () => ({ graph: { epic: { state: "OPEN" }, children: [] }, jobs: { running: [] } }) });
+		await s.start();
+		try {
+			ok(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 10 }));
+			rmbOwns = true;
+			rejected(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 10 }), /Remembrancer owns this epic/);
+			rejected(await s.call({ action: "observe", key: legacyKey }), /Remembrancer owns this epic/);
+			rejected(await s.call({ action: "checkpoint", key: legacyKey, state: epicState }), /Remembrancer owns this epic/);
+			const sentBefore = s.sent.length;
+			s.setBusy(false);
+			await s.advance(30_000);
+			assert.equal(s.sent.length, sentBefore, "legacy arm/pump timer never sends a watch wake for RMB-owned epic");
+		} finally { await s.close(); }
+	});
 	function watchCheck(name, run) {
 		check(`watch continuations: ${name}`, async () => {
 			const sessions = [];

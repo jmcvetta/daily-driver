@@ -361,6 +361,9 @@ pub struct Record {
     /// Epic issue number whose coverage group owns this child record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub epic: Option<u64>,
+    /// Coordinator coverage notice occurrence, retained across retries until cleared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coverage_notice: Option<crate::epic::CoverageNotice>,
 }
 
 impl Record {
@@ -388,6 +391,7 @@ impl Record {
              cadence: None,
             worker_job: None,
             epic: None,
+            coverage_notice: None,
         }
     }
 

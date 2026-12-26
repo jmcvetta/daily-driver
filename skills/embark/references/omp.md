@@ -212,7 +212,10 @@ Rust `rmb` obligation store, Considerance and native timer adapter. It does not
 also register a legacy `daily_driver_watch` backstop for the same epic. If a
 legacy `embark:` backstop is active, stop it first with `daily_driver_watch`
 `action: "stop"` for that key before registering the Remembrancer epic
-obligation; never run both schedulers for one wave.
+obligation; never run both schedulers for one wave. Once an epic is registered
+with Remembrancer, Rust also fences legacy `register`/`observe`/`checkpoint`/
+`disposition` actions and legacy timer wakes for that epic identity and stops
+matching legacy watches when its RMB route handles the epic.
 
 Every Remembrancer call goes through `daily_driver_watch` with
 `action: "rmb"`, `key` and `request` (a JSON string of

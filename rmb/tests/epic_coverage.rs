@@ -41,6 +41,15 @@ struct GraphSpec {
     batch_gate: Option<BatchGate>,
     sub_page_size: usize,
     epic_open: bool,
+    edge: EdgeSpec,
+}
+
+#[derive(Clone, Default)]
+struct EdgeSpec {
+    label_pages: HashMap<u64, Vec<Vec<Value>>>,
+    label_fail_page: HashMap<u64, usize>,
+    omit_sub_has_next: bool,
+    epic_reason_null: bool,
 }
 
 impl Default for GraphSpec {
@@ -50,7 +59,7 @@ impl Default for GraphSpec {
             fail_blocker_page: HashMap::new(), omit_blocker_page: HashMap::new(),
             fail_sub_page: None, bad_parent_for: None, fail_initial_batch: false,
             omit_closing_page: HashMap::new(), labels_more: false, batch_gate: None,
-            sub_page_size: 100, epic_open: true,
+            sub_page_size: 100, epic_open: true, edge: EdgeSpec::default(),
         }
     }
 }
@@ -102,8 +111,30 @@ fn route_subissues(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
         if spec.labels_more {
             node["labels"]["pageInfo"] = json!({"hasNextPage": true});
         }
+        if let Some(pages) = spec.edge.label_pages.get(&number)
+            && let Some(first) = pages.first()
+        {
+            node["labels"] = conn_page(first, pages.len() > 1, "lbl-1");
+        }
     }
-    MockReply::ok(json!({"data": {"repository": {"issue": {"subIssues": conn_page(&nodes, index + 1 < total, &format!("sub-{}", index + 1))}}}}))
+    let mut page = conn_page(&nodes, index + 1 < total, &format!("sub-{}", index + 1));
+    if spec.edge.omit_sub_has_next {
+        page["pageInfo"]["hasNextPage"] = Value::Null;
+    }
+    MockReply::ok(json!({"data": {"repository": {"issue": {"subIssues": page}}}}))
+}
+
+fn route_label(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
+    let id = req.body["variables"]["id"].as_str().unwrap_or("");
+    let child = id.strip_prefix("node-").and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+    let index = page_index(req.body["variables"]["after"].as_str(), "lbl-");
+    if spec.edge.label_fail_page.get(&child) == Some(&index) {
+        return MockReply::ok(json!({"data": null, "errors": [{"message": "label page denied"}]}));
+    }
+    let pages = spec.edge.label_pages.get(&child).cloned().unwrap_or_default();
+    let nodes = pages.get(index).cloned().unwrap_or_default();
+    let labels = conn_page(&nodes, index + 1 < pages.len(), &format!("lbl-{}", index + 1));
+    MockReply::ok(json!({"data": {"node": {"id": id, "labels": labels}}}))
 }
 
 fn blocker_slot(spec: &GraphSpec, pos: usize, child: u64, variables: &Value) -> (Option<Value>, Option<Value>) {
@@ -171,6 +202,7 @@ fn route_batch(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
 fn route_graph(spec: &GraphSpec, req: &RequestRecord) -> MockReply {
     match req.body["operationName"].as_str().unwrap_or("") {
         "RmbEpicChildren" => route_subissues(spec, req),
+        "RmbEpicChildLabels" => route_label(spec, req),
         "RmbBatch" => route_batch(spec, req),
         _ => MockReply::status(400, json!({"errors": [{"message": "unknown operation"}]})),
     }
@@ -187,10 +219,13 @@ fn graph_server(spec: GraphSpec) -> (MockGitHub, Arc<Mutex<GraphSpec>>) {
             return MockReply::ok(json!([]));
         }
         if req.url.ends_with("/issues/20") {
-            let open = inner.lock().unwrap().epic_open;
+            let (open, reason_null) = {
+                let spec = inner.lock().unwrap();
+                (spec.epic_open, spec.edge.epic_reason_null)
+            };
             return MockReply::ok(json!({
                 "number": 20, "state": if open { "open" } else { "closed" },
-                "state_reason": if open { Value::Null } else { json!("completed") },
+                "state_reason": if open || reason_null { Value::Null } else { json!("completed") },
                 "labels": [{"name": "epic"}], "body": "Epic", "updated_at": "2026-12-26T00:00:00Z",
             }));
         }
@@ -693,9 +728,243 @@ fn historical_closed_pr_with_current_pr_and_nested_pr_or_label_gaps() {
     assert_eq!(gap_snap.child(C).unwrap().open_pull_requests, None, "omitted current-PR page leaves PR list unknown");
     assert_eq!(gap_snap.child(A).unwrap().open_pull_requests, Some(vec![]), "sibling PR answer stays independent");
 
-    // Nested gap on labels pagination leaves child kind/labels unproven (never guessed).
+    // Nested gap on labels pagination leaves child kind/labels unproven without failing siblings.
     let label_gh = graph_server({ let mut s = three_spec(); s.labels_more = true; s }).0;
-    assert_eq!(gather_default(&label_gh, &bundle).err(), Some(rmb::github::Gap::Incomplete));
+    let label_snap = gather_default(&label_gh, &bundle).expect("label gap isolated from membership read");
+    assert!(label_snap.children.iter().all(|c| !c.labels_complete && c.kind.is_none()));
+    let label_cap = label_snap.workers.capacity;
+    assert!(label_snap.coverage.iter().all(|c| c.worker_unknown && c.verdict(label_cap) == ChildVerdict::Unknown));
+}
+
+fn gather_with(
+    gh: &MockGitHub,
+    native: &rmb::examination::NativePayload,
+    binds: &WorkerBindings,
+    holds: &ChildHoldMap,
+) -> Result<EpicSnapshot, rmb::github::Gap> {
+    let client = gh.client();
+    let reads = client.considerance();
+    gather_snapshot(&reads, &SnapshotInputs {
+        native, repository: REPO, epic: EPIC, limits: limits(2),
+        bindings: binds, holds, now_ms: epoch_now(),
+    })
+}
+
+#[test]
+fn exact_job_id_binding_missing_worker_and_duplicate_binding_isolation() {
+    let mut missing_impostor = job_row("impostor", "running", None);
+    missing_impostor["label"] = json!("gone-job");
+    missing_impostor["agentId"] = json!("gone-job");
+    let native1 = native_jobs(&jobs_bundle(vec![
+        json!({"id": "gone-job", "found": false}), missing_impostor,
+    ], Some(3)));
+    let binds = bindings(&[(A, "gone-job")]);
+    let snap1 = gather_with(&graph_server(three_spec()).0, &native1, &binds, &ChildHoldMap::new()).unwrap();
+    let ca = snap1.child(A).unwrap();
+    assert!(ca.live_jobs.is_empty() && ca.worker_unknown && ca.verdict(Some(3)) == ChildVerdict::Unknown);
+    assert!(!snap1.child(C).unwrap().worker_unknown, "unknown bound worker of A does not leak to C");
+    assert_eq!(snap1.uncovered(), vec![C]);
+
+    let mut spec2 = three_spec();
+    spec2.blockers.insert(B, vec![vec![]]);
+    let native2 = native_jobs(&jobs_bundle(vec![job_row("shared-job", "running", None)], Some(4)));
+    let dup_binds = bindings(&[(A, "shared-job"), (B, "shared-job")]);
+    let snap2 = gather_with(&graph_server(spec2).0, &native2, &dup_binds, &ChildHoldMap::new()).unwrap();
+    assert!(snap2.child(A).unwrap().live_jobs.is_empty() && snap2.child(A).unwrap().worker_unknown);
+    assert!(snap2.child(B).unwrap().live_jobs.is_empty() && snap2.child(B).unwrap().worker_unknown);
+    assert_eq!(snap2.uncovered(), vec![C], "ambiguous shared binding covers neither child nor hides C");
+
+    let native3 = native_jobs(&jobs_bundle(vec![job_row("job-a", "running", None)], Some(3)));
+    let exact_binds = bindings(&[(A, "job-a")]);
+    let mut holds = ChildHoldMap::new();
+    holds.insert(C, [Scope::Delivery].into_iter().collect());
+    let snap3 = gather_with(&graph_server(three_spec()).0, &native3, &exact_binds, &holds).unwrap();
+    assert_eq!(snap3.child(A).unwrap().live_jobs, vec!["job-a"], "exact job ID covers its bound child");
+    assert!(!snap3.child(A).unwrap().worker_unknown);
+    assert_eq!(snap3.child(C).unwrap().verdict(Some(3)), ChildVerdict::Constrained, "held C constraint stays local");
+}
+
+#[test]
+fn membership_pageinfo_label_pages_and_epic_reason_fences() {
+    let native = native_jobs(&jobs_bundle(vec![], Some(2)));
+    let missing_flag = graph_server({ let mut s = three_spec(); s.edge.omit_sub_has_next = true; s }).0;
+    assert_eq!(gather_with(&missing_flag, &native, &WorkerBindings::new(), &ChildHoldMap::new()).err(), Some(rmb::github::Gap::Incomplete));
+
+    let mut s = three_spec();
+    s.edge.label_pages.insert(C, vec![vec![json!({"name": "area-core"})], vec![json!({"name": "research"})]]);
+    let gh_ok = graph_server(s.clone()).0;
+    let ok_snap = gather_with(&gh_ok, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
+    let child_c = ok_snap.children.iter().find(|c| c.number == C).unwrap();
+    assert_eq!(child_c.kind.as_deref(), Some("research"), "nested label page 2 followed for child C");
+    assert!(child_c.labels_complete && graphql_calls(&gh_ok, "RmbEpicChildLabels").len() == 1);
+
+    s.edge.label_fail_page.insert(C, 1);
+    let gh_fail = graph_server(s).0;
+    let fail_snap = gather_with(&gh_fail, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
+    assert!(fail_snap.child(C).unwrap().worker_unknown && !fail_snap.children.iter().find(|c| c.number == C).unwrap().labels_complete);
+    assert!(!fail_snap.child(A).unwrap().worker_unknown && !fail_snap.child(B).unwrap().worker_unknown, "label failure isolated to C");
+
+    let mut closed_spec = three_spec();
+    closed_spec.epic_open = false;
+    for node in &mut closed_spec.children {
+        node["state"] = json!("CLOSED");
+        node["stateReason"] = json!("COMPLETED");
+    }
+    let ok_closed = graph_server(closed_spec.clone()).0;
+    assert!(gather_with(&ok_closed, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap().coordinated_outcome);
+    closed_spec.edge.epic_reason_null = true;
+    let null_reason = graph_server(closed_spec).0;
+    let null_snap = gather_with(&null_reason, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
+    assert!(!null_snap.epic_closed_completed && !null_snap.coordinated_outcome && null_snap.completion().is_none(),
+        "closed epic with null state_reason never discharges");
+}
+
+fn finish_all(state: &Path, endpoint: &str, reply: &Value) {
+    for ticket in reply["tickets"].as_array().into_iter().flatten() {
+        finish_delivery(state, endpoint, ticket);
+    }
+}
+
+#[test]
+fn stdio_unknown_worker_and_null_capacity_preserve_last_success_and_epic_fence() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    let key = epic_key(ep, EPIC);
+    let legacy_epic = key.strip_prefix("embark:").unwrap().split(":run:").next().unwrap().replace('#', "/");
+    let legacy_body = json!({"version": 1, "agent": agent_json(), "legacy_epic": legacy_epic});
+    assert_eq!(rmb_ok(dir.path(), ep, &legacy_body)["allow"], json!(true));
+    tool(dir.path(), ep, &key, "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    assert_eq!(rmb_ok(dir.path(), ep, &legacy_body)["allow"], json!(false), "stdio legacy_epic fenced after RMB register");
+
+    shared.lock().unwrap().blockers.insert(B, vec![vec![]]);
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let healthy = jobs_bundle(vec![job_a.clone()], Some(3));
+    let first = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(healthy));
+    finish_all(dir.path(), ep, &first);
+    let b_before = inspect(dir.path(), ep, &epic_key(ep, B), "child")["record"].clone();
+    assert_eq!(b_before["blockers"], json!([]));
+
+    let null_slots = jobs_bundle(vec![job_a.clone()], None);
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(null_slots));
+    let b_after_slots = inspect(dir.path(), ep, &epic_key(ep, B), "child")["record"].clone();
+    assert_eq!(b_after_slots["last_success"], b_before["last_success"], "null available_slots never advances last_success");
+    assert_eq!(b_after_slots["failure"][0], json!("incomplete"));
+
+    let b_assign_rev = b_after_slots["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, B), "child", json!({"op": "assign", "revision": b_assign_rev, "job_id": "bound-b"}));
+    let mut impostor = job_row("other-id", "running", None);
+    impostor["label"] = json!("bound-b");
+    let missing_worker = jobs_bundle(vec![job_a, json!({"id": "bound-b", "found": false}), impostor], Some(5));
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(missing_worker));
+    let b_after_missing = inspect(dir.path(), ep, &epic_key(ep, B), "child")["record"].clone();
+    assert_eq!(b_after_missing["last_success"], b_before["last_success"], "found:false bound job never advances last_success");
+    assert_eq!(b_after_missing["failure"][0], json!("incomplete"));
+}
+
+#[test]
+fn stdio_closed_and_removed_children_retire_and_reopen_reactivates() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let job_a = job_row("job-a", "running", None);
+    let bundle = jobs_bundle(vec![job_a], Some(3));
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    let a_rev = inspect(dir.path(), ep, &epic_key(ep, A), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, A), "child", json!({"op": "assign", "revision": a_rev, "job_id": "job-a"}));
+    let pass1 = native_pass(dir.path(), ep, json!([{}]), None);
+    assert!(pass1["worker_job_ids"].as_array().is_some_and(|ids| ids.contains(&json!("job-a"))), "bound A listed in pass 1: {pass1}");
+
+    {
+        let mut spec = shared.lock().unwrap();
+        spec.children[0]["state"] = json!("CLOSED");
+        spec.children[0]["stateReason"] = json!("COMPLETED");
+    }
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, A), "child")["record"]["discharged"], json!("terminated"));
+    let pass_after_close = native_pass(dir.path(), ep, json!([{}]), None);
+    if let Some(ids) = pass_after_close["worker_job_ids"].as_array() {
+        assert!(!ids.contains(&json!("job-a")), "retired closed child binding not requested on pass 1: {pass_after_close}");
+    }
+
+    shared.lock().unwrap().children.retain(|node| node["number"].as_u64() != Some(C));
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["discharged"], json!("terminated"),
+        "child removed from graph retired on verified membership");
+
+    shared.lock().unwrap().children[0]["state"] = json!("OPEN");
+    shared.lock().unwrap().children[0]["stateReason"] = Value::Null;
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
+    let a_reopened = inspect(dir.path(), ep, &epic_key(ep, A), "child")["record"].clone();
+    assert!(a_reopened["discharged"].is_null() && a_reopened["last_success"].as_u64().is_some(),
+        "reopened child row reactivated and examined");
+}
+
+#[test]
+fn stdio_recurring_uncovered_set_after_clearance_emits_new_identity() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle1 = jobs_bundle(vec![job_a.clone()], Some(3));
+    let r1 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle1));
+    assert_eq!(r1["tickets"].as_array().unwrap().len(), 1, "initial C occurrence intoned once: {r1}");
+    let first_ticket = r1["tickets"][0].clone();
+    finish_delivery(dir.path(), ep, &first_ticket);
+    let settled_repeat = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![job_a.clone()], Some(3))));
+    assert!(settled_repeat["tickets"].as_array().unwrap().is_empty(), "uncleared settled matter does not repeat on resume");
+
+    let mut job_c = job_row("job-c", "running", None);
+    job_c["child_issue"] = json!(C);
+    let covered = jobs_bundle(vec![job_a.clone(), job_c.clone()], Some(3));
+    let cleared_pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(covered));
+    assert!(cleared_pass["tickets"].as_array().unwrap().is_empty());
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["coverage_notice"]["active"], json!(false));
+
+    job_c["status"] = json!("completed");
+    job_c["endTime"] = json!(epoch_now());
+    let recurred = jobs_bundle(vec![job_a, job_c], Some(3));
+    let r3 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(recurred));
+    assert_eq!(r3["tickets"].as_array().unwrap().len(), 1, "uncovered C again after clearance must wake coordinator: {r3}");
+    assert_ne!(r3["tickets"][0]["remembrance"], first_ticket["remembrance"], "new occurrence uses new Remembrance generation");
+}
+
+#[test]
+fn stdio_snapshot_cache_separates_distinct_run_bindings() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    let bound_key = epic_key(ep, EPIC).replace(UUID_S, "00000000-0000-4000-8000-000000000001");
+    let unbound_key = epic_key(ep, EPIC).replace(UUID_S, "11111111-1111-4111-8111-111111111111");
+    for key in [&bound_key, &unbound_key] {
+        tool(dir.path(), ep, key, "epic", json!({
+            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+        }));
+    }
+    for (subject, job_id) in [(A, "job-1"), (C, "job-c")] {
+        let child_key = bound_key.replace(&format!("#{EPIC}:"), &format!("#{subject}:"));
+        tool(dir.path(), ep, &child_key, "child", json!({
+            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+        }));
+        tool(dir.path(), ep, &child_key, "child", json!({"op": "assign", "revision": 1, "job_id": job_id}));
+    }
+    let bundle = jobs_bundle(vec![job_row("job-1", "running", None), job_row("job-c", "running", None)], Some(3));
+    let pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
+    assert_eq!(pass["tickets"].as_array().unwrap().len(), 1,
+        "only unbound second run has uncovered children; first run snapshot must not be reused: {pass}");
+    let text = finish_delivery(dir.path(), ep, &pass["tickets"][0]);
+    assert!(text.contains(&format!("#{A}")) && text.contains(&format!("#{C}")),
+        "unbound second run names both A and C despite first run cached bindings: {text}");
 }
 
 struct SnapshotConsumer<'a> {

@@ -26,14 +26,14 @@ pub(crate) struct Live<'a> {
     pub(crate) tickets: Vec<Ticket>,
     pub(crate) native: Option<NativePayload>,
     pub(crate) store: Option<Store<'a>>,
-    pub(crate) epic_snapshot: Option<EpicSnapshot>,
+    pub(crate) epic_cache: std::collections::BTreeMap<String, EpicSnapshot>,
 }
 
 impl<'a> Live<'a> {
     pub(crate) fn new(client: Option<&'a Client>) -> Self {
         Self {
             client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(),
-            tickets: Vec::new(), native: None, store: None, epic_snapshot: None,
+            tickets: Vec::new(), native: None, store: None, epic_cache: Default::default(),
         }
     }
 

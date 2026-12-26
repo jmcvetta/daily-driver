@@ -385,9 +385,14 @@ facts for trigger Considerances use the same two-pass `native_sources`
 continuation (`routed` storage check runs on every pass). Rust binds worker
 jobs to children (`assign`), requires complete open blockers and free native
 `availableSlots` capacity and unheld scopes before Intoning the coordinator,
-and formats one Remembrance naming the uncovered child numbers with a
-deterministic Remembrance UUID so duplicate hints or settled turns never
-repeat a wake. Epic completion and discharge require verified non-empty
+and formats one Remembrance naming the uncovered child numbers. Notice
+identity is a deterministic UUID per occurrence generation and uncovered set,
+shared across retries and unchanged holds, and minted anew after verified
+worker/closure clearance or a changed uncovered set. Worker bindings match
+exact native job IDs only; `found: false` bound jobs, null capacity, unknown
+blockers/PRs/labels and ambiguous shared bindings stay `Unknown` and never
+advance `last_success`. Closed or removed child rows are retired (`discharged`)
+on verified membership and excluded from selection and timers. Epic completion and discharge require verified non-empty
 coordinated outcome evidence, never an empty child list. `scripts/watch-embark-observer.py`
 and the legacy `embark` backstop remain legacy checks, not a second scheduler.
 
