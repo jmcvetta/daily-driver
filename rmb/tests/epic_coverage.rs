@@ -1175,6 +1175,45 @@ fn observe_native(state: &Path, endpoint: &str, ticket: &Value, observation: Val
 }
 
 #[test]
+fn stdio_empty_target_dispatch_settles_in_rust_and_new_child_delivers() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let first = native_pass(dir.path(), ep, json!([{}]), Some(jobs_bundle(vec![], Some(4))));
+    assert_eq!(first["tickets"].as_array().unwrap().len(), 1);
+    let stale_ticket = first["tickets"][0].clone();
+
+    // Before dispatch, worker-cover A (via durable assign) and hold A and C on Child scope so targets leave uncovered.
+    bind_child(dir.path(), ep, A, "job-a-live");
+    for child in [A, C] {
+        let rev = inspect(dir.path(), ep, &epic_key(ep, child), "child")["record"]["revision"].as_u64().unwrap();
+        tool(dir.path(), ep, &epic_key(ep, child), "child", json!({"op": "hold", "revision": rev, "scope": "child"}));
+    }
+    let jobs = jobs_bundle(vec![native_row("job-a-live", "running", None)], Some(4));
+    let dispatch = observe_native(dir.path(), ep, &stale_ticket, json!({"event": "dispatch", "pending": false}));
+    assert!(dispatch["text"].is_null(), "empty dispatch-time target list returns no stale or generic text: {dispatch}");
+    let after_dispatch = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"].clone();
+    assert_eq!(after_dispatch["delivery"]["state"], json!("rejected"),
+        "empty dispatch settles Queued attempt as Rejected inside Rust (never stranded Queued): {after_dispatch}");
+    assert!(after_dispatch["delivery"]["retry_at"].is_u64());
+
+    // A new child arrives while the refused attempt's backoff is still pending: must receive delivery promptly.
+    shared.lock().unwrap().children.push(child_node(26, true, &["task"]));
+    let next_pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs));
+    assert_eq!(next_pass["tickets"].as_array().unwrap().len(), 1,
+        "new child gets delivery despite prior refused attempt backoff (no indefinite active fence): {next_pass}");
+    assert_ne!(next_pass["tickets"][0]["remembrance"], stale_ticket["remembrance"]);
+    let text = finish_delivery(dir.path(), ep, &next_pass["tickets"][0]);
+    assert!(text.contains("#26") && !text.contains("#21") && !text.contains("#23") && !text.contains("Work has stalled"),
+        "new child delivery names only #26: {text}");
+    let settled = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["delivery"]["state"].clone();
+    assert_eq!(settled, json!("finished"), "new child delivery completed cleanly");
+}
+
+#[test]
 fn stdio_retry_reconciliation_cleared_targets_interrupted() {
     let (gh, shared) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();

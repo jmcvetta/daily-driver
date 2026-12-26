@@ -191,7 +191,9 @@ impl Store<'_> {
                 children.retain(|n| notice.targets.contains(n));
             }
             if children.is_empty() {
-                return Ok(None);
+                // Dispatch already committed Queued: explicitly refuse the queued attempt
+                // so no active delivery strands later coordinator wakes.
+                return self.native(ticket, Native::Refused, now);
             }
             let list = children.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
             return Ok(Some(format!(
