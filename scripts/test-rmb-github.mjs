@@ -218,6 +218,20 @@ test("page one cannot establish page two; only projected facts survive", async t
 	}
 });
 
+test("GraphQL authorization and rate errors are failed reads, partial responses are insufficient", async t => {
+	const endpoint = await fixture(t);
+	let now = 1000;
+	const client = endpoint.client({ now: () => now });
+	endpoint.handle = () => ({ value: { errors: [{ type: "FORBIDDEN" }] } });
+	assert.deepEqual(await observe(client, query), { known: false, reason: "failed", retryAt: 11000 });
+	now = 11000;
+	endpoint.handle = () => ({ value: { errors: [{ type: "RATE_LIMITED" }] } });
+	assert.deepEqual(await observe(client, query), { known: false, reason: "failed", retryAt: 71000 });
+	now = 71000;
+	endpoint.handle = () => ({ value: { data: {}, errors: [{ type: "OTHER" }] } });
+	assert.deepEqual(await observe(client, query), { known: false, reason: "insufficient", retryAt: 91000 });
+});
+
 test("wrapped inventories require all pages and matching total counts", async t => {
 	const endpoint = await fixture(t);
 	const client = endpoint.client({ now: () => 1000 });

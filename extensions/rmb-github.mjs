@@ -257,6 +257,9 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 						if (value?.errors?.some(error => error.type === "RATE_LIMITED") && !retryAt) {
 							limits.set(rateKey, Math.max(limits.get(rateKey) ?? 0, now() + 60000));
 						}
+						if (value?.errors?.some(error => ["RATE_LIMITED", "FORBIDDEN", "UNAUTHORIZED"].includes(error.type))) {
+							throw new Error("GitHub GraphQL read failed");
+						}
 						if (!value?.data || typeof value.data !== "object" || Array.isArray(value.data) || value.errors?.length) throw new IncompleteEvidence();
 						return { facts: value.data };
 					}

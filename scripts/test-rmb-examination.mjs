@@ -7,10 +7,11 @@ const repository = "sample/project";
 const subject = { repository, number: 7 };
 const access = { token: "test", principal: "test", scope: "read" };
 function fixture() {
-	const pr = { number: 7, state: "open", merged: false, draft: false, labels: [], comments: 0, review_comments: 0,
+	const pr = { id: 723, number: 7, state: "open", merged: false, draft: false, labels: [], comments: 0, review_comments: 0,
+		updated_at: "2026-01-01T00:00:00Z", requested_reviewers: [], requested_teams: [],
 		head: { sha: head, ref: "feature", repo: { full_name: repository } }, base: { ref: "main", repo: { full_name: repository } }, mergeable: true, mergeable_state: "clean" };
-	const state = { pr, tip: base, calls: [], graphChildren: [], blocked: [], closing: [], services: [], running: [{ id: "job" }], terminated: [], issue: { number: 7, state: "open", state_reason: null, body: "first", updated_at: "2026-01-01T00:00:00Z", comments: 0, labels: [{ name: "task" }] },
-		checks: [], suites: [], statuses: [], runs: [], reviews: [], threads: [], requests: { users: [], teams: [] } };
+	const state = { pr, tip: base, calls: [], graphChildren: [], blocked: [], closing: [], services: [], running: [{ id: "job", worker: "agent", child: 8 }], terminated: [], issue: { number: 7, state: "open", state_reason: null, body: "first", updated_at: "2026-01-01T00:00:00Z", comments: 0, labels: [{ name: "task" }] },
+		checks: [], suites: [], statuses: [], runs: [], reviews: [], comments: [], replies: [], threads: [], requests: { users: [], teams: [] } };
 	const cache = new Map();
 	function answer(request) {
 		if (state.denied) return { known: false, reason: "failed" };
@@ -30,15 +31,16 @@ function fixture() {
 		if (path.includes("check-runs")) return { known: true, value: structuredClone(state.checks) };
 		if (path.includes("statuses")) return { known: true, value: structuredClone(state.statuses) };
 		if (path.startsWith("actions/runs?")) return { known: true, value: structuredClone(state.runs) };
+		if (path.startsWith("actions/runs/")) return { known: true, value: structuredClone(state.attempts[path]) };
 		if (path.endsWith("requested_reviewers")) return { known: true, value: structuredClone(state.requests) };
 		if (path.includes("/reviews?")) return { known: true, value: structuredClone(state.reviews) };
-		if (path.includes("/comments?")) return { known: true, value: [] };
+		if (path.includes("/comments?")) return { known: true, value: structuredClone(path.startsWith("issues/") ? state.comments : state.replies) };
 		if (path === "issues/7") return { known: true, value: structuredClone(state.issue) };
 		throw Error(`Unexpected read ${path}`);
 	}
 	const pass = { async read(request) { const key = JSON.stringify(request); if (!request.fresh && cache.has(key)) return cache.get(key); state.calls.push(request); const result = answer(request); if (!request.fresh) cache.set(key, result); return result; } };
 	const adapter = createExaminations({ pass, access, now: () => 123, context: { getAsyncJobSnapshot: () => ({ running: state.running, terminated: state.terminated, capacity: 2 }) }, listServices: async () => state.services });
-	return { state, adapter };
+	return { state, adapter, pass };
 }
 const ask = (adapter, variant, target = subject) => adapter.examine({ variant, subject: target });
 
@@ -46,7 +48,7 @@ test("all eight examinations read current facts without mutations or model calls
 	const { state, adapter } = fixture();
 	const child = { id: "child", number: 8, state: "OPEN", repository: { nameWithOwner: repository } };
 	state.graphChildren = [child];
-	state.running = [{ id: "job" }];
+	state.running = [{ id: "job", worker: "agent", child: 8 }];
 	state.services = [{ name: "builder", cwd: "/work", owner: "owner", state: "exited", exitCode: 3 }, { name: "other", cwd: "/work", owner: "owner", state: "exited" }];
 	const worker = { worker: "agent", jobId: "job", child: 8 }, service = { name: "builder", worktree: "/work", owner: "owner" };
 	const results = await Promise.all([ask(adapter, "pr-status"), ask(adapter, "branch-currency"), ask(adapter, "ci-status"), ask(adapter, "pr-feedback"), ask(adapter, "issue-status"), ask(adapter, "epic-graph"), ask(adapter, "worker-status", worker), ask(adapter, "service-status", service)]);
@@ -91,8 +93,95 @@ test("moving base and missing workers remain unknown and recovery reads the new 
 	const worker = { worker: "agent", jobId: "job", child: 8 };
 	recovered.state.running = [];
 	assert.equal((await ask(recovered.adapter, "worker-status", worker)).status, "insufficient");
-	recovered.state.terminated = [{ id: "job", terminated: true, result: "done" }];
+	recovered.state.terminated = [{ id: "job", worker: "agent", child: 8, terminated: true, result: "done" }];
 	assert.equal((await ask(recovered.adapter, "worker-status", worker)).facts.state, "terminated");
+});
+
+test("workflow identity excludes another PR and keeps distinct workflows without metadata", async () => {
+	const { state, adapter } = fixture();
+	state.suites = [1, 2, 3].map(id => ({ id, head_sha: head }));
+	const run = (id, suite, conclusion, links = []) => ({ id, head_sha: head, status: "completed", conclusion, run_attempt: 1, check_suite_id: suite, pull_requests: links });
+	state.runs = [run(10, 1, "failure"), run(11, 2, "success"), run(12, 3, "failure", [{ id: 930, number: 7 }])];
+	const result = await ask(adapter, "ci-status");
+	assert.equal(result.status, "success");
+	assert.equal(result.facts.state, "failure");
+	assert.deepEqual(result.facts.workflows.map(item => item.id), [10, 11]);
+});
+
+test("an excessive workflow attempt count is an evidence gap", async () => {
+	const { state, adapter } = fixture();
+	state.suites = [{ id: 1, head_sha: head }];
+	state.runs = [{ id: 2, head_sha: head, status: "completed", conclusion: "success", run_attempt: 101, check_suite_id: 1, pull_requests: [] }];
+	assert.equal((await ask(adapter, "ci-status")).status, "insufficient");
+	assert.equal(state.calls.filter(call => call.path?.includes("/attempts/")).length, 0);
+});
+
+test("workflow history uses bounded concurrent reads", async () => {
+	const { state, adapter, pass } = fixture();
+	state.suites = [{ id: 1, head_sha: head }];
+	const run = { id: 2, head_sha: head, status: "completed", conclusion: "success", run_attempt: 7, check_suite_id: 1, pull_requests: [] };
+	state.runs = [run];
+	state.attempts = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`actions/runs/2/attempts/${index + 1}`, { ...run, run_attempt: index + 1 }]));
+	let active = 0, maximum = 0;
+	const read = pass.read;
+	pass.read = async request => {
+		if (!request.path?.includes("/attempts/")) return read(request);
+		active++; maximum = Math.max(maximum, active);
+		try { await new Promise(resolve => setTimeout(resolve, 1)); return await read(request); } finally { active--; }
+	};
+	const result = await ask(adapter, "ci-status");
+	assert.equal(result.status, "success");
+	assert.equal(result.facts.attempts.length, 6);
+	assert.equal(maximum, 4);
+});
+
+test("reviewer inventories and comment content must be complete", async () => {
+	const mismatch = fixture();
+	mismatch.state.pr.requested_teams = [{ slug: "reviewers" }];
+	assert.equal((await ask(mismatch.adapter, "pr-feedback")).status, "insufficient");
+	const discussion = fixture();
+	discussion.state.pr.comments = discussion.state.issue.comments = 1;
+	discussion.state.comments = [{ id: 9, body: "handoff one", updated_at: "2026-01-01T00:00:00Z" }];
+	const feedback = await ask(discussion.adapter, "pr-feedback");
+	const issue = await ask(discussion.adapter, "issue-status");
+	assert.equal(feedback.status, "success");
+	assert.equal(issue.status, "success");
+	assert.equal(feedback.facts.comments[0].bodyDigest, issue.facts.comments[0].bodyDigest);
+	assert.equal(JSON.stringify(feedback).includes("handoff one"), false);
+	const changed = fixture();
+	changed.state.pr.comments = changed.state.issue.comments = 1;
+	changed.state.comments = [{ id: 9, body: "handoff two", updated_at: "2026-01-01T00:00:00Z" }];
+	assert.notEqual((await ask(changed.adapter, "issue-status")).facts.comments[0].bodyDigest, issue.facts.comments[0].bodyDigest);
+});
+
+test("graph includes closed PR references and normalizes both blocker readers", async () => {
+	const child = { id: "child", number: 8, state: "OPEN", repository: { nameWithOwner: repository } };
+	const blocker = { id: "blocker", number: 9, state: "OPEN", repository: { nameWithOwner: "other/project" } };
+	const fallback = fixture(); fallback.state.graphChildren = [child]; fallback.state.blocked = [blocker];
+	fallback.state.closing = [{ id: "pr", number: 10, state: "MERGED", repository: { nameWithOwner: repository } }];
+	const first = await ask(fallback.adapter, "epic-graph");
+	assert.equal(first.status, "success");
+	assert.equal(first.facts.children[0].closingPullRequests[0].state, "MERGED");
+	assert.ok(fallback.state.calls.some(call => call.graphql?.query.includes("includeClosedPrs:true")));
+	const batched = fixture(); batched.state.graphChildren = [child]; batched.state.blocked = [blocker];
+	batched.state.closing = fallback.state.closing;
+	batched.pass.readBlockers = async () => ({ known: true, value: [{ ...blocker, repository: "other/project" }] });
+	const second = await ask(batched.adapter, "epic-graph");
+	assert.deepEqual(second.facts.children[0].blockedBy, first.facts.children[0].blockedBy);
+});
+
+test("worker assignment needs source facts and failed services are terminal", async () => {
+	const { state, adapter } = fixture();
+	const worker = { worker: "agent", jobId: "job", child: 8 };
+	state.running = [{ id: "job" }];
+	assert.equal((await ask(adapter, "worker-status", worker)).status, "insufficient");
+	state.running = [{ id: "job", worker: "agent", child: 8 }];
+	assert.equal((await ask(adapter, "worker-status", worker)).facts.state, "running");
+	const service = { name: "builder", worktree: "/work", owner: "owner" };
+	state.services = [{ name: "builder", cwd: "/work", owner: "owner", state: "failed", exitCode: 3 }];
+	assert.deepEqual((await ask(adapter, "service-status", service)).facts, { name: "builder", state: "exited", result: 3 });
+	state.services = { reports: [{ units: null }] };
+	assert.equal((await ask(adapter, "service-status", service)).status, "insufficient");
 });
 
 test("an incomplete empty blocker list is not confirmed absence", async () => {

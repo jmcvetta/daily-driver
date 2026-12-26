@@ -12,11 +12,11 @@ class Gap extends Error {
 function requireEvidence(condition) { if (!condition) throw new Gap("insufficient"); }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 function subjectKey(pr) {
-	requireEvidence(pr && Number.isSafeInteger(pr.number) && pr.number > 0 && sha(pr.head?.sha) &&
+	requireEvidence(pr && Number.isSafeInteger(pr.id) && pr.id > 0 && Number.isSafeInteger(pr.number) && pr.number > 0 && sha(pr.head?.sha) &&
 		text(pr.head?.ref) && text(pr.head?.repo?.full_name) && text(pr.base?.ref) &&
 		text(pr.base?.repo?.full_name) && ["open", "closed"].includes(pr.state) &&
 		typeof pr.merged === "boolean" && typeof pr.draft === "boolean");
-	return [pr.number, pr.state, pr.merged, pr.draft, pr.head.sha, pr.head.ref,
+	return [pr.id, pr.number, pr.state, pr.merged, pr.draft, pr.head.sha, pr.head.ref,
 		pr.head.repo.full_name, pr.base.ref, pr.base.repo.full_name];
 }
 function ids(items) {
@@ -41,7 +41,8 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		let after = null, total, result = [], cursors = new Set(), stamp;
 		for (let page = 0; page < 100; page++) {
 			const [owner, name] = repository.split("/");
-			const query = `query ExaminationConnection($owner:String!,$name:String!,$number:Int!,$after:String) { repository(owner:$owner,name:$name) { ${nodeType}(number:$number) { id updatedAt ${field}(first:100,after:$after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${fields} } } } } }`;
+			const argumentsExtra = field === "closedByPullRequestsReferences" ? ",includeClosedPrs:true" : "";
+			const query = `query ExaminationConnection($owner:String!,$name:String!,$number:Int!,$after:String) { repository(owner:$owner,name:$name) { ${nodeType}(number:$number) { id updatedAt ${field}(first:100,after:$after${argumentsExtra}) { totalCount pageInfo { hasNextPage endCursor } nodes { ${fields} } } } } }`;
 			const data = await graph(repository, query, { owner, name, number, after }, fresh);
 			const node = data?.repository?.[nodeType], list = node?.[field];
 			requireEvidence(text(node?.id) && text(node?.updatedAt) && list && Number.isSafeInteger(list.totalCount) && list.totalCount >= 0 && Array.isArray(list.nodes) && typeof list.pageInfo?.hasNextPage === "boolean");
@@ -108,16 +109,30 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		requireEvidence([...checks, ...latest, ...runs].every(validRun) && statuses.every(item => text(item.context) && ["pending", "success", "failure", "error"].includes(item.state)));
 		const all = new Map(checks.map(item => [item.id, item]));
 		requireEvidence(Boolean(checks.length) === Boolean(latest.length) && latest.every(item => all.has(item.id) && all.get(item.id).status === item.status && all.get(item.id).conclusion === item.conclusion));
-		const workflows = runs.filter(run => Array.isArray(run.pull_requests) && (!run.pull_requests.length || run.pull_requests.some(item => item.number === subject.number)));
-		requireEvidence(runs.every(run => Array.isArray(run.pull_requests) && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0));
-		const attempts = await Promise.all(workflows.flatMap(run => Array.from({ length: run.run_attempt - 1 }, (_, index) => read(subject.repository, `actions/runs/${run.id}/attempts/${index + 1}`).then(past => {
-			requireEvidence(validRun(past) && past.id === run.id && past.run_attempt === index + 1 && past.status === "completed"); return past;
-		}))));
+		requireEvidence(runs.every(run => Array.isArray(run.pull_requests) && run.pull_requests.every(link =>
+			Number.isSafeInteger(link.id) && link.id > 0 && Number.isSafeInteger(link.number) && link.number > 0 &&
+			(link.id !== first.id || link.number === first.number)) &&
+			Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 && run.run_attempt <= 100));
+		const workflows = runs.filter(run => !run.pull_requests.length || run.pull_requests.some(item => item.id === first.id && item.number === first.number));
+		requireEvidence(workflows.reduce((sum, run) => sum + run.run_attempt - 1, 0) <= 250);
+		const attempts = [];
+		for (const run of workflows) {
+			for (let start = 1; start < run.run_attempt; start += 4) {
+				const batch = await Promise.all(Array.from({ length: Math.min(4, run.run_attempt - start) }, (_, offset) => {
+					const attempt = start + offset;
+					return read(subject.repository, `actions/runs/${run.id}/attempts/${attempt}`).then(past => {
+						requireEvidence(validRun(past) && past.id === run.id && past.run_attempt === attempt && past.status === "completed");
+						return past;
+					});
+				}));
+				attempts.push(...batch);
+			}
+		}
 		const suiteIds = new Set(suites.map(suite => suite.id));
 		requireEvidence(workflows.every(run => Number.isSafeInteger(run.check_suite_id) && suiteIds.has(run.check_suite_id)) &&
 			suites.filter(suite => suite.app?.slug === "github-actions").every(suite => workflows.some(run => run.check_suite_id === suite.id)));
 		const currentRuns = new Map();
-		for (const run of workflows) { const key = `${run.workflow_id}:${run.event}`; const old = currentRuns.get(key); if (!old || run.id > old.id || (run.id === old.id && run.run_attempt > old.run_attempt)) currentRuns.set(key, run); }
+		for (const run of workflows) { const key = JSON.stringify([run.workflow_id || run.id, run.event || ""]); const old = currentRuns.get(key); if (!old || run.id > old.id || (run.id === old.id && run.run_attempt > old.run_attempt)) currentRuns.set(key, run); }
 		const superseded = new Set(workflows.filter(run => ![...currentRuns.values()].includes(run)).map(run => run.check_suite_id));
 		const currentChecks = latest.filter(check => !superseded.has(check.check_suite?.id));
 		const contexts = new Map();
@@ -135,27 +150,37 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		const [requests, reviews, comments, replies, threads] = await Promise.all([
 			read(subject.repository, `pulls/${subject.number}/requested_reviewers`),
 			read(subject.repository, `pulls/${subject.number}/reviews?per_page=100`),
-			read(subject.repository, `issues/${subject.number}/comments?per_page=100`, { projection: "comments" }),
-			read(subject.repository, `pulls/${subject.number}/comments?per_page=100`, { projection: "comments" }),
+			read(subject.repository, `issues/${subject.number}/comments?per_page=100`),
+			read(subject.repository, `pulls/${subject.number}/comments?per_page=100`),
 			connection(subject.repository, "pullRequest", subject.number, "reviewThreads", "id isResolved isOutdated"),
 		]);
 		ids(reviews); ids(comments); ids(replies);
 		requireEvidence(Array.isArray(requests?.users) && Array.isArray(requests?.teams) && reviews.every(review => text(review.state) && (review.commit_id === null || sha(review.commit_id))) && threads.every(thread => typeof thread.isResolved === "boolean" && typeof thread.isOutdated === "boolean") && comments.length === first.comments && replies.length === first.review_comments);
 		const final = await stablePr(subject.repository, first);
-		requireEvidence(final.comments === first.comments && final.review_comments === first.review_comments && final.updated_at === first.updated_at &&
-			requests.users.every(user => text(user.login)) && requests.teams.every(team => text(team.slug)));
-		return { revision: first.head.sha, facts: { requestedReviewers: requests.users.map(user => user.login), requestedTeams: requests.teams.map(team => team.slug), reviews: reviews.map(({ id, state, commit_id, submitted_at }) => ({ id, state, commit: commit_id, submittedAt: submitted_at })), comments, replies, threads } };
+		const names = (list, field) => {
+			requireEvidence(Array.isArray(list) && list.every(item => text(item[field])));
+			const result = list.map(item => item[field]).sort();
+			requireEvidence(new Set(result).size === result.length);
+			return result;
+		};
+		const users = names(requests.users, "login"), teams = names(requests.teams, "slug");
+		requireEvidence(final.comments === first.comments && final.review_comments === first.review_comments && text(first.updated_at) && final.updated_at === first.updated_at &&
+			same(users, names(first.requested_reviewers, "login")) && same(users, names(final.requested_reviewers, "login")) &&
+			same(teams, names(first.requested_teams, "slug")) && same(teams, names(final.requested_teams, "slug")) &&
+			[...comments, ...replies, ...reviews].every(item => typeof item.body === "string"));
+		const discussions = items => items.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) }));
+		return { revision: first.head.sha, facts: { requestedReviewers: users, requestedTeams: teams, reviews: reviews.map(({ id, state, commit_id, submitted_at, body }) => ({ id, state, commit: commit_id, submittedAt: submitted_at, bodyDigest: digest(body) })), comments: discussions(comments), replies: discussions(replies), threads } };
 	}
 	async function issue(subject) {
 		const first = await read(subject.repository, `issues/${subject.number}`);
 		requireEvidence(first && !first.pull_request && first.number === subject.number && ["open", "closed"].includes(first.state) && typeof first.body === "string" && text(first.updated_at) && Array.isArray(first.labels) && Number.isSafeInteger(first.comments));
 		const issueKinds = first.labels.map(label => label.name?.toLowerCase()).filter(label => kinds.has(label));
 		requireEvidence(issueKinds.length === 1);
-		const comments = await read(subject.repository, `issues/${subject.number}/comments?per_page=100`, { projection: "comments" });
-		ids(comments); requireEvidence(comments.length === first.comments);
+		const comments = await read(subject.repository, `issues/${subject.number}/comments?per_page=100`);
+		ids(comments); requireEvidence(comments.length === first.comments && comments.every(comment => typeof comment.body === "string" && text(comment.updated_at)));
 		const last = await read(subject.repository, `issues/${subject.number}`, { fresh: true });
 		requireEvidence(first.updated_at === last?.updated_at && first.state === last.state && first.body === last.body && first.comments === last.comments);
-		return { revision: first.updated_at, facts: { state: first.state, reason: first.state_reason ?? null, kind: issueKinds[0], descriptionDigest: digest(first.body), comments } };
+		return { revision: first.updated_at, facts: { state: first.state, reason: first.state_reason ?? null, kind: issueKinds[0], descriptionDigest: digest(first.body), comments: comments.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) })) } };
 	}
 	async function epic(subject) {
 		const fields = "id number state repository { nameWithOwner }";
@@ -174,10 +199,12 @@ export function createExaminations({ pass, access, context, listServices, now = 
 				}) : connection(repository, "issue", child.number, "blockedBy", fields),
 				connection(repository, "issue", child.number, "closedByPullRequestsReferences", fields),
 			]);
-			requireEvidence(node.issueDependenciesSummary?.totalBlockedBy === blockedBy.length && node.issueDependenciesSummary?.blockedBy === blockedBy.filter(item => item.state === "OPEN").length);
+			const normalized = blockedBy.map(item => ({ id: item.id, number: item.number, state: item.state, repository: typeof item.repository === "string" ? item.repository : item.repository?.nameWithOwner }));
+			requireEvidence(normalized.every(item => text(item.id) && Number.isSafeInteger(item.number) && item.number > 0 && ["OPEN", "CLOSED"].includes(item.state) && text(item.repository)) &&
+				node.issueDependenciesSummary?.totalBlockedBy === normalized.length && node.issueDependenciesSummary?.blockedBy === normalized.filter(item => item.state === "OPEN").length);
 			const finalNode = (await graph(repository, query, { owner, name, number: child.number }, true))?.repository?.issue;
 			requireEvidence(same(node, finalNode));
-			return { ...child, parent: node.parent, blockedBy, closingPullRequests };
+			return { ...child, parent: node.parent, blockedBy: normalized, closingPullRequests };
 		}));
 		const final = await connection(subject.repository, "issue", subject.number, "subIssues", fields, true);
 		requireEvidence(same(children, final));
@@ -186,21 +213,24 @@ export function createExaminations({ pass, access, context, listServices, now = 
 	async function worker(subject) {
 		const snapshot = context?.getAsyncJobSnapshot?.();
 		requireEvidence(Array.isArray(snapshot?.running));
-		const running = snapshot.running.find(job => (typeof job === "string" ? job : job?.id) === subject.jobId);
-		if (running) return { revision: subject.jobId, facts: { identity: subject.worker, job: subject.jobId, child: subject.child, state: "running", result: null, capacity: snapshot.capacity ?? null } };
+		const running = snapshot.running.find(job => job?.id === subject.jobId);
 		const terminated = Array.isArray(snapshot.terminated) && snapshot.terminated.find(job => job?.id === subject.jobId && job.terminated === true);
-		requireEvidence(terminated);
-		return { revision: subject.jobId, facts: { identity: subject.worker, job: subject.jobId, child: subject.child, state: "terminated", result: terminated.result ?? null, capacity: snapshot.capacity ?? null } };
+		const job = running || terminated;
+		requireEvidence(job && job.worker === subject.worker && job.child === subject.child &&
+			Number.isSafeInteger(snapshot.capacity) && snapshot.capacity >= 0);
+		return { revision: subject.jobId, facts: { identity: job.worker, job: job.id, child: job.child, state: running ? "running" : "terminated", result: running ? null : job.result ?? null, capacity: snapshot.capacity } };
 	}
 	async function service(subject) {
 		requireEvidence(typeof listServices === "function");
-		let inventory;
-		try { inventory = serviceInventory(await listServices()); } catch { throw new Gap("failed"); }
+		let response, inventory;
+		try { response = await listServices(); } catch { throw new Gap("failed"); }
+		try { inventory = serviceInventory(response); } catch { throw new Gap("insufficient"); }
 		const matches = inventory.filter(item => (item?.key ?? item?.name ?? item?.unit) === subject.name && item.cwd === subject.worktree && item.owner === subject.owner);
 		requireEvidence(matches.length === 1);
 		const item = matches[0], state = item.status ?? item.state;
-		requireEvidence(["running", "ready", "exited"].includes(state));
-		return { revision: subject.name, facts: { name: subject.name, state, result: state === "exited" ? item.result ?? item.exitCode ?? null : null } };
+		requireEvidence(["running", "ready", "exited", "failed"].includes(state));
+		const normalized = state === "failed" ? "exited" : state;
+		return { revision: subject.name, facts: { name: subject.name, state: normalized, result: normalized === "exited" ? item.result ?? item.exitCode ?? null : null } };
 	}
 	const handlers = { "pr-status": prStatus, "branch-currency": currency, "ci-status": ci, "pr-feedback": feedback, "issue-status": issue, "epic-graph": epic, "worker-status": worker, "service-status": service };
 	const inflight = new Map();
