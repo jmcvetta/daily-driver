@@ -119,13 +119,17 @@ function readMaxJobs(ctx, signal) {
 
 // Native AsyncJobManager via bundled AgentRegistry: results only for Rust-named job ids,
 // global capacity flags only (no labels or results from other jobs).
-function nativeJobBundle(api, jobIds, maxRunning) {
+function nativeJobBundle(api, ctx, jobIds, maxRunning) {
+	const sid = ctx.sessionManager?.getSessionId?.();
 	const refs = api?.pi?.AgentRegistry?.global?.()?.list?.() ?? [];
-	const managers = [...new Set(refs.map(ref => ref.session?.asyncJobManager).filter(m =>
-		m && typeof m.getJob === "function" && typeof m.getAllJobs === "function"))];
-	if (managers.length !== 1) return null;
-	const manager = managers[0];
+	const session = refs.map(ref => ref.session).find(s =>
+		s && typeof s.inspectAsyncJob === "function" &&
+		(s.getSessionId?.() === sid || s.sessionManager?.getSessionId?.() === sid));
+	if (!session || !session.asyncJobManager) return null;
+	const manager = session.asyncJobManager;
 	const managerJobs = jobIds.map(id => {
+		// Native owner/session check first: an invisible job never touches getJob or resultText.
+		if (!session.inspectAsyncJob(id)) return { id, found: false };
 		const job = manager.getJob(id);
 		if (!job) return { id, found: false };
 		return {
@@ -163,7 +167,7 @@ export async function invokeRmb(ctx, params, signal, api) {
 		const native = {};
 		if (reply.native_sources.includes("jobs")) {
 			const maxRunning = await readMaxJobs(ctx, signal);
-			native.jobs = nativeJobBundle(api, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : [], maxRunning);
+			native.jobs = nativeJobBundle(api, ctx, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : [], maxRunning);
 		}
 		if (reply.native_sources.includes("services")) {
 			native.services = await readNativeServices(ctx, signal);

@@ -42,10 +42,11 @@ FIXTURE_JS = """export default pi => {
       const ref = pi.pi.AgentRegistry.global().list().find(r => r.session && r.session.asyncJobManager);
       const manager = ref?.session?.asyncJobManager;
       if (!manager) return { content: [{ type: "text", text: "no native manager" }], details: {} };
+      const ownerId = ref.session.getAgentId?.() ?? ref.session.agentId;
       const jobId = manager.register("task", "disposable-result", async () => {
         await new Promise(resolve => setTimeout(resolve, 600));
         return "LIVE_CHILD_RESULT_1527_OK";
-      });
+      }, { ownerId });
       return { content: [{ type: "text", text: JSON.stringify({ jobId }) }], details: { jobId } };
     }
   });
@@ -300,7 +301,7 @@ export default pi => pi.on('agent_end', event => {{
             if phase:
                 rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
-            if phase in ("INTONE_MAIN", None):
+            if phase in ("INTONE_MAIN", "INTONE_PARENT", None):
                 assert select.select([reader], [], [], 6)[0], (events(), server.counts)
                 reason = os.read(reader, 32)
                 assert reason == (b"aborted" if interrupt else b"stop"), (reason, server.counts)
