@@ -321,6 +321,9 @@ impl Record {
 
     fn apply(&mut self, event: Event, now: u64, responsibility: Scope) -> Result<(), Error> {
         match event {
+            Event::Examined { .. } | Event::Failed(_) if self.holds.contains(&responsibility) => {
+                return Err(Error::Fenced);
+            }
             Event::Examined {
                 blockers,
                 attention,

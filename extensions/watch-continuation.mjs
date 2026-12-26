@@ -320,6 +320,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let sessionId;
 	let journalCache;
 	let epoch = 0;
+	let rmbSession = new AbortController();
 	let timer;
 	let timerContext;
 	let admission;
@@ -639,9 +640,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		timerContext = undefined;
 	}
 
-	function bind(ctx) {
+	function bind(ctx, navigation = false) {
 		const id = ctx.sessionManager?.getSessionId?.();
-		if (shutdown || id !== sessionId) {
+		if (navigation || shutdown || id !== sessionId) {
+			rmbSession.abort();
+			rmbSession = new AbortController();
 			journalCache = undefined;
 			clearTimer();
 			epoch++;
@@ -1031,9 +1034,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			try {
 				if (params.action === "rmb") {
 					if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) throw new Error("Inactive Omp watch session");
-					const start = epoch;
-					const reply = await invokeRmb(ctx, params, signal);
-					if (shutdown || start !== epoch) throw new Error("Omp watch session changed");
+					const lifetime = rmbSession.signal;
+					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
+					const reply = await invokeRmb(ctx, params, requestSignal);
+					if (lifetime.aborted) throw new Error("Omp watch session changed");
 					return response(JSON.stringify(reply), reply, Boolean(reply.error));
 				}
 				object(params, "watch parameters", new Set(["action", "key", "delaySeconds", "state", "receipt", "wait", "items", "finish"]));
@@ -1235,23 +1239,14 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	for (const event of ["session_start", "session_switch", "session_branch", "session_tree"]) {
 		pi.on(event, (_event, ctx) => {
-			journalCache = undefined;
-			clearTimer();
-			epoch++;
-			admission = undefined;
-			wakeRegistrations = undefined;
-			turnWatches.clear();
-			reconciliation.clear();
-			retryAfter.clear();
-			receipts.clear();
-			deliveredStalls.clear();
 			shutdown = false;
-			bind(ctx);
+			bind(ctx, true);
 			arm(ctx);
 		});
 	}
 	pi.on("session_shutdown", () => {
 		shutdown = true;
+		rmbSession.abort();
 		journalCache = undefined;
 		epoch++;
 		clearTimer();
@@ -1266,6 +1261,8 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	for (const event of ["session_compact", "session_clear"]) {
 		pi.on(event, (_event, ctx) => {
 			journalCache = undefined;
+			rmbSession.abort();
+			rmbSession = new AbortController();
 			bind(ctx);
 			arm(ctx);
 		});

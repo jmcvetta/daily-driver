@@ -38,15 +38,22 @@ export async function invokeRmb(ctx, params, signal) {
 	catch { throw new Error("Invalid rmb request JSON"); }
 	const input = JSON.stringify({ version: 1, agent, key: params.key, request });
 	if (Buffer.byteLength(input) > 65536) throw new Error("Oversized rmb request");
+	signal?.throwIfAborted();
 	const raw = await new Promise((resolve, reject) => {
 		const child = execFile(executable, [], {
-			signal, timeout: 5000, killSignal: "SIGKILL", maxBuffer: 256 * 1024,
+			timeout: 5000, killSignal: "SIGKILL", maxBuffer: 256 * 1024,
 			env: { HOME: homedir(), XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME },
 		}, (error, stdout) => {
-			if (error) reject(new Error(error.code === "ENOENT" ? "Install rmb with cargo install --locked --path rmb" : "rmb process failed"));
+			signal?.removeEventListener("abort", cancel);
+			if (signal?.aborted) reject(new Error("Omp agent changed or cancelled rmb request"));
+			else if (error) reject(new Error(error.code === "ENOENT" ? "Install rmb with cargo install --locked --path rmb" : "rmb process failed"));
 			else resolve(stdout);
 		});
-		child.stdin.on("error", () => reject(new Error("rmb input failed")));
+		// Terminate a blocked SQLite writer synchronously on navigation. Wait
+		// for process exit, not just an AbortError from the host.
+		const cancel = () => child.kill("SIGKILL");
+		signal?.addEventListener("abort", cancel, { once: true });
+		child.stdin.on("error", cancel);
 		child.stdin.end(input);
 	});
 	if (signal?.aborted || ctx.sessionManager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage) {

@@ -230,6 +230,15 @@ fn release_needs_fresh_facts_and_discharge_needs_completion() {
         store.record(&run, scope, 2, Event::BeginUpdate(ID), 3),
         Err(Error::Fenced)
     ));
+    for event in [examined(Some(vec![])), Event::Failed(Failure::Timeout)] {
+        assert!(matches!(
+            store.record(&run, scope, 2, event, 3),
+            Err(Error::Fenced)
+        ));
+    }
+    let held = store.execute(&run, scope, Command::Inspect {}, 3).unwrap();
+    assert_eq!(held.coverage, "held");
+    assert!(held.record.last_success.is_none() && held.record.failure.is_none());
     store
         .execute(&run, scope, Command::Release { revision: 2, scope }, 4)
         .unwrap();
