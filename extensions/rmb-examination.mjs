@@ -29,7 +29,8 @@ function commentFacts(items) {
 	ids(items);
 	requireEvidence(items.every(item => Number.isSafeInteger(item.id) && item.id > 0 && typeof item.body === "string" &&
 		typeof item.updated_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(item.updated_at) &&
-		Number.isFinite(Date.parse(item.updated_at))));
+		Number.isFinite(Date.parse(item.updated_at)) &&
+		new Date(item.updated_at).toISOString() === item.updated_at.replace(/Z$/, ".000Z")));
 	return items.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) }));
 }
 

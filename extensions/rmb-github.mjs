@@ -6,6 +6,7 @@ import { createBlockerReader } from "./rmb-github-batch.mjs";
 
 const unknown = Object.freeze({ known: false });
 class IncompleteEvidence extends Error {}
+const failedGraphQLError = error => ["RATE_LIMITED", "FORBIDDEN", "UNAUTHORIZED"].includes(error?.type);
 function commitId(value) {
 	if (typeof value !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(value)) {
 		throw new Error("Invalid GitHub commit ID");
@@ -207,7 +208,7 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 		const reads = new Map();
 		let closed = false;
 		const blockers = createBlockerReader({
-			api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable,
+			api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable, failedGraphQLError,
 			get generation() { return generation; },
 			get pending() { return pending; },
 			get closed() { return closed; },
@@ -267,7 +268,7 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 						if (value?.errors?.some(error => error.type === "RATE_LIMITED") && !retryAt) {
 							limits.set(rateKey, Math.max(limits.get(rateKey) ?? 0, now() + 60000));
 						}
-						if (value?.errors?.some(error => ["RATE_LIMITED", "FORBIDDEN", "UNAUTHORIZED"].includes(error.type))) {
+						if (value?.errors?.some(failedGraphQLError)) {
 							throw new Error("GitHub GraphQL read failed");
 						}
 						if (!value?.data || typeof value.data !== "object" || Array.isArray(value.data) || value.errors?.length) throw new IncompleteEvidence();

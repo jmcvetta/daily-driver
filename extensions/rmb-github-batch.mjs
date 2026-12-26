@@ -1,6 +1,6 @@
 // createBlockerReader batches independent blocker connections within one Considerance.
 export function createBlockerReader(state) {
-	const { api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable } = state;
+	const { api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable, failedGraphQLError } = state;
 	const blockerReads = new Map();
 	const latest = new Map();
 	const batches = new Map();
@@ -106,7 +106,13 @@ export function createBlockerReader(state) {
 					if (!value?.data || typeof value.data !== "object" ||
 						Array.isArray(value.data) || (value.errors && !Array.isArray(value.errors)) ||
 						value.errors?.some(error => !Array.isArray(error.path) ||
-							!/^s(?:0|[1-9]\d*)$/.test(error.path[0]) || Number(error.path[0].slice(1)) >= remaining.length)) break;
+							!/^s(?:0|[1-9]\d*)$/.test(error.path[0]) || Number(error.path[0].slice(1)) >= remaining.length)) {
+						if (Array.isArray(value?.errors) && value.errors.some(failedGraphQLError)) {
+							for (const item of remaining) finish(item, { ...failed, retryAt: limits.get(item.rateKey) });
+							return;
+						}
+						break;
+					}
 					const seenSubjects = new Set();
 					let ambiguous = false;
 					for (const [index, item] of remaining.entries()) {
@@ -136,7 +142,7 @@ export function createBlockerReader(state) {
 						}
 						try {
 							const error = value.errors?.find(error => error.path[0] === alias);
-							if (error?.type === "RATE_LIMITED") {
+							if (failedGraphQLError(error)) {
 								finish(item, { ...failed, retryAt: limits.get(item.rateKey) });
 								continue;
 							}

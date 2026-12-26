@@ -167,7 +167,7 @@ test("reviewer inventories and comment content must be complete", async () => {
 });
 
 test("comment digests require numeric IDs and valid modification timestamps", async () => {
-	for (const invalid of [{ id: "9", body: "text", updated_at: "2026-01-01T00:00:00Z" }, { id: 9, body: "text" }, { id: 9, body: "text", updated_at: "not-a-date" }]) {
+	for (const invalid of [{ id: "9", body: "text", updated_at: "2026-01-01T00:00:00Z" }, { id: 9, body: "text" }, { id: 9, body: "text", updated_at: "not-a-date" }, { id: 9, body: "text", updated_at: "2026-02-30T00:00:00Z" }]) {
 		const issue = fixture(); issue.state.issue.comments = 1; issue.state.comments = [invalid];
 		assert.equal((await ask(issue.adapter, "issue-status")).status, "insufficient");
 		const feedback = fixture(); feedback.state.pr.comments = 1; feedback.state.comments = [invalid];
