@@ -780,3 +780,31 @@ fn revision_change_during_pending_batch_discards_only_stale_child_decision() {
     assert_eq!(c_rec.record.worker_job.as_deref(), Some("concurrent-job-C"), "concurrent write preserved");
     assert!(c_rec.record.last_success.is_none(), "stale decision for changed child C discarded, not committed");
 }
+
+#[test]
+fn epic_hint_considerance_refreshes_non_due_child_blockers() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![job_a], Some(3));
+    native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(B), "child")["record"]["blockers"], json!([A]));
+
+    // Push child B's own timer far into the future; only epic has a hint.
+    let b_before = inspect(dir.path(), ep, &epic_key(B), "child");
+    tool(dir.path(), ep, &epic_key(B), "child", json!({
+        "op": "change", "revision": b_before["record"]["revision"],
+        "plan": {"next": "wait-dependency", "due": epoch_now() + 600_000},
+    }));
+    shared.lock().unwrap().blockers.insert(B, vec![vec![blocker(A, false)]]);
+    let hint = json!([{"hints": [{"key": epic_key(EPIC), "scope": "epic", "sequence": 42}]}]);
+    native_pass(dir.path(), ep, hint, Some(bundle));
+    let after = inspect(dir.path(), ep, &epic_key(B), "child");
+    assert_eq!(after["record"]["blockers"], json!([]), "child row refreshed from epic Considerance despite later child timer");
+    assert!(after["record"]["last_success"].as_u64() > b_before["record"]["last_success"].as_u64());
+}

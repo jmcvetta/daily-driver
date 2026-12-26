@@ -87,6 +87,61 @@ pub trait Consumer {
     fn emit(&mut self, work: &Inspection<'_>, output: Output);
 }
 
+struct PrimarySelection {
+    due: Vec<Due>,
+    epic_groups: std::collections::BTreeSet<Uuid>,
+    child_subjects: std::collections::BTreeSet<u64>,
+}
+
+fn hint_sequences(trigger: &Trigger) -> Result<std::collections::BTreeMap<(String, Scope), u64>, Error> {
+    let mut hints = std::collections::BTreeMap::new();
+    for event in &trigger.hints {
+        let key = serde_json::to_string(&Run::parse(&event.key)?)?;
+        let value = hints.entry((key, event.scope)).or_insert(event.sequence);
+        *value = (*value).max(event.sequence);
+    }
+    Ok(hints)
+}
+
+fn primary_selection(
+    rows: &[(String, Scope, Record)],
+    hints: &std::collections::BTreeMap<(String, Scope), u64>,
+    trigger: &Trigger,
+    now: u64,
+) -> Result<PrimarySelection, Error> {
+    let mut out = PrimarySelection { due: Vec::new(), epic_groups: Default::default(), child_subjects: Default::default() };
+    for (key, scope, record) in rows {
+        let prior = record.cadence.as_ref().and_then(|c| c.hint);
+        let hint = hints.get(&(key.clone(), *scope)).copied().filter(|id| Some(*id) > prior);
+        let available = record.deferred && !trigger.pending;
+        if available || record.plan.due <= now || hint.is_some()
+            || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child))) {
+            let run: Run = serde_json::from_str(key)?;
+            if *scope == Scope::Epic { out.epic_groups.insert(run.run); }
+            if *scope == Scope::Child { out.child_subjects.insert(run.subject); }
+            out.due.push(Due { run, scope: *scope, pending: trigger.pending, revision: record.revision, hint });
+        }
+    }
+    Ok(out)
+}
+
+fn append_group_children(
+    rows: &[(String, Scope, Record)],
+    trigger: &Trigger,
+    out: &mut PrimarySelection,
+) -> Result<(), Error> {
+    for (key, scope, record) in rows {
+        if *scope != Scope::Child || record.holds.contains(&Scope::Child) {
+            continue;
+        }
+        let run: Run = serde_json::from_str(key)?;
+        if out.epic_groups.contains(&run.run) && out.child_subjects.insert(run.subject) {
+            out.due.push(Due { run, scope: *scope, pending: trigger.pending, revision: record.revision, hint: None });
+        }
+    }
+    Ok(())
+}
+
 pub(super) struct ResultAt {
     pub observed: u64,
     examination: Examination,
@@ -176,27 +231,15 @@ impl Store<'_> {
 
     /// Selects local work without performing or recording an examination.
     pub fn select(&self, trigger: &Trigger, now: u64) -> Result<Vec<Due>, Error> {
-        let mut hints = std::collections::BTreeMap::new();
-        for event in &trigger.hints {
-            let key = serde_json::to_string(&Run::parse(&event.key)?)?;
-            let value = hints.entry((key, event.scope)).or_insert(event.sequence);
-            *value = (*value).max(event.sequence);
-        }
-        let mut due = Vec::new();
+        let hints = hint_sequences(trigger)?;
+        let mut rows = Vec::new();
         self.active(|key, scope, record| {
-            let prior = record.cadence.as_ref().and_then(|c| c.hint);
-            let hint = if hints.is_empty() { None } else {
-                hints.remove(&(key.clone(), scope)).filter(|id| Some(*id) > prior)
-            };
-            let available = record.deferred && !trigger.pending;
-            if available || record.plan.due <= now || hint.is_some()
-                || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child)))
-            {
-                due.push(Due { run: serde_json::from_str(&key)?, scope, pending: trigger.pending, revision: record.revision, hint });
-            }
+            rows.push((key, scope, record));
             Ok(())
         })?;
-        Ok(due)
+        let mut selection = primary_selection(&rows, &hints, trigger, now)?;
+        append_group_children(&rows, trigger, &mut selection)?;
+        Ok(selection.due)
     }
 
     /// Returns the earliest remaining actionable deadline, including concurrent changes.
