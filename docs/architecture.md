@@ -403,7 +403,9 @@ even after shutdown. A refused admission or confirmed interruption schedules
 a fresh check after 5, 10, 20 or 40 seconds. An unresolved request prevents
 redelivery. Five attempts exhaust the same matter across restarts.
 If a tool request is unresolved when the turn is interrupted, the pending
-record identifies the attempt, not the tool inputs. Only a fresh Examination
+record identifies the attempt, not the tool inputs. Other obligations still
+get examined, but no Remembrance can start a turn for this agent while
+the effect is unknown. Only a fresh Examination
 can settle it with `kind: "tool"`, the matching `request` and a confirmed
 `verified` or `failed` outcome.
 

@@ -147,14 +147,15 @@ function account(record, input, now) {
 }
 
 // BEGIN IMMEDIATE serializes the reservation across all Omp sessions for this
-// agent. Include stopped records: stop cannot prove an outstanding turn ended.
+// agent. Neither a stop nor a terminal turn settles an outstanding tool effect.
 function reserve(db, record, input, now) {
 	const previous = record.attempts[`delivery:${input.matter}`];
 	if (record.lifecycle !== "active" || !record.authority.includes("notify") ||
 		previous && (previous.count >= 5 || !["failed", "interrupted"].includes(previous.outcome))) return false;
 	let due = previous?.retryAt ?? 0;
 	if (record.pending.length || input.busy || db.prepare(`SELECT 1 FROM obligations
-		WHERE json_extract(record, '$.delivery.running') = 1 LIMIT 1`).get()) {
+		WHERE json_extract(record, '$.delivery.running') = 1
+		   OR json_extract(record, '$.delivery.effect.outcome') = 'unknown' LIMIT 1`).get()) {
 		due = Math.max(due, now + 5000);
 	}
 	if (due > now) {

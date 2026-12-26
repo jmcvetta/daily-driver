@@ -795,6 +795,44 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(s.sent.length, 2);
 		assert.equal((await inspect(s, "ci")).delivery.attempts, 2);
 	}));
+	watchCheck("Only unresolved tool effects fence other obligations after a confirmed interruption", create => withStore(async (_, root) => {
+		for (const uncertain of [true, false]) {
+			let reconciled = false;
+			const s = await create({ root, begin: ({ now }) => ({
+				examine(record) {
+					const outcomes = reconciled ? record.pending.map(item =>
+						({ kind: "tool", request: item.request, outcome: "verified" })) : [];
+					return { ...covered(now), outcomes };
+				},
+				decide(record) {
+					if (record.responsibility === "ci" && record.delivery) return;
+					return { remembrance: { ...message, text: record.responsibility } };
+				},
+			}) });
+			await place(s, "ci");
+			await s.advance(0);
+			await s.context([ticket(s)]);
+			if (uncertain) await s.fire("tool_call", { toolCallId: "external" });
+			await endTurn(s, "aborted");
+			await s.close();
+			s.setSessionId("replacement");
+			await s.start();
+			await place(s, "epic");
+			await s.advance(0);
+			assert.equal((await inspect(s, "epic")).lastSuccess.at, 0);
+			if (uncertain) {
+				assert.equal(s.sent.length, 1);
+				assert.equal((await inspect(s, "epic")).delivery, null);
+				reconciled = true;
+				s.service.hint(s.ctx, await inspect(s, "ci"));
+				await s.advance(0);
+				assert.equal((await inspect(s, "ci")).delivery.effect.outcome, "verified");
+				await s.advance(5000);
+			}
+			assert.equal(s.sent.length, 2);
+			assert.equal((await s.context([ticket(s)])).messages[0].content, "epic");
+		}
+	}));
 	watchCheck("Intonation refuses an identity or revision change between queue and conversation", create => withStore(async (_, root) => {
 		for (const change of ["role", "parent", "revision"]) {
 			const s = await create({ root, begin: attention });
