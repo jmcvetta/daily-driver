@@ -266,10 +266,20 @@ def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[l
             code = (message.get("code") or {}).get("code") or ""
             primary = next((s for s in message.get("spans", []) if s.get("is_primary")), None)
             raw_file = str(primary.get("file_name")) if primary and primary.get("file_name") else ""
-            if raw_file and (root / raw_file).is_file():
-                rel_file = rel_posix(raw_file)
-            else:
-                rel_file = rel_posix(os.path.join(manifest_dir, raw_file)) if raw_file else rel_posix(manifest)
+            p_raw = Path(raw_file) if raw_file else None
+            candidates = [p_raw] if (p_raw is not None and p_raw.is_absolute()) else (
+                [root / raw_file, root / manifest_dir / raw_file] if raw_file else [root / manifest]
+            )
+            root_resolved = root.resolve()
+            rel_file = None
+            for cand in candidates:
+                resolved = cand.resolve()
+                if resolved.is_relative_to(root_resolved):
+                    rel_file = resolved.relative_to(root_resolved).as_posix()
+                    break
+            if rel_file is None:
+                # Paths outside the checkout stay non-absolute relative references.
+                rel_file = rel_posix(os.path.relpath(raw_file, str(root))) if raw_file else rel_posix(manifest)
             line_no = int(primary.get("line_start") or 0) if primary else 0
             col_no = int(primary.get("column_start") or 0) if primary else 0
             text_msg = str(message.get("message") or "")
