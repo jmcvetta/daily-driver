@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createBlockerReader } from "./rmb-github-batch.mjs";
 
 const unknown = Object.freeze({ known: false });
 function commitId(value) {
@@ -160,7 +161,10 @@ function saved(db, identity) {
 // the trusted REST root (including /api/v3 on GHES) and current access on each
 // read. An unknown principal or permission scope disables all sharing.
 export function createGitHubClient({ root = "https://api.github.com/", cacheDirectory = defaultCache,
-	timeout = 30000, now = Date.now } = {}) {
+	timeout = 30000, now = Date.now, maxBatchSize = 4 } = {}) {
+	if (!Number.isSafeInteger(maxBatchSize) || maxBatchSize < 1 || maxBatchSize > 100) {
+		throw new Error("Invalid GitHub batch size");
+	}
 	const api = new URL(root);
 	if (!api.pathname.endsWith("/")) api.pathname += "/";
 	if (api.username || api.password || api.search || api.hash ||
@@ -189,6 +193,12 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 	function considerance() {
 		const reads = new Map();
 		let closed = false;
+		const blockers = createBlockerReader({
+			api, limits, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable,
+			get generation() { return generation; },
+			get pending() { return pending; },
+			get closed() { return closed; },
+		});
 
 		async function read({ repository, access, path, graphql, projection = "json",
 			accept = "application/vnd.github+json", version = "2022-11-28", fresh = false }) {
@@ -298,7 +308,7 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 			if (track) reads.set(key, result);
 			return result;
 		}
-		return { read, close() { closed = true; reads.clear(); } };
+		return { read, readBlockers: blockers.read, close() { closed = true; reads.clear(); blockers.close(); } };
 	}
 	return { considerance, beginWrite };
 }

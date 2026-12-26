@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test from "node:test";
+import { createGitHubClient } from "../extensions/rmb-github.mjs";
+
+const access = { token: "test-token", principal: "installation", scope: "issues:read" };
+const repository = "example/project";
+const blocker = number => ({ id: `id-${number}`, number, state: "OPEN", repository: { nameWithOwner: repository } });
+const expected = number => ({ id: `id-${number}`, number, state: "OPEN", repository });
+
+async function endpoint(t, handler) {
+	const calls = [];
+	const server = createServer(async (req, res) => {
+		let body = "";
+		for await (const chunk of req) body += chunk;
+		const call = { method: req.method, body: body ? JSON.parse(body) : null };
+		calls.push(call);
+		const response = handler(call, calls.length);
+		res.writeHead(response.status ?? 200, { "content-type": "application/json" });
+		res.end(JSON.stringify(response.value));
+	});
+	server.listen(0, "127.0.0.1");
+	await once(server, "listening");
+	t.after(() => { server.closeAllConnections(); server.close(); });
+	const root = `http://127.0.0.1:${server.address().port}/`;
+	return { calls, root, client: createGitHubClient({ root, cacheDirectory: null, maxBatchSize: 2 }) };
+}
+
+function response(call, overrides = {}) {
+	const data = {};
+	for (let index = 0; `number${index}` in call.body.variables; index++) {
+		const number = call.body.variables[`number${index}`];
+		const cursor = call.body.variables[`after${index}`];
+		const connection = overrides[number] ? overrides[number](cursor) : { totalCount: 1,
+			pageInfo: { hasNextPage: false, endCursor: null }, nodes: [blocker(number)] };
+		data[`s${index}`] = { issue: { blockedBy: connection } };
+	}
+	return { value: { data } };
+}
+
+const question = number => ({ repository, access, number });
+
+test("deduplicates due children and splits bounded requests", async t => {
+	const { client, calls } = await endpoint(t, call => response(call));
+	const pass = client.considerance();
+	const answers = await Promise.all([1, 2, 3, 1].map(number => pass.readBlockers(question(number))));
+	assert.deepEqual(answers.map(answer => answer.value), [[expected(1)], [expected(2)], [expected(3)], [expected(1)]]);
+	assert.deepEqual(calls.map(call => Object.values(call.body.variables).filter(value => typeof value === "number")), [[1, 2], [3]]);
+	pass.close();
+});
+
+test("isolates incomplete pagination and whole-request failure", async t => {
+	const { client } = await endpoint(t, call => response(call, { 2: cursor => cursor ? null : {
+		totalCount: 2, pageInfo: { hasNextPage: true, endCursor: "next" }, nodes: [blocker(2)],
+	} }));
+	const pass = client.considerance();
+	const [a, b] = await Promise.all([1, 2].map(number => pass.readBlockers(question(number))));
+	assert.deepEqual(a.value, [expected(1)]);
+	assert.equal(b.known, false);
+	assert.equal([a, b].every(result => result.known), false);
+	pass.close();
+	const failedEndpoint = await endpoint(t, () => ({ status: 503, value: {} }));
+	const failedPass = failedEndpoint.client.considerance();
+	const failed = await Promise.all([1, 2].map(number => failedPass.readBlockers(question(number))));
+	assert.deepEqual(failed.map(result => result.reason), ["failed", "failed"]);
+	failedPass.close();
+});
+
+test("separates scopes and verifies again across an accepted write", async t => {
+	const { client, calls, root } = await endpoint(t, call =>
+		call.method === "PUT" ? { status: 202, value: {} } : response(call));
+	const pass = client.considerance();
+	await Promise.all([pass.readBlockers(question(1)), pass.readBlockers({ ...question(2), access: { ...access, scope: "other" } })]);
+	assert.equal(calls.length, 2);
+	const resolve = client.beginWrite();
+	assert.equal((await fetch(`${root}update`, { method: "PUT" })).status, 202);
+	await pass.readBlockers({ ...question(1), fresh: true });
+	resolve();
+	await pass.readBlockers(question(1));
+	assert.deepEqual(calls.map(call => call.method), ["POST", "POST", "PUT", "POST", "POST"]);
+	pass.close();
+});
