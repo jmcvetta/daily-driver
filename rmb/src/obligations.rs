@@ -21,6 +21,8 @@ pub enum Error {
     Stale,
     #[error("Obligation stopped or discharged")]
     Ended,
+    #[error("Another delivery turn is still active")]
+    Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
     #[error("Private obligation storage unavailable")]
@@ -247,6 +249,8 @@ pub enum Event {
     Failed(Failure),
     BeginUpdate(Uuid),
     UpdateResult(Uuid, Outcome),
+    /// Keep a matter due until the native queue and prior turn are clear.
+    DeferDelivery,
     BeginDelivery(Uuid),
     DeliveryResult(Uuid, DeliveryState),
     ActionObserved,
@@ -281,6 +285,9 @@ pub struct Record {
     pub ministration: Option<Ministration>,
     /// Latest delivery, separate from evidence the agent acted.
     pub delivery: Option<Delivery>,
+    /// A fresh decision is owed when higher-priority native work drains.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deferred: bool,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     retired: BTreeSet<Uuid>,
     /// Time action was independently observed.
@@ -306,6 +313,7 @@ impl Record {
             attention: None,
             ministration: None,
             delivery: None,
+            deferred: false,
             retired: BTreeSet::new(),
             action_at: None,
              cadence: None,
@@ -371,6 +379,7 @@ impl Record {
                 attempt.outcome = outcome;
                 attempt.observed = Some(now);
             }
+            Event::DeferDelivery => self.deferred = true,
             Event::BeginDelivery(remembrance) => {
                 self.permit(Scope::Delivery)?;
                 self.permit(responsibility)?;

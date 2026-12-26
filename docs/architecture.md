@@ -372,6 +372,13 @@ and controls again before it returns the text. The extension uses a native
 follow-up and correlates its callbacks outside the text. It does not start
 another session. A queued message is not conversation admission.
 
+On resume, Rust reconciles admission and terminal observations from the
+native journal with the exact running revision. It can withdraw an unsent
+reservation, but it cannot withdraw a copy that may already be in Omp.
+If the provider context excludes a queued copy, Omp reports that refusal.
+A matter deferred behind pending input or another turn is examined again
+when the turn ends, without spending an attempt.
+
 Inspection distinguishes the queue reservation, conversation admission,
 terminal outcome and independent action evidence. A normal turn needs no
 reply and leaves the obligation active. Without confirmed termination,

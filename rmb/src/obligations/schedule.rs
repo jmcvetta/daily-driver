@@ -139,6 +139,7 @@ impl Record {
             self.apply(Event::UpdateResult(id, outcome), observed, scope)?;
         }
         self.apply(examination.evidence, observed, scope)?;
+        self.deferred = false;
         if let Some(retry) = self.delivery.as_ref().and_then(|d| d.retry_at).filter(|at| *at > observed) {
             due = due.min(retry);
         }
@@ -186,7 +187,8 @@ impl Store<'_> {
             let hint = if hints.is_empty() { None } else {
                 hints.remove(&(key.clone(), scope)).filter(|id| Some(*id) > prior)
             };
-            if record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
+            let available = record.deferred && !trigger.pending;
+            if available || record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
                 due.push(Due { run: serde_json::from_str(&key)?, scope, pending: trigger.pending, revision: record.revision, hint });
             }
             Ok(())
@@ -214,6 +216,9 @@ impl Store<'_> {
         // releases it even on abrupt disconnect; there is no durable work queue.
         let lease = File::open(self.path())?;
         lease.lock()?;
+        if trigger.resume {
+            self.withdraw_unsent(consumer.now())?;
+        }
         for due in self.select(trigger, consumer.now())? {
             match self.process(&due, consumer) {
                 Ok(()) | Err(Error::Stale | Error::Ended | Error::Fenced) => (),
@@ -268,8 +273,19 @@ impl Store<'_> {
 
     fn output(&self, due: &Due, revision: u64, output: Output, consumer: &mut impl Consumer) -> Result<(), Error> {
         let work = match output {
-            Output::Remembrance(_) if due.pending => return Ok(()),
-            Output::Remembrance(id) => self.record(&due.run, due.scope, revision, Event::BeginDelivery(id), consumer.now())?,
+            Output::Remembrance(id) => {
+                let now = consumer.now();
+                let request = if due.pending { Err(Error::Busy) } else {
+                    self.record(&due.run, due.scope, revision, Event::BeginDelivery(id), now)
+                };
+                match request {
+                    Err(Error::Busy) => {
+                        self.record(&due.run, due.scope, revision, Event::DeferDelivery, now)?;
+                        return Ok(());
+                    }
+                    other => other?,
+                }
+            }
             _ => self.current(due, revision, consumer.now())?,
         };
         consumer.emit(&work, output);

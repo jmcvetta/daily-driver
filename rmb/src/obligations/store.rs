@@ -309,7 +309,7 @@ fn check_turn(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
          json_extract(record,'$.delivery.state') IN ('running','queued','admitted'))",
         [], |row| row.get(0),
     )?;
-    if active { Err(Error::Fenced) } else { Ok(()) }
+    if active { Err(Error::Busy) } else { Ok(()) }
 }
 
 enum Operation<'a> {

@@ -217,6 +217,55 @@ fn resumed_delivery_uses_current_facts_not_the_interrupted_decision() {
             let record = inspect(store, run, Scope::Ci);
             assert_eq!(record.last_success, Some(5_002));
             assert_eq!(record.delivery.unwrap().attempts, if relevant && !pending { 2 } else { 1 });
+            if pending {
+                assert!(record.deferred);
+                facts.decision = Some(Decision::Emit(Output::Remembrance(MESSAGE)));
+                pass(store, &mut facts);
+                assert_eq!(facts.notices, [Output::Remembrance(MESSAGE)]);
+                assert_eq!(inspect(store, run, Scope::Ci).delivery.unwrap().attempts, 2);
+            }
+        });
+    }
+}
+
+#[test]
+fn a_deferred_matter_is_reexamined_as_soon_as_the_current_turn_ends() {
+    fixture(|store, run| {
+        register(store, run, Scope::Ci, 100_000);
+        register(store, run, Scope::Review, 1);
+        store.record(run, Scope::Ci, 1, Event::BeginDelivery(MESSAGE), 0).unwrap();
+        store.record(run, Scope::Ci, 2, Event::DeliveryResult(MESSAGE, DeliveryState::Admitted), 1).unwrap();
+        let decision = || Some(Decision::Emit(Output::Remembrance(REQUEST)));
+        let mut facts = Facts { now: 2, decision: decision(), ..Facts::default() };
+        pass(store, &mut facts);
+        let waiting = inspect(store, run, Scope::Review);
+        assert!(waiting.deferred && waiting.delivery.is_none());
+        store.record(run, Scope::Ci, 3, Event::DeliveryResult(MESSAGE, DeliveryState::Finished), 3).unwrap();
+        facts.now = 4;
+        facts.decision = decision();
+        pass(store, &mut facts);
+        assert_eq!(facts.calls, [Scope::Review, Scope::Review]);
+        assert_eq!(facts.notices, [Output::Remembrance(REQUEST)]);
+        assert!(!inspect(store, run, Scope::Review).deferred);
+    });
+}
+
+#[test]
+fn resume_can_revoke_unsent_permission_but_not_an_already_queued_copy() {
+    use rmb::obligations::intonation::{Native, Ticket};
+    for queued in [false, true] {
+        fixture(|store, run| {
+            register(store, run, Scope::Ci, 10_000);
+            let saved = store.record(run, Scope::Ci, 1, Event::BeginDelivery(MESSAGE), 1).unwrap();
+            let ticket = Ticket::new(&saved, MESSAGE);
+            if queued {
+                store.native(&ticket, Native::Dispatch { pending: false }, 2).unwrap();
+            }
+            let mut facts = Facts { now: 3, ..Facts::default() };
+            store.consider(&Trigger { resume: true, ..Trigger::default() }, &mut facts).unwrap();
+            let state = inspect(store, run, Scope::Ci).delivery.unwrap().state;
+            assert_eq!(state, if queued { DeliveryState::Queued } else { DeliveryState::Rejected });
+            assert!(store.native(&ticket, Native::Dispatch { pending: false }, 4).is_err());
         });
     }
 }

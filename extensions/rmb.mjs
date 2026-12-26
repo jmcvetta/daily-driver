@@ -78,6 +78,7 @@ async function exchange(ctx, operation, signal, executable = executablePath()) {
 }
 
 const REMEMBRANCE = "daily-driver:rmb";
+const OBSERVATION = "daily-driver:rmb-native";
 const isRemembrance = message => message?.role === "custom" && message.customType === REMEMBRANCE;
 
 // Use only the bound Omp instance. No address, asserted agent, or session
@@ -113,10 +114,13 @@ export function installIntonation(pi, lifetime, refresh) {
 	}
 	function forward(ctx, ticket, observation) {
 		const signal = lifetime();
+		// Keep native evidence if Omp shuts down before the Rust exchange
+		// finishes. Custom entries never become conversation messages.
+		pi.appendEntry(OBSERVATION, { ticket, observation });
 		const pending = Promise.resolve(events).then(async () => {
 			const reply = await exchange(ctx, { ticket, observation }, signal);
 			if (reply.error) throw new Error(reply.error);
-			if (observation.event === "terminal") await refresh();
+			if (observation.event !== "admission" && !signal.aborted) await refresh();
 		}).catch(error => {
 			if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
 		}).finally(() => {
@@ -125,9 +129,6 @@ export function installIntonation(pi, lifetime, refresh) {
 		events = pending;
 		return pending;
 	}
-	// A child can shut down as soon as its terminal RPC frame is visible.
-	// Drain observations already reported by Omp before releasing its binding.
-	pi.on("session_shutdown", () => events);
 	pi.on("message_start", ({ message }, ctx) => {
 		if (current(message)) return forward(ctx, message.details.ticket, { event: "admission" });
 	});
@@ -140,8 +141,19 @@ export function installIntonation(pi, lifetime, refresh) {
 				return forward(ctx, message.details.ticket, { event: "terminal", reason });
 			}
 		}
-		return events;
+		return refresh();
 	});
+	async function includeCurrent(ctx, message, signal) {
+		if (!current(message)) return false;
+		const ticket = message.details.ticket;
+		const reply = await exchange(ctx, { context: ticket }, signal);
+		if (reply.error) throw new Error(reply.error);
+		if (reply.refuse && current(message)) {
+			callback = undefined;
+			await forward(ctx, ticket, { event: "refused" });
+		}
+		return reply.include === true;
+	}
 	pi.on("context", async ({ messages }, ctx) => {
 		const signal = lifetime();
 		let filtered;
@@ -149,7 +161,7 @@ export function installIntonation(pi, lifetime, refresh) {
 			if (isRemembrance(message)) {
 				let include = false;
 				try {
-					include = current(message) && (await exchange(ctx, { context: message.details.ticket }, signal)).include === true;
+					include = await includeCurrent(ctx, message, signal);
 				} catch (error) {
 					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
 				}
@@ -167,6 +179,22 @@ export function installIntonation(pi, lifetime, refresh) {
 		pi.sendMessage({ customType: REMEMBRANCE, content, details: { ticket, callback: callback.id }, display: true },
 			{ deliverAs: "followUp", triggerTurn: true });
 	};
+}
+
+// Omp may restore a fork containing old native observations. Forward the
+// latest admission and outcome; Rust matches them to its active reservation.
+async function journalEvidence(ctx, signal, executable) {
+	const manager = ctx.sessionManager;
+	const entries = manager.getEntriesView?.() ?? manager.getEntries();
+	const native = entry => entry.type === "custom" && entry.customType === OBSERVATION;
+	const admission = entries.findLast(entry => native(entry) && entry.data.observation.event === "admission");
+	const outcome = entries.findLast(entry => native(entry) && entry.data.observation.event !== "admission");
+	for (const entry of [admission, outcome]) {
+		if (!entry) continue;
+		const { ticket, observation } = entry.data;
+		const reply = await exchange(ctx, { journal: ticket, observation }, signal, executable);
+		if (reply.error) throw new Error(reply.error);
+	}
 }
 
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
@@ -200,6 +228,7 @@ export function connectRmb(ctx, signal, send) {
 				// Forward arrivals together. Only Rust interprets or combines them.
 				const triggers = pending.shift();
 				try {
+					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
 					const reply = await exchange(ctx, { triggers }, signal, executable);
 					if (signal.aborted) return;

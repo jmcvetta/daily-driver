@@ -22,6 +22,8 @@ impl Ticket {
 #[serde(rename_all = "kebab-case", deny_unknown_fields, tag = "event")]
 pub enum Native {
     Dispatch { pending: bool },
+    /// Cancel only a reservation for which Rust has not returned send permission.
+    Withdraw,
     Refused,
     Admission,
     Terminal { reason: Option<String> },
@@ -111,6 +113,7 @@ impl Record {
                     Queued
                 }
             }
+            Native::Withdraw if attempt.state == Running => Rejected,
             Native::Refused if attempt.state == Queued => Rejected,
             Native::Admission if attempt.state == Queued => Admitted,
             Native::Terminal { reason: Some(reason) } if attempt.state == Admitted => match reason.as_str() {
@@ -125,6 +128,46 @@ impl Record {
 }
 
 impl Store<'_> {
+    // Only Dispatch can release text, and it first commits Queued. If it
+    // races this withdrawal exactly one transaction wins. Never withdraw a
+    // possibly submitted copy, even when the session lease has expired.
+    pub(super) fn withdraw_unsent(&self, now: u64) -> Result<(), Error> {
+        use rusqlite::OptionalExtension;
+        let db = self.open(false, true)?;
+        let row: Option<(String, String, String)> = db.query_row(
+            "SELECT run,responsibility,json_extract(record,'$.delivery') FROM obligations
+             WHERE json_extract(record,'$.delivery.state')='running' LIMIT 1",
+            [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        ).optional()?;
+        if let Some((run, scope, saved)) = row {
+            let delivery: Delivery = serde_json::from_str(&saved)?;
+            if delivery.revision == 0 {
+                return Ok(());
+            }
+            let ticket = Ticket {
+                run: serde_json::from_str(&run)?, scope: serde_json::from_str(&scope)?,
+                remembrance: delivery.remembrance, revision: delivery.revision,
+            };
+            match self.native(&ticket, Native::Withdraw, now) {
+                Ok(_) | Err(Error::Stale | Error::Fenced) => (),
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
+    /// Replays only native observations that match an outstanding attempt.
+    /// A journal record can be older than the store or belong to a fork.
+    pub fn reconcile(&self, ticket: &Ticket, event: Native, now: u64) -> Result<(), Error> {
+        if !matches!(event, Native::Admission | Native::Terminal { .. } | Native::Refused) {
+            return Err(Error::Invalid);
+        }
+        match self.native(ticket, event, now) {
+            Ok(_) | Err(Error::Missing | Error::Stale | Error::Fenced) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Rechecks the attempt before queueing. Later callbacks can settle only that
     /// attempt, including after a concurrent control change or examination.
     pub fn native(&self, ticket: &Ticket, event: Native, now: u64) -> Result<Option<String>, Error> {
@@ -146,13 +189,23 @@ impl Store<'_> {
 
     /// A queued copy is not admission. Check controls once more when Omp builds
     /// the conversation, including after a stop while waiting behind user input.
-    pub fn permits_context(&self, ticket: &Ticket, now: u64) -> Result<bool, Error> {
+    pub fn context(&self, ticket: &Ticket, now: u64) -> Result<Context, Error> {
         let work = self.execute(&ticket.run, ticket.scope, Command::Inspect {}, now)?;
         let record = &work.record;
-        Ok(!work.stopped && record.allowed(ticket.scope) && record.delivery.as_ref().is_some_and(|d| {
-            d.revision == ticket.revision && d.remembrance == ticket.remembrance
-                && ((d.state == DeliveryState::Queued && record.revision == ticket.revision + 1)
-                    || d.state == DeliveryState::Admitted)
-        }))
+        let attempt = record.delivery.as_ref().filter(|d| d.revision == ticket.revision
+            && d.remembrance == ticket.remembrance).ok_or(Error::Stale)?;
+        let queued = attempt.state == DeliveryState::Queued;
+        let include = !work.stopped && record.allowed(ticket.scope)
+            && ((queued && record.revision == ticket.revision + 1) || attempt.state == DeliveryState::Admitted);
+        Ok(Context { include, refuse: queued && !include })
     }
+}
+
+#[derive(Serialize)]
+/// Distinguishes refusal before admission from hiding a prior message.
+pub struct Context {
+    /// Omp may include this message in the provider context.
+    pub include: bool,
+    /// Settle an excluded queued copy, never an admitted turn.
+    pub refuse: bool,
 }

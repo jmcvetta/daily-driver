@@ -194,6 +194,9 @@ raw = sys.stdin.buffer.read()
 request = json.loads(raw)
 with open({str(log)!r}, 'a') as stream:
     print(json.dumps(request), file=stream)
+# Lose the terminal exchange after native journalling, before Rust commits.
+if "ticket" in request and request["observation"].get("reason") == "aborted":
+    sys.exit(1)
 fd = os.memfd_create("request")
 os.write(fd, raw)
 os.lseek(fd, 0, 0)
@@ -285,13 +288,16 @@ export default pi => pi.on('session_start', (_, ctx) => {{
         assert len(server.deliveries) == 1
     original = run("INTONE_MAIN", interrupt=True)
     first = inspect("main")
-    assert first["state"] == "interrupted" and first["admitted"] <= first["ended"], first
+    assert first["state"] == "admitted" and "ended" not in first, first
     assert len(server.deliveries) == 1, server.deliveries
     failure.unlink()
     # A cleared failure must not reappear even when the old custom message
     # remains in the session journal.
     run("RMB_RESUME", ["--session", original])
-    assert inspect("main") == first and len(server.deliveries) == 1
+    recovered = inspect("main")
+    assert recovered["state"] == "interrupted" and recovered["attempts"] == 1, recovered
+    assert first["admitted"] == recovered["admitted"] <= recovered["ended"]
+    assert len(server.deliveries) == 1
     failure.touch()
     assert run(args=["--fork", original]) != original
     last = inspect("main")
@@ -300,7 +306,7 @@ export default pi => pi.on('session_start', (_, ctx) => {{
     assert len(server.deliveries) == 2, server.deliveries
     for content in server.deliveries:
         assert content in (TEXT, [{"type": "text", "text": TEXT}]), content
-    observations = [e["observation"]["event"] for e in events() if "observation" in e]
+    observations = [e["observation"]["event"] for e in events() if "ticket" in e]
     assert observations == ["dispatch", "admission", "terminal"] * 3, observations
     print("Child and fork: 3 attempts, 3 admissions, 1 interruption, 2 normal ends, 2 provider inputs;"
           " one active obligation each, no action inferred")

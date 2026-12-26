@@ -30,6 +30,7 @@ enum Operation {
     Native { triggers: Vec<Trigger> },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
+    Journal { journal: Ticket, observation: Native },
 }
 
 #[derive(Deserialize)]
@@ -101,8 +102,13 @@ fn dispatch() -> Result<Value, Error> {
             let text = store.native(&ticket, observation, live.now())?;
             Ok(json!({"version":1, "text":text}))
         }
+        Operation::Journal { journal, observation } => {
+            store.reconcile(&journal, observation, live.now())?;
+            Ok(json!({"version":1}))
+        }
         Operation::Context { context } => {
-            Ok(json!({"version":1, "include":store.permits_context(&context, live.now())?}))
+            let decision = store.context(&context, live.now())?;
+            Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
         }
         Operation::Native { triggers } => {
             let mut trigger = Trigger::default();
