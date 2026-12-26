@@ -104,7 +104,7 @@ os.execl({str(binary)!r}, 'rmb')
     barrier = base / 'terminal.mjs'
     barrier.write_text(f'''import {{ writeFileSync }} from 'node:fs';
 export default pi => pi.on('agent_end', event => {{
-    if (event.messages.some(m => m.customType === 'daily-driver:rmb'))
+    if (event.isTerminal !== false && !event.willContinue)
         writeFileSync({json.dumps(str(done))}, event.messages.at(-1).stopReason);
 }});
 ''')
@@ -182,36 +182,67 @@ export default pi => {{
         try:
             rpc.send({'type': 'prompt', 'message': phase})
             rpc.terminal()
+            # RPC publishes agent_end before the extension finishes draining
+            # its terminal callbacks. Disconnect only after that native fence.
+            assert select.select([reader], [], [], 6)[0] and os.read(reader, 32) == b'stop'
             original = session(rpc)
+            database, = set(state.glob('main-*.sqlite')) - prior
+            deadlines = scale_plan(database)
             if abrupt:
                 rpc.process.kill()
         finally:
             rpc.close()
         assert rpc.process.returncode == (-9 if abrupt else 0), rpc.process.returncode
-        database, = set(state.glob('main-*.sqlite')) - prior
-        return original, database
+        return original, database, deadlines
+
+    def scale_plan(path):
+        # Only while Omp is attached, after its turn has finished. The native
+        # timer remains armed at the original deadline until disconnect.
+        connection = sqlite3.connect(path)
+        try:
+            now = time.time_ns() // 1_000_000
+            with connection:
+                rows = connection.execute('SELECT rowid, record FROM obligations').fetchall()
+                assert len(rows) == 5
+                for rowid, raw in rows:
+                    record = json.loads(raw)
+                    interval = record['cadence']['interval']
+                    remaining = record['plan']['due'] - now
+                    assert 0 < remaining <= interval and interval >= 120_000
+                    # Scale remaining time and cadence by 500. Allow an extra
+                    # second for graceful shutdown before the first deadline.
+                    record['cadence']['interval'] = interval // 500
+                    record['plan']['due'] = now + 1000 + remaining // 500
+                    connection.execute('UPDATE obligations SET record=? WHERE rowid=?',
+                                       (json.dumps(record), rowid))
+            return {rowid: json.loads(raw) for rowid, raw in connection.execute(
+                'SELECT rowid, record FROM obligations')}
+        finally:
+            connection.close()
 
     def counters():
         return len(calls()), len(source.calls), dict(provider.counts), len(events())
 
-    def miss_deadlines():
-        # Scale 120 seconds to 120 ms in this disconnected, private store only.
-        # Cross each deadline on the actual clock; never backdate a record.
-        start_ms = time.time_ns() // 1_000_000
-        with db:
-            db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)", (start_ms + 120,))
-        assert all(r['plan']['due'] == start_ms + 120 for r in records().values())
+    def miss_deadlines(saved):
+        # The absent owner cannot advance the record. Project each next
+        # instant from the stored due and cadence, and check that no writer did.
+        instants = {row: [record['plan']['due'] + n * record['cadence']['interval'] for n in range(3)]
+                    for row, record in saved.items()}
+        assert all(len(set(times)) == 3 for times in instants.values())
+        assert time.time_ns() // 1_000_000 < min(times[0] for times in instants.values())
         before = counters()
         source.checks = {42: 'failure', 43: 'failure'}
-        for n in (1, 2, 3):
-            due = start_ms + n * 120
-            assert time.time_ns() // 1_000_000 < due
-            assert not select.select([reader], [], [], (due - time.time_ns() / 1_000_000) / 1000)[0]
+        for due in sorted({t for times in instants.values() for t in times}):
+            remaining = max(0, (due * 1_000_000 - time.time_ns()) / 1_000_000_000)
+            assert not select.select([reader], [], [], remaining)[0]
             assert time.time_ns() // 1_000_000 >= due
-            assert before == counters()
+            assert before == counters(), (before, counters(), calls()[before[0]:], events()[before[3]:])
             assert not any(Path(f'/proc/{pid}/exe').resolve() == binary for pid, _ in calls())
-            if n == 2:
+            assert saved == {rowid: json.loads(raw) for rowid, raw in db.execute(
+                'SELECT rowid, record FROM obligations')}
+            if due >= max(times[1] for times in instants.values()):
                 source.checks[43] = 'success'
+        print('Elapsed durable deadlines (ms):', instants)
         return before
 
     db = None
@@ -225,20 +256,21 @@ export default pi => {{
             if db is not None:
                 db.close()
             delivered = len(provider.deliveries)
-            original, database = register_pending(abrupt)
+            original, database, deadlines = register_pending(abrupt)
             db = sqlite3.connect(database)
             initial = records()
             assert len(initial) == 5 and all(r['last_success'] for r in initial.values()), (initial, source.calls)
             assert initial[42, 'ci']['last_pr']['ci'] == initial[43, 'review']['last_pr']['ci'] == 'pending'
             assert all(r['delivery'] is None for r in initial.values())
             assert len(provider.deliveries) == delivered
-            before = miss_deadlines()
+            before = miss_deadlines(deadlines)
             rpc = start('--fork' if abrupt else '--session', original)
             try:
                 rpc.terminal()
                 assert select.select([reader], [], [], 6)[0] and os.read(reader, 32) == b'stop'
                 resumed = session(rpc)
                 assert (resumed != original) == abrupt
+                deadlines = scale_plan(database)
             finally:
                 rpc.close()
             requests = [r for _, r in calls()[before[0]:]]
@@ -260,7 +292,7 @@ export default pi => {{
                   len(current), 'responsibilities,', len(source.calls) - before[1], 'source reads,',
                   '1 new admission and provider delivery; resolved review quiet')
             # A separate overdue resume for the same failure must not redeliver.
-            before = miss_deadlines()
+            before = miss_deadlines(deadlines)
             rpc = start('--session', resumed)
             try:
                 session(rpc)
