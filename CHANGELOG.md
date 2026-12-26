@@ -91,6 +91,20 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.109.0](https://github.com/jmcvetta/daily-driver/compare/v0.108.1...v0.109.0) (2026-12-26)
+
+
+### Features
+
+* **rmb:** batch compatible GitHub connection reads ([#1560](https://github.com/jmcvetta/daily-driver/issues/1560)) ([42ec254](https://github.com/jmcvetta/daily-driver/commit/42ec254a5543b0b8768d7a6d22150972adbcdceb))
+* **rmb:** deliver Remembrances through the live Omp agent ([#1561](https://github.com/jmcvetta/daily-driver/issues/1561)) ([b2cfff0](https://github.com/jmcvetta/daily-driver/commit/b2cfff00a2e79d75be45433e7b123c1f472e65e1))
+* **rmb:** examine the eight supported resources ([#1562](https://github.com/jmcvetta/daily-driver/issues/1562)) ([78477f2](https://github.com/jmcvetta/daily-driver/commit/78477f2ae6619be33487c915e46837cd22ed8281))
+* **rmb:** recover missed PR and review events in live Omp sessions ([#1563](https://github.com/jmcvetta/daily-driver/issues/1563)) ([253c03e](https://github.com/jmcvetta/daily-driver/commit/253c03e40655a7de6e57082adf5db9a98238e703))
+* **rmb:** retain and control obligations across Omp sessions ([#1555](https://github.com/jmcvetta/daily-driver/issues/1555)) ([e36888c](https://github.com/jmcvetta/daily-driver/commit/e36888c9c0592ccb02b164b02929450781fd3bf1))
+* **rmb:** schedule live obligations with one Omp timer ([#1559](https://github.com/jmcvetta/daily-driver/issues/1559)) ([de80a34](https://github.com/jmcvetta/daily-driver/commit/de80a34d09b8392d18f7cfafedcd66fcc9eee663))
+* **rmb:** share and revalidate GitHub reads ([#1558](https://github.com/jmcvetta/daily-driver/issues/1558)) ([2e68d10](https://github.com/jmcvetta/daily-driver/commit/2e68d1095c7bbbeaed0adbce9026d82e8f8221ce))
+* **rmb:** verify clean PR updates and notify only the operator ([#1565](https://github.com/jmcvetta/daily-driver/issues/1565)) ([49b60fe](https://github.com/jmcvetta/daily-driver/commit/49b60fe2886983ea75b6f065c7115d89cc02b4d2))
+
 ## [0.108.1](https://github.com/jmcvetta/daily-driver/compare/v0.108.0...v0.108.1) (2026-12-26)
 
 
