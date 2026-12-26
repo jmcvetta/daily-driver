@@ -37,11 +37,10 @@ function register(input, controls) {
 function inspect(agent, key, responsibility, record, now, runRevision) {
 	const overdue = record.lifecycle === "active" && record.next.due <= now;
 	const required = scopes.includes(record.next.condition) ? record.next.condition : responsibility;
-	const facts = Object.values(record.evidence);
-	const gap = facts.find(item => item.coverage !== "covered");
 	const current = record.evidence[required];
-	const coverage = gap?.coverage ?? current?.coverage ?? "unknown";
-	const attention = gap?.attention ?? facts.find(item => item.attention)?.attention ?? null;
+	const coverage = current?.coverage ?? "unknown";
+	const gap = coverage === "failed" || coverage === "incomplete";
+	const attention = current?.attention ?? null;
 	const blockers = current?.blockers ?? null;
 	const lastSuccess = current?.lastSuccess ?? null;
 	const status = record.lifecycle !== "active" ? record.lifecycle :

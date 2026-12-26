@@ -413,7 +413,12 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		run("register", registration);
 		run("examine", { revision: 1, scope: "ci", observedAt: 80, coverage: "covered", blockers: [] });
 		run("examine", { revision: 2, scope: "review", observedAt: 90, coverage: "failed", failure: "timeout" });
-		assert.deepEqual(run("inspect").blockers, []);
+		const waiting = run("inspect");
+		assert.deepEqual(waiting.blockers, []);
+		assert.equal(waiting.status, "wait");
+		assert.equal(waiting.coverage, "covered");
+		assert.equal(waiting.attention, null);
+		assert.equal(waiting.evidence.review.coverage, "failed");
 		run("examine", { revision: 3, scope: "review", observedAt: 91, coverage: "covered" });
 		run("examine", { revision: 4, scope: "ci", observedAt: 92, coverage: "failed", failure: "denied" });
 		run("examine", { revision: 5, scope: "currency", observedAt: 93, coverage: "covered" });
@@ -422,6 +427,11 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal(result.lastSuccess.at, 80);
 		assert.equal(result.evidence.ci.coverage, "failed");
 		assert.equal(result.attention, "coverage");
+		const updated = run("checkpoint", { revision: 6, kind: "wait", condition: "currency", due: 150 });
+		assert.equal(updated.status, "wait");
+		assert.equal(updated.lastSuccess.at, 93);
+		assert.equal(updated.attention, null);
+		assert.equal(updated.evidence.ci.coverage, "failed");
 	}));
 	check("Run controls reject stale sibling state and preserve completed records", () => withStore(run => {
 		run("register", registration);
