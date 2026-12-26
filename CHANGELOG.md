@@ -91,6 +91,13 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.108.1](https://github.com/jmcvetta/daily-driver/compare/v0.108.0...v0.108.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **provenance:** allow guarded Git commit without native API ([#1551](https://github.com/jmcvetta/daily-driver/issues/1551)) ([0fa9bd9](https://github.com/jmcvetta/daily-driver/commit/0fa9bd98eb0f811da31d2094663821ecbd244f1b))
+
 ## [0.108.0](https://github.com/jmcvetta/daily-driver/compare/v0.107.0...v0.108.0) (2026-12-26)
 
 
