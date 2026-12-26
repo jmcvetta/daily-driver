@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import select
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
@@ -33,6 +34,8 @@ def examine(subjects):
 TITLE = ("daily_driver_set_session_title", {"title": "Obligation proof"})
 REGISTER = watch("register", authority="clean-branch-update", plan={"next": "wait-ci", "due": 2000000000000})
 INSPECT = watch("inspect")
+DUE = watch("register", authority="observe", plan={"next": "wait-ci", "due": 1})
+TEXT = "fixture.example/team/repo#42: CI failed."
 SCENARIOS = {
     "RMB_MAIN": [TITLE, REGISTER, watch("hold", revision=1, scope="landing"), INSPECT,
                  ("task", {"i": "Running disposable proof", "context": "Local isolated sessions only.",
@@ -47,6 +50,12 @@ SCENARIOS = {
         examine([{"variant": "worker-status", "jobs": ["absent-worker-job-id"]}]),
         examine([{"variant": "unlisted-shell", "command": "touch rmb-marker-never"}]),
     ],
+    "INTONE_MAIN": [TITLE, DUE],
+    "INTONE_CHILD": [TITLE, DUE],
+    "INTONE_PARENT": [TITLE, ("task", {"i": "Checking child delivery", "context": "Use only local tools.",
+                                      "tasks": [{"agent": "proof", "name": "Recipient", "task": "INTONE_CHILD",
+                                                 "solutionSpace": "Use the local extension only."}]}),
+                      ("wait", {"i": "Waiting for child delivery"})],
 }
 
 
@@ -60,6 +69,9 @@ class Provider(BaseHTTPRequestHandler):
         messages = json.loads(self.rfile.read(int(self.headers["Content-Length"])))['messages']
         phase = next((phase for message in reversed(messages) if message["role"] == "user"
                       for phase in SCENARIOS if phase in str(message["content"])), None)
+        if messages[-1]["role"] == "user" and TEXT in str(messages[-1]["content"]):
+            self.server.deliveries.append(messages[-1]["content"])
+            phase = "DELIVERY"
         results = self.server.results
         for message in messages:
             if message["role"] == "tool":
@@ -115,6 +127,10 @@ def exercise(server, base):
         finally:
             rpc.close()
 
+    if sys.argv[1:] == ["--intonation"]:
+        (home / "state").mkdir()
+        return intonation(base, env, extension, server)
+
     original = session("RMB_MAIN")
     # Seed a crash snapshot in the disposable store only. The public tool cannot
     # submit evidence. Rust integration tests exercise the actual transitions.
@@ -124,7 +140,7 @@ def exercise(server, base):
         "revision": 13,
         "ministration": {"request": pending, "started": 123, "observed": None, "outcome": "pending"},
         "delivery": {"remembrance": "8008af9d-574c-4494-a8dc-5d7900dbb130", "state": "rejected",
-                     "started": 124, "attempts": 5, "remaining": 0},
+                     "revision": 12, "started": 124, "attempts": 5, "remaining": 0},
     }
     db = sqlite3.connect(database)
     try:
@@ -180,6 +196,141 @@ def exercise(server, base):
     print("Omp main and child isolated; resume and fork preserved controls, request and budget; unrelated session denied")
     print("Live Omp native worker facts reached Rust and unlisted variant with command was refused")
     lifecycle(base, env, original, database, extension, server)
+    intonation(base, env, extension, server)
+
+
+def intonation(base, env, extension, server):
+    """Exercise the production transport, replacing only the workflow consumer."""
+    state = Path(env["XDG_STATE_HOME"])
+    failure = state / "failed"
+    failure.touch()
+    log = base / "transport"
+    binary = Path(env["DAILY_DRIVER_RMB"])
+    consumer = binary.parent / "examples/intonation"
+    assert consumer.is_file(), "cargo build --manifest-path rmb/Cargo.toml --example intonation"
+    wrapper = base / "local-facts"
+    wrapper.write_text(f"""#!/usr/bin/python3
+import json, os, sys
+raw = sys.stdin.buffer.read()
+request = json.loads(raw)
+with open({str(log)!r}, 'a') as stream:
+    print(json.dumps(request), file=stream)
+# Lose the terminal exchange after native journalling, before Rust commits.
+if "ticket" in request and request["observation"].get("reason") == "aborted":
+    sys.exit(1)
+fd = os.memfd_create("request")
+os.write(fd, raw)
+os.lseek(fd, 0, 0)
+os.dup2(fd, 0)
+os.execl({str(consumer)!r} if 'triggers' in request else {str(binary)!r}, 'rmb')
+""")
+    wrapper.chmod(0o700)
+    env = {**env, "DAILY_DRIVER_RMB": str(wrapper)}
+    cancel = base / "cancel.mjs"
+    cancel.write_text("""export default pi => {
+    pi.on('message_start', ({message}, ctx) => {
+        if (message.customType === 'daily-driver:rmb') ctx.abort();
+    });
+};
+""")
+
+    # RPC reports agent_end before extension handlers finish. Await the next
+    # registered handler rather than shutting the owner down mid-callback.
+    done = base / "terminal"
+    os.mkfifo(done)
+    barrier = base / "terminal.mjs"
+    barrier.write_text(f"""import {{ writeFileSync }} from 'node:fs';
+export default pi => pi.on('agent_end', event => {{
+    if (event.messages.some(m => m.customType === 'daily-driver:rmb')) {{
+        writeFileSync({json.dumps(str(done))}, event.messages.at(-1).stopReason ?? 'unknown');
+    }}
+}});
+""")
+
+    def run(phase=None, args=(), interrupt=False):
+        extensions = ([cancel] if interrupt else []) + [extension, barrier, capture]
+        reader = os.open(done, os.O_RDWR | os.O_NONBLOCK)
+        rpc = Rpc(base, env, extensions=extensions, extra_args=args, tools="read,task,wait")
+        try:
+            if phase:
+                rpc.send({"type": "prompt", "message": phase})
+            rpc.terminal()
+            if phase in ("INTONE_MAIN", None):
+                assert select.select([reader], [], [], 6)[0], (events(), server.counts)
+                reason = os.read(reader, 32)
+                assert reason == (b"aborted" if interrupt else b"stop"), (reason, server.counts)
+            rpc.send({"type": "get_state", "id": "view"})
+            return rpc.until(lambda f: f.get("id") == "view")["data"]["sessionFile"]
+        finally:
+            rpc.close()
+            os.close(reader)
+
+    def events():
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def inspect(role):
+        owner = next(e["agent"] for e in reversed(events()) if e["agent"]["role"] == role and "ticket" in e)
+        path = state / f'daily-driver/rmb/{role}-{owner["lineage"]}.sqlite'
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            record, = db.execute("SELECT record FROM obligations").fetchall()
+            assert not db.execute("SELECT * FROM stops").fetchall()
+            saved = json.loads(record[0])
+            assert saved["discharged"] is None and saved["action_at"] is None
+            return saved["delivery"]
+        finally:
+            db.close()
+
+    journal = base / "child-journal"
+    capture = base / "capture.mjs"
+    capture.write_text(f"""import {{ writeFileSync }} from 'node:fs';
+export default pi => pi.on('session_start', (_, ctx) => {{
+    if (ctx.agent.kind === 'sub') writeFileSync({json.dumps(str(journal))},
+        JSON.stringify([ctx.sessionManager.getSessionId(), ctx.sessionManager.getSessionFile()]));
+}});
+""")
+    parent = run("INTONE_PARENT")
+    child = inspect("sub")
+    assert child["state"] == "finished" and child["attempts"] == 1, (child, [e.get("observation") for e in events()], server.counts)
+    assert len(server.deliveries) == 1, server.deliveries
+    child_id, child_file = json.loads(journal.read_text())
+    for session in (child_file, parent):
+        before = len(events())
+        rpc = Rpc(base, env, extensions=[extension], extra_args=["--session", session])
+        try:
+            rpc.send({"type": "get_state", "id": "negative"})
+            view = rpc.until(lambda f: f.get("id") == "negative")["data"]
+            if session == child_file:
+                assert view["sessionId"] == child_id, view.keys()
+        finally:
+            rpc.close()
+        calls = events()[before:]
+        assert calls and all(e["agent"]["role"] == "main" and "ticket" not in e for e in calls), calls
+        assert len(server.deliveries) == 1
+    original = run("INTONE_MAIN", interrupt=True)
+    first = inspect("main")
+    assert first["state"] == "admitted" and "ended" not in first, first
+    assert len(server.deliveries) == 1, server.deliveries
+    failure.unlink()
+    # A cleared failure must not reappear even when the old custom message
+    # remains in the session journal.
+    run("RMB_RESUME", ["--session", original])
+    recovered = inspect("main")
+    assert recovered["state"] == "interrupted" and recovered["attempts"] == 1, recovered
+    assert first["admitted"] == recovered["admitted"] <= recovered["ended"]
+    assert len(server.deliveries) == 1
+    failure.touch()
+    assert run(args=["--fork", original]) != original
+    last = inspect("main")
+    assert last["remembrance"] == first["remembrance"] and last["attempts"] == 2, last
+    assert last["state"] == "finished" and last["admitted"] <= last["ended"], last
+    assert len(server.deliveries) == 2, server.deliveries
+    for content in server.deliveries:
+        assert content in (TEXT, [{"type": "text", "text": TEXT}]), content
+    observations = [e["observation"]["event"] for e in events() if "ticket" in e]
+    assert observations == ["dispatch", "admission", "terminal"] * 3, observations
+    print("Child and fork: 3 attempts, 3 admissions, 1 interruption, 2 normal ends, 2 provider inputs;"
+          " one active obligation each, no action inferred")
 
 
 def lifecycle(base, env, original, database, extension, server):
@@ -281,7 +432,7 @@ os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
 
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
-        server.results, server.counts = {}, {}
+        server.results, server.counts, server.deliveries = {}, {}, []
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory(prefix="rmb-proof-") as directory:

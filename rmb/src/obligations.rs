@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use uuid::Uuid;
 
 mod store;
+/// Admits a Remembrance and reconciles native Omp turn events.
+pub mod intonation;
 pub use store::Store;
 /// Selects and processes due work for one live obligee.
 pub mod schedule;
@@ -19,6 +21,8 @@ pub enum Error {
     Stale,
     #[error("Obligation stopped or discharged")]
     Ended,
+    #[error("Another delivery turn is still active")]
+    Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
     #[error("Private obligation storage unavailable")]
@@ -61,7 +65,7 @@ pub enum Scope {
 }
 
 /// A normalized work identity shared by the responsibilities in one run.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Run {
     workflow: String,
     repository: String,
@@ -177,6 +181,8 @@ pub enum Attention {
 #[serde(rename_all = "kebab-case")]
 pub enum DeliveryState {
     Running,
+    /// Submitted to the native queue, not yet admitted to the conversation.
+    Queued,
     Admitted,
     Interrupted,
     Rejected,
@@ -186,6 +192,18 @@ pub enum DeliveryState {
 /// One recorded delivery and its remaining budget, independent of action evidence.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Delivery {
+    /// Running revision used to fence callbacks from an earlier attempt.
+    #[serde(default)]
+    pub revision: u64,
+    /// Native conversation admission, independent of provider activity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admitted: Option<u64>,
+    /// Confirmed terminal outcome, not inferred from inactivity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<u64>,
+    /// Earliest permitted fresh examination for another attempt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_at: Option<u64>,
     /// Stable identity across retries.
     pub remembrance: Uuid,
     /// Latest attempt state.
@@ -231,6 +249,8 @@ pub enum Event {
     Failed(Failure),
     BeginUpdate(Uuid),
     UpdateResult(Uuid, Outcome),
+    /// Keep a matter due until the native queue and prior turn are clear.
+    DeferDelivery,
     BeginDelivery(Uuid),
     DeliveryResult(Uuid, DeliveryState),
     ActionObserved,
@@ -265,6 +285,11 @@ pub struct Record {
     pub ministration: Option<Ministration>,
     /// Latest delivery, separate from evidence the agent acted.
     pub delivery: Option<Delivery>,
+    /// A fresh decision is owed when higher-priority native work drains.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deferred: bool,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    retired: BTreeSet<Uuid>,
     /// Time action was independently observed.
     pub action_at: Option<u64>,
      /// Durable polling and event history, absent on unscheduled records.
@@ -288,6 +313,8 @@ impl Record {
             attention: None,
             ministration: None,
             delivery: None,
+            deferred: false,
+            retired: BTreeSet::new(),
             action_at: None,
              cadence: None,
         }
@@ -304,29 +331,6 @@ impl Record {
         if self.holds.contains(&scope) || self.recheck.contains(&scope) {
             return Err(Error::Fenced);
         }
-        Ok(())
-    }
-
-    fn begin_delivery(&mut self, remembrance: Uuid, now: u64) -> Result<(), Error> {
-        let mut attempts = 0;
-        if let Some(last) = &self.delivery {
-            if matches!(last.state, DeliveryState::Running | DeliveryState::Admitted) {
-                return Err(Error::Fenced);
-            }
-            if last.remembrance == remembrance {
-                if last.remaining == 0 || last.state == DeliveryState::Finished {
-                    return Err(Error::Fenced);
-                }
-                attempts = last.attempts;
-            }
-        }
-        self.delivery = Some(Delivery {
-            remembrance,
-            state: DeliveryState::Running,
-            started: now,
-            attempts: attempts + 1,
-            remaining: 4 - attempts,
-        });
         Ok(())
     }
 
@@ -375,31 +379,13 @@ impl Record {
                 attempt.outcome = outcome;
                 attempt.observed = Some(now);
             }
+            Event::DeferDelivery => self.deferred = true,
             Event::BeginDelivery(remembrance) => {
                 self.permit(Scope::Delivery)?;
                 self.permit(responsibility)?;
                 self.begin_delivery(remembrance, now)?;
             }
-            Event::DeliveryResult(id, state) => {
-                let attempt = self.delivery.as_mut().ok_or(Error::Fenced)?;
-                if attempt.remembrance != id
-                    || !matches!(
-                        (&attempt.state, &state),
-                        (
-                            DeliveryState::Running,
-                            DeliveryState::Admitted
-                                | DeliveryState::Rejected
-                                | DeliveryState::Interrupted
-                        ) | (
-                            DeliveryState::Admitted,
-                            DeliveryState::Interrupted | DeliveryState::Finished
-                        )
-                    )
-                {
-                    return Err(Error::Fenced);
-                }
-                attempt.state = state;
-            }
+            Event::DeliveryResult(id, state) => self.delivery_result(id, state, now)?,
             Event::ActionObserved => self.action_at = Some(now),
         }
         Ok(())

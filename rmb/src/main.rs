@@ -2,6 +2,7 @@ use rmb::examination::{ExamineRequest, NativePayload, examine_request};
 use rmb::github::{Access, Client};
 use rmb::obligations::{
     Agent, Command, Error, Event, Failure, Inspection, Outcome, Run, Scope, Store,
+    intonation::{Native, Ticket},
     schedule::{Consumer, Decision, Examination, Output, Trigger},
 };
 use serde::Deserialize;
@@ -32,6 +33,9 @@ enum Operation {
     Tool { key: String, request: Request },
     Native { triggers: Vec<Trigger> },
     Examine { key: String, request: ExamineEnvelope },
+    Delivery { ticket: Ticket, observation: Native },
+    Context { context: Ticket },
+    Journal { journal: Ticket, observation: Native },
 }
 
 #[derive(Deserialize)]
@@ -114,6 +118,7 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
 #[derive(Default)]
 struct Live {
     gaps: usize,
+    tickets: Vec<Ticket>,
 }
 
 impl Consumer for Live {
@@ -133,9 +138,11 @@ impl Consumer for Live {
         Outcome::Rejected
     }
 
-    fn emit(&mut self, _: &Inspection<'_>, output: Output) {
-        if output == Output::CoverageGap {
-            self.gaps += 1;
+    fn emit(&mut self, work: &Inspection<'_>, output: Output) {
+        match output {
+            Output::Remembrance(id) => self.tickets.push(Ticket::new(work, id)),
+            Output::CoverageGap => self.gaps += 1,
+            Output::OperatorNotice => (),
         }
     }
 }
@@ -151,35 +158,46 @@ fn dispatch() -> Result<Value, Error> {
         return Err(Error::Invalid);
     }
     let directory = state_directory()?;
+    if !matches!(envelope.operation, Operation::Examine { .. })
+        && input.len() as u64 > MAX_OBLIGATION_REQUEST
+    {
+        return Err(Error::Invalid);
+    }
+    let store = Store::new(&directory, &envelope.agent)?;
+    let mut live = Live::default();
     match envelope.operation {
         Operation::Examine { key, request } => {
             Run::parse(&key)?;
             examine_reply(request, &directory)
         }
         Operation::Tool { key, request } => {
-            if input.len() as u64 > MAX_OBLIGATION_REQUEST {
-                return Err(Error::Invalid);
-            }
-            let store = Store::new(&directory, &envelope.agent)?;
             let run = Run::parse(&key)?;
             let refresh = !matches!(request.command, Command::Inspect {});
-            let inspection = store.execute(&run, request.responsibility, request.command, now_ms()?)?;
+            let inspection = store.execute(&run, request.responsibility, request.command, live.now())?;
             Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
         }
+        Operation::Delivery { ticket, observation } => {
+            let text = store.native(&ticket, observation, live.now())?;
+            Ok(json!({"version":1, "text":text}))
+        }
+        Operation::Journal { journal, observation } => {
+            store.reconcile(&journal, observation, live.now())?;
+            Ok(json!({"version":1}))
+        }
+        Operation::Context { context } => {
+            let decision = store.context(&context, live.now())?;
+            Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
+        }
         Operation::Native { triggers } => {
-            if input.len() as u64 > MAX_OBLIGATION_REQUEST {
-                return Err(Error::Invalid);
-            }
-            let store = Store::new(&directory, &envelope.agent)?;
-            let mut live = Live::default();
             let mut trigger = Trigger::default();
             for incoming in triggers {
                 trigger.resume |= incoming.resume;
+                trigger.pending |= incoming.pending;
                 trigger.hints.extend(incoming.hints);
             }
             let deadline = store.consider(&trigger, &mut live)?;
             let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
-            Ok(json!({"version":1, "deadline":deadline, "notice":notices}))
+            Ok(json!({"version":1, "deadline":deadline, "notice":notices, "tickets":live.tickets}))
         }
     }
 }

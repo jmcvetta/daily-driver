@@ -99,37 +99,39 @@ fn registration_and_restart_preserve_effects_and_spent_budget() {
             2,
         )
         .unwrap();
-    store
-        .record(&run, scope, 2, Event::BeginUpdate(REQUEST), 3)
-        .unwrap();
-    for revision in (3..13).step_by(2) {
+    for revision in (2..17).step_by(3) {
+        let now = revision * 60_000;
+        store.record(&run, scope, revision, Event::Examined {
+            attention: Some(Attention::Conflict), blockers: None, completion: None,
+        }, now).unwrap();
         store
-            .record(&run, scope, revision, Event::BeginDelivery(ID), 4)
+            .record(&run, scope, revision + 1, Event::BeginDelivery(ID), now)
             .unwrap();
         store
             .record(
                 &run,
                 scope,
-                revision + 1,
+                revision + 2,
                 Event::DeliveryResult(ID, DeliveryState::Rejected),
-                5,
+                now,
             )
             .unwrap();
     }
+    store.record(&run, scope, 17, Event::BeginUpdate(REQUEST), 1_000_000).unwrap();
     let reopened = Store::new(&path, &agent).unwrap();
     let normalized = Run::parse(&KEY.to_lowercase()).unwrap();
     let saved = reopened.execute(&normalized, scope, register(), 6).unwrap();
-    assert_eq!(saved.record.revision, 13);
+    assert_eq!(saved.record.revision, 18);
     assert_eq!(saved.unresolved, Some(REQUEST));
     assert!(saved.record.holds.contains(&Scope::Landing));
     assert_eq!(saved.record.plan.due, 200);
     assert_eq!(saved.record.delivery.unwrap().remaining, 0);
     assert!(matches!(
-        reopened.record(&run, scope, 13, Event::BeginDelivery(ID), 6),
+        reopened.record(&run, scope, 18, Event::BeginDelivery(ID), 1_000_001),
         Err(Error::Fenced)
     ));
     assert!(matches!(
-        reopened.record(&run, scope, 13, Event::BeginUpdate(ID), 6),
+        reopened.record(&run, scope, 18, Event::BeginUpdate(ID), 1_000_001),
         Err(Error::Fenced)
     ));
     let db =
@@ -155,10 +157,10 @@ fn stop_fences_all_responsibilities_but_not_another_run() {
     store.execute(&run, ci, register(), 1).unwrap();
     store.execute(&run, scope, currency(), 1).unwrap();
     store
-        .record(&run, scope, 1, Event::BeginUpdate(REQUEST), 2)
+        .record(&run, scope, 1, Event::BeginDelivery(ID), 2)
         .unwrap();
     store
-        .record(&run, scope, 2, Event::BeginDelivery(ID), 3)
+        .record(&run, scope, 2, Event::BeginUpdate(REQUEST), 3)
         .unwrap();
     store
         .execute(&run, ci, Command::Stop { revision: 1 }, 4)

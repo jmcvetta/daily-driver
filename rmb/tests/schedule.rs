@@ -117,7 +117,7 @@ fn earlier_wait_and_duplicate_hints_never_delay_coverage() {
         assert_eq!(pass(store, &mut facts), Some(100));
         assert!(facts.calls.is_empty() && facts.notices.is_empty());
         let hint = || Hint { key: KEY.into(), scope: Scope::Ci, sequence: 10 };
-        let trigger = Trigger { hints: vec![hint(),hint()], resume: true };
+        let trigger = Trigger { hints: vec![hint(),hint()], resume: true, pending: false };
         for _ in 0..2 { assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(100)); }
         assert_eq!(facts.calls, [Scope::Ci]);
         facts.now = 100;
@@ -136,9 +136,9 @@ fn early_hints_do_not_spend_the_next_poll_or_retry() {
             assert_eq!(pass(store, &mut facts), Some(first));
             facts.now = 10_000;
             let hint = |sequence| Hint { key: KEY.into(), scope: Scope::Review, sequence };
-            let trigger = Trigger { resume: false, hints: vec![hint(1), hint(3), hint(2)] };
+            let trigger = Trigger { hints: vec![hint(1), hint(3), hint(2)], ..Trigger::default() };
             assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(first));
-            let duplicate = Trigger { resume: false, hints: vec![hint(3)] };
+            let duplicate = Trigger { hints: vec![hint(3)], ..Trigger::default() };
             assert_eq!(store.consider(&duplicate, &mut facts).unwrap(), Some(first));
             assert_eq!(facts.calls, [Scope::Review, Scope::Review]);
             facts.now = first;
@@ -194,28 +194,78 @@ fn one_notice_per_contiguous_gap_and_bounded_backoff() {
 
 #[test]
 fn resumed_delivery_uses_current_facts_not_the_interrupted_decision() {
-    for relevant in [false, true] {
+    for (relevant, pending) in [(false, false), (true, true), (true, false)] {
         fixture(|store, run| {
             register(store, run, Scope::Ci, 1_000_000);
             store.record(run, Scope::Ci, 1, Event::BeginDelivery(MESSAGE), 1).unwrap();
             store.record(run, Scope::Ci, 2, Event::DeliveryResult(MESSAGE, DeliveryState::Interrupted), 2).unwrap();
             let mut facts = Facts {
-                now: 10,
+                now: 5_002,
                 decision: relevant.then_some(Decision::Emit(Output::Remembrance(MESSAGE))),
                 ..Facts::default()
             };
             let mut trigger = Trigger {
                 resume: true,
+                pending,
                 hints: vec![Hint { key: KEY.into(), scope: Scope::Ci, sequence: 1 }],
             };
-            assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(120_010));
+            assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(125_002));
             trigger.resume = false;
-            assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(120_010));
+            assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(125_002));
             assert_eq!(facts.calls, [Scope::Ci]);
-            assert_eq!(facts.notices.len(), usize::from(relevant));
+            assert_eq!(facts.notices.len(), usize::from(relevant && !pending));
             let record = inspect(store, run, Scope::Ci);
-            assert_eq!(record.last_success, Some(10));
-            assert_eq!(record.delivery.unwrap().attempts, if relevant { 2 } else { 1 });
+            assert_eq!(record.last_success, Some(5_002));
+            assert_eq!(record.delivery.unwrap().attempts, if relevant && !pending { 2 } else { 1 });
+            if pending {
+                assert!(record.deferred);
+                facts.decision = Some(Decision::Emit(Output::Remembrance(MESSAGE)));
+                pass(store, &mut facts);
+                assert_eq!(facts.notices, [Output::Remembrance(MESSAGE)]);
+                assert_eq!(inspect(store, run, Scope::Ci).delivery.unwrap().attempts, 2);
+            }
+        });
+    }
+}
+
+#[test]
+fn a_deferred_matter_is_reexamined_as_soon_as_the_current_turn_ends() {
+    fixture(|store, run| {
+        register(store, run, Scope::Ci, 100_000);
+        register(store, run, Scope::Review, 1);
+        store.record(run, Scope::Ci, 1, Event::BeginDelivery(MESSAGE), 0).unwrap();
+        store.record(run, Scope::Ci, 2, Event::DeliveryResult(MESSAGE, DeliveryState::Admitted), 1).unwrap();
+        let decision = || Some(Decision::Emit(Output::Remembrance(REQUEST)));
+        let mut facts = Facts { now: 2, decision: decision(), ..Facts::default() };
+        pass(store, &mut facts);
+        let waiting = inspect(store, run, Scope::Review);
+        assert!(waiting.deferred && waiting.delivery.is_none());
+        store.record(run, Scope::Ci, 3, Event::DeliveryResult(MESSAGE, DeliveryState::Finished), 3).unwrap();
+        facts.now = 4;
+        facts.decision = decision();
+        pass(store, &mut facts);
+        assert_eq!(facts.calls, [Scope::Review, Scope::Review]);
+        assert_eq!(facts.notices, [Output::Remembrance(REQUEST)]);
+        assert!(!inspect(store, run, Scope::Review).deferred);
+    });
+}
+
+#[test]
+fn resume_can_revoke_unsent_permission_but_not_an_already_queued_copy() {
+    use rmb::obligations::intonation::{Native, Ticket};
+    for queued in [false, true] {
+        fixture(|store, run| {
+            register(store, run, Scope::Ci, 10_000);
+            let saved = store.record(run, Scope::Ci, 1, Event::BeginDelivery(MESSAGE), 1).unwrap();
+            let ticket = Ticket::new(&saved, MESSAGE);
+            if queued {
+                store.native(&ticket, Native::Dispatch { pending: false }, 2).unwrap();
+            }
+            let mut facts = Facts { now: 3, ..Facts::default() };
+            store.consider(&Trigger { resume: true, ..Trigger::default() }, &mut facts).unwrap();
+            let state = inspect(store, run, Scope::Ci).delivery.unwrap().state;
+            assert_eq!(state, if queued { DeliveryState::Queued } else { DeliveryState::Rejected });
+            assert!(store.native(&ticket, Native::Dispatch { pending: false }, 4).is_err());
         });
     }
 }
@@ -240,7 +290,7 @@ fn late_update_never_revives_a_stopped_run() {
         let mut facts = Facts { during_update: Some(&stop), decision: Some(Decision::Update(REQUEST)), ..Facts::default() };
         assert_eq!(pass(store, &mut facts), None);
         register(store, run, Scope::Currency, 0);
-        assert_eq!(store.consider(&Trigger {resume:true, hints:vec![]}, &mut facts).unwrap(), None);
+        assert_eq!(store.consider(&Trigger {resume:true, ..Trigger::default()}, &mut facts).unwrap(), None);
         assert_eq!(facts.updates, 1);
         assert!(facts.notices.is_empty());
         assert_eq!(inspect(store, run, Scope::Currency).ministration.unwrap().outcome, Outcome::Pending);
@@ -259,7 +309,7 @@ fn update_is_reassessed_and_resume_reconciles_without_repeating() {
         store.record(run, Scope::Currency, 4, Event::BeginUpdate(other), 1).unwrap();
         facts.now = 2;
         facts.reconciled = Some((other, Outcome::Rejected));
-        assert_eq!(store.consider(&Trigger {resume:true,hints:vec![]}, &mut facts).unwrap(), Some(120_000));
+        assert_eq!(store.consider(&Trigger {resume:true, ..Trigger::default()}, &mut facts).unwrap(), Some(120_000));
         let saved = inspect(store, run, Scope::Currency).ministration.unwrap();
         assert_eq!((saved.outcome, saved.observed), (Outcome::Rejected, Some(2)));
         assert_eq!(facts.updates, 1);

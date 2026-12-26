@@ -12,6 +12,9 @@ pub struct Cadence {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Trigger {
+    /// Native input already has priority. Examine normally, but do not send.
+    #[serde(default)]
+    pub pending: bool,
     /// Reconcile uncertain effects and outstanding delivery before reuse.
     #[serde(default)]
     pub resume: bool,
@@ -38,6 +41,7 @@ pub struct Due {
     pub run: Run,
     /// Only this responsibility can consume the result.
     pub scope: Scope,
+    pending: bool,
     revision: u64,
     hint: Option<u64>,
 }
@@ -92,7 +96,7 @@ pub(super) struct ResultAt {
 impl Record {
     fn resume_due(&self) -> bool {
         self.pending().is_some() || self.delivery.as_ref().is_some_and(|d| {
-            matches!(d.state, DeliveryState::Running | DeliveryState::Admitted)
+            d.active()
                 || (d.remaining > 0 && d.state != DeliveryState::Finished)
         })
     }
@@ -135,6 +139,10 @@ impl Record {
             self.apply(Event::UpdateResult(id, outcome), observed, scope)?;
         }
         self.apply(examination.evidence, observed, scope)?;
+        self.deferred = false;
+        if let Some(retry) = self.delivery.as_ref().and_then(|d| d.retry_at).filter(|at| *at > observed) {
+            due = due.min(retry);
+        }
         self.plan.due = due;
         let cadence = self.cadence.get_or_insert_default();
         if !preserve {
@@ -179,8 +187,9 @@ impl Store<'_> {
             let hint = if hints.is_empty() { None } else {
                 hints.remove(&(key.clone(), scope)).filter(|id| Some(*id) > prior)
             };
-            if record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
-                due.push(Due { run: serde_json::from_str(&key)?, scope, revision: record.revision, hint });
+            let available = record.deferred && !trigger.pending;
+            if available || record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
+                due.push(Due { run: serde_json::from_str(&key)?, scope, pending: trigger.pending, revision: record.revision, hint });
             }
             Ok(())
         })?;
@@ -207,6 +216,9 @@ impl Store<'_> {
         // releases it even on abrupt disconnect; there is no durable work queue.
         let lease = File::open(self.path())?;
         lease.lock()?;
+        if trigger.resume {
+            self.withdraw_unsent(consumer.now())?;
+        }
         for due in self.select(trigger, consumer.now())? {
             match self.process(&due, consumer) {
                 Ok(()) | Err(Error::Stale | Error::Ended | Error::Fenced) => (),
@@ -261,7 +273,19 @@ impl Store<'_> {
 
     fn output(&self, due: &Due, revision: u64, output: Output, consumer: &mut impl Consumer) -> Result<(), Error> {
         let work = match output {
-            Output::Remembrance(id) => self.record(&due.run, due.scope, revision, Event::BeginDelivery(id), consumer.now())?,
+            Output::Remembrance(id) => {
+                let now = consumer.now();
+                let request = if due.pending { Err(Error::Busy) } else {
+                    self.record(&due.run, due.scope, revision, Event::BeginDelivery(id), now)
+                };
+                match request {
+                    Err(Error::Busy) => {
+                        self.record(&due.run, due.scope, revision, Event::DeferDelivery, now)?;
+                        return Ok(());
+                    }
+                    other => other?,
+                }
+            }
             _ => self.current(due, revision, consumer.now())?,
         };
         consumer.emit(&work, output);
@@ -278,10 +302,12 @@ mod tests {
         let mut record = Record::new(Authority::Observe, Plan { next: Step::WaitReview, due: 100 });
         let message = Uuid::from_u128(1);
         for attempt in 1..=5 {
-            record.apply(Event::BeginDelivery(message), attempt, Scope::Review).unwrap();
+            let now = attempt * 60_000;
+            record.apply(Event::Examined { blockers: None, attention: Some(Attention::Review), completion: None }, now, Scope::Review).unwrap();
+            record.apply(Event::BeginDelivery(message), now, Scope::Review).unwrap();
             assert!(record.resume_due());
             record.apply(
-                Event::DeliveryResult(message, DeliveryState::Interrupted), attempt, Scope::Review,
+                Event::DeliveryResult(message, DeliveryState::Interrupted), now, Scope::Review,
             ).unwrap();
             assert_eq!(record.resume_due(), attempt < 5);
         }
