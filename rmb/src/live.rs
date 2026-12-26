@@ -282,7 +282,15 @@ impl Consumer for Live<'_> {
 
     fn emit(&mut self, work: &Inspection<'_>, output: Output) {
         match output {
-            Output::Remembrance(id) => self.tickets.push(Ticket::new(work, id)),
+            Output::Remembrance(id) => {
+                if work.responsibility == Scope::Epic
+                    && let (Some(store), Ok(key)) = (&self.store, serde_json::to_string(work.run))
+                    && let Some(snapshot) = self.epic_cache.get(&key)
+                {
+                    let _ = store.commit_epic_notice(work.run, &snapshot.uncovered(), id);
+                }
+                self.tickets.push(Ticket::new(work, id));
+            }
             Output::CoverageGap => {
                 self.gaps += 1;
                 let (repo, number) = work.run.subject();

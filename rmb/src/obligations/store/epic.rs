@@ -200,39 +200,69 @@ impl Store<'_> {
         Ok(Some(value))
     }
 
-    /// Marks the active notice cleared only when its prior uncovered children resolved by worker coverage or closure.
+    /// Prunes only verified-resolved children (worker-covered, closed, removed) from tracked set.
     pub fn clear_epic_notice(&self, epic_run: &Run, is_resolved: impl Fn(u64) -> bool) -> Result<(), Error> {
         self.edit_epic_record(epic_run, |rec| {
-            if rec.delivery.as_ref().is_none_or(|d| !d.active())
-                && let Some(notice) = &mut rec.coverage_notice
-                && notice.active && notice.children.iter().all(|n| is_resolved(*n))
+            if let Some(notice) = &mut rec.coverage_notice
+                && notice.active
             {
-                notice.active = false;
+                notice.children.retain(|n| !is_resolved(*n));
+                if notice.children.is_empty() {
+                    notice.active = false;
+                }
             }
         })?;
         Ok(())
     }
 
-    /// Returns the notice identity for unchanged uncovered sets or a new generation after a changed set/clearance.
-    pub fn epic_notice_id(&self, epic_run: &Run, uncovered: &[u64]) -> Result<uuid::Uuid, Error> {
-        let repo = epic_run.repository.clone();
-        let epic = epic_run.subject;
-        let mut wanted = uncovered.to_vec();
-        wanted.sort_unstable();
-        wanted.dedup();
-        let updated = self.edit_epic_record(epic_run, |rec| {
-            if let Some(notice) = &rec.coverage_notice
-                && notice.active && notice.children == wanted
-            {
-                return notice.id;
-            }
-            let generation = rec.coverage_notice.as_ref().map_or(1, |n| n.generation.saturating_add(1));
-            let id = crate::epic::coverage_remembrance(&repo, epic, &wanted, generation);
-            rec.coverage_notice = Some(crate::epic::CoverageNotice {
-                id, generation, active: true, children: wanted,
-            });
-            id
-        })?;
-        Ok(updated.unwrap_or_else(|| crate::epic::coverage_remembrance(&repo, epic, uncovered, 1)))
+    /// Read-only plan: emits only for new uncovered children or open delivery retries, never for already-intoned subsets.
+    pub fn epic_notice_to_emit(&self, epic_run: &Run, uncovered: &[u64]) -> Result<Option<uuid::Uuid>, Error> {
+        let db = match self.open(false, true) {
+            Ok(db) => db,
+            Err(Error::File(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let raw: Option<String> = db.query_row(
+            "SELECT record FROM obligations WHERE run=?1 AND responsibility=?2",
+            params![serde_json::to_string(epic_run)?, serde_json::to_string(&Scope::Epic)?],
+            |row| row.get(0),
+        ).optional()?;
+        let Some(raw) = raw else { return Ok(None) };
+        let rec: Record = serde_json::from_str(&raw)?;
+        Ok(plan_epic_notice(epic_run, &rec, uncovered).map(|(id, _, _)| id))
     }
+
+    /// Commits tracked notice identity after BeginDelivery admission succeeded (called from Live emit).
+    pub fn commit_epic_notice(&self, epic_run: &Run, uncovered: &[u64], id: uuid::Uuid) -> Result<(), Error> {
+        self.edit_epic_record(epic_run, |rec| {
+            let (generation, children) = plan_epic_notice(epic_run, rec, uncovered)
+                .map_or((1, uncovered.to_vec()), |(_, generation, children)| (generation, children));
+            rec.coverage_notice = Some(crate::epic::CoverageNotice {
+                id, generation, active: true, children,
+            });
+        })?;
+        Ok(())
+    }
+}
+
+fn plan_epic_notice(epic_run: &Run, rec: &Record, uncovered: &[u64]) -> Option<(uuid::Uuid, u64, Vec<u64>)> {
+    let notice = rec.coverage_notice.as_ref().filter(|n| n.active);
+    let tracked = notice.map_or_else(Vec::new, |n| n.children.clone());
+    let newly = uncovered.iter().any(|n| !tracked.contains(n));
+    let retry_open = rec.delivery.as_ref()
+        .is_some_and(|d| d.active() || (d.remaining > 0 && d.state != crate::obligations::DeliveryState::Finished));
+    if !newly && !retry_open {
+        return None;
+    }
+    if !newly {
+        return notice.map(|n| (n.id, n.generation, tracked));
+    }
+    let generation = rec.coverage_notice.as_ref().map_or(1, |n| n.generation.saturating_add(1));
+    let mut children = tracked;
+    children.extend(uncovered.iter().copied());
+    children.sort_unstable();
+    children.dedup();
+    let (repo, epic) = epic_run.subject();
+    let id = crate::epic::coverage_remembrance(repo, epic, &children, generation);
+    Some((id, generation, children))
 }

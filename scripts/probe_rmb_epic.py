@@ -29,6 +29,7 @@ Rpc = runpy.run_path(str(ROOT / "scripts/probe-pr-inbox.py"))["Rpc"]
 RUN_UUID = "fa6a4974-da61-44b9-95e3-7a50f93198ac"
 PR_RUN_UUID = "11111111-2222-4333-8444-555555555555"
 EPIC, A, B, C, D, E_CHILD = 20, 21, 22, 23, 24, 25
+F_CHILD = 26
 TITLE = ("daily_driver_set_session_title", {"title": "Epic coverage proof"})
 
 
@@ -262,6 +263,8 @@ def build_scenarios(authority):
         "E_CAP_ZERO": [("rmb_fixture_job", {"action": "fill"})] + epic_inspect_change,
         "E_CAP_FREE": [("rmb_fixture_job", {"action": "release_fill"})] + epic_inspect_change,
         "E_UNKNOWN": epic_inspect_change,
+        "E_NEW_SIBLING": epic_inspect_change,
+        "E_SIBLING_SETTLED": epic_inspect_change,
         "E_INSPECT": [
             tool(key_for(authority, B), "child", {"op": "inspect"}),
             tool(key_for(authority, C), "child", {"op": "inspect"}),
@@ -671,8 +674,8 @@ os.execl({str(dest_binary)!r}, 'rmb')
             source.blocker_pages[B] = [[{"number": A, "state": "CLOSED"}], []]
             source.omit_b_blocker = True
             b_success_prev = records()[(B, "child")]["last_success"]
-            unknown_texts = run_timer_pass(rpc, "E_UNKNOWN", 1)
-            assert all(f"#{B}" not in t for t in unknown_texts), unknown_texts
+            unknown_texts = run_timer_pass(rpc, "E_UNKNOWN", 0)
+            assert not unknown_texts, unknown_texts
             r_unknown = records()
             assert r_unknown[(B, "child")]["blockers"] is None and r_unknown[(B, "child")]["failure"] is not None
             assert r_unknown[(B, "child")]["last_success"] == b_success_prev
@@ -682,7 +685,14 @@ os.execl({str(dest_binary)!r}, 'rmb')
             assert model.views[B]["record"] == records()[(B, "child")]
             assert model.views[C]["record"] == records()[(C, "child")]
             assert records()[(B, "child")]["blockers"] is None and records()[(C, "child")]["blockers"] == []
-            print("Unknown vs empty blockers inspection: 0 GitHub calls, last_success unchanged")
+            print("Unknown vs empty blockers inspection: 0 GitHub calls, last_success unchanged, no repeat cohort wake")
+
+            source.child_nodes.append(node(F_CHILD))
+            source.issue_open[F_CHILD] = True
+            sibling_texts = run_timer_pass(rpc, "E_NEW_SIBLING", 1)
+            assert any(f"#{F_CHILD}" in t and f"#{B}" not in t for t in sibling_texts), sibling_texts
+            run_timer_pass(rpc, "E_SIBLING_SETTLED", 0)
+            print("Sibling isolation: genuinely new F intones once beside unknown B, then settled without repeat")
 
             run_tool_phase(rpc, "E_ABSENT")
             rows_now = [json.loads(l)[1] for l in log.read_text().splitlines()]

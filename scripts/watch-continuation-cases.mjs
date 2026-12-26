@@ -484,13 +484,15 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 	check("rmb read-only inspect leaves legacy journal and timers unchanged while register retires them", async () => {
 		const root = mkdtempSync(join(tmpdir(), "rmb-legacy-inspect-"));
 		const fakeRmb = join(root, "fake-rmb.mjs");
+		const flagFile = join(root, "rmb-registered.flag");
 		writeFileSync(fakeRmb, [
 			`#!${process.execPath}`,
+			`import { existsSync, writeFileSync } from "node:fs";`,
 			`let text = "";`,
 			`for await (const chunk of process.stdin) text += chunk;`,
 			`const body = JSON.parse(text);`,
-			`if (body.legacy_epic) process.stdout.write(JSON.stringify({ version: 1, allow: false }));`,
-			`else process.stdout.write(JSON.stringify({ version: 1, inspection: { coverage: "current" }, refresh: false }));`,
+			`if (body.legacy_epic) process.stdout.write(JSON.stringify({ version: 1, allow: !existsSync(${JSON.stringify(flagFile)}) }));`,
+			`else { if (body.request?.command?.op === "register") writeFileSync(${JSON.stringify(flagFile)}, "1"); process.stdout.write(JSON.stringify({ version: 1, inspection: { coverage: "current" }, refresh: false })); }`,
 		].join("\n"), { mode: 0o755 });
 		chmodSync(fakeRmb, 0o755);
 		const priorRmb = process.env.DAILY_DRIVER_RMB;
@@ -501,7 +503,12 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			workflow: "embark", host: "fixture.example", repository: "team/repo", number: 20,
 			nextAction: "wait for children", authorityRefs: ["https://github.com/team/repo/issues/20"],
 		};
-		const s = fixture({ entries: [{ type: "custom", customType: "daily-driver:rmb-route", data: { version: 1 } }] });
+		const s = fixture({ entries: [
+			{ id: "e1", timestamp: 1, type: "message" },
+			{ id: "e2", timestamp: 2, type: "custom", customType: "daily-driver:rmb-route", data: { version: 1 } },
+			{ id: "e3", timestamp: 3, type: "message" },
+		] });
+		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
 		try {
 			await s.start();
 			ok(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 600 }));

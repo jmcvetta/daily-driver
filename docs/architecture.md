@@ -407,9 +407,11 @@ IDs, and requires complete open blockers, complete closing PRs and labels,
 known non-ambiguous worker state and free native `availableSlots` capacity
 and unheld scopes before Intoning the coordinator, formatting one Remembrance
 naming the uncovered child numbers. Notice identity is a deterministic UUID
-per occurrence generation and uncovered set, shared across retries and
-unchanged holds, and minted anew after verified worker/closure/removal
-clearance or a changed uncovered set. `found: false` bound jobs, explicit
+per active occurrence over intoned, still-unresolved children and committed
+only after `BeginDelivery` admission: subsets of already-intoned unresolved
+children stay quiet when a sibling turns unknown or held, open retries reuse
+the notice identity, and verified-resolved children are pruned individually so
+one child returning while another stays uncovered mints a fresh identity. `found: false` bound jobs, explicit
 `child_issue` unknown rows, null capacity, unknown blockers/PRs/labels and
 ambiguous shared bindings stay `Unknown` and never advance `last_success`;
 malformed unrelated rows stay isolated from complete siblings. Closed or

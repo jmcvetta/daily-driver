@@ -153,8 +153,10 @@ impl Live<'_> {
         }
         let (repo, epic) = work.run.subject();
         let id = match &self.store {
-            Some(store) => store.epic_notice_id(work.run, &uncovered)
-                .unwrap_or_else(|_| coverage_remembrance(repo, epic, &uncovered, 1)),
+            Some(store) => match store.epic_notice_to_emit(work.run, &uncovered).unwrap_or_default() {
+                Some(id) => id,
+                None => return Decision::Wait,
+            },
             None => coverage_remembrance(repo, epic, &uncovered, 1),
         };
         Decision::Emit(Output::Remembrance(id))

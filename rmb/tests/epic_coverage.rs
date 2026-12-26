@@ -1030,6 +1030,74 @@ fn stdio_removed_child_readded_intones_new_occurrence() {
 }
 
 #[test]
+fn stdio_notice_subset_unknown_and_per_child_recurrence() {
+    let (gh, shared) = graph_server(three_spec());
+    shared.lock().unwrap().children.push(child_node(25, true, &["task"]));
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let r1 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![], Some(4))));
+    assert_eq!(r1["tickets"].as_array().unwrap().len(), 1, "initial uncovered set A,C,E intoned once: {r1}");
+    let t1 = r1["tickets"][0].clone();
+    let text1 = finish_delivery(dir.path(), ep, &t1);
+    assert!(text1.contains("#21") && text1.contains("#23") && text1.contains("#25"), "{text1}");
+
+    // Bound worker A reports found:false -> A leaves uncovered set for Unknown -> {C,E} subset stays quiet.
+    let a_rev = inspect(dir.path(), ep, &epic_key(ep, A), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, A), "child", json!({"op": "assign", "revision": a_rev, "job_id": "job-gone-a"}));
+    let gone_a = jobs_bundle(vec![json!({"id": "job-gone-a", "found": false})], Some(4));
+    let subset = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(gone_a.clone()));
+    assert!(subset["tickets"].as_array().unwrap().is_empty(), "{{A,C,E}} -> {{C,E}} with unknown A must not re-intone C,E: {subset}");
+
+    // Holding C leaves only E, still a subset of tracked already-intoned children -> quiet.
+    let c_rev = inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "hold", "revision": c_rev, "scope": "child"}));
+    let held = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(gone_a));
+    assert!(held["tickets"].as_array().unwrap().is_empty(), "held sibling leaving set stays quiet: {held}");
+    let c_rev2 = inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "release", "revision": c_rev2, "scope": "child"}));
+
+    // C covered by a verified running worker prunes C only; E remains tracked. C returning wakes once fresh.
+    let job_c = job_row("job-c-live", "running", None);
+    let c_rev3 = inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "assign", "revision": c_rev3, "job_id": "job-c-live"}));
+    let covered_c = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![job_c.clone()], Some(4))));
+    assert!(covered_c["tickets"].as_array().unwrap().is_empty(), "C resolved while E still uncovered stays quiet: {covered_c}");
+    let term_c = job_row("job-c-live", "completed", Some(epoch_now()));
+    let c_return = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![term_c], Some(4))));
+    assert_eq!(c_return["tickets"].as_array().unwrap().len(), 1,
+        "one child clearing and returning while another stays uncovered must wake once: {c_return}");
+    assert_ne!(c_return["tickets"][0]["remembrance"], t1["remembrance"]);
+    let text2 = finish_delivery(dir.path(), ep, &c_return["tickets"][0]);
+    assert!(text2.contains("#23"), "recurrence names C: {text2}");
+    let settled_again = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![], Some(4))));
+    assert!(settled_again["tickets"].as_array().unwrap().is_empty(), "no repeat after recurrence settled: {settled_again}");
+}
+
+#[test]
+fn stdio_busy_lineage_defers_epic_without_losing_due_delivery() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![job_a], Some(3));
+    let busy = native_pass(dir.path(), ep, json!([{"pending": true}]), Some(bundle.clone()));
+    assert!(busy["tickets"].as_array().unwrap().is_empty(), "busy lineage defers ticket rather than admitting: {busy}");
+    let deferred_rec = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"].clone();
+    assert_eq!(deferred_rec["deferred"], json!(true), "deferred marker recorded for next non-busy pass");
+    let after = native_pass(dir.path(), ep, json!([{}]), Some(bundle));
+    assert_eq!(after["tickets"].as_array().unwrap().len(), 1, "deferred due epic delivers on next pass: {after}");
+    let after_rec = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"].clone();
+    assert_ne!(after_rec["deferred"], json!(true));
+}
+
+#[test]
 fn stdio_snapshot_cache_separates_distinct_run_bindings() {
     let (gh, _) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();
