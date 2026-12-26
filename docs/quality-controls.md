@@ -299,6 +299,7 @@ No function exceeds the complexity thresholds of the linter's defaults.
 | --- | --- | --- | --- |
 | Python | Ruff `C901`, `PLR0911`, `PLR0912`, `PLR0915` at default thresholds | CA | `gate` |
 | TypeScript | Biome `complexity/noExcessiveCognitiveComplexity`, enabled beyond the `recommended` preset (`biome.json` sets it to `error`) | PG | `gate` |
+| Rust | Mozilla `rust-code-analysis` cognitive complexity <= 15 per function or method, plus six Clippy lints (see below) | DD | `gate` |
 
 ### QC-FILE-SIZE — bounded file length
 
@@ -308,6 +309,79 @@ No production source file exceeds a counted-line limit.
 | --- | --- | --- | --- |
 | Python | `kokoro/core/scripts/check_file_size.py`: 500 lines, not counting docstrings, comments or blank lines | CA | `gate` |
 | TypeScript | a script mirroring CA's `check_file_size.py` at 500 lines, not counting comments or blank lines (Biome has no file-length rule) — `.github/scripts/check_typescript_file_size.py` | PG | `gate` |
+| Rust | Tokei `code` lines (excluding blanks and comments): 500 per production file | DD | `gate` |
+
+#### Rust complexity and size limits in Daily Driver
+
+`make check-rust-quality` is the single local and CI entry point for all eight
+Rust limits (`scripts/check-rust-quality.py`). It runs on pull requests through
+the required `Checks` job whenever `check-rust-quality` is selected: changes to
+any `*.rs` file, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`,
+`rust-quality-exceptions.json`, `.cargo/`, the checker script or its installer.
+A `check-rmb` selection runs `make check-rmb`, which runs
+`make check-rust-quality` first and then `cargo test --locked --manifest-path
+rmb/Cargo.toml` when `rmb/Cargo.toml` exists. There is no advisory period, no
+baseline and no averaging: an excess of one fails `Checks`.
+
+| Measure | Maximum | Tool / rule |
+| --- | ---: | --- |
+| Cognitive complexity per function or method (own score, excluding nested closures/functions) | 15 | Mozilla `rust-code-analysis-cli` metrics JSON (`cognitive.sum` minus child function sums), including methods inside `impl` blocks |
+| Function length | 100 lines | Clippy `clippy::too_many_lines` |
+| Nesting depth (Clippy block nesting level, which includes the function body block) | 5 | Clippy `clippy::excessive_nesting` (`excessive-nesting-threshold = 5`; zero would disable it) |
+| Function arguments | 7 | Clippy `clippy::too_many_arguments` |
+| Type complexity score | 250 | Clippy `clippy::type_complexity` |
+| Boolean fields per struct | 3 | Clippy `clippy::struct_excessive_bools` (`max-struct-bools`) |
+| Boolean parameters per function | 3 | Clippy `clippy::fn_params_excessive_bools` (`max-fn-params-bools`) |
+| Production file length | 500 code lines | Tokei `code` count |
+
+Pinned versions (verified at runtime, so an unpinned or older tool fails):
+
+- Rust toolchain `1.101.0` with Clippy `0.1.101` (`rust-toolchain.toml`).
+- Tokei `12.1.2` and `rust-code-analysis-cli` `0.0.25`, installed from
+  checksum-verified GitHub release tarballs by
+  `scripts/install-rust-quality-tools.sh` (run locally before
+  `make check-rust-quality` on a machine that does not have them).
+- `clippy.toml` at the repository root holds all six Clippy thresholds and is
+  verified by the script; subdirectories may not override them. Clippy runs with
+  `--locked --all-targets` and the six lints denied as errors.
+
+Scope and exclusions:
+
+- Build output (`target/`), `.git/` and `node_modules/` are never scanned.
+- Every `*.rs` file must belong to a directory tree containing a `Cargo.toml`,
+  and Rust sources with no `Cargo.toml` anywhere fail the gate. Clippy uses
+  `--locked --all-targets`, so committed lockfiles are mandatory.
+- The 500-code-line cap applies to production files only. Excluded from the size
+  cap (but still checked by Clippy and cognitive complexity) are paths under
+  `tests/`, `benches/`, `fixtures/` or `generated/` directories; files named
+  `test.rs` or `tests.rs`, or matching `test_*.rs`, `*_test.rs` or `*_tests.rs`;
+  and files whose first five lines carry `@generated` or `DO NOT EDIT`.
+- Mixed production files are never exempted as a whole: code inside an inline
+  `#[cfg(test)]` module counts toward their 500-line cap. Move large test modules
+  into a separate `*_test.rs` or `tests/` file rather than exempting production
+  code.
+- Clippy's six lints run on `--all-targets`, including test and benchmark
+  targets, and cognitive complexity runs on every `.rs` file (including test
+  files and methods inside `impl`s). Only the 500-code-line cap is restricted to
+  production files.
+
+Exception policy — narrow, reasoned, never blanket:
+
+- **Clippy limits:** annotate the specific item in Rust source with
+  `#[expect(clippy::<lint>, reason = "why this one item must exceed the limit")]`.
+  `#[allow]` of any governed lint and crate-level `#[expect]` are rejected by the
+  gate, `#[expect]` without a `reason` is rejected, and Clippy runs with
+  `-D unfulfilled_lint_expectations` so a stale expectation fails.
+- **Cognitive complexity and file length:** add an entry to an optional
+  `rust-quality-exceptions.json` array at the repository root. Each entry names
+  `rule` (`"cognitive-complexity"` or `"file-length"`), `path` (exact
+  repository-relative POSIX path), `item` (the exact offending item label printed
+  in the failure output for cognitive complexity, or the same file path for
+  file-length), a non-empty `reason`, and optional `start_line` for a function.
+  Paths and items are literal (no globs). An exception must match exactly one
+  current violation: an unused exception, a duplicate, an ambiguous entry
+  matching several violations, or an entry that does not cover another
+  violation all fail the gate.
 
 ### QC-MODULE-BOUNDARIES — enforced dependency direction
 

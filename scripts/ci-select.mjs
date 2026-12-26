@@ -45,6 +45,7 @@ export function selectChecksForFilterMap(paths, filterText) {
 }
 
 const workflowToolConsumers = {
+  'Install Rust': ['check-rust-quality', 'check-rmb'],
   'Install Claude Code CLI': ['check-plugin', 'check-agents', 'check-claude-dependency'],
   'Ensure ShellCheck': ['check-scripts'],
   'Install Worktrunk': ['check-git-sync', 'check-worktrunk-install'],
