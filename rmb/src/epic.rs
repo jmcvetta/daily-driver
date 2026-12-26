@@ -103,7 +103,7 @@ pub struct WorkerInventory {
     pub capacity: Option<u64>,
     /// Parsed owner-visible job rows.
     pub jobs: Vec<WorkerJob>,
-    /// False when the bundle or any row is malformed or lacks confirmation.
+    /// False only when shared native bundle or numeric capacity is missing.
     pub complete: bool,
 }
 
@@ -151,7 +151,7 @@ impl ChildCoverage {
         if !self.open || self.held {
             return if self.open { ChildVerdict::Constrained } else { ChildVerdict::Closed };
         }
-        if self.worker_unknown || self.blockers.is_none() {
+        if self.worker_unknown || self.blockers.is_none() || self.open_pull_requests.is_none() {
             return ChildVerdict::Unknown;
         }
         if !self.live_jobs.is_empty() {
@@ -207,11 +207,10 @@ pub fn parse_worker_inventory(bundle: Option<&Value>) -> WorkerInventory {
         return WorkerInventory { capacity, complete: false, ..WorkerInventory::default() };
     };
     let mut jobs = Vec::with_capacity(rows.len());
-    let mut complete = capacity.is_some();
+    let complete = capacity.is_some();
     for row in rows {
-        match parse_job_row(row) {
-            Some(job) => jobs.push(job),
-            None => complete = false,
+        if let Some(job) = parse_job_row(row) {
+            jobs.push(job);
         }
     }
     WorkerInventory { capacity, jobs, complete }
@@ -222,10 +221,7 @@ fn parse_job_row(row: &Value) -> Option<WorkerJob> {
     let id = object.get("id")?.as_str().filter(|s| !s.is_empty())?.to_owned();
     let label = object.get("label").and_then(Value::as_str).map(str::to_owned);
     let agent_id = object.get("agentId").and_then(Value::as_str).map(str::to_owned);
-    let child_issue = object
-        .get("child_issue")
-        .or_else(|| object.get("issue"))
-        .and_then(Value::as_u64);
+    let child_issue = object.get("child_issue").and_then(Value::as_u64);
     if object.get("found").and_then(Value::as_bool) == Some(false) {
         return Some(WorkerJob { id, condition: JobCondition::Unknown, label, agent_id, child_issue });
     }

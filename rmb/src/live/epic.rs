@@ -90,7 +90,7 @@ impl Live<'_> {
         if let Some(store) = &self.store {
             let capacity = snapshot.workers.capacity;
             let _ = store.clear_epic_notice(work.run, |number| {
-                snapshot.child(number).is_some_and(|c| !c.open || c.verdict(capacity) == ChildVerdict::CoveredByWorker)
+                snapshot.child(number).is_none_or(|c| !c.open || c.verdict(capacity) == ChildVerdict::CoveredByWorker)
             });
         }
         let uncovered = snapshot.uncovered();

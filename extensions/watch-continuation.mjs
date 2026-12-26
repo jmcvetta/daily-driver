@@ -333,10 +333,17 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let triggerRmb;
 	let earlyHints = [];
 	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
+	const rmbOwnedEpics = new Set();
 
 	async function legacyEpicAllowed(ctx, key) {
 		const identity = epicReadIdentity(key);
-		return identity ? allowEpic(ctx, identity, rmbSession.signal) : true;
+		const allowed = identity ? await allowEpic(ctx, identity, rmbSession.signal) : true;
+		const base = epicIdentity(key);
+		if (base) {
+			if (allowed) rmbOwnedEpics.delete(base);
+			else rmbOwnedEpics.add(base);
+		}
+		return allowed;
 	}
 
 	// Native producers can report completion without starting a conversation.
@@ -729,7 +736,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	function arm(ctx, facts = journal(ctx), defer) {
 		clearTimer();
 		if (shutdown || facts.id !== sessionId) return;
-		const records = facts.active;
+		const records = facts.active.filter(record => !rmbOwnedEpics.has(epicIdentity(record.key)));
 		if (!records.length) return;
 		const time = now();
 		const next = Math.min(...records.map(record => Math.max(
@@ -813,6 +820,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			deferBusy(ctx, valid, facts);
 			return;
 		}
+		const rmbOwnedRecords = valid.filter(record => results.get(record.key)?.ownership === "rmb");
+		if (rmbOwnedRecords.length) {
+			stopRecords(ctx, rmbOwnedRecords, facts, INTERNAL_RETIREMENT);
+			return;
+		}
 		const included = [];
 		for (const record of valid) {
 			const id = record.registrationId;
@@ -820,7 +832,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			const regular = record.deadline <= at;
 			const targeted = reconciliation.has(id);
 			const result = results.get(record.key);
-			if (result?.ownership === "managed" || result?.ownership === "rmb") {
+			if (result?.ownership === "managed") {
 				reconciliation.delete(id);
 				retryAfter.set(id, at + record.delaySeconds * 1000);
 				continue;
@@ -1087,9 +1099,14 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						if (pr) legacy.push(pr.slice(3).replace("#", "/"));
 					}
 					const reply = await invokeRmb(ctx, params, requestSignal, pi, legacy);
-					if (!reply.error && typeof params.key === "string" && epicIdentity(params.key)) {
+					let parsedRequest;
+					try { parsedRequest = JSON.parse(params.request); } catch { parsedRequest = undefined; }
+					if (!reply.error && epicIdentity(typeof params.key === "string" ? params.key : "") &&
+						parsedRequest?.command?.op === "register") {
 						const epicBase = epicIdentity(params.key);
+						rmbOwnedEpics.add(epicBase);
 						stopMatching(ctx, record => epicIdentity(record.key) === epicBase, false);
+						arm(ctx);
 					}
 					if (reply.refresh && !lifetime.aborted) {
 						if (!triggerRmb && earlyHints.length) await resumeRmb(ctx);

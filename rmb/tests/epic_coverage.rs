@@ -940,6 +940,96 @@ fn stdio_recurring_uncovered_set_after_clearance_emits_new_identity() {
 }
 
 #[test]
+fn malformed_row_and_explicit_child_issue_unknowns_stay_per_child() {
+    let rows = vec![
+        json!({"status": "running"}),
+        json!({"id": "exp-gone", "found": false, "child_issue": C}),
+        json!({"id": "exp-queued", "status": "queued", "child_issue": B}),
+    ];
+    let native = native_jobs(&jobs_bundle(rows, Some(3)));
+    let snap = gather_with(&graph_server(three_spec()).0, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
+    assert!(snap.workers.complete, "id-less malformed row is not a global capacity failure");
+    assert!(snap.child(C).unwrap().worker_unknown && snap.child(C).unwrap().verdict(Some(3)) == ChildVerdict::Unknown);
+    assert!(snap.child(B).unwrap().worker_unknown && snap.child(B).unwrap().verdict(Some(3)) == ChildVerdict::Unknown);
+    assert!(!snap.child(A).unwrap().worker_unknown, "malformed row without ID never leaks to unbound sibling A");
+    assert_eq!(snap.uncovered(), vec![A], "complete sibling A remains eligible for coordinator Intonation");
+
+    let missing_bound = native_jobs(&jobs_bundle(vec![json!({"status": "running"})], Some(3)));
+    let binds = bindings(&[(A, "bound-missing-id")]);
+    let snap_bound = gather_with(&graph_server(three_spec()).0, &missing_bound, &binds, &ChildHoldMap::new()).unwrap();
+    assert!(snap_bound.child(A).unwrap().worker_unknown && !snap_bound.child(C).unwrap().worker_unknown);
+    assert_eq!(snap_bound.uncovered(), vec![C], "child with unproven bound job unknown while unbound C runnable");
+}
+
+#[test]
+fn stdio_malformed_row_still_intones_complete_sibling() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![json!({"status": "running"}), job_a], Some(3));
+    let pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
+    assert_eq!(pass["tickets"].as_array().unwrap().len(), 1, "one malformed row never suppresses complete sibling Intonation: {pass}");
+    let text = finish_delivery(dir.path(), ep, &pass["tickets"][0]);
+    assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{A}")), "ticket names complete sibling C only: {text}");
+}
+
+#[test]
+fn stdio_omitted_closing_pr_page_unknown_never_intones() {
+    let mut spec = three_spec();
+    spec.omit_closing_page.insert(C, 0);
+    let (gh, _) = graph_server(spec);
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![job_a], Some(3));
+    let pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert!(pass["tickets"].as_array().unwrap().is_empty(), "omitted closing-PR page on only runnable child emits no ticket: {pass}");
+    let c_rec = inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"].clone();
+    assert!(c_rec["last_success"].is_null() && c_rec["failure"][0] == json!("incomplete"));
+    let native = native_jobs(&bundle);
+    let snap = gather_with(&gh, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
+    assert_eq!(snap.child(C).unwrap().verdict(Some(3)), ChildVerdict::Unknown);
+}
+
+#[test]
+fn stdio_removed_child_readded_intones_new_occurrence() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let mut job_a = job_row("job-a", "running", None);
+    job_a["child_issue"] = json!(A);
+    let bundle = jobs_bundle(vec![job_a], Some(3));
+    let r1 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert_eq!(r1["tickets"].as_array().unwrap().len(), 1);
+    let t1 = r1["tickets"][0].clone();
+    finish_delivery(dir.path(), ep, &t1);
+
+    shared.lock().unwrap().children.retain(|node| node["number"].as_u64() != Some(C));
+    native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["discharged"], json!("terminated"));
+    assert_eq!(inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["coverage_notice"]["active"], json!(false),
+        "verified removal clears prior notice");
+
+    shared.lock().unwrap().children.push(child_node(C, true, &["task"]));
+    let r3 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
+    assert_eq!(r3["tickets"].as_array().unwrap().len(), 1, "re-added uncovered child wakes with new occurrence: {r3}");
+    assert_ne!(r3["tickets"][0]["remembrance"], t1["remembrance"]);
+    finish_delivery(dir.path(), ep, &r3["tickets"][0]);
+}
+
+#[test]
 fn stdio_snapshot_cache_separates_distinct_run_bindings() {
     let (gh, _) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();

@@ -478,7 +478,50 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			s.setBusy(false);
 			await s.advance(30_000);
 			assert.equal(s.sent.length, sentBefore, "legacy arm/pump timer never sends a watch wake for RMB-owned epic");
+			assert.equal(s.timers.size, 0, "RMB-owned legacy watch retired and legacy timer removed");
 		} finally { await s.close(); }
+	});
+	check("rmb read-only inspect leaves legacy journal and timers unchanged while register retires them", async () => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-legacy-inspect-"));
+		const fakeRmb = join(root, "fake-rmb.mjs");
+		writeFileSync(fakeRmb, [
+			`#!${process.execPath}`,
+			`let text = "";`,
+			`for await (const chunk of process.stdin) text += chunk;`,
+			`const body = JSON.parse(text);`,
+			`if (body.legacy_epic) process.stdout.write(JSON.stringify({ version: 1, allow: false }));`,
+			`else process.stdout.write(JSON.stringify({ version: 1, inspection: { coverage: "current" }, refresh: false }));`,
+		].join("\n"), { mode: 0o755 });
+		chmodSync(fakeRmb, 0o755);
+		const priorRmb = process.env.DAILY_DRIVER_RMB;
+		process.env.DAILY_DRIVER_RMB = fakeRmb;
+		const rmbKey = "embark:fixture.example/team/repo#20:run:11111111-2222-4333-8444-555555555555";
+		const legacyKey = "embark:fixture.example/team/repo#20";
+		const epicState = {
+			workflow: "embark", host: "fixture.example", repository: "team/repo", number: 20,
+			nextAction: "wait for children", authorityRefs: ["https://github.com/team/repo/issues/20"],
+		};
+		const s = fixture({ entries: [{ type: "custom", customType: "daily-driver:rmb-route", data: { version: 1 } }] });
+		try {
+			await s.start();
+			ok(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 600 }));
+			const entriesBefore = s.entries.map(e => JSON.stringify(e));
+			const timersBefore = [...s.timers.keys()];
+			const recordBefore = await s.record(legacyKey);
+			assert.ok(timersBefore.length >= 1, "legacy timer armed before RMB calls");
+			ok(await s.call({ action: "rmb", key: rmbKey, request: '{"responsibility":"epic","command":{"op":"inspect"}}' }));
+			assert.deepEqual(s.entries.map(e => JSON.stringify(e)), entriesBefore, "inspect adds no journal records");
+			assert.deepEqual(await s.record(legacyKey), recordBefore, "inspect leaves legacy record unchanged");
+			assert.deepEqual([...s.timers.keys()], timersBefore, "inspect neither clears nor rearms legacy timers");
+			ok(await s.call({ action: "rmb", key: rmbKey, request: '{"responsibility":"epic","command":{"op":"register","authority":"observe","plan":{"next":"examine","due":1}}}' }));
+			assert.equal((await s.record(legacyKey)).lifecycle, "stopped", "ownership-changing register retires legacy record");
+			assert.equal(s.timers.size, 0, "legacy timer removed on RMB register");
+		} finally {
+			if (priorRmb === undefined) delete process.env.DAILY_DRIVER_RMB;
+			else process.env.DAILY_DRIVER_RMB = priorRmb;
+			await s.close();
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 	function watchCheck(name, run) {
 		check(`watch continuations: ${name}`, async () => {

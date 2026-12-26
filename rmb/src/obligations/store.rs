@@ -1,6 +1,5 @@
 use super::*;
 use super::intonation::{Native, Ticket};
-use std::collections::BTreeMap;
 use crate::privacy::{private_directory, private_file};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use std::{io::ErrorKind, path::Path, time::Duration};
