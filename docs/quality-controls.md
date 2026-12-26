@@ -342,8 +342,13 @@ Pinned versions (verified at runtime, so an unpinned or older tool fails):
   `scripts/install-rust-quality-tools.sh` (run locally before
   `make check-rust-quality` on a machine that does not have them).
 - `clippy.toml` at the repository root holds all six Clippy thresholds and is
-  verified by the script; subdirectories may not override them. Clippy runs with
-  `--locked --all-targets` and the six lints denied as errors.
+  verified by the script; subdirectories may not override them.
+  `rust-toolchain.toml` at the root must pin `channel = "1.101.0"` and include
+  the `clippy` component; the script runs rustc/Cargo under that file without a
+  toolchain override, so Clippy and `make check-rmb` tests use the same toolchain.
+  Clippy runs with `--locked --all-targets` and passes `--force-warn` for the six
+  lints so neither `#[allow]` nor `#[expect]` can hide a diagnostic from the gate:
+  the script fails every diagnostic not covered one-to-one by a valid exception.
 
 Scope and exclusions:
 
@@ -367,11 +372,14 @@ Scope and exclusions:
 
 Exception policy — narrow, reasoned, never blanket:
 
-- **Clippy limits:** annotate the specific item in Rust source with
-  `#[expect(clippy::<lint>, reason = "why this one item must exceed the limit")]`.
-  `#[allow]` of any governed lint and crate-level `#[expect]` are rejected by the
-  gate, `#[expect]` without a `reason` is rejected, and Clippy runs with
-  `-D unfulfilled_lint_expectations` so a stale expectation fails.
+- **Clippy limits:** annotate the specific `fn` item in Rust source with
+  `#[expect(clippy::<lint>, reason = "why this one function must exceed the limit")]`.
+  Each `#[expect]` must name a non-empty reason, must sit directly on a `fn` (not
+  a module, `impl`, crate root or statement) and matches exactly one diagnostic
+  of that rule inside that function. `#[allow]` of any governed lint, inner or
+  module-wide `#[expect]`, missing or empty `reason`, an expectation matching
+  zero diagnostics (stale) or matching multiple diagnostics, and multiple
+  expectations claiming the same diagnostic all fail the gate.
 - **Cognitive complexity and file length:** add an entry to an optional
   `rust-quality-exceptions.json` array at the repository root. Each entry names
   `rule` (`"cognitive-complexity"` or `"file-length"`), `path` (exact
