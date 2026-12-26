@@ -373,7 +373,14 @@ watch is imported, scheduled or cancelled by this action.
 in-flight questions and successful answers. A required second observation
 starts a new request. Submission and resolution of a write each invalidate
 earlier reads. While the outcome is unknown, each verification goes to
-GitHub. These rules are independent of the obligation commands above.
+GitHub. `Reads::read_batch` collects due subject connection reads without
+waiting for more obligations, removes duplicates and groups compatible
+windows by host, identity, scope, connection and page shape into bounded
+aliased GraphQL queries. Each subject paginates independently and keeps only
+complete answers, attributable errors fail only their subject, and
+unattributable failures or write fences leave affected answers unknown. Batch
+answers are never persisted. These rules are independent of the obligation
+commands above.
 
 `github-cache/` under the state directory holds only bounded REST
 projections, keyed by request and access context. Each page needs its own

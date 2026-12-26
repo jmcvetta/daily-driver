@@ -1,5 +1,8 @@
 //! GitHub read transport and revalidation. Only one Considerance owns a shared answer;
 //! the disk cache supplies validators, never evidence on its own.
+mod batch;
+#[cfg(test)]
+mod batch_tests;
 mod cache;
 mod pages;
 mod request;
@@ -7,6 +10,7 @@ mod request;
 mod tests;
 mod transport;
 
+pub use batch::{BatchAnswers, BatchRequest};
 pub use request::{Access, Gap, Projection, Request};
 use serde_json::Value;
 use std::{
