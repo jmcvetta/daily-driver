@@ -130,10 +130,11 @@ function digest(value) {
 	return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
-async function request(url, headers, body, timeout) {
+async function request(url, headers, body, timeout, signal) {
+	const deadline = AbortSignal.timeout(timeout);
 	const response = await fetch(url, {
 		method: body ? "POST" : "GET", headers, body,
-		redirect: "error", cache: "no-store", signal: AbortSignal.timeout(timeout),
+		redirect: "error", cache: "no-store", signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
 	});
 	if (response.status !== 200) {
 		await response.body?.cancel();
@@ -204,11 +205,12 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 		};
 	}
 
-	function considerance() {
+	function considerance(signal) {
+		const fetchPage = (url, headers, body, timeout) => request(url, headers, body, timeout, signal);
 		const reads = new Map();
 		let closed = false;
 		const blockers = createBlockerReader({
-			api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable, failedGraphQLError,
+			api, limits, failures, maxBatchSize, now, timeout, digest, request: fetchPage, retryDeadline, immutable, failedGraphQLError,
 			get generation() { return generation; },
 			get pending() { return pending; },
 			get closed() { return closed; },
@@ -251,7 +253,7 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 				let etag = entry?.etag;
 				for (let attempt = 0; attempt < 2; attempt++) {
 					if (!current() || limits.get(rateKey) > now()) return;
-					const response = await request(url, etag ? { ...headers, "if-none-match": etag } : headers, body, timeout);
+					const response = await fetchPage(url, etag ? { ...headers, "if-none-match": etag } : headers, body, timeout);
 					const { status, headers: metadata, value } = response;
 					const retryAt = retryDeadline(status, metadata, now());
 					if (retryAt) limits.set(rateKey, Math.max(limits.get(rateKey) ?? 0, retryAt));

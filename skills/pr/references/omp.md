@@ -6,9 +6,52 @@ session running in Oh My Pi. Claude Code's routes are in
 
 The [opt-in supervisor](../../../docs/pr-supervision.md) has a shadow ledger,
 fenced active controller and verified parent-mediated Omp child recovery.
-Without an explicitly configured `DAILY_DRIVER_PR_SUPERVISOR`, use the legacy
-service and owner continuation below. Configuration alone does not transfer
-ownership, and isolated proofs did not install maintenance on a real PR.
+For **new ordinary Omp work**, use the live Remembrancer route below.
+Do not transfer a running watch. The detached service, journal continuation
+and CI windows below are for existing legacy work only. A configured
+`DAILY_DRIVER_PR_SUPERVISOR` keeps its current ownership rules.
+Configuration alone does not transfer ownership.
+
+Live PR responsibilities
+------------------------
+
+After creating or adopting an open PR, use one run key
+`pr:<host>/<owner>/<repo>#<number>:run:<uuid>`. Normalize case and retain
+that key through session changes. Use the configured `gh` host (`github.com`
+by default, otherwise `GH_HOST`). For each of `ci`, `review`, `currency`
+and `landing`, register the next wait separately. For example:
+
+```json
+{"action":"register","key":"pr:github.com/team/project#7:run:12345678-1234-4234-8234-123456789abc","obligation":{"responsibility":"ci","kind":"wait","condition":"ci","due":0,"authority":["observe","notify"],"limits":["read-only"]}}
+```
+
+Call `daily_driver_watch` with the real key and replace both `ci` fields
+for each responsibility. `due` is UTC milliseconds; zero checks now.
+Registration is idempotent. Preserve the actual limits. A CI or review
+wait grants no branch, readiness or landing permission. Keep those gates
+separate. The live route observes currency; it does not itself write a
+branch. Recheck current evidence before any separately authorized action.
+
+Use `inspect` with the key and `obligation: {responsibility}` before
+resuming work. It reads only stored state. Check coverage, last successful
+head and live base, holds, pending requests, attention and delivery.
+A gap is unknown, not success. Do not repeat an unresolved request.
+Use `checkpoint` with the current `revision`, `kind`, `condition` and
+`due` to replace a next step. A native result is only a `hint` with
+the same key, responsibility and revision. No reply to a Remembrance
+is required. Do not start a CI window, detached updater, journal wake
+or PR reminder alongside these obligations, even on a coverage gap.
+Unrelated reminders are independent. One session timer covers due work;
+shutdown ends checks and resume rechecks overdue work without replay.
+
+Use `hold` or `release` with `responsibility`, `scope`, `revision` and
+`runRevision`. A landing hold does not hold CI. Use `stop` with both
+revisions to fence the run before a stop-time push. `terminate` with
+the current revision explicitly ends one responsibility. Ready is still
+open. Verified closure or merge ends maintenance; neither an ordinary
+pause nor completion of implementation does. Never create a new run to
+clear a stop. Use the legacy catch-up and recovery instructions below
+only for work that already has a legacy owner.
 
 Opt-in active supervision
 ------------------------
@@ -121,8 +164,8 @@ After a head change, read check runs, commit statuses and matching workflow
 runs for the resulting SHA before assessing the PR. Old-head CI is not current
 evidence. Report a failed update or conflict as unfinished work.
 
-For an open PR without a conflict, after the checkpoint start or reuse the
-detached watch below, including when CI is in flight. Merged, closed, or
+For an open PR without a conflict, keep the selected owner route while CI
+is in flight. Only legacy work uses the detached watch below. Merged, closed, or
 user-stopped PRs start no watch. A conflict waits for resolution before
 restart. `undertake` retains its own gate, not a second currency watch.
 

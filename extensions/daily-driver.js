@@ -56,6 +56,7 @@ import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
 import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
+import { createConsiderance } from "./rmb-dispatch.mjs";
 import { getModelInstructions } from "./model-instructions.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -2895,7 +2896,8 @@ function newTriggerId() {
 export default function dailyDriverExtension(pi, {
 	modelTagsSetting,
 	githubWriteDependencies,
-	beginConsiderance,
+	rmb,
+	beginConsiderance = createConsiderance(rmb),
 	notificationDependencies,
 	firstReadinessDependencies = {},
 } = {}) {
@@ -3149,11 +3151,17 @@ export default function dailyDriverExtension(pi, {
 		return routingSettings.get(ctx.cwd);
 	}
 	const notificationPolicy = installNotificationPolicy(pi, settingsFor, notificationDependencies);
-	const watchContinuations = installWatchContinuations(pi, { beginConsiderance, supervisor: async record => {
-		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
-		const { host, repository, number } = record.state;
-		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
-	}, drainPr: identity => conflictTool.drain(identity) });
+	const watchContinuations = installWatchContinuations(pi, { beginConsiderance, now: rmb?.now,
+		currentIssue(ctx) {
+			const issue = undertakingRouting.describe(ctx).undertaking?.issue;
+			return undertakingRouting.ownsIssue(ctx, issue) ? issue : undefined;
+		},
+		hasReminder: identity => [...TRIGGERS.values()].some(entry => entry.params.pr === identity),
+		supervisor: async record => {
+			if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
+			const { host, repository, number } = record.state;
+			return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
+		}, drainPr: identity => conflictTool.drain(identity) });
 	const undertakingRouting = installUndertakingRouting(
 		pi,
 		settingsFor,
@@ -3908,8 +3916,10 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
 			const {prUrl, ...reminder} = params;
-			// The binding only identifies the reminder; it does not change how it fires.
-			if (prUrl !== undefined) reminder.pr = pullRequestIdentity(prUrl).identity;
+			if (prUrl !== undefined) {
+				reminder.pr = pullRequestIdentity(prUrl).identity;
+				if (watchContinuations.hasObligation(ctx, reminder.pr)) throw new Error("Remembrancer already covers this PR");
+			}
 			const triggerId = scheduleReminder(ctx, reminder);
 			return {
 				content: [

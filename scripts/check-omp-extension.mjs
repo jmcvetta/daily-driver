@@ -5542,6 +5542,9 @@ check("session_shutdown clears the trigger map", async () => {
 	assert.equal(s.rec.sent.length, 0);
 });
 
+// Measure the child-process deadline without synchronous Git and SQLite
+// fixtures occupying this event loop while its timers are due.
+await Promise.all(checks);
 check("GitHub reads yield to timers and reject cancellation, timeouts, and invalid JSON", async () => {
 	const root = mkdtempSync(join(tmpdir(), "daily-driver-read-"));
 	const fixture = join(root, "read.cjs");
@@ -5624,6 +5627,8 @@ setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode =
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+await checks.at(-1);
 
 check("cancelled queued readiness call cannot publish and does not poison its queue", async () => {
 	const sha = "c".repeat(40);

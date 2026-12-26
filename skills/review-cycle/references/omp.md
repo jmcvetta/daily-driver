@@ -208,6 +208,19 @@ watch or merge the PR.
 The wait
 ========
 
+For a new ordinary Omp review, use
+[Live PR responsibilities](../../pr/references/omp.md#live-pr-responsibilities).
+A borrowed review uses the existing `pr:` run's `review` and `ci`
+responsibilities. For standalone review use one
+`review-cycle:<host>/<owner>/<repo>#<pr>:run:<uuid>` key with those two
+responsibilities only. End them explicitly when the standalone assignment
+ends. Do not terminate the PR owner's obligations after a borrowed review.
+Use the current-head [verdict](#the-verdict) below for each decision.
+A result or notification is a hint, not that verdict. Pending CI costs no
+model turn. Do not start CI services, a separate journal continuation or
+reminders for live obligations. The service, window and recovery procedures
+below apply only to existing legacy watches.
+
 For a PR transferred to the [opt-in active supervisor](../../pr/references/omp.md#opt-in-active-supervision),
 that actor owns the single durable observation/delivery route. Do not start the
 legacy CI service or owner fallback below alongside it. Handle a supervisor
@@ -218,7 +231,7 @@ the same three-source current-head verdict and independent-review
 requirements; fingerprints in the evidence do not replace reading review
 bodies. These transport operations do not establish readiness.
 
-**A bounded service observes CI; a live owner handles its result.** Use named
+**Legacy waits only: a bounded service observes CI.** Use named
 Bash services for `gh pr checks --watch` and, where needed, `gh run watch`.
 Keep the owner continuation from [`pr`'s route](../../pr/references/omp.md#the-owner-continuation)
 throughout the wait. A review inside a PR owner's watch uses its `pr:` key and

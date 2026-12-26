@@ -224,6 +224,14 @@ draft passes do not rewrite its timestamp or head.
 Common PR maintenance
 =====================
 
+For new ordinary PRs, use
+[`pr`'s live responsibilities](../../pr/references/omp.md#live-pr-responsibilities)
+through readiness and until verified closure, merge or stop. Borrow the
+same review and CI responsibilities. Do not add a separate CI window,
+journal continuation, updater service or reminder. Keep three-source CI
+and independent review as decision gates. The following service and
+journal instructions apply only to existing legacy work.
+
 Use [`pr`'s Omp route](../../pr/references/omp.md) for the currency checkpoint,
 detached watch, catch-up look, and cancellation. `Open the draft` starts or
 reuses that watch, including while CI or review is pending. `Ready for review`

@@ -10,6 +10,7 @@ import { obligations } from "../extensions/rmb-obligations.mjs";
 import { selectDue } from "../extensions/rmb-considerance.mjs";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
+import registerPrRecoveryChecks from "./rmb-pr-cases.mjs";
 
 const originalPath = process.env.PATH;
 const ENTRY = "daily-driver-watch";
@@ -491,6 +492,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+	registerPrRecoveryChecks(watchCheck, withStore);
 	check("Considerance selection alone cannot establish coverage", () => withStore((run, root) => {
 		const store = obligations(actor, () => 200, root);
 		for (const responsibility of ["ci", "review", "landing"]) run("register", { ...registration, responsibility });

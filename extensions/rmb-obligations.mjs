@@ -27,6 +27,7 @@ function register(input, controls) {
 	if (!Array.isArray(input.authority) || !Array.isArray(input.limits)) throw new Error("Specify obligation authority and limits");
 	return {
 		revision: 1, lifecycle: "active", next: nextStep(input),
+		...(input.ownerIssue ? { ownerIssue: input.ownerIssue } : {}),
 		authority: input.authority.map(value => choice(value, ["observe", "notify", "update-branch", "land"], "authority")),
 		limits: input.limits.map(value => choice(value, ["read-only", "draft-only", "no-merge", "no-update", "manual"], "limit")),
 		holds: controls.holds, recheck: controls.recheck, evidence: {}, failures: [],
@@ -334,6 +335,21 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 					if (action === "queue") {
 						if (!reserve(db, record, input, time)) return null;
 					} else change(record, key, action, input, time);
+					// A slower wait must not keep presenting old-head or old-base
+					// evidence as current after another responsibility sees movement.
+					if (action === "consider" && input.invalidateDependents && input.coverage === "covered") {
+						const rows = db.prepare("SELECT responsibility, record FROM obligations WHERE work=? AND responsibility<>?").all(key, responsibility);
+						for (const row of rows) {
+							const other = JSON.parse(row.record);
+							if (other.lifecycle !== "active") continue;
+							const fact = other.evidence[requiredScope(other, row.responsibility)];
+							if (fact?.coverage !== "covered" || JSON.stringify(fact.lastSuccess.revision) === JSON.stringify(input.subjectRevision)) continue;
+							fact.coverage = "unknown";
+							fact.attention = null;
+							other.next.due = Math.min(time, other.next.due);
+							save(row.responsibility, other);
+						}
+					}
 					save(responsibility, record);
 				}
 			}

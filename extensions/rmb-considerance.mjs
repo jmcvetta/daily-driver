@@ -95,6 +95,11 @@ async function processDue(store, selected, actions, now, live, report, intone) {
 		decision = actions.decide(record, outcome);
 	}
 	if (!decision || !current()) return;
+	if (decision.discharge && !record.pending.length) {
+		store(key, "discharge", { ...result, scope: responsibility, responsibility, revision: record.revision,
+			subjectRevision: result.revision, outcome: decision.discharge });
+		return;
+	}
 	if (decision.deadline > now() && decision.deadline < record.next.due) {
 		commit("checkpoint", { ...record.next, due: decision.deadline });
 	}
@@ -131,16 +136,18 @@ export function remembrancer({ agent, ctx, now, root, begin, report, live, signa
 			hints = [];
 			if (!due.length || !live()) return;
 			if (!begin) throw new Error("Remembrancer consumers unavailable");
-			const actions = begin({ ctx, signal, due, store, now, resume: returning });
-			for (const record of due) {
-				if (!live()) return;
-				try { await processDue(store, record, actions, now, live, report, intone); }
-				catch (error) {
-					if (error.code === "STALE_REVISION") continue;
-					if (store(record.key, "inspect", record)?.revision === record.revision) throw error;
-					report(`Remembrancer action gap: ${record.key} (${record.responsibility})`);
+			const actions = await begin({ ctx, signal, due, store, now, resume: returning });
+			try {
+				for (const record of due) {
+					if (!live()) return;
+					try { await processDue(store, record, actions, now, live, report, intone); }
+					catch (error) {
+						if (error.code === "STALE_REVISION") continue;
+						if (store(record.key, "inspect", record)?.revision === record.revision) throw error;
+						report(`Remembrancer action gap: ${record.key} (${record.responsibility})`);
+					}
 				}
-			}
+			} finally { actions.close?.(); }
 		},
 	};
 }

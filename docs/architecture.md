@@ -349,6 +349,19 @@ route, `wave` quiet condition) to catch dropped events or stalled workers.
 
 ### Remembrancer obligations
 
+New ordinary Omp PRs use one run with separate CI, review, currency
+and landing responsibilities. A standalone review uses CI and review;
+a borrowed review uses the PR's existing run. Do not pair these records
+with the older watchers above. Running watches are not migrated.
+See [Live PR responsibilities](../skills/pr/references/omp.md#live-pr-responsibilities).
+
+One pass uses the configured `gh` host and current access. It checks
+the open PR, live base and head before assessing CI or feedback. A changed
+revision invalidates dependent evidence. `inspect` shows the last good
+revision and summary separately from a gap, pending effect or delivery.
+The live PR reader does not merge, update branches or mark drafts ready.
+Ready PRs stay active until closure, merge or explicit termination.
+
 `daily_driver_watch` accepts an explicit `obligation` instead of journal watch
 parameters. Use a normalized workflow key with `:run:<uuid>` and a
 `responsibility` (`currency`, `review`, `landing`, `ci`, `epic` or `child`).

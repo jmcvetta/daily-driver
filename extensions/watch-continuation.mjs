@@ -322,7 +322,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
 export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {},
-	beginConsiderance, obligationRoot, loadRmb = () => import("./rmb-considerance.mjs") } = {}) {
+	beginConsiderance, obligationRoot, currentIssue, hasReminder, loadRmb = () => import("./rmb-considerance.mjs") } = {}) {
 	const z = pi.zod;
 	let current;
 	let sessionId;
@@ -1004,9 +1004,31 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		return stopRecords(ctx, records, facts, CONTROL_STOP);
 	}
 
+	function activeObligations(ctx) {
+		return owner?.rmb && owner.live() && ctx.sessionManager.getSessionId() === sessionId ? owner.rmb.store.active() : [];
+	}
+
+	function hasObligation(ctx, identity) {
+		return activeObligations(ctx).some(record => matchesPr(record, identity));
+	}
+
+	function stopObligations(ctx, matches) {
+		const stopped = new Set();
+		for (const record of activeObligations(ctx)) {
+			if (stopped.has(record.key) || !matches(record)) continue;
+			owner.rmb.store(record.key, "stop", record);
+			stopped.add(record.key);
+		}
+		if (stopped.size) {
+			intonation.cancel(ctx);
+			refresh(ctx, owner);
+		}
+	}
+
 	/** Report an active PR or one with independently recorded retirement evidence. */
 	function hasOwnerPr(ctx, ownerIssue) {
 		positive(ownerIssue, "ownerIssue");
+		if (activeObligations(ctx).some(record => record.key.startsWith("pr:") && record.ownerIssue === ownerIssue)) return true;
 		for (const history of journal(ctx).prHistory.values()) {
 			if (continues(history) && history.record.key.startsWith("pr:") && history.ownerIssue === ownerIssue) return true;
 		}
@@ -1016,6 +1038,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	/** Fence all matching watches, including recoverable PRs, before owner drain. */
 	function stopOwner(ctx, ownerIssue) {
 		positive(ownerIssue, "ownerIssue");
+		stopObligations(ctx, record => record.ownerIssue === ownerIssue);
 		return stopMatching(ctx, record => record.state.ownerIssue === ownerIssue, true);
 	}
 
@@ -1118,7 +1141,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		label: "Maintain watch continuation",
 		description: "Maintain watches without granting authority. Observe returns exact item IDs, snapshot and one-use receipt; disposition requires the receipt and every item before ordinary pause or finish. Reconcile unknown ownership; do not start a second writer. Checkpoint only updates state. Stop is immediate for explicit stop, cancellation, stand-down or safety. See `pr`, `embark` or `review-cycle` Omp routes for item and quiet-wait contracts.",
 		parameters: z.object({
-			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover; with obligation: register | inspect | checkpoint | hold | release | stop | terminate"),
+			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover; with obligation: register | inspect | hint | checkpoint | hold | release | stop | terminate"),
 			obligation: z.object({
 				responsibility: z.string().describe("currency | review | landing | ci | epic | child"),
 				revision: z.number().int().optional(), runRevision: z.number().int().optional(), scope: z.string().optional(),
@@ -1136,7 +1159,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					object(params, "obligation operation", new Set(["action", "key", "obligation"]));
 					object(params.obligation, "obligation", new Set(["responsibility", "revision", "runRevision", "scope", "authority", "limits", "kind", "condition", "due"]));
 					const key = canonicalKey(params.key, "key", true);
-					if (!["register", "inspect", "checkpoint", "hold", "release", "stop", "terminate"].includes(params.action)) {
+					if (!["register", "inspect", "hint", "checkpoint", "hold", "release", "stop", "terminate"].includes(params.action)) {
 						throw new Error("Unsupported obligation operation");
 					}
 					if (shutdown || signal?.aborted) throw new Error("Inactive obligation owner");
@@ -1145,7 +1168,26 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (agent) bind(ctx);
 					const binding = agent && await connect(ctx, agent);
 					if (binding && (!binding.live() || signal?.aborted)) throw new Error("Inactive obligation owner");
-					const record = binding ? binding.rmb.store(key, params.action, params.obligation) : null;
+					let input = params.obligation;
+					const identity = prIdentity(key);
+					if (params.action === "register" && identity) {
+						const [host, ownerName, repo, number] = identity.slice(3).replace("#", "/").split("/");
+						const state = { workflow: key.split(":")[0], host, repository: `${ownerName}/${repo}`, number: Number(number) };
+						if (await supervisor({ key, state }, ctx) !== "legacy") throw new Error("PR supervision ownership is unavailable or managed elsewhere");
+						if (!binding.live() || signal?.aborted) throw new Error("Inactive obligation owner");
+						if (journal(ctx).active.some(item => prIdentity(item.key) === identity) || hasReminder?.(identity.slice(3).replace("#", "/"))) {
+							throw new Error("A journal watch or reminder already covers this PR");
+						}
+						const other = activeObligations(ctx).find(item => prIdentity(item.key) === identity && item.key !== key);
+						if (other) throw new Error(`Use the existing PR responsibility on ${other.key}`);
+						input = { ...input, ownerIssue: currentIssue?.(ctx) };
+					}
+					if (params.action === "hint") {
+						binding.rmb.hint({ key, ...input });
+						refresh(ctx, binding);
+						return response("Hint considered against the current revision.", {});
+					}
+					const record = binding ? binding.rmb.store(key, params.action, input) : null;
 					if (binding && params.action !== "inspect") {
 						intonation.cancel(ctx);
 						refresh(ctx, binding);
@@ -1171,6 +1213,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if ((params.receipt === undefined) !== (params.wait === undefined)) throw new Error("Receipt and wait must be supplied together");
 				}
 				const key = canonicalKey(params.key);
+				if (params.action === "register" && prIdentity(key) && hasObligation(ctx, prIdentity(key).slice(3).replace("#", "/"))) {
+					throw new Error("Remembrancer already covers this PR");
+				}
 				if (params.action === "recover" && (params.state !== undefined || params.delaySeconds !== undefined)) {
 					throw new Error("recover takes only the prior PR watch key");
 				}
@@ -1486,7 +1531,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	}
 
 	return {
-		hasOwnerPr, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
+		hasOwnerPr, hasObligation, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
 		hint(ctx, { key, responsibility, revision }) {
 			if (!owner?.rmb || !owner.live() || ctx.sessionManager.getSessionId() !== sessionId) return;
 			try { owner.rmb.hint({ key, responsibility, revision }); }
