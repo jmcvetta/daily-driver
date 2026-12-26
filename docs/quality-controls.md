@@ -346,9 +346,14 @@ Pinned versions (verified at runtime, so an unpinned or older tool fails):
   `rust-toolchain.toml` at the root must pin `channel = "1.101.0"` and include
   the `clippy` component; the script runs rustc/Cargo under that file without a
   toolchain override, so Clippy and `make check-rmb` tests use the same toolchain.
-  Clippy runs with `--locked --all-targets` and passes `--force-warn` for the six
-  lints so neither `#[allow]` nor `#[expect]` can hide a diagnostic from the gate:
-  the script fails every diagnostic not covered one-to-one by a valid exception.
+  Clippy runs with `--locked --all-targets` twice. Pass 1 denies the six lints and
+  denies `unfulfilled_lint_expectations`, so Rust itself rejects any unexcepted
+  lint violation and any `#[expect]` that suppresses nothing. Pass 2 uses
+  `--force-warn` on the six lints to count every underlying diagnostic (by exact
+  byte span) without attributes hiding them, and requires that count to equal
+  the number of local `#[expect]` declarations for each rule. Together these
+  prove each `#[expect]` suppresses exactly one diagnostic and no diagnostic was
+  hidden by `#[allow]`, `cfg_attr` or macro-injected suppression.
 
 Scope and exclusions:
 
@@ -372,18 +377,19 @@ Scope and exclusions:
 
 Exception policy — narrow, reasoned, never blanket:
 
-- **Clippy limits:** annotate the specific item in Rust source with a direct
-  outer `#[expect(clippy::<lint>, reason = "why this item must exceed the limit")]`.
-  The reason must decode to non-whitespace text (ordinary or raw string literal).
-  Allowed target items per rule: `fn` for `too_many_lines`, `excessive_nesting`,
-  `too_many_arguments` and `fn_params_excessive_bools`; `struct` for
-  `struct_excessive_bools`; `fn`, `struct` or `type` for `type_complexity`.
-  Each `#[expect]` matches exactly one diagnostic of that rule owned by that
-  exact item (innermost enclosing item — never a nested item's diagnostic).
-  `#[allow]`, `cfg_attr` wrappers, inner or module/`impl`-wide `#[expect]`,
-  missing/empty/escaped-whitespace `reason`, an expectation matching zero
-  diagnostics (stale) or multiple diagnostics, and multiple expectations
-  claiming the same diagnostic all fail the gate.
+- **Clippy limits:** write a direct outer
+  `#[expect(clippy::<lint>, reason = "why this code must exceed the limit")]`
+  naming exactly one governed `clippy::` rule and a reason literal (ordinary or
+  raw string) that decodes to non-whitespace text. Each `#[expect]` is proven to
+  suppress **exactly one** diagnostic of that rule (two-pass count equality
+  above). Consequences: a stale `#[expect]` fails Pass 1's
+  `unfulfilled_lint_expectations`; an `#[expect]` covering two over-limit blocks
+  or two functions fails the Pass 2 count check; `#[allow]` of a governed rule
+  (even if spelled unusually) adds suppressed diagnostics not matched by
+  `#[expect]` and fails the count check; inner crate/module `#![expect]`,
+  `cfg_attr` wrappers, multi-rule `#[expect]`s and missing/empty/escaped-whitespace
+  `reason` strings are rejected directly. Logs print each declared `#[expect]`
+  location, rule and reason on a passing run.
 - **Cognitive complexity and file length:** add an entry to an optional
   `rust-quality-exceptions.json` array at the repository root. Each entry names
   `rule` (`"cognitive-complexity"` or `"file-length"`), `path` (exact
