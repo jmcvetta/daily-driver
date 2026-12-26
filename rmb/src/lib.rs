@@ -1,4 +1,7 @@
-//! Remembrancer's durable, single-obligee operations.
+//! Remembrancer's obligations and GitHub observations.
+
+/// Revalidates private REST projections and shares reads within a Considerance.
+pub mod github;
 
 /// Stores revisioned responsibilities and their controls.
 pub mod obligations;
