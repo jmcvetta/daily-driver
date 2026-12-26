@@ -48,6 +48,30 @@ impl Client {
         }
     }
 
+    fn repository_url(&self, repository: &str) -> Result<url::Url, Gap> {
+        let valid = |name: &str| {
+            !matches!(name, "" | "." | "..")
+                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        };
+        if !repository.split_once('/').is_some_and(|(owner, repo)| valid(owner) && valid(repo)) {
+            return Err(Gap::Invalid);
+        }
+        self.access.endpoint.join(&format!("repos/{repository}/")).map_err(|_| Gap::Invalid)
+    }
+
+    /// Submit one separately admitted update. Pending writes fence reads until established.
+    pub fn update_branch(&self, repository: &str, number: u64, head: &str) -> crate::obligations::Outcome {
+        use crate::obligations::Outcome;
+        let Ok(base) = self.repository_url(repository) else { return Outcome::Rejected };
+        let Ok(url) = base.join(&format!("pulls/{number}/update-branch")) else { return Outcome::Rejected };
+        self.submitting();
+        let outcome = self.transport.update(&self.access, &url, head);
+        if outcome == Outcome::Rejected {
+            self.established();
+        }
+        outcome
+    }
+
     /// Start an independent set of in-flight and completed reads.
     pub fn considerance(&self) -> Reads<'_> {
         Reads {

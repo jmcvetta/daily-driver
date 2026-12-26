@@ -80,14 +80,14 @@ pub fn verify_tip(
     Ok(())
 }
 
-fn source_failure(error: SourceError) -> crate::obligations::Failure {
+pub(super) fn source_failure(error: SourceError) -> crate::obligations::Failure {
     match error {
         SourceError::Failed(failure) => failure.obligation_failure(),
         SourceError::Insufficient(_) => crate::obligations::Failure::Incomplete,
     }
 }
 
-fn parse_pr(value: &Value) -> SourceResult<PullRequestStatus> {
+pub(super) fn parse_pr(value: &Value) -> SourceResult<PullRequestStatus> {
     object(value)?;
     let state = parse_lifecycle(value)?;
     Ok(PullRequestStatus {
@@ -99,6 +99,7 @@ fn parse_pr(value: &Value) -> SourceResult<PullRequestStatus> {
         labels: labels(value)?,
         head_sha: str_field(&value["head"], "sha")?,
         source_branch: str_field(&value["head"], "ref")?,
+        mergeable: value["mergeable"].as_bool(),
         target_branch: str_field(&value["base"], "ref")?,
         source_repository: value["head"].get("repo").and_then(|r| opt_str(r, "full_name")),
         target_repository: value["base"].get("repo").and_then(|r| opt_str(r, "full_name")),

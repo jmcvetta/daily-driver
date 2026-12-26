@@ -68,6 +68,38 @@ impl Transport {
         self.send_inner(access, request, url, None, true)
     }
 
+    fn check_limit(&self) -> Result<(), Gap> {
+        if let Some(until) = self.shared.load()? {
+            self.remember(until);
+        }
+        if let Some(deadline) = self.deadline() {
+            return Err(Gap::Limited(deadline));
+        }
+        Ok(())
+    }
+
+    pub(super) fn update(&self, access: &Access, url: &Url, head: &str) -> crate::obligations::Outcome {
+        use crate::obligations::Outcome;
+        if self.check_limit().is_err() {
+            return Outcome::Rejected;
+        }
+        let Ok(response) = self.agent.put(url.as_str())
+            .header("authorization", format!("Bearer {}", access.token))
+            .header("accept", "application/vnd.github+json")
+            .header("x-github-api-version", "2022-11-28")
+            .send_json(json!({"expected_head_sha":head})) else {
+                return Outcome::Unknown;
+            };
+        let status = response.status().as_u16();
+        // Header accounting cannot turn an accepted write into a non-effect.
+        let _ = self.limits(status, response.headers());
+        match status {
+            202 => Outcome::Pending,
+            400 | 401 | 403 | 404 | 405 | 409 | 422 | 429 => Outcome::Rejected,
+            _ => Outcome::Unknown,
+        }
+    }
+
     fn send_inner(
         &self,
         access: &Access,
@@ -76,12 +108,7 @@ impl Transport {
         validator: Option<&str>,
         batch: bool,
     ) -> Result<Reply, Gap> {
-        if let Some(until) = self.shared.load()? {
-            self.remember(until);
-        }
-        if let Some(deadline) = self.deadline() {
-            return Err(Gap::Limited(deadline));
-        }
+        self.check_limit()?;
         let auth = format!("Bearer {}", access.token);
         let response = match request {
             Request::Get {
@@ -117,30 +144,7 @@ impl Transport {
         let (parts, mut body) = response.into_parts();
         let status = parts.status.as_u16();
         let headers = parts.headers;
-        let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
-        let now = SystemTime::now();
-        let fallback = now + Duration::from_secs(60);
-        if let Some(value) = header("retry-after") {
-            self.defer(
-                value
-                    .parse()
-                    .ok()
-                    .and_then(|s| now.checked_add(Duration::from_secs(s)))
-                    .or_else(|| httpdate::parse_http_date(value).ok())
-                    .unwrap_or(fallback),
-            )?;
-        }
-        if header("x-ratelimit-remaining") == Some("0") {
-            self.defer(
-                header("x-ratelimit-reset")
-                    .and_then(|s| s.parse().ok())
-                    .and_then(|s| UNIX_EPOCH.checked_add(Duration::from_secs(s)))
-                    .unwrap_or(fallback),
-            )?;
-        }
-        if matches!(status, 403 | 429) && self.deadline().is_none() {
-            self.defer(fallback)?;
-        }
+        self.limits(status, &headers)?;
         let body = match status {
             304 => None,
             200 => Some(
@@ -152,7 +156,7 @@ impl Transport {
             _ => return Err(self.deadline().map_or(Gap::Http(status), Gap::Limited)),
         };
         if matches!(request, Request::Graph { .. }) && rate_limited_body(&body) {
-            let until = self.deadline().unwrap_or(fallback);
+            let until = self.deadline().unwrap_or_else(|| SystemTime::now() + Duration::from_secs(60));
             self.defer(until)?;
             if batch {
                 return Ok(Reply { headers, body });
@@ -160,6 +164,28 @@ impl Transport {
             return Err(Gap::Limited(until));
         }
         Ok(Reply { headers, body })
+    }
+
+    fn limits(&self, status: u16, headers: &HeaderMap) -> Result<(), Gap> {
+        let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+        let now = SystemTime::now();
+        let fallback = now + Duration::from_secs(60);
+        if let Some(value) = header("retry-after") {
+            self.defer(
+                value.parse().ok().and_then(|s| now.checked_add(Duration::from_secs(s)))
+                    .or_else(|| httpdate::parse_http_date(value).ok()).unwrap_or(fallback),
+            )?;
+        }
+        if header("x-ratelimit-remaining") == Some("0") {
+            self.defer(
+                header("x-ratelimit-reset").and_then(|s| s.parse().ok())
+                    .and_then(|s| UNIX_EPOCH.checked_add(Duration::from_secs(s))).unwrap_or(fallback),
+            )?;
+        }
+        if matches!(status, 403 | 429) && self.deadline().is_none() {
+            self.defer(fallback)?;
+        }
+        Ok(())
     }
 }
 

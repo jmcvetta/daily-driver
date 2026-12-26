@@ -121,7 +121,7 @@ impl Record {
 
     pub(super) fn reschedule(&mut self, result: ResultAt, scope: Scope, run: &Run) -> Result<(), Error> {
         let ResultAt { observed, examination, hint } = result;
-        if !matches!(examination.evidence, Event::Examined { .. } | Event::PullRequest(..) | Event::ReadLimited(_) | Event::Failed(_)) {
+        if !matches!(examination.evidence, Event::Examined { .. } | Event::PullRequest(..) | Event::ReadLimited(_) | Event::Failed(_) | Event::VerificationExhausted) {
             return Err(Error::Invalid);
         }
         let interval = self.interval(scope, run, &examination);
@@ -138,10 +138,12 @@ impl Record {
         if let Some(earlier) = examination.earlier {
             due = due.min(earlier);
         }
+        let verified = matches!(examination.reconciled, Some((_, Outcome::Verified)));
         if let Some((id, outcome)) = examination.reconciled {
             self.apply(Event::UpdateResult(id, outcome), observed, scope)?;
         }
         self.apply(examination.evidence, observed, scope)?;
+        due = self.after_update(verified, observed, due);
         self.deferred = false;
         if let Some(retry) = self.delivery.as_ref().and_then(|d| d.retry_at).filter(|at| *at > observed) {
             due = due.min(retry);
@@ -186,7 +188,8 @@ impl Store<'_> {
         }
         let mut due = Vec::new();
         self.active(|key, scope, record| {
-            if record.retry_after.is_some_and(|at| at > now) {
+            if record.retry_after.is_some_and(|at| at > now)
+                || record.ministration.as_ref().and_then(|m| m.retry_at).is_some_and(|at| at > now) {
                 return Ok(());
             }
             let prior = record.cadence.as_ref().and_then(|c| c.hint);
@@ -206,7 +209,8 @@ impl Store<'_> {
     pub fn deadline(&self) -> Result<Option<u64>, Error> {
         let mut next = None;
         self.active(|_, _, record| {
-            let due = record.plan.due.max(record.retry_after.unwrap_or_default());
+            let retry = record.ministration.as_ref().and_then(|m| m.retry_at);
+            let due = record.plan.due.max(record.retry_after.max(retry).unwrap_or_default());
             next = Some(due.min(next.unwrap_or(u64::MAX)));
             Ok(())
         })?;
@@ -226,31 +230,67 @@ impl Store<'_> {
         if trigger.resume {
             self.withdraw_unsent(consumer.now())?;
         }
-        for due in self.select(trigger, consumer.now())? {
-            match self.process(&due, consumer) {
-                Ok(()) | Err(Error::Stale | Error::Ended | Error::Fenced) => (),
-                Err(error) => return Err(error),
-            }
+        let mut selected = self.select(trigger, consumer.now())?;
+        // Currency can invalidate CI and review revisions, including work not
+        // initially due. Re-select siblings only after an actual head change.
+        let mut changed_head = false;
+        for due in selected.iter().filter(|d| d.scope == Scope::Currency) {
+            changed_head |= self.process_selected(due, consumer)?;
+        }
+        if changed_head {
+            selected = self.select(trigger, consumer.now())?;
+        }
+        for due in selected.iter().filter(|d| d.scope != Scope::Currency) {
+            self.process_selected(due, consumer)?;
         }
         self.deadline()
     }
 
-    fn process(&self, due: &Due, consumer: &mut impl Consumer) -> Result<(), Error> {
-        let current = self.current(due, due.revision, consumer.now())?;
-        let examination = consumer.examine(&current);
+    fn process_selected(&self, due: &Due, consumer: &mut impl Consumer) -> Result<bool, Error> {
+        match self.process(due, due.revision, consumer) {
+            Err(Error::Stale | Error::Ended | Error::Fenced) => Ok(false),
+            result => result,
+        }
+    }
+
+    fn process(&self, due: &Due, revision: u64, consumer: &mut impl Consumer) -> Result<bool, Error> {
+        let mut current = self.current(due, revision, consumer.now())?;
+        let pending = current.record.ministration.as_ref().filter(|m| current.unresolved.is_some() && m.basis.is_some());
+        let examination = if pending.is_some_and(Ministration::exhausted) {
+            Examination { evidence: Event::VerificationExhausted, changed: false, earlier: None, reconciled: None }
+        } else {
+            if pending.is_some() {
+                current = self.record(&due.run, due.scope, revision, Event::VerifyUpdate, consumer.now())?;
+            }
+            consumer.examine(&current)
+        };
+        let verified = matches!(examination.reconciled, Some((_, Outcome::Verified)));
         let result = ResultAt { examination, observed: consumer.now(), hint: due.hint };
-        let fresh = self.schedule(&due.run, due.scope, due.revision, result)?;
+        let fresh = self.schedule(&due.run, due.scope, current.record.revision, result)?;
+        if verified {
+            self.output(due, fresh.record.revision, Output::OperatorNotice, consumer)?;
+            return Ok(true);
+        }
+        self.decide(due, &current, &fresh, consumer)
+    }
+
+    fn decide(&self, due: &Due, current: &Inspection<'_>, fresh: &Inspection<'_>, consumer: &mut impl Consumer) -> Result<bool, Error> {
+        if let Some(id) = fresh.record.update_escalation() {
+            self.output(due, fresh.record.revision, Output::Remembrance(id), consumer)?;
+            return Ok(false);
+        }
         if fresh.record.failure.is_some() {
             if current.record.failure.is_none() {
                 self.output(due, fresh.record.revision, Output::CoverageGap, consumer)?;
             }
-            return Ok(());
+            return Ok(false);
         }
-        match consumer.decide(&fresh) {
-            Decision::Wait => Ok(()),
-            Decision::Emit(output) => self.output(due, fresh.record.revision, output, consumer),
-            Decision::Update(id) => self.update(due, fresh.record.revision, id, consumer),
+        match consumer.decide(fresh) {
+            Decision::Wait => (),
+            Decision::Emit(output) => self.output(due, fresh.record.revision, output, consumer)?,
+            Decision::Update(id) => return self.update(due, fresh.record.revision, id, consumer),
         }
+        Ok(false)
     }
 
     fn current<'a>(&'a self, due: &'a Due, revision: u64, now: u64) -> Result<Inspection<'a>, Error> {
@@ -264,18 +304,31 @@ impl Store<'_> {
         Ok(work)
     }
 
-    fn update(&self, due: &Due, revision: u64, id: Uuid, consumer: &mut impl Consumer) -> Result<(), Error> {
+    fn update(&self, due: &Due, revision: u64, id: Uuid, consumer: &mut impl Consumer) -> Result<bool, Error> {
         let admitted = self.record(&due.run, due.scope, revision, Event::BeginUpdate(id), consumer.now())?;
         let outcome = consumer.update(&admitted, id);
         let observed = consumer.now();
-        // A stale result leaves the admission pending for fresh reconciliation.
-        let fresh = self.record(
+        let rejected = outcome == Outcome::Rejected;
+        let result = self.record(
             &due.run, due.scope, admitted.record.revision, Event::UpdateResult(id, outcome), observed,
-        )?;
-        if let Decision::Emit(output) = consumer.decide(&fresh) {
+        );
+        // A stop or hold can race an authoritative rejection. Account for
+        // that non-effect by ID, without reviving work or acting on stale facts.
+        if rejected && matches!(result, Err(Error::Stale)) {
+            let current = self.execute(&due.run, due.scope, Command::Inspect {}, observed)?;
+            self.record(&due.run, due.scope, current.record.revision, Event::UpdateResult(id, Outcome::Rejected), observed)?;
+            return Ok(false);
+        }
+        let fresh = result?;
+        if fresh.unresolved.is_some() {
+            return self.process(due, fresh.record.revision, consumer);
+        }
+        if let Some(matter) = fresh.record.update_escalation() {
+            self.output(due, fresh.record.revision, Output::Remembrance(matter), consumer)?;
+        } else if let Decision::Emit(output) = consumer.decide(&fresh) {
             self.output(due, fresh.record.revision, output, consumer)?;
         }
-        Ok(())
+        Ok(false)
     }
 
     fn output(&self, due: &Due, revision: u64, output: Output, consumer: &mut impl Consumer) -> Result<(), Error> {

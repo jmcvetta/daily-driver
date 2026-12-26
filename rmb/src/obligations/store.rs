@@ -29,18 +29,8 @@ impl<'a> Store<'a> {
 
      pub(super) fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
          let path = self.path();
-         let file = path.file_name().unwrap().to_string_lossy();
         private_directory(self.directory, create)?;
-        private_file(&path, create)?;
-        for suffix in ["-journal", "-wal", "-shm"] {
-            match private_file(&self.directory.join(format!("{file}{suffix}")), false) {
-                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-                // This store uses rollback journals. Opening a WAL database for
-                // inspection can create shared memory even in read-only mode.
-                Ok(()) if suffix != "-journal" => return Err(Error::Fenced),
-                _ => (),
-            }
-        }
+        Self::check_database(&path, create)?;
         let access = if read_only {
             OpenFlags::SQLITE_OPEN_READ_ONLY
         } else {
@@ -49,6 +39,21 @@ impl<'a> Store<'a> {
         let db = Connection::open_with_flags(path, access | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
         db.busy_timeout(Duration::from_secs(3))?;
         Ok(db)
+    }
+
+    pub(super) fn check_database(path: &Path, create: bool) -> Result<(), Error> {
+        private_file(path, create)?;
+        for suffix in ["-journal", "-wal", "-shm"] {
+            let mut sidecar = path.as_os_str().to_owned();
+            sidecar.push(suffix);
+            match private_file(Path::new(&sidecar), false) {
+                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                // Inspection must not create WAL shared memory.
+                Ok(()) if suffix != "-journal" => return Err(Error::Fenced),
+                result => result?,
+            }
+        }
+        Ok(())
     }
 
     /// Distinguishes missing storage on a routed journal from an unused agent.
@@ -142,6 +147,14 @@ impl<'a> Store<'a> {
         self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
     }
 
+    fn prepare_updates(&self, db: &Connection, scope: Scope, operation: &Operation<'_>) -> Result<(), Error> {
+        if scope == Scope::Currency && matches!(operation, Operation::Modify(_,
+            ChangeKind::Event(Event::BeginUpdate(_) | Event::UpdateResult(..)) | ChangeKind::Schedule(_))) {
+            self.attach_updates(db)?;
+        }
+        Ok(())
+    }
+
     fn transact(
         &self,
         run: &'a Run,
@@ -157,6 +170,7 @@ impl<'a> Store<'a> {
             }
             result => result?,
         };
+        self.prepare_updates(&db, responsibility, &operation)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
         let tx = db.transaction_with_behavior(if read_only {
             TransactionBehavior::Deferred
@@ -188,7 +202,9 @@ impl<'a> Store<'a> {
             .optional()?;
         let record = if let Some(saved) = saved {
             let mut record: Record = serde_json::from_str(&saved)?;
+            let prior = record.pending();
             if record.apply_operation(&tx, operation, run, responsibility, &mut stopped, now)? {
+                ministration::coordinate(&tx, run, responsibility, prior, &record)?;
                 record.revision += 1;
                 tx.execute(
                     "UPDATE obligations SET record=? WHERE run=? AND responsibility=?",

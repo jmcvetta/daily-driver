@@ -38,8 +38,14 @@ the saved list; registration does not replace a prior inventory. Missing
 required results are unknown, not green.
 
 Also register `currency` with `examine`, `review` with `wait-review` and
-`landing` with `wait-merge` under the same key. Use `observe`; this route
-does not grant branch writes, readiness or merge authority. A borrowed
+`landing` with `wait-merge` under the same key. Use `observe` except when
+this PR's assignment explicitly authorizes keeping the branch current.
+In that case use `clean-branch-update` on `currency` alone. Never infer
+authority from a review, a CI check or a landing decision. Use a currency
+hold to suspend updates; a landing hold does not suspend them. Rust verifies
+the expected-head update, then sends an Operator Notice through the UI only.
+Inspect `record.ministration` before acting on a failure. Never repeat an
+unresolved request or retry because the UI was unavailable. A borrowed
 review uses this run's `review`, not a standalone registration. Do not
 start a detached updater, CI service, journal continuation, PR reminder
 or other watcher for this work. Do not transfer a legacy or managed PR.

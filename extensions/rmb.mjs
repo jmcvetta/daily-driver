@@ -315,6 +315,17 @@ async function journalEvidence(ctx, signal, executable) {
 	}
 }
 
+/** Display a verified update only on the native UI, never the session journal. */
+export async function displayOperatorNotice(ctx, text) {
+	if (!ctx.ui?.notify) return "unavailable";
+	try {
+		await ctx.ui.notify(text, "info");
+		return "submitted";
+	} catch {
+		return "failed";
+	}
+}
+
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
 export function connectRmb(ctx, signal, send) {
 	let timer;
@@ -351,6 +362,12 @@ export function connectRmb(ctx, signal, send) {
 					const reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000);
 					if (signal.aborted) return;
 					if (reply.error) throw new Error(reply.error);
+					for (const { text, run, request, revision } of reply.operator_notices ?? []) {
+						if (signal.aborted) return;
+						const display = await displayOperatorNotice(ctx, text);
+						// A lost UI report has no delivery or scheduling consequence.
+						await exchange(ctx, { run, request, revision, display }, signal, executable).catch(() => {});
+					}
 					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
 					for (const ticket of reply.tickets ?? []) {
 						if (!await deliver(send, ctx, signal, ticket)) enqueue({});

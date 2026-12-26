@@ -1,3 +1,4 @@
+mod ministration;
 use rmb::examination::{
     BranchCurrencyFacts, BranchCurrencyQuery, CiAssessment, CiStatusQuery, NativePayload,
     PrFeedbackQuery, PrLifecycle, SubjectQuery, VariantFacts, examine_subject, numbered_pr, verify_tip,
@@ -20,11 +21,14 @@ pub(crate) struct Live<'a> {
     pub(crate) gaps: usize,
     gap_details: Vec<String>,
     pub(crate) tickets: Vec<Ticket>,
+    pub(crate) notices: Vec<rmb::obligations::Notice>,
+    submitted: Option<Uuid>,
 }
 
 impl<'a> Live<'a> {
     pub(crate) fn new(client: Option<&'a Client>) -> Self {
-        Self { client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(), tickets: Vec::new() }
+        Self { client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(),
+            tickets: Vec::new(), notices: Vec::new(), submitted: None }
     }
 
     pub(crate) fn notice(&self) -> Option<String> {
@@ -39,10 +43,16 @@ impl<'a> Live<'a> {
         if !reads.serves(host) {
             return Err(Failure::Denied);
         }
-        let pr = numbered_pr(reads, repository, number, false)?;
+        let pr = numbered_pr(reads, repository, number, work.responsibility == Scope::Currency)?;
+        let source = pr.source_repository.as_ref().filter(|repo| repo.eq_ignore_ascii_case(repository))
+            .map(|_| pr.source_branch.clone());
+        let currency = if pr.state == PrLifecycle::Open && work.responsibility == Scope::Currency {
+            let query = BranchCurrencyQuery { repository: repository.into(), number, revision: Some(work.record.revision) };
+            Some(rmb::examination::update_currency(reads, &query, &pr)?)
+        } else { None };
         let mut result = PrEvidence {
-            state: pr.state, draft: pr.draft, head: pr.head_sha, base: pr.target_branch,
-            currency: None, ci: None, ci_digest: None, feedback: None, unresolved_threads: None, matter: None,
+            state: pr.state, draft: pr.draft, head: pr.head_sha, base: pr.target_branch, source,
+            currency, ci: None, ci_digest: None, feedback: None, unresolved_threads: None, matter: None,
         };
         if result.state == PrLifecycle::Open {
             let source = PullRequest { reads, repository, number, revision: work.record.revision, now: self.now() };
@@ -50,10 +60,15 @@ impl<'a> Live<'a> {
         }
         let after = numbered_pr(reads, repository, number, true)?;
         if after.state != result.state || after.head_sha != result.head || after.target_branch != result.base
-            || after.draft != result.draft {
+            || after.draft != result.draft || after.source_branch != pr.source_branch
+            || after.source_repository != pr.source_repository {
             return Err(Failure::Incomplete);
         }
         if let Some(currency) = &result.currency {
+            if work.responsibility == Scope::Currency && (pr.mergeable != after.mergeable
+                || after.mergeable != Some(!currency.merge_conflict)) {
+                return Err(Failure::Incomplete);
+            }
             verify_tip(reads, repository, &result.base, &currency.base_tip)?;
         }
         Ok(result)
@@ -79,7 +94,10 @@ struct PullRequest<'a> {
 
 impl PullRequest<'_> {
     fn inspect_open(&self, work: &Inspection<'_>, result: &mut PrEvidence) -> Result<(), Failure> {
-        let currency = self.currency()?;
+        let currency = match result.currency.take() {
+            Some(facts) => facts,
+            None => self.currency()?,
+        };
         if currency.head_sha != result.head || currency.base_ref != result.base {
             return Err(Failure::Incomplete);
         }
@@ -163,6 +181,7 @@ fn fingerprint(value: &impl Serialize) -> Uuid {
 fn attention(work: &Inspection<'_>, facts: &PrEvidence) -> Option<Attention> {
     let currency = facts.currency.as_ref()?;
     match work.responsibility {
+        Scope::Currency if currency.includes_base => None,
         Scope::Currency if currency.merge_conflict => Some(Attention::Conflict),
         Scope::Currency if !currency.includes_base => Some(Attention::Behind),
         Scope::Ci | Scope::Review if facts.ci == Some(CiAssessment::Failing) => Some(Attention::CiFailure),
@@ -176,7 +195,8 @@ fn review_due(work: &Inspection<'_>, facts: &PrEvidence) -> bool {
         return true;
     }
     work.record.last_pr.as_ref().is_some_and(|prior| {
-        prior.feedback != facts.feedback || prior.head != facts.head || prior.base != facts.base
+        prior.feedback != facts.feedback || prior.base != facts.base
+            || (prior.head != facts.head && work.record.maintenance_head.as_deref() != Some(&facts.head))
             || (prior.matter.is_some() && prior.ci != Some(CiAssessment::Failing))
     })
 }
@@ -204,6 +224,9 @@ impl Consumer for Live<'_> {
     }
 
     fn examine(&mut self, work: &Inspection<'_>) -> Examination {
+        if let Some(request) = work.unresolved {
+            return self.reconcile_update(work, request);
+        }
         let (evidence, changed) = if work.run.is_pr() {
             match self.inspect_pr(work) {
                 Ok(facts) => examined(work, facts),
@@ -216,14 +239,17 @@ impl Consumer for Live<'_> {
     }
 
     fn decide(&mut self, work: &Inspection<'_>) -> Decision {
+        if let Some(decision) = self.currency_decision(work) {
+            return decision;
+        }
         match work.record.last_pr.as_ref().and_then(|facts| facts.matter) {
             Some(id) if work.unresolved.is_none() => Decision::Emit(Output::Remembrance(id)),
             _ => Decision::Wait,
         }
     }
 
-    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome {
-        Outcome::Rejected
+    fn update(&mut self, work: &Inspection<'_>, request: Uuid) -> Outcome {
+        self.submit_update(work, request)
     }
 
     fn emit(&mut self, work: &Inspection<'_>, output: Output) {
@@ -237,7 +263,7 @@ impl Consumer for Live<'_> {
                         work.responsibility, work.record.plan.due));
                 }
             }
-            Output::OperatorNotice => (),
+            Output::OperatorNotice => self.notices.extend(rmb::obligations::Notice::verified(work)),
         }
     }
 }

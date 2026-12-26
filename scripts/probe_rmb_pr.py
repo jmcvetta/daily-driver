@@ -64,9 +64,35 @@ class GitHub(BaseHTTPRequestHandler):
         self.reply({}, 405)
 
 
-def proof(base, env, extension, provider, rpc_class, scenarios, title, key):
+class UpdateGitHub(GitHub):
+    """Only the expected-head PUT may change the synthetic PR."""
+    def do_GET(self):
+        source = self.server
+        if self.path.endswith('/pulls/42'):
+            return self.reply(dict(number=42, state='open', draft=False, labels=[], mergeable=not source.conflict,
+                                   head={'sha': source.head, 'ref': 'feature', 'repo': {'full_name': 'team/repo'}},
+                                   base={'ref': 'master', 'repo': {'full_name': 'team/repo'}}))
+        if '/compare/' in self.path:
+            includes = source.current and not (source.unrelated and '/compare/' + '42' * 20 in self.path)
+            return self.reply({'status': 'ahead' if includes else 'diverged', 'behind_by': int(not includes)})
+        super().do_GET()
+
+    def do_PUT(self):
+        assert self.path == '/repos/team/repo/pulls/42/update-branch'
+        source = self.server
+        source.writes.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+        if source.disconnect:
+            source.received.set()
+            assert source.release.wait(20)
+            self.close_connection = True
+            return
+        source.head, source.current = '42' + 'b' * 38, True
+        self.reply({}, 202)
+
+
+def proof(base, env, extension, provider, rpc_class, scenarios, title, key, updates=False):
     """Run one installed executable for all exits, recoveries, controls and deliveries."""
-    with ThreadingHTTPServer(('127.0.0.1', 0), GitHub) as source:
+    with ThreadingHTTPServer(('127.0.0.1', 0), UpdateGitHub if updates else GitHub) as source:
         source.calls, source.checks = [], {42: None, 43: None}
         threading.Thread(target=source.serve_forever, daemon=True).start()
         try:
@@ -74,12 +100,12 @@ def proof(base, env, extension, provider, rpc_class, scenarios, title, key):
                    'RMB_GITHUB_TOKEN': 'local-only'}
             key = key.replace('fixture.example', f'127.0.0.1:{source.server_port}')
             provider.expected = f'127.0.0.1:{source.server_port}/team/repo#42: CI failed.'
-            recovery(base, env, extension, provider, rpc_class, scenarios, title, key, source)
+            recovery(base, env, extension, provider, rpc_class, scenarios, title, key, source, updates)
         finally:
             source.shutdown()
 
 
-def recovery(base, env, extension, provider, rpc_class, scenarios, title, key, source):
+def recovery(base, env, extension, provider, rpc_class, scenarios, title, key, source, updates):
     binary = Path(env['HOME']) / '.cargo/bin/rmb'
     binary.parent.mkdir(parents=True)
     shutil.copy2(env.pop('DAILY_DRIVER_RMB'), binary)
@@ -129,9 +155,14 @@ export default pi => {{
             if (name === 'clearTimer') return id => {{
                 timers.delete(id); track('cancel'); return target.clearTimer(id);
             }};
+            if (name === 'ui' && process.env.FIXTURE_UI === 'missing') return undefined;
             if (name === 'ui') return new Proxy(target.ui, {{
                 get(ui, k) {{
-                    if (k === 'notify') return (...args) => {{ track('notice', args[0]); return ui.notify(...args); }};
+                    if (k === 'notify') return (...args) => {{
+                        track('notice', args[0]);
+                        if (process.env.FIXTURE_UI === 'failed') throw Error('fixture display interruption');
+                        return ui.notify(...args);
+                    }};
                     return ui[k];
                 }}
             }});
@@ -250,6 +281,14 @@ export default pi => {{
                 source.checks[43] = 'success'
         print('Elapsed durable deadlines (ms):', instants)
         return before
+
+    if updates:
+        from probe_rmb_notice import ministration
+        try:
+            return ministration(env, provider, scenarios, title, register, start, session,
+                                events, reader, state, key, source)
+        finally:
+            os.close(reader)
 
     db = None
 

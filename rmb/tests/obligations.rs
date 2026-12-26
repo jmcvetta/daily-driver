@@ -134,15 +134,39 @@ fn registration_and_restart_preserve_effects_and_spent_budget() {
         reopened.record(&run, scope, 18, Event::BeginUpdate(ID), 1_000_001),
         Err(Error::Fenced)
     ));
-    let db =
-        rusqlite::Connection::open(fs::read_dir(&path).unwrap().next().unwrap().unwrap().path())
-            .unwrap();
+    let db = rusqlite::Connection::open(path.join(format!("main-{}.sqlite", agent.lineage))).unwrap();
     assert_eq!(
         db.query_row("SELECT COUNT(*) FROM obligations", [], |r| r
             .get::<_, i64>(0))
             .unwrap(),
         1
     );
+}
+
+#[test]
+fn two_lineages_racing_for_one_pr_cannot_both_admit() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("state");
+    let agents = [owner(), Agent { role: Role::Sub, lineage: "b".repeat(64) }];
+    let run = Run::parse(KEY).unwrap();
+    for agent in &agents {
+        Store::new(&path, agent).unwrap()
+            .execute(&run, Scope::Currency, currency(), 1).unwrap();
+    }
+    let barrier = Barrier::new(2);
+    thread::scope(|s| {
+        let writers = agents.each_ref().map(|agent| s.spawn(|| {
+            let store = Store::new(&path, agent).unwrap();
+            barrier.wait();
+            match store.record(&run, Scope::Currency, 1, Event::BeginUpdate(REQUEST), 2) {
+                Ok(result) => { assert_eq!(result.unresolved, Some(REQUEST)); true }
+                Err(Error::Fenced) => false,
+                Err(error) => panic!("{error:?}"),
+            }
+        }));
+        let admitted = writers.map(|w| w.join().unwrap());
+        assert_ne!(admitted[0], admitted[1]);
+    });
 }
 
 #[test]

@@ -864,27 +864,14 @@ fn write_and_fresh_verification_run_outside_earlier_batches() {
     endpoint.push_pages("blockedBy", &spec_one("A"));
     assert!(pass.read_batch(2, &[blocker_request(A)]).complete().is_ok());
 
-    client.submitting();
     endpoint.push(|body, _| {
-        assert_eq!(body["expected_head_sha"], FIRST);
+        assert_eq!(body, &json!({"expected_head_sha":FIRST}));
         (202, json!({"status": "accepted"}), Vec::new())
     });
-    let write_url = format!("{}repos/a/b/pulls/7/update-branch", endpoint.root);
-    let agent = ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .proxy(None)
-            .build(),
-    );
-    let accepted = agent
-        .post(&write_url)
-        .send_json(json!({"expected_head_sha": FIRST}))
-        .unwrap();
-    assert_eq!(accepted.status().as_u16(), 202);
-    client.established();
-
+    assert_eq!(client.update_branch("a/b", 7, FIRST), crate::obligations::Outcome::Pending);
     endpoint.tip_for_batch_test();
     assert_eq!(pass.fresh(&tip_get()).unwrap()[0], SECOND);
+    client.established();
     let mut fresh_spec = PageSpec::new();
     fresh_spec.insert(A, vec![(None, json!([{"id": "after-write"}]), None)]);
     endpoint.push_pages("blockedBy", &fresh_spec);
@@ -900,7 +887,7 @@ fn write_and_fresh_verification_run_outside_earlier_batches() {
         methods,
         vec![
             ("POST".into(), "/graphql".into()),
-            ("POST".into(), "/repos/a/b/pulls/7/update-branch".into()),
+            ("PUT".into(), "/repos/a/b/pulls/7/update-branch".into()),
             ("GET".into(), "/repos/a/b/branches/main".into()),
             ("POST".into(), "/graphql".into()),
         ]
@@ -909,9 +896,16 @@ fn write_and_fresh_verification_run_outside_earlier_batches() {
 
 #[test]
 fn write_fence_invalidates_in_flight_batch() {
+    for resolving in [false, true] {
+        fence_batch(resolving);
+    }
+}
+
+fn fence_batch(resolving: bool) {
     let endpoint = Endpoint::new();
     let client = endpoint.client();
     let pass = client.considerance();
+    if resolving { client.submitting(); }
     let (started_tx, started_rx) = std::sync::mpsc::channel();
     let (release_tx, release_rx) = std::sync::mpsc::channel();
     endpoint.push(move |body, _| {
@@ -926,13 +920,13 @@ fn write_fence_invalidates_in_flight_batch() {
     let result = thread::scope(|scope| {
         let handle = scope.spawn(|| pass.read_batch(2, &[blocker_request(A)]));
         started_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        client.submitting();
+        if resolving { client.established(); } else { client.submitting(); }
         release_tx.send(()).unwrap();
         handle.join().unwrap()
     });
     assert_eq!(result.get(0), Err(Gap::Invalidated));
     assert_eq!(result.complete(), Err(Gap::Invalidated));
-    client.established();
+    if !resolving { client.established(); }
     endpoint.tip_for_batch_test();
     assert_eq!(pass.fresh(&tip_get()).unwrap()[0], SECOND);
 }
