@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { createBlockerReader } from "./rmb-github-batch.mjs";
 
 const unknown = Object.freeze({ known: false });
+class IncompleteEvidence extends Error {}
+const failedGraphQLError = error => ["RATE_LIMITED", "FORBIDDEN", "UNAUTHORIZED"].includes(error?.type);
 function commitId(value) {
 	if (typeof value !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(value)) {
 		throw new Error("Invalid GitHub commit ID");
@@ -58,6 +60,14 @@ function remember(db, identity, entry) {
 }
 
 function project(kind, value) {
+	if (kind.startsWith("collection:")) {
+		const field = kind.slice("collection:".length);
+		if (/^[a-z_]+$/.test(field) && Number.isSafeInteger(value?.total_count) &&
+			value.total_count >= 0 && Array.isArray(value[field])) {
+			return { total: value.total_count, items: value[field] };
+		}
+		throw new Error("Incomplete GitHub collection");
+	}
 	switch (kind) {
 		case "tip":
 			return commitId(value?.commit?.sha);
@@ -136,7 +146,11 @@ async function request(url, headers, body, timeout) {
 		if (size > 8 * 1024 * 1024) throw new Error("Oversized GitHub response");
 		text += decoder.decode(chunk, { stream: true });
 	}
-	return { status: 200, headers: response.headers, value: JSON.parse(text + decoder.decode()) };
+	try {
+		return { status: 200, headers: response.headers, value: JSON.parse(text + decoder.decode()) };
+	} catch {
+		throw new IncompleteEvidence();
+	}
 }
 
 function reusable(headers) {
@@ -194,7 +208,7 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 		const reads = new Map();
 		let closed = false;
 		const blockers = createBlockerReader({
-			api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable,
+			api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable, failedGraphQLError,
 			get generation() { return generation; },
 			get pending() { return pending; },
 			get closed() { return closed; },
@@ -226,10 +240,10 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 			if (!fresh && track && reads.has(key)) return reads.get(key);
 			const failed = failures.get(question);
 			const earliest = Math.max(failed?.retryAt ?? 0, limits.get(rateKey) ?? 0);
-			if (earliest > now()) return { known: false, retryAt: earliest };
+			if (earliest > now()) return { known: false, reason: failed?.reason ?? "failed", retryAt: earliest };
 			const current = () => !closed && epoch === generation && (!track || reads.get(key) === result);
 			let retain = track;
-			const persist = retain && !body && projection !== "json";
+			const persist = retain && !body && ["tip", "comments", "comparison"].includes(projection);
 
 			async function page() {
 				const identity = digest([auth, "GET", url.href, accept, version, projection]);
@@ -247,18 +261,26 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 						etag = undefined;
 						continue;
 					}
-					if (status !== 200 && !(status === 304 && etag)) return;
+					if (status !== 200 && !(status === 304 && etag)) throw new Error("GitHub read failed");
 					const allowed = reusable(metadata);
 					if (!allowed || /\bno-cache\b/i.test(metadata.get("cache-control") ?? "")) retain = false;
 					if (body) {
 						if (value?.errors?.some(error => error.type === "RATE_LIMITED") && !retryAt) {
 							limits.set(rateKey, Math.max(limits.get(rateKey) ?? 0, now() + 60000));
 						}
-						if (!value?.data || typeof value.data !== "object" || Array.isArray(value.data) || value.errors?.length) return;
+						if (value?.errors?.some(failedGraphQLError)) {
+							throw new Error("GitHub GraphQL read failed");
+						}
+						if (!value?.data || typeof value.data !== "object" || Array.isArray(value.data) || value.errors?.length) throw new IncompleteEvidence();
 						return { facts: value.data };
 					}
-					const next = status === 304 && !metadata.has("link") ? entry.next : nextPage(metadata, url);
-					const facts = status === 304 ? entry.facts : project(projection, value);
+					let next, facts;
+					try {
+						next = status === 304 && !metadata.has("link") ? entry.next : nextPage(metadata, url);
+						facts = status === 304 ? entry.facts : project(projection, value);
+					} catch {
+						throw new IncompleteEvidence();
+					}
 					if (persist && (status === 200 || !allowed || next !== entry.next)) {
 						await cache(cacheDirectory, db => {
 							if (!current()) return;
@@ -275,22 +297,37 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 
 			async function collect() {
 				const pages = [];
+				let total;
 				for (let count = 0; count < 100; count++) {
 					const item = await page();
 					if (!item || !current()) return unknown;
+					if (projection.startsWith("collection:")) {
+						if (total === undefined) total = item.facts.total;
+						if (total !== item.facts.total) throw new IncompleteEvidence();
+						pages.push(...item.facts.items);
+						if (!item.next) {
+							if (pages.length !== total) throw new IncompleteEvidence();
+							return immutable({ known: true, value: pages });
+						}
+						if (+item.next <= +(url.searchParams.get("page") ?? 1)) throw new IncompleteEvidence();
+						url.searchParams.set("page", item.next);
+						continue;
+					}
 					if (!item.next && !pages.length) return immutable({ known: true, value: item.facts });
-					if (!Array.isArray(item.facts)) return unknown;
+					if (!Array.isArray(item.facts)) throw new IncompleteEvidence();
 					pages.push(item.facts);
 					if (!item.next) return immutable({ known: true, value: pages.flat() });
-					if (+item.next <= +(url.searchParams.get("page") ?? 1)) return unknown;
+					if (+item.next <= +(url.searchParams.get("page") ?? 1)) throw new IncompleteEvidence();
 					url.searchParams.set("page", item.next);
 				}
-				return unknown;
+				throw new IncompleteEvidence();
 			}
 
 			// Register before starting even a cacheless fetch. A fresh request
 			// supersedes the prior promise, not another consumer's revision.
-			const result = Promise.resolve().then(collect).catch(() => unknown).then(answer => {
+			const result = Promise.resolve().then(collect).catch(error => ({
+				known: false, reason: error instanceof IncompleteEvidence ? "insufficient" : "failed",
+			})).then(answer => {
 				if (!current()) return unknown;
 				if ((!retain || !answer.known) && track) reads.delete(key);
 				if (answer.known) {
@@ -299,11 +336,12 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 				}
 				const time = now();
 				const limit = limits.get(rateKey);
-				if (limit > time) return { known: false, retryAt: limit };
+				if (limit > time) return { known: false, reason: answer.reason ?? "failed", retryAt: limit };
 				const delay = Math.min((failed?.delay ?? 5000) * 2, 120000);
 				const retryAt = time + delay;
-				failures.set(question, { retryAt, delay });
-				return { known: false, retryAt };
+				const reason = answer.reason ?? "failed";
+				failures.set(question, { retryAt, delay, reason });
+				return { known: false, reason, retryAt };
 			});
 			if (track) reads.set(key, result);
 			return result;

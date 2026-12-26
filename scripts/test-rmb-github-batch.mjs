@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
 import { createGitHubClient } from "../extensions/rmb-github.mjs";
+import { createExaminations } from "../extensions/rmb-examination.mjs";
 
 const access = { token: "test-token", principal: "installation", scope: "issues:read" };
 const repository = "example/project";
@@ -49,6 +50,65 @@ test("deduplicates due children and splits bounded requests", async t => {
 	assert.deepEqual(answers.map(answer => answer.value), [[expected(1)], [expected(2)], [expected(3)], [expected(1)]]);
 	assert.deepEqual(calls.map(call => Object.values(call.body.variables).filter(value => typeof value === "number")), [[1, 2], [3]]);
 	pass.close();
+});
+
+test("epic examinations classify batched authorization errors as failed", async t => {
+	for (const type of ["FORBIDDEN", "UNAUTHORIZED"]) {
+		for (const scoped of [false, true]) {
+			const { client } = await endpoint(t, call => {
+				const query = call.body.query;
+				if (query.includes("query Blockers")) return { value: scoped ?
+					{ data: { s0: null }, errors: [{ type, path: ["s0"] }] } : { errors: [{ type }] } };
+				if (query.includes("ExaminationParent")) return { value: { data: { repository: { issue: {
+					id: "child", updatedAt: "2026-01-01T00:00:00Z",
+					parent: { number: 7, repository: { nameWithOwner: repository } },
+					issueDependenciesSummary: { totalBlockedBy: 0, blockedBy: 0 },
+				} } } } };
+				const field = query.includes("subIssues(first:") ? "subIssues" : "closedByPullRequestsReferences";
+				const nodes = field === "subIssues" ? [{ id: "child", number: 8, state: "OPEN", repository: { nameWithOwner: repository } }] : [];
+				return { value: { data: { repository: { issue: { id: `node-${field}`, updatedAt: "2026-01-01T00:00:00Z",
+					[field]: { totalCount: nodes.length, nodes, pageInfo: { hasNextPage: false, endCursor: null } } } } } } };
+			});
+			const pass = client.considerance();
+			const examination = createExaminations({ pass, access });
+			const result = await examination.examine({ variant: "epic-graph", subject: { repository, number: 7 } });
+			assert.equal(result.status, "failed", `${type}, scoped=${scoped}`);
+			assert.equal(result.observedAt, undefined);
+			pass.close();
+		}
+	}
+});
+
+test("scoped denial does not classify an unrelated subject as denied when data is missing", async t => {
+	for (const data of [undefined, null, [], "invalid"]) {
+		const { client } = await endpoint(t, () => ({ value: { data, errors: [{ type: "FORBIDDEN", path: ["s0", "issue"] }] } }));
+		const pass = client.considerance();
+		const [denied, missing] = await Promise.all([1, 2].map(number => pass.readBlockers(question(number))));
+		assert.equal(denied.reason, "failed");
+		assert.equal(missing.reason, "insufficient");
+		assert.equal((await pass.readBlockers(question(1))).reason, "failed");
+		assert.equal((await pass.readBlockers(question(2))).reason, "insufficient");
+		pass.close();
+	}
+});
+
+test("scoped denial preserves an independent complete answer and global denial fails both", async t => {
+	const scoped = await endpoint(t, call => {
+		const value = response(call).value;
+		value.data.s0 = null;
+		value.errors = [{ type: "UNAUTHORIZED", path: ["s0"] }];
+		return { value };
+	});
+	const pass = scoped.client.considerance();
+	const [denied, complete] = await Promise.all([1, 2].map(number => pass.readBlockers(question(number))));
+	assert.equal(denied.reason, "failed");
+	assert.deepEqual(complete.value, [expected(2)]);
+	pass.close();
+	const global = await endpoint(t, () => ({ value: { data: null, errors: [{ type: "FORBIDDEN" }] } }));
+	const globalPass = global.client.considerance();
+	const results = await Promise.all([1, 2].map(number => globalPass.readBlockers(question(number))));
+	assert.deepEqual(results.map(result => result.reason), ["failed", "failed"]);
+	globalPass.close();
 });
 
 test("isolates incomplete pagination and whole-request failure", async t => {
