@@ -822,7 +822,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		}
 		const rmbOwnedRecords = valid.filter(record => results.get(record.key)?.ownership === "rmb");
 		if (rmbOwnedRecords.length) {
-			stopRecords(ctx, rmbOwnedRecords, facts, INTERNAL_RETIREMENT);
+			stopRecords(ctx, rmbOwnedRecords, facts, CONTROL_STOP);
 			return;
 		}
 		const included = [];

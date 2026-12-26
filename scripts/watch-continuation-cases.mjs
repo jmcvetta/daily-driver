@@ -438,6 +438,8 @@ function runRmbTriggerAdapterProbe() {
 			`assert.equal("native" in triggers[0], false, "pass 1 omits native jobs");`,
 			`assert.equal(triggers[1].native.jobs.available_slots, 2);`,
 			`assert.equal(triggers[1].native.jobs.manager_jobs[0].label, "AgentC");`,
+			`assert.equal("child_issue" in triggers[1].native.jobs.manager_jobs[0], false, "adapter never invents child_issue on native rows");`,
+			`assert.equal("issue" in triggers[1].native.jobs.manager_jobs[0], false, "adapter never forwards unsupported issue field");`,
 			`assert.equal(triggers[1].native.jobs.manager_jobs[1].found, false);`,
 			`assert.ok(!JSON.stringify(triggers[1].native).includes("FOREIGN_SECRET_NEVER_LEAK"), "foreign job result never crosses adapter");`,
 			`controller.abort();`,
@@ -479,6 +481,15 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			await s.advance(30_000);
 			assert.equal(s.sent.length, sentBefore, "legacy arm/pump timer never sends a watch wake for RMB-owned epic");
 			assert.equal(s.timers.size, 0, "RMB-owned legacy watch retired and legacy timer removed");
+			const reloaded = await s.call({ action: "get", key: legacyKey });
+			assert.notEqual(reloaded.isError, true, "reloaded pump stop record passes journal validation");
+			assert.equal(reloaded.details.suspended, undefined, "retired epic watch is not suspended as damaged evidence");
+			assert.equal(reloaded.details.record?.lifecycle, "stopped", "reloaded pump record is stopped");
+			assert.equal(reloaded.details.record?.stopCause, "control", "retired epic watch uses valid control stop cause");
+			await s.advance(20_000);
+			const persistent = await s.record(legacyKey);
+			assert.equal(persistent.lifecycle, "stopped", "retired epic watch stays stopped across later timer windows");
+			assert.equal(s.timers.size, 0, "no legacy timer rearmed after persistent retirement");
 		} finally { await s.close(); }
 	});
 	check("rmb read-only inspect leaves legacy journal and timers unchanged while register retires them", async () => {

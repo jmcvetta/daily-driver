@@ -69,6 +69,8 @@ pub enum Output {
 /// The consumer chooses from current facts; only the scheduler admits the effect.
 pub enum Decision {
     Wait,
+    /// Defer while an earlier delivery on the same obligation is still active.
+    Defer,
     Update(Uuid),
     Emit(Output),
 }
@@ -344,6 +346,9 @@ impl Store<'_> {
         }
         match consumer.decide(fresh) {
             Decision::Wait => (),
+            Decision::Defer => {
+                self.record(&due.run, due.scope, fresh.record.revision, Event::DeferDelivery, consumer.now())?;
+            }
             Decision::Emit(output) => self.output(due, fresh.record.revision, output, consumer)?,
             Decision::Update(id) => return self.update(due, fresh.record.revision, id, consumer),
         }

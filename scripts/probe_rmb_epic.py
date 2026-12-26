@@ -690,9 +690,10 @@ os.execl({str(dest_binary)!r}, 'rmb')
             source.child_nodes.append(node(F_CHILD))
             source.issue_open[F_CHILD] = True
             sibling_texts = run_timer_pass(rpc, "E_NEW_SIBLING", 1)
-            assert any(f"#{F_CHILD}" in t and f"#{B}" not in t for t in sibling_texts), sibling_texts
+            older = (A, B, C, D, E_CHILD)
+            assert any(f"#{F_CHILD}" in t and all(f"#{n}" not in t for n in older) for t in sibling_texts), sibling_texts
             run_timer_pass(rpc, "E_SIBLING_SETTLED", 0)
-            print("Sibling isolation: genuinely new F intones once beside unknown B, then settled without repeat")
+            print("Sibling isolation: genuinely new F intones once alone beside unknown B and tracked siblings, then settled")
 
             run_tool_phase(rpc, "E_ABSENT")
             rows_now = [json.loads(l)[1] for l in log.read_text().splitlines()]

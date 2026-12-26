@@ -29,8 +29,11 @@ pub struct CoverageNotice {
     pub generation: u64,
     /// Whether this occurrence has not yet been verified cleared.
     pub active: bool,
-    /// Uncovered child numbers whose matter this identity tracks.
+    /// Intoned child numbers still unresolved in the current tracked set.
     pub children: Vec<u64>,
+    /// Newly uncovered child numbers named by the Remembrance for this notice identity.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<u64>,
 }
 
 /// Healthy epic polling interval in milliseconds (600 seconds).
@@ -92,8 +95,6 @@ pub struct WorkerJob {
     pub label: Option<String>,
     /// Native subagent registry identifier attached to the job.
     pub agent_id: Option<String>,
-    /// Explicit child issue binding supplied by a verified native row, if any.
-    pub child_issue: Option<u64>,
 }
 
 /// Owner-visible native job facts and native numeric capacity.
@@ -221,9 +222,8 @@ fn parse_job_row(row: &Value) -> Option<WorkerJob> {
     let id = object.get("id")?.as_str().filter(|s| !s.is_empty())?.to_owned();
     let label = object.get("label").and_then(Value::as_str).map(str::to_owned);
     let agent_id = object.get("agentId").and_then(Value::as_str).map(str::to_owned);
-    let child_issue = object.get("child_issue").and_then(Value::as_u64);
     if object.get("found").and_then(Value::as_bool) == Some(false) {
-        return Some(WorkerJob { id, condition: JobCondition::Unknown, label, agent_id, child_issue });
+        return Some(WorkerJob { id, condition: JobCondition::Unknown, label, agent_id });
     }
     let condition = match object.get("status").and_then(Value::as_str) {
         Some("running") => JobCondition::Running,
@@ -234,23 +234,12 @@ fn parse_job_row(row: &Value) -> Option<WorkerJob> {
         }
         _ => JobCondition::Unknown,
     };
-    Some(WorkerJob { id, condition, label, agent_id, child_issue })
+    Some(WorkerJob { id, condition, label, agent_id })
 }
 
-/// Return true only when this exact running job ID covers the bound child.
-pub fn job_covers_child(job: &WorkerJob, child: u64, bound_job: Option<&str>) -> bool {
-    if job.condition != JobCondition::Running {
-        return false;
-    }
-    if let Some(explicit) = job.child_issue
-        && explicit != child
-    {
-        return false;
-    }
-    match bound_job {
-        Some(bound) => job.id == bound,
-        None => job.child_issue == Some(child),
-    }
+/// Return true only when this exact running job ID matches the durable child binding.
+pub fn job_covers_child(job: &WorkerJob, _child: u64, bound_job: Option<&str>) -> bool {
+    job.condition == JobCondition::Running && bound_job.is_some_and(|bound| job.id == bound)
 }
 
 /// Hold scopes that suspend coordinator coverage of an individual child.

@@ -406,14 +406,16 @@ Rust binds worker jobs to children (`assign`), matches only exact native job
 IDs, and requires complete open blockers, complete closing PRs and labels,
 known non-ambiguous worker state and free native `availableSlots` capacity
 and unheld scopes before Intoning the coordinator, formatting one Remembrance
-naming the uncovered child numbers. Notice identity is a deterministic UUID
-per active occurrence over intoned, still-unresolved children and committed
-only after `BeginDelivery` admission: subsets of already-intoned unresolved
-children stay quiet when a sibling turns unknown or held, open retries reuse
-the notice identity, and verified-resolved children are pruned individually so
-one child returning while another stays uncovered mints a fresh identity. `found: false` bound jobs, explicit
-`child_issue` unknown rows, null capacity, unknown blockers/PRs/labels and
-ambiguous shared bindings stay `Unknown` and never advance `last_success`;
+naming the uncovered child numbers. Notice identity is tracked per child
+on the epic record and committed only after `BeginDelivery` admission:
+already-intoned unresolved subsets stay quiet when a sibling turns unknown or
+held, pending/interrupt retries keep their own notice identity and budget, and
+only verified-resolved children are pruned individually. Incremental notices
+carry only newly uncovered target children (`targets`) so recurrence text names
+only the newly uncovered child and never re-sends an unresolved sibling. Worker
+bindings come solely from durable `assign` (exact native job IDs). `found: false`
+bound jobs, null capacity, unknown blockers/PRs/labels and ambiguous shared
+bindings stay `Unknown` and never advance `last_success`;
 malformed unrelated rows stay isolated from complete siblings. Closed or
 removed child rows are retired (`discharged`) on verified membership and
 excluded from selection and timers. Epic completion and discharge require

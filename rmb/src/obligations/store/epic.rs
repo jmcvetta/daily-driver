@@ -2,6 +2,8 @@ use super::*;
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use std::collections::BTreeMap;
 
+pub type NoticePlanTuple = (uuid::Uuid, u64, Vec<u64>, Vec<u64>);
+
 /// Worker job bindings and child hold sets for one epic group.
 pub type EpicChildControls = (BTreeMap<u64, String>, crate::epic::ChildHoldMap);
 
@@ -126,20 +128,19 @@ impl Store<'_> {
         ).optional()?;
         if let Some(raw) = saved {
             let mut rec: Record = serde_json::from_str(&raw)?;
-            let mut changed = false;
-            if rec.epic != Some(epic) || rec.discharged.is_some() {
+            let reactivated = rec.discharged.is_some();
+            if rec.epic != Some(epic) || reactivated {
                 rec.epic = Some(epic);
-                rec.discharged = None;
-                rec.completion = None;
-                rec.plan.due = now;
-                changed = true;
-            }
-            if changed {
+                if reactivated {
+                    rec.discharged = None;
+                    rec.completion = None;
+                    rec.plan.due = now;
+                }
                 let revision = rec.revision;
                 tx.execute("UPDATE obligations SET record=?1 WHERE run=?2 AND responsibility=?3",
                     params![serde_json::to_string(&rec)?, key, scope])?;
                 tx.commit()?;
-                return Ok(Some(revision));
+                return Ok(if reactivated { Some(revision) } else { None });
             }
             return Ok(None);
         }
@@ -215,8 +216,8 @@ impl Store<'_> {
         Ok(())
     }
 
-    /// Read-only plan: emits only for new uncovered children or open delivery retries, never for already-intoned subsets.
-    pub fn epic_notice_to_emit(&self, epic_run: &Run, uncovered: &[u64]) -> Result<Option<uuid::Uuid>, Error> {
+    /// Read-only notice plan returning (id, generation, tracked children, target children) for only new matters or due retries.
+    pub fn epic_notice_to_emit(&self, epic_run: &Run, uncovered: &[u64], now: u64) -> Result<Option<NoticePlanTuple>, Error> {
         let db = match self.open(false, true) {
             Ok(db) => db,
             Err(Error::File(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -229,40 +230,42 @@ impl Store<'_> {
         ).optional()?;
         let Some(raw) = raw else { return Ok(None) };
         let rec: Record = serde_json::from_str(&raw)?;
-        Ok(plan_epic_notice(epic_run, &rec, uncovered).map(|(id, _, _)| id))
+        Ok(plan_epic_notice(epic_run, &rec, uncovered, now))
     }
 
-    /// Commits tracked notice identity after BeginDelivery admission succeeded (called from Live emit).
-    pub fn commit_epic_notice(&self, epic_run: &Run, uncovered: &[u64], id: uuid::Uuid) -> Result<(), Error> {
+    /// Commits exact planned notice identity and targets after BeginDelivery admission succeeded (called from Live emit).
+    pub fn commit_epic_notice(&self, epic_run: &Run, id: uuid::Uuid, generation: u64, tracked: Vec<u64>, targets: Vec<u64>) -> Result<(), Error> {
         self.edit_epic_record(epic_run, |rec| {
-            let (generation, children) = plan_epic_notice(epic_run, rec, uncovered)
-                .map_or((1, uncovered.to_vec()), |(_, generation, children)| (generation, children));
             rec.coverage_notice = Some(crate::epic::CoverageNotice {
-                id, generation, active: true, children,
+                id, generation, active: true, children: tracked, targets,
             });
         })?;
         Ok(())
     }
 }
 
-fn plan_epic_notice(epic_run: &Run, rec: &Record, uncovered: &[u64]) -> Option<(uuid::Uuid, u64, Vec<u64>)> {
-    let notice = rec.coverage_notice.as_ref().filter(|n| n.active);
+fn plan_epic_notice(epic_run: &Run, rec: &Record, uncovered: &[u64], now: u64) -> Option<NoticePlanTuple> {
+    let prior = rec.coverage_notice.as_ref();
+    let notice = prior.filter(|n| n.active);
     let tracked = notice.map_or_else(Vec::new, |n| n.children.clone());
-    let newly = uncovered.iter().any(|n| !tracked.contains(n));
-    let retry_open = rec.delivery.as_ref()
-        .is_some_and(|d| d.active() || (d.remaining > 0 && d.state != crate::obligations::DeliveryState::Finished));
-    if !newly && !retry_open {
+    if let Some(d) = &rec.delivery
+        && d.state != crate::obligations::DeliveryState::Finished && d.remaining > 0
+        && let Some(at) = d.retry_at && let Some(n) = notice
+    {
+        return if at <= now { Some((n.id, n.generation, tracked, n.targets.clone())) } else { None };
+    }
+    let mut newly: Vec<u64> = uncovered.iter().filter(|n| !tracked.contains(n)).copied().collect();
+    newly.sort_unstable();
+    newly.dedup();
+    if newly.is_empty() {
         return None;
     }
-    if !newly {
-        return notice.map(|n| (n.id, n.generation, tracked));
-    }
-    let generation = rec.coverage_notice.as_ref().map_or(1, |n| n.generation.saturating_add(1));
+    let generation = prior.map_or(1, |n| n.generation.saturating_add(1));
     let mut children = tracked;
-    children.extend(uncovered.iter().copied());
+    children.extend(newly.iter().copied());
     children.sort_unstable();
     children.dedup();
     let (repo, epic) = epic_run.subject();
-    let id = crate::epic::coverage_remembrance(repo, epic, &children, generation);
-    Some((id, generation, children))
+    let id = crate::epic::coverage_remembrance(repo, epic, &newly, generation);
+    Some((id, generation, children, newly))
 }

@@ -4,7 +4,7 @@ use rmb::epic::{
     failure_for_gap, gather_snapshot,
 };
 use rmb::github::Gap;
-use rmb::obligations::{Attention, Event, Failure, Inspection, Run, Scope};
+use rmb::obligations::{Attention, DeliveryState, Event, Failure, Inspection, Run, Scope};
 use rmb::obligations::schedule::{Decision, Examination, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -140,6 +140,7 @@ impl Live<'_> {
     }
 
     pub(crate) fn decide_epic(&mut self, work: &Inspection<'_>) -> Decision {
+        self.epic_notice_plan = None;
         let Ok(cache_key) = serde_json::to_string(work.run) else { return Decision::Wait };
         let Some(snapshot) = self.epic_cache.get(&cache_key) else { return Decision::Wait };
         if work.stopped || work.record.discharged.is_some() || work.unresolved.is_some()
@@ -151,14 +152,22 @@ impl Live<'_> {
         if uncovered.is_empty() {
             return Decision::Wait;
         }
+        if matches!(work.record.delivery.as_ref().map(|d| &d.state),
+            Some(DeliveryState::Running | DeliveryState::Queued | DeliveryState::Admitted))
+        {
+            return Decision::Defer;
+        }
         let (repo, epic) = work.run.subject();
-        let id = match &self.store {
-            Some(store) => match store.epic_notice_to_emit(work.run, &uncovered).unwrap_or_default() {
-                Some(id) => id,
-                None => return Decision::Wait,
-            },
-            None => coverage_remembrance(repo, epic, &uncovered, 1),
+        let Some(store) = &self.store else {
+            return Decision::Emit(Output::Remembrance(coverage_remembrance(repo, epic, &uncovered, 1)));
         };
-        Decision::Emit(Output::Remembrance(id))
+        match store.epic_notice_to_emit(work.run, &uncovered, now_ms()).unwrap_or_default() {
+            Some(plan) => {
+                let id = plan.0;
+                self.epic_notice_plan = Some(plan);
+                Decision::Emit(Output::Remembrance(id))
+            }
+            None => Decision::Wait,
+        }
     }
 }

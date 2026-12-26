@@ -28,6 +28,7 @@ pub(crate) struct Live<'a> {
     pub(crate) native: Option<NativePayload>,
     pub(crate) store: Option<Store<'a>>,
     pub(crate) epic_cache: std::collections::BTreeMap<String, EpicSnapshot>,
+    pub(crate) epic_notice_plan: Option<(Uuid, u64, Vec<u64>, Vec<u64>)>,
     pub(crate) notices: Vec<rmb::obligations::Notice>,
     submitted: Option<Uuid>,
 }
@@ -37,7 +38,7 @@ impl<'a> Live<'a> {
         Self {
             client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(),
             tickets: Vec::new(), native: None, store: None, epic_cache: Default::default(),
-            notices: Vec::new(), submitted: None,
+            epic_notice_plan: None, notices: Vec::new(), submitted: None,
         }
     }
 
@@ -284,10 +285,10 @@ impl Consumer for Live<'_> {
         match output {
             Output::Remembrance(id) => {
                 if work.responsibility == Scope::Epic
-                    && let (Some(store), Ok(key)) = (&self.store, serde_json::to_string(work.run))
-                    && let Some(snapshot) = self.epic_cache.get(&key)
+                    && let Some(store) = &self.store
+                    && let Some((_, generation, tracked, targets)) = self.epic_notice_plan.take().filter(|p| p.0 == id)
                 {
-                    let _ = store.commit_epic_notice(work.run, &snapshot.uncovered(), id);
+                    let _ = store.commit_epic_notice(work.run, id, generation, tracked, targets);
                 }
                 self.tickets.push(Ticket::new(work, id));
             }

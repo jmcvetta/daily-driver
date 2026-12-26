@@ -344,8 +344,7 @@ pub fn gather_snapshot(
         let open_blockers = if child.open { blockers_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
         let open_prs = if child.open { prs_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
         let worker_unknown = !workers.complete || !child.labels_complete
-            || bound_job_unknown(input.bindings.get(&child.number), &workers, &ambiguous)
-            || explicit_child_job_unknown(child.number, &workers);
+            || bound_job_unknown(input.bindings.get(&child.number), &workers, &ambiguous);
         ChildCoverage {
             number: child.number, open: child.open, blockers: open_blockers,
             open_pull_requests: open_prs,
@@ -383,10 +382,6 @@ fn bound_job_unknown(bound: Option<&String>, workers: &WorkerInventory, ambiguou
     }
     let matching: Vec<&super::WorkerJob> = workers.jobs.iter().filter(|job| job.id == bound).collect();
     matching.is_empty() || matching.iter().any(|job| job.condition == JobCondition::Unknown)
-}
-
-fn explicit_child_job_unknown(child: u64, workers: &WorkerInventory) -> bool {
-    workers.jobs.iter().any(|job| job.child_issue == Some(child) && job.condition == JobCondition::Unknown)
 }
 
 fn running_jobs_for(

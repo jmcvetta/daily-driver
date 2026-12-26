@@ -405,9 +405,8 @@ fn three_child_matrix_varies_capacity_holds_and_blocker_closure() {
 #[test]
 fn lost_result_absent_job_and_research_without_pr_have_exact_semantics() {
     // Worker exit without issue closure: A's job is not live, B still waits on A's open blocker.
-    let mut job = job_row("job-a", "completed", Some(500));
-    job["child_issue"] = json!(A);
-    let binds = bindings(&[]);
+    let job = job_row("job-a", "completed", Some(500));
+    let binds = bindings(&[(A, "job-a")]);
     let exited = snapshot(three_spec(), &jobs_bundle(vec![job], Some(2)), &binds, &BTreeMap::new());
     assert!(exited.child(A).unwrap().live_jobs.is_empty(), "terminated worker never covers A");
     assert_eq!(exited.child(B).unwrap().verdict(exited.workers.capacity), ChildVerdict::Constrained);
@@ -419,9 +418,10 @@ fn lost_result_absent_job_and_research_without_pr_have_exact_semantics() {
     assert_eq!(found_false.jobs[0].condition, JobCondition::Unknown);
     assert!(!job_covers_child(&found_false.jobs[0], A, Some("gone")));
 
-    // Absent worker for A while A open and runnable: coordinator attention only, no dispatch action exists.
+    // Bound job absent from native inventory leaves A unknown (never runnable-unassigned); unbound C still intones.
     let absent_a = snapshot(three_spec(), &jobs_bundle(vec![], Some(2)), &binds, &BTreeMap::new());
-    assert!(absent_a.uncovered().contains(&A) && absent_a.uncovered().contains(&C));
+    assert!(absent_a.child(A).unwrap().worker_unknown && absent_a.child(A).unwrap().verdict(Some(2)) == ChildVerdict::Unknown);
+    assert_eq!(absent_a.uncovered(), vec![C]);
 
     // Research child needs no PR for progress and is not stalled by absent PR alone.
     let mut research = three_spec();
@@ -516,6 +516,18 @@ fn inspect(state: &Path, endpoint: &str, key: &str, scope: &str) -> Value {
     tool(state, endpoint, key, scope, json!({"op": "inspect"}))["inspection"].clone()
 }
 
+fn bind_child(state: &Path, ep: &str, child: u64, job_id: &str) {
+    let key = epic_key(ep, child);
+    let registered = tool(state, ep, &key, "child", json!({
+        "op": "register", "authority": "observe",
+        "plan": {"next": "wait-dependency", "due": 9_999_999_999_999u64},
+    }));
+    let _ = registered;
+    let rec = inspect(state, ep, &key, "child")["record"].clone();
+    let rev = rec["revision"].as_u64().unwrap();
+    tool(state, ep, &key, "child", json!({"op": "assign", "revision": rev, "job_id": job_id}));
+}
+
 fn native_pass(state: &Path, endpoint: &str, triggers: Value, jobs: Option<Value>) -> Value {
     let mut body = json!({"version": 1, "agent": agent_json(), "triggers": triggers});
     if let Some(jobs) = jobs {
@@ -525,8 +537,9 @@ fn native_pass(state: &Path, endpoint: &str, triggers: Value, jobs: Option<Value
 }
 
 fn finish_delivery(state: &Path, endpoint: &str, ticket: &Value) -> String {
-    let text = rmb_ok(state, endpoint, &json!({"version": 1, "agent": agent_json(), "ticket": ticket,
-        "observation": {"event": "dispatch", "pending": false}}))["text"].as_str().unwrap().to_owned();
+    let reply = rmb_ok(state, endpoint, &json!({"version": 1, "agent": agent_json(), "ticket": ticket,
+        "observation": {"event": "dispatch", "pending": false}}));
+    let text = reply["text"].as_str().unwrap_or_else(|| panic!("dispatch returned no text for {ticket}: {reply}")).to_owned();
     for observation in [json!({"event": "admission"}), json!({"event": "terminal", "reason": "stop"})] {
         rmb_ok(state, endpoint, &json!({"version": 1, "agent": agent_json(), "ticket": ticket, "observation": observation}));
     }
@@ -553,9 +566,9 @@ fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
     assert_eq!(gh.requests().len(), calls_before, "native_sources pass one performs zero GitHub reads");
     assert_eq!(inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["last_success"], Value::Null);
 
-    // Pass 2 with explicit child_issue assignment on job-a so A is covered immediately.
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    // Pass 2 with durable assign binding on A so A is covered immediately.
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![job_a], Some(3));
     let before_batch = graphql_calls(&gh, "RmbBatch").len();
     let pass2 = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
@@ -611,8 +624,8 @@ fn stdio_unknown_sibling_capacity_holds_and_stop_never_dispatch_or_duplicate_wak
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![job_a], Some(2));
 
     let pass = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
@@ -651,7 +664,8 @@ fn stdio_unknown_sibling_capacity_holds_and_stop_never_dispatch_or_duplicate_wak
     let changed = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
     assert_eq!(changed["tickets"].as_array().unwrap().len(), 1, "changed uncovered set intones once: {changed}");
     let text2 = finish_delivery(dir.path(), ep, &changed["tickets"][0]);
-    assert!(text2.contains(&format!("#{B}, #{C}")), "message names B and C: {text2}");
+    assert!(text2.contains(&format!("#{B}")) && !text2.contains(&format!("#{C}")),
+        "incremental message names only newly uncovered B and not tracked C: {text2}");
 
     // Hold Delivery on epic blocks BeginDelivery even when new child D appears uncovered.
     add_child_d(&shared);
@@ -840,8 +854,8 @@ fn stdio_unknown_worker_and_null_capacity_preserve_last_success_and_epic_fence()
     assert_eq!(rmb_ok(dir.path(), ep, &legacy_body)["allow"], json!(false), "stdio legacy_epic fenced after RMB register");
 
     shared.lock().unwrap().blockers.insert(B, vec![vec![]]);
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let healthy = jobs_bundle(vec![job_a.clone()], Some(3));
     let first = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(healthy));
     finish_all(dir.path(), ep, &first);
@@ -914,8 +928,8 @@ fn stdio_recurring_uncovered_set_after_clearance_emits_new_identity() {
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle1 = jobs_bundle(vec![job_a.clone()], Some(3));
     let r1 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle1));
     assert_eq!(r1["tickets"].as_array().unwrap().len(), 1, "initial C occurrence intoned once: {r1}");
@@ -925,7 +939,7 @@ fn stdio_recurring_uncovered_set_after_clearance_emits_new_identity() {
     assert!(settled_repeat["tickets"].as_array().unwrap().is_empty(), "uncleared settled matter does not repeat on resume");
 
     let mut job_c = job_row("job-c", "running", None);
-    job_c["child_issue"] = json!(C);
+    bind_child(dir.path(), ep, C, "job-c");
     let covered = jobs_bundle(vec![job_a.clone(), job_c.clone()], Some(3));
     let cleared_pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(covered));
     assert!(cleared_pass["tickets"].as_array().unwrap().is_empty());
@@ -939,26 +953,65 @@ fn stdio_recurring_uncovered_set_after_clearance_emits_new_identity() {
     assert_ne!(r3["tickets"][0]["remembrance"], first_ticket["remembrance"], "new occurrence uses new Remembrance generation");
 }
 
+fn native_row(id: &str, status: &str, end: Option<u64>) -> Value {
+    json!({
+        "id": id, "found": true, "status": status, "startTime": 100, "endTime": end,
+        "agentId": "agent-native", "ownerId": Value::Null, "type": "task", "label": "worker-native",
+        "resultText": if end.is_some() { json!("done") } else { Value::Null }, "errorText": Value::Null,
+    })
+}
+
 #[test]
-fn malformed_row_and_explicit_child_issue_unknowns_stay_per_child() {
-    let rows = vec![
-        json!({"status": "running"}),
-        json!({"id": "exp-gone", "found": false, "child_issue": C}),
-        json!({"id": "exp-queued", "status": "queued", "child_issue": B}),
-    ];
+fn native_api_row_shape_and_durable_binding_unknowns_stay_per_child() {
+    let mut gone = native_row("gone-job", "running", None);
+    gone["found"] = json!(false);
+    let rows = vec![json!({"status": "running"}), gone];
     let native = native_jobs(&jobs_bundle(rows, Some(3)));
-    let snap = gather_with(&graph_server(three_spec()).0, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
+    let binds = bindings(&[(C, "gone-job")]);
+    let snap = gather_with(&graph_server(three_spec()).0, &native, &binds, &ChildHoldMap::new()).unwrap();
     assert!(snap.workers.complete, "id-less malformed row is not a global capacity failure");
     assert!(snap.child(C).unwrap().worker_unknown && snap.child(C).unwrap().verdict(Some(3)) == ChildVerdict::Unknown);
-    assert!(snap.child(B).unwrap().worker_unknown && snap.child(B).unwrap().verdict(Some(3)) == ChildVerdict::Unknown);
     assert!(!snap.child(A).unwrap().worker_unknown, "malformed row without ID never leaks to unbound sibling A");
     assert_eq!(snap.uncovered(), vec![A], "complete sibling A remains eligible for coordinator Intonation");
 
-    let missing_bound = native_jobs(&jobs_bundle(vec![json!({"status": "running"})], Some(3)));
-    let binds = bindings(&[(A, "bound-missing-id")]);
-    let snap_bound = gather_with(&graph_server(three_spec()).0, &missing_bound, &binds, &ChildHoldMap::new()).unwrap();
-    assert!(snap_bound.child(A).unwrap().worker_unknown && !snap_bound.child(C).unwrap().worker_unknown);
-    assert_eq!(snap_bound.uncovered(), vec![C], "child with unproven bound job unknown while unbound C runnable");
+    let running = native_jobs(&jobs_bundle(vec![native_row("job-a", "running", None)], Some(3)));
+    let binds_a = bindings(&[(A, "job-a")]);
+    let snap_run = gather_with(&graph_server(three_spec()).0, &running, &binds_a, &ChildHoldMap::new()).unwrap();
+    assert_eq!(snap_run.child(A).unwrap().live_jobs, vec!["job-a"], "real native API row shape covers via durable assign");
+}
+
+#[test]
+fn stdio_native_api_bundle_flow_and_target_only_incremental_message() {
+    let (gh, shared) = graph_server(three_spec());
+    shared.lock().unwrap().children.push(child_node(25, true, &["task"]));
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    bind_child(dir.path(), ep, A, "job-a");
+    let pass1 = native_pass(dir.path(), ep, json!([{}]), None);
+    assert_eq!(pass1["native_sources"], json!(["jobs"]));
+    assert!(pass1["worker_job_ids"].as_array().is_some_and(|ids| ids.contains(&json!("job-a"))),
+        "durable assign drives pass-1 worker_job_ids: {pass1}");
+    let running_bundle = jobs_bundle(vec![native_row("job-a", "running", None)], Some(4));
+    let first = native_pass(dir.path(), ep, json!([{}]), Some(running_bundle));
+    assert_eq!(first["tickets"].as_array().unwrap().len(), 1);
+    let text1 = finish_delivery(dir.path(), ep, &first["tickets"][0]);
+    assert!(text1.contains("#23") && text1.contains("#25") && !text1.contains("#21"), "initial C,E targets named: {text1}");
+
+    shared.lock().unwrap().children.push(child_node(26, true, &["task"]));
+    let grown = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![native_row("job-a", "running", None)], Some(4))));
+    assert_eq!(grown["tickets"].as_array().unwrap().len(), 1, "new child #26 wakes once: {grown}");
+    let text2 = finish_delivery(dir.path(), ep, &grown["tickets"][0]);
+    assert!(text2.contains("#26") && !text2.contains("#23") && !text2.contains("#25") && !text2.contains("#21"),
+        "incremental message names only newly uncovered child: {text2}");
+
+    bind_child(dir.path(), ep, 26, "gone-native");
+    let mut gone_row = native_row("gone-native", "running", None);
+    gone_row["found"] = json!(false);
+    let gone_pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![native_row("job-a", "running", None), gone_row], Some(4))));
+    assert!(gone_pass["tickets"].as_array().unwrap().is_empty(), "sibling worker found:false never re-intones tracked C,E: {gone_pass}");
 }
 
 #[test]
@@ -969,8 +1022,8 @@ fn stdio_malformed_row_still_intones_complete_sibling() {
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![json!({"status": "running"}), job_a], Some(3));
     let pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle));
     assert_eq!(pass["tickets"].as_array().unwrap().len(), 1, "one malformed row never suppresses complete sibling Intonation: {pass}");
@@ -988,8 +1041,8 @@ fn stdio_omitted_closing_pr_page_unknown_never_intones() {
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![job_a], Some(3));
     let pass = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
     assert!(pass["tickets"].as_array().unwrap().is_empty(), "omitted closing-PR page on only runnable child emits no ticket: {pass}");
@@ -1008,8 +1061,8 @@ fn stdio_removed_child_readded_intones_new_occurrence() {
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![job_a], Some(3));
     let r1 = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle.clone()));
     assert_eq!(r1["tickets"].as_array().unwrap().len(), 1);
@@ -1071,9 +1124,50 @@ fn stdio_notice_subset_unknown_and_per_child_recurrence() {
         "one child clearing and returning while another stays uncovered must wake once: {c_return}");
     assert_ne!(c_return["tickets"][0]["remembrance"], t1["remembrance"]);
     let text2 = finish_delivery(dir.path(), ep, &c_return["tickets"][0]);
-    assert!(text2.contains("#23"), "recurrence names C: {text2}");
+    assert!(text2.contains("#23") && !text2.contains("#25") && !text2.contains("#21"),
+        "recurrence names only returning C and never unresolved sibling E or unknown A: {text2}");
     let settled_again = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs_bundle(vec![], Some(4))));
     assert!(settled_again["tickets"].as_array().unwrap().is_empty(), "no repeat after recurrence settled: {settled_again}");
+}
+
+#[test]
+fn stdio_new_child_during_active_delivery_defers_until_terminal_refresh() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    bind_child(dir.path(), ep, A, "job-a");
+    let running_bundle = jobs_bundle(vec![native_row("job-a", "running", None)], Some(4));
+    let first = native_pass(dir.path(), ep, json!([{}]), Some(running_bundle.clone()));
+    assert_eq!(first["tickets"].as_array().unwrap().len(), 1, "initial C intoned and left active in delivery: {first}");
+    let active_ticket = first["tickets"][0].clone();
+    let dispatch_reply = rmb_ok(dir.path(), ep, &json!({"version": 1, "agent": agent_json(), "ticket": active_ticket,
+        "observation": {"event": "dispatch", "pending": false}}));
+    assert!(dispatch_reply["text"].is_string(), "initial ticket dispatch text before admission: {dispatch_reply}");
+    rmb_ok(dir.path(), ep, &json!({"version": 1, "agent": agent_json(), "ticket": active_ticket, "observation": {"event": "admission"}}));
+
+    shared.lock().unwrap().children.push(child_node(25, true, &["task"]));
+    let hint = json!([{"hints": [{"key": epic_key(ep, EPIC), "scope": "epic", "sequence": 1}]}]);
+    let during = native_pass(dir.path(), ep, hint, Some(running_bundle.clone()));
+    assert!(during["tickets"].as_array().unwrap().is_empty(),
+        "new child during active prior delivery is deferred, not fenced away: {during}");
+    let mid_rec = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"].clone();
+    assert_eq!(mid_rec["deferred"], json!(true), "deferred flag set on epic record during active delivery");
+    assert_eq!(mid_rec["delivery"]["state"], json!("admitted"), "prior admitted delivery stays active");
+    assert_eq!(mid_rec["delivery"]["attempts"], json!(1), "prior delivery attempts preserved");
+
+    rmb_ok(dir.path(), ep, &json!({"version": 1, "agent": agent_json(), "ticket": active_ticket,
+        "observation": {"event": "terminal", "reason": "stop"}}));
+    let refreshed = native_pass(dir.path(), ep, json!([{}]), Some(running_bundle));
+    assert_eq!(refreshed["tickets"].as_array().unwrap().len(), 1,
+        "terminal refresh selects deferred new-child matter without waiting for 600s poll: {refreshed}");
+    let text = finish_delivery(dir.path(), ep, &refreshed["tickets"][0]);
+    assert!(text.contains("#25") && !text.contains("#23") && !text.contains("#21"),
+        "post-refresh wake names only new child E and not tracked C: {text}");
+    let final_rec = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"].clone();
+    assert_ne!(final_rec["deferred"], json!(true));
 }
 
 #[test]
@@ -1084,8 +1178,8 @@ fn stdio_busy_lineage_defers_epic_without_losing_due_delivery() {
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![job_a], Some(3));
     let busy = native_pass(dir.path(), ep, json!([{"pending": true}]), Some(bundle.clone()));
     assert!(busy["tickets"].as_array().unwrap().is_empty(), "busy lineage defers ticket rather than admitting: {busy}");
@@ -1223,8 +1317,8 @@ fn epic_hint_considerance_refreshes_non_due_child_blockers() {
     tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    let mut job_a = job_row("job-a", "running", None);
-    job_a["child_issue"] = json!(A);
+    bind_child(dir.path(), ep, A, "job-a");
+    let job_a = job_row("job-a", "running", None);
     let bundle = jobs_bundle(vec![job_a], Some(3));
     native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
     assert_eq!(inspect(dir.path(), ep, &epic_key(ep, B), "child")["record"]["blockers"], json!([A]));

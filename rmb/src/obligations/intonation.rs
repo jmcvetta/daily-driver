@@ -183,7 +183,13 @@ impl Store<'_> {
         }
         let (repo, subject) = ticket.run.subject();
         if work.responsibility == Scope::Epic {
-            let children = self.uncovered_child_numbers(&ticket.run)?;
+            let mut children = self.uncovered_child_numbers(&ticket.run)?;
+            if let Some(notice) = &work.record.coverage_notice
+                && !notice.targets.is_empty()
+                && work.record.delivery.as_ref().is_some_and(|d| d.remembrance == notice.id)
+            {
+                children.retain(|n| notice.targets.contains(n));
+            }
             if !children.is_empty() {
                 let list = children.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
                 return Ok(Some(format!(
