@@ -223,6 +223,8 @@ flowchart TB
   Entry --> Watches
   Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
   Rmb --> Obligations["Private SQLite per obligee"]
+  Rmb --> Client["Rust GitHub read client"]
+  Client --> Projections["Private REST projections per OS user"]
   Entry --> PRTools
   Entry --> Inbox
   Entry --> Conflict
@@ -366,6 +368,17 @@ and a `plan` (`next`, `due` in Unix milliseconds). `change`, `hold`, `release`,
 scope; release requires fresh evidence before resuming that scope. Stop
 fences the whole run. Inspection opens existing state read-only. No journal
 watch is imported, scheduled or cancelled by this action.
+
+**GitHub reads in the Rust library.** A Considerance shares identical
+in-flight questions and successful answers. A required second observation
+starts a new request. Submission and resolution of a write each invalidate
+earlier reads. While the outcome is unknown, each verification goes to
+GitHub. These rules are independent of the obligation commands above.
+
+`github-cache/` under the state directory holds only bounded REST
+projections, keyed by request and access context. Each page needs its own
+GitHub validation. GraphQL answers stay in memory. Removing the cache costs
+fresh reads, not obligations or pending updates.
 
 Keys have the form `<workflow>:<host>/<owner>/<repo>#<number>` (lowercase host and
 repository, optional `:run:<uuid>`) with `workflow` one of `pr`, `review-cycle`,
