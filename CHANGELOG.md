@@ -91,6 +91,31 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.108.0](https://github.com/jmcvetta/daily-driver/compare/v0.107.0...v0.108.0) (2026-12-26)
+
+
+### Features
+
+* **omp:** batch GitHub blocker reads ([#1540](https://github.com/jmcvetta/daily-driver/issues/1540)) ([9422d42](https://github.com/jmcvetta/daily-driver/commit/9422d4201d126a32962cd2465360f599d242d56c))
+* **omp:** examine GitHub and Omp evidence ([#1541](https://github.com/jmcvetta/daily-driver/issues/1541)) ([d99a7c9](https://github.com/jmcvetta/daily-driver/commit/d99a7c91507d78c8bb1bc5e0ea04ea2a5b66c67b))
+* **omp:** share revalidated GitHub reads across Remembrancer sessions ([#1536](https://github.com/jmcvetta/daily-driver/issues/1536)) ([b0d7db7](https://github.com/jmcvetta/daily-driver/commit/b0d7db7fd4ea237709b3d0715a7be1d4027793de))
+* **rmb:** deliver Remembrances to the live Omp agent ([#1543](https://github.com/jmcvetta/daily-driver/issues/1543)) ([8882714](https://github.com/jmcvetta/daily-driver/commit/88827149f2d8d2d7e6f0ccb69b32dd22f1830522))
+* **rmb:** retain and inspect obligations across Omp sessions ([#1537](https://github.com/jmcvetta/daily-driver/issues/1537)) ([ccb84b4](https://github.com/jmcvetta/daily-driver/commit/ccb84b495cd3b67fbcd6c5f7717a1c2c8ffcdaf7))
+* **rmb:** schedule live Omp obligations in one Considerance ([#1542](https://github.com/jmcvetta/daily-driver/issues/1542)) ([18ca0b0](https://github.com/jmcvetta/daily-driver/commit/18ca0b06129a5a93eabcb9b8370d6f4bbbc9a8a7))
+
+
+### Bug Fixes
+
+* **embark:** explain how to recover a missing graph observer ([#1535](https://github.com/jmcvetta/daily-driver/issues/1535)) ([b4ef443](https://github.com/jmcvetta/daily-driver/commit/b4ef4439ce57a2d65ce2f3a6d26a9cfe6c0e9fbd))
+* recover service worktree mismatches ([#1538](https://github.com/jmcvetta/daily-driver/issues/1538)) ([2bfae7c](https://github.com/jmcvetta/daily-driver/commit/2bfae7ca2881712e591bac90da34768c9e8c6581))
+* **specification:** use subheadings for acceptance criteria ([#1514](https://github.com/jmcvetta/daily-driver/issues/1514)) ([7b64dcf](https://github.com/jmcvetta/daily-driver/commit/7b64dcfa40995d5b91d4c1e1140885f6469deebe))
+* **watch:** keep PR observations working after plugin upgrades ([#1539](https://github.com/jmcvetta/daily-driver/issues/1539)) ([7ba0009](https://github.com/jmcvetta/daily-driver/commit/7ba000922927e9a8cf51f371ed24495fdec0893f))
+
+
+### Reverts
+
+* remove the six merged Remembrancer changes from epic [#1522](https://github.com/jmcvetta/daily-driver/issues/1522) ([#1546](https://github.com/jmcvetta/daily-driver/issues/1546)) ([2691931](https://github.com/jmcvetta/daily-driver/commit/26919312d2be3ac7c1af46fdab10b4ae069454d8))
+
 ## [0.107.0](https://github.com/jmcvetta/daily-driver/compare/v0.106.0...v0.107.0) (2026-12-23)
 
 
