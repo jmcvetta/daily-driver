@@ -68,15 +68,18 @@ Ordinary pre-push commits
 An agent-authored commit made before pushing a PR branch follows the
 [`provenance` Omp commit contract](../../provenance/references/omp.md#commits),
 including a direct PR with no issue or undertaking. Prepare the message with
-`daily_driver_commit_message`, prefer Omp's native selective commit, and use
-the documented narrow recovery when the helper's identity failure, unchanged
-`HEAD` and index, verified Git identity, and named-path-only staging all hold.
-That preference is not an unconditional selective-only rule; a generic
-preference for selective commits does not stop the recovery. An independently
-imposed prohibition still controls: name the commit and the dependent push or
-PR as unfinished, preserve the worktree, and do not demand an upstream fix or
-a new approval prompt for a permitted recovery. Resume the authorized push and
-PR after the recovery. Do not restate the recovery procedure here.
+`daily_driver_commit_message` and prefer Omp's native selective commit when
+its surface is available. Record `HEAD` and staged state, then check
+availability before invoking it; a confirmed missing native API or the
+helper's identity failure uses the documented guarded Git recovery only when
+the unchanged-state check, verified Git identity, and named-path-only staging
+all hold. That preference is not an unconditional selective-only rule; a
+generic preference for selective commits does not stop the recovery. An
+independently imposed prohibition still controls: name the commit and the
+dependent push or PR as unfinished, preserve the worktree, and do not demand
+an upstream fix or a new approval prompt for a permitted recovery. Resume the
+authorized push and PR after the recovery. Do not restate the recovery
+procedure here.
 
 - **Checking whether a pull request already exists for the branch.**
   `gh pr view` (or `gh pr list --head <branch>`) finds it.
@@ -457,8 +460,9 @@ For a clean, permitted reconciliation, prepare a merge message with
 `daily_driver_commit_message` and the `provenance` route. When the governing
 session permits Git to create this mechanical merge commit, use
 `git merge --no-ff --no-edit --file <private-message-file> <pinned-remote-sha>`
-in the task worktree, retaining hooks and signing. The selective helper is
-still required for ordinary work commits and cannot complete an in-progress
+in the task worktree, retaining hooks and signing. Ordinary work commits
+still follow the provenance route's native preference and guarded missing-API
+or identity recovery; its selective helper cannot complete an in-progress
 merge. A higher-priority selective-only instruction is not overridden by this
 route: report that restriction rather than bypassing it. Do not use a
 squash, rebase, force push, broad staging, or skip hooks. A failed hook or
