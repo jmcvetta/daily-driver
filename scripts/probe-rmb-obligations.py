@@ -25,7 +25,7 @@ STEPS = {
                  ('wait', {'i': 'Waiting for child proof'})],
     'CHILD_RMB': [INSPECT, REGISTER, INSPECT], 'BRANCH_RMB': [INSPECT], 'OTHER_RMB': [INSPECT],
     'CONTROL_RMB': [('daily_driver_watch', {'action': 'hold', 'key': KEY, 'obligation': {
-        **SCOPE, 'scope': 'landing', 'revision': 1}})],
+        **SCOPE, 'scope': 'landing', 'revision': 1, 'runRevision': 1}})],
     'REOPEN_RMB': [REGISTER, INSPECT],
 }
 

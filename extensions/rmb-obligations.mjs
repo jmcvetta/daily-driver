@@ -29,21 +29,27 @@ function register(input, controls) {
 		revision: 1, lifecycle: "active", next: nextStep(input),
 		authority: input.authority.map(value => choice(value, ["observe", "notify", "update-branch", "land"], "authority")),
 		limits: input.limits.map(value => choice(value, ["read-only", "draft-only", "no-merge", "no-update", "manual"], "limit")),
-		holds: controls?.holds ?? [], recheck: controls?.recheck ?? [],
-		coverage: "unknown", blockers: null, lastSuccess: null, failures: [], attention: null,
+		holds: controls.holds, recheck: controls.recheck, evidence: {}, failures: [],
 		ministration: null, delivery: null, actionEvidence: null, pending: [], attempts: {},
 	};
 }
 
-function inspect(agent, key, responsibility, record, now) {
+function inspect(agent, key, responsibility, record, now, runRevision) {
 	const overdue = record.lifecycle === "active" && record.next.due <= now;
+	const required = scopes.includes(record.next.condition) ? record.next.condition : responsibility;
+	const facts = Object.values(record.evidence);
+	const gap = facts.find(item => item.coverage !== "covered");
+	const current = record.evidence[required];
+	const coverage = gap?.coverage ?? current?.coverage ?? "unknown";
+	const attention = gap?.attention ?? facts.find(item => item.attention)?.attention ?? null;
+	const blockers = current?.blockers ?? null;
+	const lastSuccess = current?.lastSuccess ?? null;
 	const status = record.lifecycle !== "active" ? record.lifecycle :
 		record.delivery?.outcome === "interrupted" ? "interrupted" :
-		record.coverage === "failed" || record.coverage === "incomplete" ? "gap" :
-		overdue ? "overdue" : record.coverage === "covered" ? record.next.kind : "unknown";
+		gap ? "gap" : overdue ? "overdue" : coverage === "covered" ? record.next.kind : "unknown";
 	// Keep prior matter budgets private; inspection needs only the latest attempts.
 	const { attempts, ...visible } = record;
-	return { agent, key, responsibility, ...visible, status, overdue };
+	return { agent, key, responsibility, ...visible, runRevision, coverage, attention, blockers, lastSuccess, status, overdue };
 }
 
 // A release is not evidence that the former wait or action is still valid.
@@ -58,6 +64,7 @@ function control(record, action, scope, now) {
 	} else {
 		if (!record.holds.includes(scope)) throw new Error("Scope is not on hold");
 		record.holds = record.holds.filter(item => item !== scope);
+		record.recheck = record.recheck.filter(item => item.scope !== scope);
 		record.recheck.push({ scope, releasedAt: now });
 	}
 }
@@ -65,25 +72,26 @@ function control(record, action, scope, now) {
 function examination(record, input, now) {
 	const scope = choice(input.scope, scopes, "scope");
 	const at = instant(input.observedAt);
-	if (at > now || at < (record.lastExamination?.at ?? 0)) throw new Error("Stale or future examination");
+	const fact = record.evidence[scope] ??= { blockers: null, lastSuccess: null };
+	if (at > now || at < (fact.at ?? 0)) throw new Error("Stale or future examination");
 	const coverage = choice(input.coverage, ["covered", "failed", "incomplete"], "coverage");
-	record.lastExamination = { at, scope, coverage };
-	record.coverage = coverage;
-	record.attention = input.attention == null ? null :
+	fact.at = at;
+	fact.coverage = coverage;
+	fact.attention = input.attention == null ? null :
 		choice(input.attention, ["ci", "conflict", "feedback", "coverage", "capacity", "dependency", "uncertain"], "attention");
 	if (input.blockers !== undefined || coverage !== "covered") {
 		if (coverage === "covered" && Array.isArray(input.blockers) &&
 			input.blockers.every(number => Number.isSafeInteger(number) && number > 0)) {
-			record.blockers = input.blockers;
-		} else record.blockers = null;
+			fact.blockers = input.blockers;
+		} else fact.blockers = null;
 	}
 	if (coverage !== "covered") {
-		record.attention ??= "coverage";
+		fact.attention ??= "coverage";
 		const failure = choice(input.failure, ["unavailable", "incomplete", "timeout", "denied", "invalid"], "failure");
 		record.failures = [...record.failures.slice(-7), { scope, at, failure }];
 		return;
 	}
-	record.lastSuccess = { scope, at };
+	fact.lastSuccess = { scope, at };
 	record.recheck = record.recheck.filter(item => item.scope !== scope || at < item.releasedAt);
 }
 
@@ -143,7 +151,7 @@ function change(record, key, action, input, now) {
 			const outcomes = key.startsWith("embark:") ? ["coordinated"] : ["merged", "closed"];
 			const outcome = choice(input.outcome, outcomes, "completion evidence");
 			examination(record, input, now);
-			if (record.coverage !== "covered" || input.scope !== input.responsibility) throw new Error("Incomplete completion evidence");
+			if (input.coverage !== "covered" || input.scope !== input.responsibility) throw new Error("Incomplete completion evidence");
 			record.completion = { outcome, at: input.observedAt };
 			record.lifecycle = "discharged";
 			break;
@@ -204,14 +212,24 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 			db.exec("PRAGMA busy_timeout=2000");
 			if (!readOnly) {
 				db.exec("BEGIN IMMEDIATE");
-				db.exec(`CREATE TABLE IF NOT EXISTS obligations (
+				db.exec(`CREATE TABLE IF NOT EXISTS runs (
+					work TEXT PRIMARY KEY, revision INTEGER NOT NULL, controls TEXT NOT NULL);
+					CREATE TABLE IF NOT EXISTS obligations (
 					work TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
 					PRIMARY KEY(work, responsibility))`);
 			}
-			const row = db.prepare("SELECT record FROM obligations WHERE work=? AND responsibility=?").get(key, responsibility);
+			// Opening the private file can precede the first successful DDL commit.
+			if (readOnly && !db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='obligations'").get()) return null;
+			const row = db.prepare(`SELECT record, revision FROM obligations JOIN runs USING(work)
+				WHERE work=? AND responsibility=?`).get(key, responsibility);
 			const record = row ? JSON.parse(row.record) : null;
 			const time = now();
-			if (readOnly) return record && inspect(agent, key, responsibility, record, time);
+			if (readOnly || (action === "register" && record)) {
+				return record && inspect(agent, key, responsibility, record, time, row.revision);
+			}
+			const run = db.prepare("SELECT revision, controls FROM runs WHERE work=?").get(key);
+			const controls = run ? JSON.parse(run.controls) : { holds: [], recheck: [] };
+			const runRevision = (run?.revision ?? 0) + 1;
 			const save = (item, state) => {
 				state.revision++;
 				db.prepare("UPDATE obligations SET record=? WHERE work=? AND responsibility=?")
@@ -219,21 +237,20 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 			};
 			let result = record;
 			if (action === "register") {
-				if (!record) {
-					const sibling = db.prepare("SELECT record FROM obligations WHERE work=? LIMIT 1").get(key);
-					const controls = sibling && JSON.parse(sibling.record);
-					if (controls?.stoppedAt !== undefined) throw new Error("Run is stopped");
-					result = register(input, controls);
-					db.prepare("INSERT INTO obligations VALUES (?, ?, ?)").run(key, responsibility, JSON.stringify(result));
-				}
+				if (controls.stoppedAt !== undefined) throw new Error("Run is stopped");
+				result = register(input, controls);
+				db.prepare("INSERT INTO obligations VALUES (?, ?, ?)").run(key, responsibility, JSON.stringify(result));
 			} else {
 				if (!record || record.revision !== input.revision) throw new Error("Missing obligation or stale revision");
 				if (["hold", "release", "stop"].includes(action)) {
 					if (record.lifecycle !== "active") throw new Error("Obligation is terminal");
+					if (input.runRevision !== run.revision) throw new Error("Missing or stale run revision");
 					const scope = action === "stop" ? undefined : choice(input.scope, scopes, "scope");
+					control(controls, action, scope, time);
 					const rows = db.prepare("SELECT responsibility, record FROM obligations WHERE work=?").all(key);
 					for (const item of rows) {
 						const state = item.responsibility === responsibility ? record : JSON.parse(item.record);
+						if (state.lifecycle !== "active") continue;
 						control(state, action, scope, time);
 						save(item.responsibility, state);
 					}
@@ -242,8 +259,10 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 					save(responsibility, record);
 				}
 			}
+			db.prepare(`INSERT INTO runs VALUES (?, ?, ?) ON CONFLICT(work) DO UPDATE SET
+				revision=excluded.revision, controls=excluded.controls`).run(key, runRevision, JSON.stringify(controls));
 			db.exec("COMMIT");
-			return inspect(agent, key, responsibility, result, time);
+			return inspect(agent, key, responsibility, result, time, runRevision);
 		} finally { db.close(); }
 	};
 }

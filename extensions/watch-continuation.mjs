@@ -1030,7 +1030,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover; with obligation: register | inspect | checkpoint | hold | release | stop | terminate"),
 			obligation: z.object({
 				responsibility: z.string().describe("currency | review | landing | ci | epic | child"),
-				revision: z.number().int().optional(), scope: z.string().optional(),
+				revision: z.number().int().optional(), runRevision: z.number().int().optional(), scope: z.string().optional(),
 				authority: z.array(z.string()).optional(), limits: z.array(z.string()).optional(),
 				kind: z.string().optional(), condition: z.string().optional(), due: z.number().int().optional(),
 			}).optional(),
@@ -1043,7 +1043,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			try {
 				if (params.obligation !== undefined) {
 					object(params, "obligation operation", new Set(["action", "key", "obligation"]));
-					object(params.obligation, "obligation", new Set(["responsibility", "revision", "scope", "authority", "limits", "kind", "condition", "due"]));
+					object(params.obligation, "obligation", new Set(["responsibility", "revision", "runRevision", "scope", "authority", "limits", "kind", "condition", "due"]));
 					const key = canonicalKey(params.key, "key", true);
 					if (!["register", "inspect", "checkpoint", "hold", "release", "stop", "terminate"].includes(params.action)) {
 						throw new Error("Unsupported obligation operation");

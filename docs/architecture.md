@@ -361,6 +361,8 @@ existing watches.
   time. `blockers: null` means unknown, `[]` means confirmed absent. Delivery,
   action evidence and request outcomes are separate.
 - Changes require the last `revision`. `checkpoint` replaces the next step.
+  `hold`, `release` and `stop` also require the current `runRevision`, which
+  advances on any change in the run. They leave completed records intact.
   `hold` and `release` apply to one `scope` across that run. Release requires
   fresh evidence before the affected action. `stop` fences the run permanently;
   `terminate` explicitly ends a responsibility. Neither loses unresolved
