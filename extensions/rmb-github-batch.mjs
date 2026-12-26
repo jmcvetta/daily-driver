@@ -2,6 +2,7 @@
 export function createBlockerReader(state) {
 	const { api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable } = state;
 	const blockerReads = new Map();
+	const latest = new Map();
 	const batches = new Map();
 	const unknown = Object.freeze({ known: false, reason: "insufficient" });
 	const failed = Object.freeze({ known: false, reason: "failed" });
@@ -25,7 +26,10 @@ export function createBlockerReader(state) {
 			if (earliest > now()) return Promise.resolve({ known: false, reason: prior?.reason ?? "failed", retryAt: earliest });
 			let resolveAnswer;
 			const result = new Promise(resolve => { resolveAnswer = resolve; });
-			if (track) blockerReads.set(key, result);
+			if (track) {
+				blockerReads.set(key, result);
+				latest.set(key, result);
+			}
 			const item = { repository, number, token, rateKey, epoch, key, question, track, result, resolve: resolveAnswer,
 				cursor: null, total: null, subject: null, retain: true, nodes: [], seen: new Set(), cursors: new Set() };
 			const group = track && !fresh ? `${epoch}:${auth}` : Symbol();
@@ -49,14 +53,14 @@ export function createBlockerReader(state) {
 		async function fetchBlockers(items) {
 			const finish = (item, answer) => {
 				if (state.closed || item.epoch !== state.generation ||
-					(item.track && blockerReads.get(item.key) !== item.result)) {
+					(item.track && latest.get(item.key) !== item.result)) {
 					item.resolve(unknown);
 					return;
 				}
 				if (answer.known) {
 					failures.delete(item.question);
 				} else {
-					if (item.track) blockerReads.delete(item.key);
+					if (item.track && blockerReads.get(item.key) === item.result) blockerReads.delete(item.key);
 					const prior = failures.get(item.question);
 					const delay = Math.min((prior?.delay ?? 5000) * 2, 120000);
 					const retryAt = Math.max(answer.retryAt ?? 0, now() + delay);
@@ -129,7 +133,6 @@ export function createBlockerReader(state) {
 						item.retain &&= retain;
 						if (!item.retain && item.track && blockerReads.get(item.key) === item.result) {
 							blockerReads.delete(item.key);
-							item.track = false;
 						}
 						try {
 							const error = value.errors?.find(error => error.path[0] === alias);
@@ -181,5 +184,5 @@ export function createBlockerReader(state) {
 			}
 			for (const item of remaining) finish(item, unknown);
 		}
-	return { read: readBlockers, close() { blockerReads.clear(); } };
+	return { read: readBlockers, close() { blockerReads.clear(); latest.clear(); } };
 }

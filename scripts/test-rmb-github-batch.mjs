@@ -122,7 +122,37 @@ test("restricted first pages cannot be reused while pagination is pending", asyn
 	assert.deepEqual(second.value, [expected(1), expected(2)]);
 	assert.equal(calls.length, 4);
 	release.resolve();
-	assert.deepEqual((await first).value, second.value);
+	assert.equal((await first).known, false);
+	pass.close();
+});
+
+test("an older restricted read cannot erase a newer failure deadline", async t => {
+	const arrived = Promise.withResolvers();
+	const release = Promise.withResolvers();
+	let time = 100000;
+	const { client, calls } = await endpoint(t, async (call, count) => {
+		const cursor = call.body.variables.after0;
+		if (cursor) {
+			arrived.resolve();
+			await release.promise;
+		}
+		if (count === 3) return { status: 503, value: {} };
+		const result = response(call, { 1: () => cursor ?
+			{ totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [blocker(2)] } :
+			{ totalCount: 2, pageInfo: { hasNextPage: true, endCursor: "next" }, nodes: [blocker(1)] } });
+		if (!cursor) result.headers = { "cache-control": "no-store" };
+		return result;
+	}, { now: () => time });
+	const pass = client.considerance();
+	const older = pass.readBlockers(question(1));
+	await arrived.promise;
+	const newer = await pass.readBlockers({ ...question(1), fresh: true });
+	assert.equal(newer.reason, "failed");
+	assert.ok(newer.retryAt > time);
+	release.resolve();
+	assert.equal((await older).known, false);
+	assert.equal((await pass.readBlockers(question(1))).retryAt, newer.retryAt);
+	assert.equal(calls.length, 3);
 	pass.close();
 });
 
