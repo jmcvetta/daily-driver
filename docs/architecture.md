@@ -364,6 +364,23 @@ replaying elapsed intervals. A missing fact source produces an incomplete
 examination, bounded retry and one coverage warning until recovery, not a
 successful check. There is no independent wake or fallback scheduler in Omp.
 
+**Remembrance delivery.** A Rust consumer identifies a matter with a stable
+UUID. Before sending, Rust commits the running attempt and excludes other
+delivery turns for that lineage, including on a fork. The bound Omp extension
+reports pending input and native session ownership. Rust checks the revision
+and controls again before it returns the text. The extension uses a native
+follow-up and correlates its callbacks outside the text. It does not start
+another session. A queued message is not conversation admission.
+
+Inspection distinguishes the queue reservation, conversation admission,
+terminal outcome and independent action evidence. A normal turn needs no
+reply and leaves the obligation active. Without confirmed termination,
+delivery stays fenced across restarts. After refusal or interruption, the
+same matter requires fresh evidence and no unresolved request. The next
+Considerance waits at least 5, 10, 20 or 40 seconds respectively before a
+retry. Five attempts exhaust the budget. A stop prevents new sends but
+retains the outcome of a turn already in progress.
+
 ### Structured owner continuation (`daily_driver_watch`)
 
 `daily_driver_watch` is a Daily Driver extension tool, not a separate native Omp

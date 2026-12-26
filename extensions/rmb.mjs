@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
@@ -77,8 +77,97 @@ async function exchange(ctx, operation, signal, executable = executablePath()) {
 	return reply;
 }
 
+const REMEMBRANCE = "daily-driver:rmb";
+const isRemembrance = message => message?.role === "custom" && message.customType === REMEMBRANCE;
+
+// Use only the bound Omp instance. No address, asserted agent, or session
+// selector crosses this interface. Unknown native ownership fails closed.
+function unavailable(ctx) {
+	return ctx.sessionManager.isOwnedElsewhere?.() !== false || ctx.hasPendingMessages();
+}
+
+async function deliver(send, ctx, signal, ticket) {
+	const observation = { event: "dispatch", pending: unavailable(ctx) };
+	const reply = await exchange(ctx, { ticket, observation }, signal);
+	if (reply.error) throw new Error(reply.error);
+	if (!reply.text) return false;
+	if (signal.aborted) return false;
+	if (unavailable(ctx)) {
+		await exchange(ctx, { ticket, observation: { event: "refused" } }, signal);
+		return false;
+	}
+	// Submission returns void. Never use it as evidence of admission.
+	send(signal, ticket, reply.text);
+	return true;
+}
+
+/** Forward native conversation and terminal events in order, including cancellation. */
+export function installIntonation(pi, lifetime, refresh) {
+	let events = Promise.resolve();
+	// Omp can include historical custom messages in agent_end, even on a
+	// fork. Correlate callbacks only with this live send, never a replay.
+	let callback;
+	function current(message) {
+		return isRemembrance(message) && callback?.signal === lifetime() &&
+			!callback.signal.aborted && message.details?.callback === callback.id;
+	}
+	function forward(ctx, ticket, observation) {
+		const signal = lifetime();
+		events = events.then(async () => {
+			const reply = await exchange(ctx, { ticket, observation }, signal);
+			if (reply.error) throw new Error(reply.error);
+			if (observation.event === "terminal") await refresh();
+		}).catch(error => {
+			if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
+		});
+		return events;
+	}
+	// A child can shut down as soon as its terminal RPC frame is visible.
+	// Drain observations already reported by Omp before releasing its binding.
+	pi.on("session_shutdown", () => events);
+	pi.on("message_start", ({ message }, ctx) => {
+		if (current(message)) return forward(ctx, message.details.ticket, { event: "admission" });
+	});
+	pi.on("agent_end", (event, ctx) => {
+		if (event.willContinue || event.isTerminal === false) return;
+		const reason = event.messages?.at(-1)?.stopReason;
+		for (const message of event.messages ?? []) {
+			if (current(message)) {
+				callback = undefined;
+				return forward(ctx, message.details.ticket, { event: "terminal", reason });
+			}
+		}
+		return events;
+	});
+	pi.on("context", async ({ messages }, ctx) => {
+		const signal = lifetime();
+		let filtered;
+		for (const [i, message] of messages.entries()) {
+			if (isRemembrance(message)) {
+				let include = false;
+				try {
+					include = current(message) && (await exchange(ctx, { context: message.details.ticket }, signal)).include === true;
+				} catch (error) {
+					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
+				}
+				if (!include) {
+					filtered ??= messages.slice(0, i);
+					continue;
+				}
+			}
+			filtered?.push(message);
+		}
+		if (filtered) return { messages: filtered };
+	});
+	return (signal, ticket, content) => {
+		callback = { signal, id: randomUUID() };
+		pi.sendMessage({ customType: REMEMBRANCE, content, details: { ticket, callback: callback.id }, display: true },
+			{ deliverAs: "followUp", triggerTurn: true });
+	};
+}
+
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
-export function connectRmb(ctx, signal) {
+export function connectRmb(ctx, signal, send) {
 	let timer;
 	const executable = executablePath();
 	let active;
@@ -108,10 +197,14 @@ export function connectRmb(ctx, signal) {
 				// Forward arrivals together. Only Rust interprets or combines them.
 				const triggers = pending.shift();
 				try {
+					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
 					const reply = await exchange(ctx, { triggers }, signal, executable);
 					if (signal.aborted) return;
 					if (reply.error) throw new Error(reply.error);
 					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
+					for (const ticket of reply.tickets ?? []) {
+						if (!await deliver(send, ctx, signal, ticket)) enqueue({});
+					}
 					if (pending.length || reply.deadline === null) continue;
 					if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
 					// Native timers use a signed 32-bit millisecond delay.

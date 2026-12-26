@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { connectRmb, invokeRmb } from "./rmb.mjs";
+import { connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -322,12 +322,13 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let epoch = 0;
 	let rmbSession = new AbortController();
 	let triggerRmb;
+	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
 
 	function resumeRmb(ctx) {
 		// A new session may not yet have a persisted native lineage.
 		const manager = ctx.sessionManager;
 		if (!manager?.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
-		triggerRmb = connectRmb(ctx, rmbSession.signal);
+		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb);
 		return triggerRmb({ resume: true });
 	}
 	let timer;
@@ -1048,7 +1049,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
 					const reply = await invokeRmb(ctx, params, requestSignal);
 					if (reply.refresh && !lifetime.aborted) {
-						triggerRmb ??= connectRmb(ctx, lifetime);
+						triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
 						await triggerRmb();
 					}
 					if (lifetime.aborted) throw new Error("Omp watch session changed");

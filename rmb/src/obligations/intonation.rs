@@ -1,0 +1,158 @@
+use super::*;
+
+/// Identifies one attempt, independent of the Omp session that serves it.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ticket {
+    pub(super) run: Run,
+    pub(super) scope: Scope,
+    remembrance: Uuid,
+    revision: u64,
+}
+
+impl Ticket {
+    /// Captures the committed running revision, not the preceding examination.
+    pub fn new(work: &Inspection<'_>, remembrance: Uuid) -> Self {
+        Self { run: work.run.clone(), scope: work.responsibility, remembrance, revision: work.record.revision }
+    }
+}
+
+/// Observations from the bound native extension, never tool arguments.
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields, tag = "event")]
+pub enum Native {
+    Dispatch { pending: bool },
+    Refused,
+    Admission,
+    Terminal { reason: Option<String> },
+}
+
+impl Delivery {
+    pub(super) fn active(&self) -> bool {
+        matches!(self.state, DeliveryState::Running | DeliveryState::Queued | DeliveryState::Admitted)
+    }
+
+    fn finish(&mut self, state: DeliveryState, now: u64) {
+        self.ended = Some(now);
+        if state != DeliveryState::Finished && self.remaining > 0 {
+            self.retry_at = Some(now.saturating_add(5_000 << (self.attempts - 1)));
+        }
+        self.state = state;
+    }
+
+    fn transition(&mut self, state: DeliveryState, now: u64) -> Result<(), Error> {
+        use DeliveryState::*;
+        match (&self.state, &state) {
+            (Running, Queued) => self.state = state,
+            (Running | Queued, Admitted) => {
+                self.admitted = Some(now);
+                self.state = state;
+            }
+            (Running | Queued, Rejected | Interrupted) | (Admitted, Interrupted | Finished) => self.finish(state, now),
+            _ => return Err(Error::Fenced),
+        }
+        Ok(())
+    }
+}
+
+impl Record {
+    pub(super) fn begin_delivery(&mut self, remembrance: Uuid, now: u64) -> Result<(), Error> {
+        if self.pending().is_some() || self.failure.is_some() || self.completion.is_some() {
+            return Err(Error::Fenced);
+        }
+        let mut attempts = 0;
+        if let Some(last) = &self.delivery {
+            if last.active() || self.retired.contains(&remembrance) {
+                return Err(Error::Fenced);
+            }
+            if last.remembrance == remembrance {
+                let due = last.retry_at.ok_or(Error::Fenced)?;
+                if last.remaining == 0 || last.attempts >= 5 || due > now
+                    || self.last_success.is_none_or(|at| at < due) {
+                    return Err(Error::Fenced);
+                }
+                attempts = last.attempts;
+            } else {
+                self.retired.insert(last.remembrance);
+            }
+        }
+        self.delivery = Some(Delivery {
+            remembrance, revision: self.revision + 1, state: DeliveryState::Running,
+            started: now, attempts: attempts + 1, remaining: 4 - attempts,
+            admitted: None, ended: None, retry_at: None,
+        });
+        Ok(())
+    }
+
+    pub(super) fn delivery_result(&mut self, id: Uuid, state: DeliveryState, now: u64) -> Result<(), Error> {
+        let attempt = self.delivery.as_mut().filter(|d| d.remembrance == id).ok_or(Error::Fenced)?;
+        attempt.transition(state, now)?;
+        if let Some(at) = attempt.retry_at {
+            self.plan.due = self.plan.due.min(at);
+        }
+        Ok(())
+    }
+
+    fn allowed(&self, scope: Scope) -> bool {
+        self.permit(scope).is_ok() && self.permit(Scope::Delivery).is_ok()
+            && self.discharged.is_none() && self.pending().is_none() && self.failure.is_none()
+            && self.completion.is_none()
+    }
+
+    pub(super) fn observe(&mut self, ticket: &Ticket, event: Native, stopped: bool, now: u64) -> Result<(), Error> {
+        use DeliveryState::*;
+        let attempt = self.delivery.as_ref().filter(|d| d.remembrance == ticket.remembrance
+            && d.revision == ticket.revision && d.active()).ok_or(Error::Stale)?;
+        let next = match event {
+            Native::Dispatch { pending } if attempt.state == Running => {
+                if pending || stopped || self.revision != ticket.revision || !self.allowed(ticket.scope) {
+                    Rejected
+                } else {
+                    Queued
+                }
+            }
+            Native::Refused if attempt.state == Queued => Rejected,
+            Native::Admission if attempt.state == Queued => Admitted,
+            Native::Terminal { reason: Some(reason) } if attempt.state == Admitted => match reason.as_str() {
+                "stop" => Finished,
+                "aborted" | "error" | "length" => Interrupted,
+                _ => return Err(Error::Fenced),
+            },
+            _ => return Err(Error::Fenced),
+        };
+        self.delivery_result(ticket.remembrance, next, now)
+    }
+}
+
+impl Store<'_> {
+    /// Rechecks the attempt before queueing. Later callbacks can settle only that
+    /// attempt, including after a concurrent control change or examination.
+    pub fn native(&self, ticket: &Ticket, event: Native, now: u64) -> Result<Option<String>, Error> {
+        let work = self.native_event(ticket, event, now)?;
+        if !matches!(work.record.delivery.as_ref().map(|d| &d.state), Some(DeliveryState::Queued)) {
+            return Ok(None);
+        }
+        let reason = match work.record.attention {
+            Some(Attention::CiFailure) => "CI failed",
+            Some(Attention::Conflict) => "The branch has a conflict",
+            Some(Attention::Stalled) => "Work has stalled",
+            Some(Attention::Review) => "Review needs attention",
+            Some(Attention::Exhausted) => "The retry budget is exhausted",
+            None => "The obligation needs attention",
+        };
+        let (repo, subject) = ticket.run.subject();
+        Ok(Some(format!("{repo}#{subject}: {reason}.")))
+    }
+
+    /// A queued copy is not admission. Check controls once more when Omp builds
+    /// the conversation, including after a stop while waiting behind user input.
+    pub fn permits_context(&self, ticket: &Ticket, now: u64) -> Result<bool, Error> {
+        let work = self.execute(&ticket.run, ticket.scope, Command::Inspect {}, now)?;
+        let record = &work.record;
+        Ok(!work.stopped && record.allowed(ticket.scope) && record.delivery.as_ref().is_some_and(|d| {
+            d.revision == ticket.revision && d.remembrance == ticket.remembrance
+                && ((d.state == DeliveryState::Queued && record.revision == ticket.revision + 1)
+                    || d.state == DeliveryState::Admitted)
+        }))
+    }
+}
