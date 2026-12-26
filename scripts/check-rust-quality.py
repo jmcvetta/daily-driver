@@ -267,19 +267,20 @@ def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[l
             primary = next((s for s in message.get("spans", []) if s.get("is_primary")), None)
             raw_file = str(primary.get("file_name")) if primary and primary.get("file_name") else ""
             p_raw = Path(raw_file) if raw_file else None
-            candidates = [p_raw] if (p_raw is not None and p_raw.is_absolute()) else (
-                [root / raw_file, root / manifest_dir / raw_file] if raw_file else [root / manifest]
-            )
+            if p_raw is not None and p_raw.is_absolute():
+                ordered = [p_raw]
+            elif raw_file:
+                ordered = [root / raw_file, root / manifest_dir / raw_file]
+            else:
+                ordered = [root / manifest]
+            existing = [c for c in ordered if c.is_file()]
+            chosen = existing[0] if existing else ordered[0]
+            resolved = chosen.resolve()
             root_resolved = root.resolve()
-            rel_file = None
-            for cand in candidates:
-                resolved = cand.resolve()
-                if resolved.is_relative_to(root_resolved):
-                    rel_file = resolved.relative_to(root_resolved).as_posix()
-                    break
-            if rel_file is None:
-                # Paths outside the checkout stay non-absolute relative references.
-                rel_file = rel_posix(os.path.relpath(raw_file, str(root))) if raw_file else rel_posix(manifest)
+            if resolved.is_relative_to(root_resolved):
+                rel_file = resolved.relative_to(root_resolved).as_posix()
+            else:
+                rel_file = rel_posix(os.path.relpath(str(chosen), str(root)))
             line_no = int(primary.get("line_start") or 0) if primary else 0
             col_no = int(primary.get("column_start") or 0) if primary else 0
             text_msg = str(message.get("message") or "")
