@@ -54,6 +54,13 @@ jobs:
           WORKTRUNK_UNMANAGED_INSTALL="$RUNNER_TEMP/worktrunk/bin" sh "$installer"
           echo "$RUNNER_TEMP/worktrunk/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/worktrunk/bin/wt" --version
+      - name: Install Rust
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-rust-quality') || contains(fromJSON(steps.plan.outputs.checks), 'check-rmb')
+        env:
+          RUST_QUALITY_BIN_DIR: ${{ runner.temp }}/rust-quality-bin
+        run: |
+          bash scripts/install-rust-quality-tools.sh
+          echo "$RUNNER_TEMP/rust-quality-bin" >> "$GITHUB_PATH"
       - name: Install Omp
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-plugin') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-embark-title-live') || contains(fromJSON(steps.plan.outputs.checks), 'check-omp-routing-live')
         run: |
@@ -102,6 +109,12 @@ jobs:
       - name: Validate Title gate hook
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-title-gate')
         run: make check-title-gate
+      - name: Validate Rust quality
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-rust-quality') && !contains(fromJSON(steps.plan.outputs.checks), 'check-rmb')
+        run: make check-rust-quality
+      - name: Validate Remembrancer
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-rmb')
+        run: make check-rmb
       - name: Validate Omp extension
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-omp-extension')
         run: make check-omp-extension

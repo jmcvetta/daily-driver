@@ -23,6 +23,20 @@ assert.deepEqual(selectChecks([]), [])
 assert.deepEqual(selectChecks(['.github/workflows/ci.yml']), ['check-zizmor'])
 assert.throws(() => selectChecks([`bad\0path`]), /NUL-free/)
 
+// Rust gates run for Rust sources and checker changes, and never for unrelated docs.
+assert.deepEqual(selectChecks(['rmb/src/lib.rs']), ['check-rust-quality', 'check-rmb'])
+assert.deepEqual(selectChecks(['scripts/check-rust-quality.py']), ['check-rust-quality'])
+assert.deepEqual(selectChecks(['clippy.toml']), ['check-rust-quality'])
+assert.deepEqual(selectChecks(['rust-toolchain.toml']), ['check-rust-quality'])
+assert.deepEqual(selectChecks(['rmb/Cargo.lock']), ['check-rust-quality', 'check-rmb'])
+for (const docPath of ['docs/shared-workflow-case-study.md', 'docs/architecture.md']) {
+  assert.ok(!selectChecks([docPath]).includes('check-rust-quality'))
+  assert.ok(!selectChecks([docPath]).includes('check-rmb'))
+}
+const rustInstallWorkflow = `jobs:\n  ci-success:\n    steps:\n      - name: Install Rust\n        run: bash scripts/install-rust-quality-tools.sh\n`
+assert.deepEqual(changedWorkflowChecks(rustInstallWorkflow, rustInstallWorkflow.replace('bash scripts/', 'time bash scripts/')),
+  ['check-rust-quality', 'check-rmb'])
+
 const filterFixture = yaml.dump({
   'check-first': ['src/**', '!src/private/**'],
   'check-dotfiles': ['.github/**'],

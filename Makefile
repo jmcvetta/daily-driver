@@ -10,6 +10,7 @@ SHELL := /bin/bash
 .PHONY: __git_sync_run wt_sync_all check-git-sync omp-update-daily-driver check check-plugin check-skills check-agents check-scripts \
 	check-manifests check-release-paths check-constitution check-ask-in-chat check-title-gate \
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
+	check-rust-quality check-rmb \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
@@ -254,6 +255,19 @@ check-title-gate:
 # Node ships with the harness; no package install is involved.
 check-omp-extension:
 	node scripts/check-omp-extension.mjs
+
+# Eight Rust complexity and file-length limits (Clippy, rust-code-analysis, Tokei).
+# Runs without a crate once controls land; fails if Rust sources have no Cargo.toml.
+check-rust-quality:
+	python3 scripts/check-rust-quality.py
+
+# Remembrancer validation: quality gates plus locked tests when the crate exists.
+check-rmb: check-rust-quality
+	@if [ -f rmb/Cargo.toml ]; then \
+		cargo test --locked --manifest-path rmb/Cargo.toml; \
+	else \
+		printf '%s\n' 'check-rmb: rmb/Cargo.toml not present; locked tests skipped'; \
+	fi
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs
