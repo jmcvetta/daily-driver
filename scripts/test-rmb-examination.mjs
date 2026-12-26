@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { createExaminations } from "../extensions/rmb-examination.mjs";
 
@@ -66,16 +67,16 @@ test("each examination reports independently changed source facts without changi
 	const worker = { worker: "agent", jobId: "job", child: 8 };
 	const service = { name: "builder", worktree: "/work", owner: "owner" };
 	const cases = [
-		["pr-status", subject, state => { state.pr.draft = true; }],
-		["branch-currency", subject, state => { state.tip = moved; }],
-		["ci-status", subject, state => { state.statuses = [{ id: 1, context: "check", state: "failure" }]; }],
-		["pr-feedback", subject, state => { state.pr.requested_reviewers = [{ login: "reviewer" }]; state.requests.users = [{ login: "reviewer" }]; }],
-		["issue-status", subject, state => { state.issue.body = "changed outcome"; }],
-		["epic-graph", subject, state => { state.graphChildren = [{ id: "child", number: 8, state: "OPEN", repository: { nameWithOwner: repository } }]; }],
-		["worker-status", worker, state => { state.running = []; state.terminated = [{ id: "job", worker: "agent", child: 8, terminated: true, result: "done" }]; }],
-		["service-status", service, state => { state.services[0].state = "exited"; state.services[0].exitCode = 1; }],
+		["pr-status", subject, state => { state.pr.draft = true; }, facts => assert.equal(facts.draft, true)],
+		["branch-currency", subject, state => { state.tip = moved; }, facts => assert.equal(facts.base, moved)],
+		["ci-status", subject, state => { state.statuses = [{ id: 1, context: "check", state: "failure" }]; }, facts => assert.equal(facts.state, "failure")],
+		["pr-feedback", subject, state => { state.pr.requested_reviewers = [{ login: "reviewer" }]; state.requests.users = [{ login: "reviewer" }]; }, facts => assert.deepEqual(facts.requestedReviewers, ["reviewer"])],
+		["issue-status", subject, state => { state.issue.body = "changed outcome"; }, facts => assert.equal(facts.descriptionDigest, createHash("sha256").update(JSON.stringify("changed outcome")).digest("hex"))],
+		["epic-graph", subject, state => { state.graphChildren = [{ id: "child", number: 8, state: "OPEN", repository: { nameWithOwner: repository } }]; }, facts => assert.equal(facts.children[0].number, 8)],
+		["worker-status", worker, state => { state.running = []; state.terminated = [{ id: "job", worker: "agent", child: 8, terminated: true, result: "done" }]; }, facts => assert.deepEqual([facts.state, facts.result], ["terminated", "done"])],
+		["service-status", service, state => { state.services[0].state = "exited"; state.services[0].exitCode = 1; }, facts => assert.deepEqual([facts.state, facts.result], ["exited", 1])],
 	];
-	for (const [variant, target, change] of cases) {
+	for (const [variant, target, change, verify] of cases) {
 		const before = fixture(), after = fixture();
 		before.state.services = [{ name: "builder", cwd: "/work", owner: "owner", state: "running" }];
 		after.state.services = structuredClone(before.state.services);
@@ -85,7 +86,7 @@ test("each examination reports independently changed source facts without changi
 		const second = await ask(after.adapter, variant, target);
 		assert.equal(first.status, "success", variant);
 		assert.equal(second.status, "success", variant);
-		assert.notDeepEqual(second.facts, first.facts, variant);
+		verify(second.facts);
 		assert.equal(JSON.stringify(Object.fromEntries(Object.entries(after.state).filter(([key]) => key !== "calls"))), source, variant);
 	}
 });
