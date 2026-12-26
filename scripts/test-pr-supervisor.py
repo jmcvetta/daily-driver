@@ -395,14 +395,19 @@ class GitHubConsumerTests(unittest.TestCase):
         self.state["responses"]["pulls/7/reviews?per_page=100"] = [[{
             "id": 17, "state": "PENDING", "body": "Draft review"}]]
         self.fixture.write_text(json.dumps(self.state))
-        plugin = self.base / "plugin"
-        shutil.copytree(ROOT / "extensions", plugin / "extensions")
-        shutil.copytree(ROOT / "scripts", plugin / "scripts")
+        plugin = self.base / "0.106.0"
+        current = self.base / "0.107.0"
+        for version in (plugin, current):
+            (version / "extensions").mkdir(parents=True)
+            for module in ("watch-continuation.mjs", "watch-observation.mjs", "omp-service-inventory.mjs"):
+                shutil.copy(ROOT / "extensions" / module, version / "extensions")
+            (version / "scripts").mkdir()
+            shutil.copy(SCRIPT, version / "scripts")
         adapter = (plugin / "extensions/watch-continuation.mjs").as_uri()
-        helper = str(plugin / "scripts/pr-supervisor.py")
+        helper = str(current / "scripts/pr-supervisor.py")
         program = """import { installWatchContinuations } from %s;
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 const helper = %s;
 const entries = [], handlers = {}, tools = {};
@@ -425,6 +430,7 @@ let r = await call({action:'register', key, state, delaySeconds:120});
 if (r.isError) throw Error(r.details.error);
 r = await call({action:'get', key});
 if (r.isError || !r.details.found || r.details.record.lifecycle !== 'active') throw Error('active watch unavailable');
+rmSync(%s, {recursive:true});
 for (let iteration = 0; iteration < 2; iteration++) {
   r = await call({action:'observe', key});
   if (r.isError) { console.error(r.details.error); process.exit(1); }
@@ -450,8 +456,10 @@ const checkpoint = {action:'checkpoint', key, receipt:r.details.receipt, wait:{k
 const first = await call(checkpoint), second = await call(checkpoint);
 if (first.isError || !second.isError) throw Error('receipt single-use contract failed');
 console.log(JSON.stringify(r.details.snapshot));
-""" % (json.dumps(adapter), json.dumps(helper))
+""" % (json.dumps(adapter), json.dumps(helper), json.dumps(str(plugin)))
         def run():
+            if not plugin.exists():
+                shutil.copytree(current, plugin)
             return subprocess.run(["node", "--input-type=module", "-e", program],
                                   capture_output=True, text=True, env=self.environment, timeout=20)
         result = run()
