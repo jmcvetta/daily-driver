@@ -277,8 +277,99 @@ function localPrFixture(root) {
 	};
 }
 
+function writeRmbAdapterFixtures(root) {
+	const binDir = join(root, "bin");
+	mkdirSync(binDir);
+	const ompLog = join(root, "omp-calls.jsonl");
+	const ompScript = join(binDir, "omp");
+	writeFileSync(ompScript, [
+		`#!${process.execPath}`,
+		`import { appendFileSync } from "node:fs";`,
+		`appendFileSync(${JSON.stringify(ompLog)}, JSON.stringify(process.argv.slice(2)) + "\\n");`,
+		`process.stdout.write(JSON.stringify({ reports: [{ units: [{ key: "svc-1", state: "exited", exitCode: 4 }] }] }));`,
+	].join("\n"), { mode: 0o755 });
+	chmodSync(ompScript, 0o755);
+
+	const rmbLog = join(root, "rmb-calls.jsonl");
+	const fakeRmb = join(root, "fake-rmb.mjs");
+	writeFileSync(fakeRmb, [
+		`#!${process.execPath}`,
+		`import { appendFileSync } from "node:fs";`,
+		`let text = "";`,
+		`for await (const chunk of process.stdin) text += chunk;`,
+		`const body = JSON.parse(text);`,
+		`appendFileSync(${JSON.stringify(rmbLog)}, JSON.stringify(body) + "\\n");`,
+		`const subjects = body.request?.examine?.subjects ?? [];`,
+		`const variant = subjects[0]?.variant;`,
+		`let reply;`,
+		`if (variant === "unlisted") reply = { version: 1, error: "Invalid examination request" };`,
+		`else if (variant === "pr-status") reply = { version: 1, evidence: [{ variant: "pr-status", outcome: "complete" }] };`,
+		`else if (!body.request.native) reply = { version: 1, native_sources: ["jobs", "services"] };`,
+		`else reply = { version: 1, evidence: [{ jobs: body.request.native.jobs, services: body.request.native.services, session: body.request.native.session_id }] };`,
+		`process.stdout.write(JSON.stringify(reply));`,
+	].join("\n"), { mode: 0o755 });
+	chmodSync(fakeRmb, 0o755);
+
+	return { binDir, ompLog, rmbLog, fakeRmb };
+}
+
+function runRmbNativeAdapterProbe() {
+	const root = mkdtempSync(join(tmpdir(), "rmb-native-adapter-"));
+	try {
+		const rmbUrl = new URL("../extensions/rmb.mjs", import.meta.url).href;
+		const fx = writeRmbAdapterFixtures(root);
+		const probe = [
+			`import assert from "node:assert/strict";`,
+			`import { readFileSync, existsSync } from "node:fs";`,
+			`import { invokeRmb } from ${JSON.stringify(rmbUrl)};`,
+			`let jobReads = 0;`,
+			`const ctx = {`,
+			`  cwd: "/workdir", agent: { kind: "main", id: "Main" },`,
+			`  sessionManager: { getSessionId: () => "sess-1", getSessionFile: () => "/isolated/s.jsonl", getEntries: () => [1, 2, 3].map(i => ({ id: "e" + i, timestamp: i })) },`,
+			`  getAsyncJobSnapshot: () => { jobReads++; return { running: [{ id: "real-job", status: "running", agentId: "Child" }], recent: [] }; }`,
+			`};`,
+			`const call = request => invokeRmb(ctx, { action: "rmb", key: "k", request: JSON.stringify(request) });`,
+			// Native facts are collected only after Rust asks, and forged caller native is dropped.
+			`const got = await call({ examine: { subjects: [{ variant: "worker-status", jobs: ["real-job"] }] }, native: { forged: true } });`,
+			`assert.equal(jobReads, 1);`,
+			`assert.equal(got.evidence[0].jobs.running[0].id, "real-job");`,
+			`assert.equal(got.evidence[0].services.reports[0].units[0].key, "svc-1");`,
+			`assert.equal(got.evidence[0].session, "sess-1");`,
+			`const ompCalls = readFileSync(${JSON.stringify(fx.ompLog)}, "utf8").trim().split("\\n").map(JSON.parse);`,
+			`assert.deepEqual(ompCalls, [["ps", "list", "--json", "--dir", "/workdir"]]);`,
+			`const rmbCalls = readFileSync(${JSON.stringify(fx.rmbLog)}, "utf8").trim().split("\\n").map(JSON.parse);`,
+			`assert.equal(rmbCalls.length, 2);`,
+			`assert.equal("native" in rmbCalls[0].request, false, "pass 1 never forwards caller native");`,
+			// Unlisted variant error on pass 1 contacts zero native sources.
+			`jobReads = 0;`,
+			`const bad = await call({ examine: { subjects: [{ variant: "unlisted", command: "touch ${root}/pwned" }] } });`,
+			`assert.ok(bad.error);`,
+			`assert.equal(jobReads, 0);`,
+			`assert.equal(readFileSync(${JSON.stringify(fx.ompLog)}, "utf8").trim().split("\\n").length, 1);`,
+			`assert.equal(existsSync(${JSON.stringify(`${root}/pwned`)}), false);`,
+			// Pure GitHub variant needs no native snapshot or service listing.
+			`const ghOnly = await call({ examine: { subjects: [{ variant: "pr-status" }] } });`,
+			`assert.equal(ghOnly.evidence[0].variant, "pr-status");`,
+			`assert.equal(jobReads, 0);`,
+		].join("\n");
+		const out = execFileSync(process.execPath, ["--input-type=module", "-e", probe], {
+			encoding: "utf8",
+			timeout: 30000,
+			env: {
+				...process.env,
+				PATH: `${fx.binDir}${delimiter}${process.env.PATH}`,
+				DAILY_DRIVER_RMB: fx.fakeRmb,
+			},
+		});
+		assert.equal(out, "");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
 /** Register offline behavioral regressions for coalescing, hydration, and watch lifecycle safety. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
+	check("rmb adapter forwards native job and service facts without selection or caching", () => runRmbNativeAdapterProbe());
 	function watchCheck(name, run) {
 		check(`watch continuations: ${name}`, async () => {
 			const sessions = [];

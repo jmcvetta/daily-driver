@@ -20,6 +20,14 @@ def watch(op, **args):
     return "daily_driver_watch", {"action": "rmb", "key": KEY, "request": json.dumps(request)}
 
 
+def examine(subjects):
+    """Ask Rust to examine subjects; native facts come only from Omp."""
+    return "daily_driver_watch", {
+        "action": "rmb", "key": KEY,
+        "request": json.dumps({"examine": {"subjects": subjects}}),
+    }
+
+
 TITLE = ("daily_driver_set_session_title", {"title": "Obligation proof"})
 REGISTER = watch("register", authority="clean-branch-update", plan={"next": "wait-ci", "due": 2000000000000})
 INSPECT = watch("inspect")
@@ -33,6 +41,10 @@ SCENARIOS = {
     "RMB_RESUME": [TITLE, INSPECT],
     "RMB_FORK": [TITLE, REGISTER, INSPECT],
     "RMB_OTHER": [TITLE, INSPECT],
+    "RMB_EXAMINE": [
+        examine([{"variant": "worker-status", "jobs": ["absent-worker-job-id"]}]),
+        examine([{"variant": "unlisted-shell", "command": "touch rmb-marker-never"}]),
+    ],
 }
 
 
@@ -123,6 +135,7 @@ def exercise(server, base):
     session("RMB_RESUME", ["--session", original])
     assert session("RMB_FORK", ["--fork", original]) != original
     session("RMB_OTHER")
+    session("RMB_EXAMINE")
     results = server.results
 
     def result(key):
@@ -146,7 +159,14 @@ def exercise(server, base):
     child = result("RMB_CHILD-2")["inspection"]
     assert child["agent"]["role"] == "sub" and child["agent"] != owner["agent"]
     assert child["record"]["holds"] == [] and result("RMB_CHILD-3")["inspection"] == child
+    worker = result("RMB_EXAMINE-0")["evidence"][0]
+    assert worker["variant"] == "worker-status" and worker["facts"] is None
+    assert worker["outcome"] in ("insufficient-evidence", "failed-read"), worker
+    unlisted = result("RMB_EXAMINE-1")
+    assert "error" in unlisted and "evidence" not in unlisted, unlisted
+    assert not (base / "sandbox/rmb-marker-never").exists()
     print("Omp main and child isolated; resume and fork preserved controls, request and budget; unrelated session denied")
+    print("Live Omp native worker facts reached Rust and unlisted variant with command was refused")
 
 
 if __name__ == "__main__":
