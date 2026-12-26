@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serviceInventory } from "./omp-service-inventory.mjs";
@@ -121,10 +122,25 @@ export async function observeWatch(record, ctx, invoke = run) {
 		const pr = await pullRequest(state.host, state.repository, state.number, invoke);
 		return { workflow: state.workflow, pr, services: serviceStates, jobs: ownedJobs(state, ctx) };
 	}
-	const graph = await invoke("Epic graph observation", "python3", [resolve(root, "watch-embark-observer.py")], {
-		host: state.host, repository: state.repository, number: state.number,
-		workers: state.workers, services: state.services,
-	});
+	const helper = resolve(root, "watch-embark-observer.py");
+	let graph;
+	try {
+		graph = await invoke("Epic graph observation", "python3", [helper], {
+			host: state.host, repository: state.repository, number: state.number,
+			workers: state.workers, services: state.services,
+		});
+	} catch (error) {
+		try {
+			await stat(helper);
+		} catch (failure) {
+			if (failure.code === "ENOENT") {
+				throw new Error("Epic graph observation: watch-embark-observer.py is missing from the loaded plugin. " +
+					"Resume the same Omp session with the installed plugin, check the watch registration, then observe again. " +
+					"Use only the fresh receipt for reconciliation. Native results and direct reads are evidence only.");
+			}
+		}
+		throw error;
+	}
 	if (!graph || typeof graph !== "object" || !graph.epic || !Array.isArray(graph.children)) throw new Error("Epic graph observation: malformed response");
 	const prs = await workerPullRequests(graph, state, invoke);
 	return { workflow: "embark", graph, prs, services: serviceStates, jobs: ownedJobs(state, ctx) };
