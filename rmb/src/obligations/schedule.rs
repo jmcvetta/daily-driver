@@ -69,6 +69,8 @@ pub enum Output {
 /// The consumer chooses from current facts; only the scheduler admits the effect.
 pub enum Decision {
     Wait,
+    /// Defer while an earlier delivery on the same obligation is still active.
+    Defer,
     Update(Uuid),
     Emit(Output),
 }
@@ -85,6 +87,71 @@ pub trait Consumer {
     fn update(&mut self, work: &Inspection<'_>, request: Uuid) -> Outcome;
     /// Enqueue a one-way output without waiting for a reply.
     fn emit(&mut self, work: &Inspection<'_>, output: Output);
+}
+
+struct PrimarySelection {
+    due: Vec<Due>,
+    epic_groups: std::collections::BTreeSet<(Uuid, String)>,
+    child_subjects: std::collections::BTreeSet<(Uuid, String, u64)>,
+}
+
+fn hint_sequences(trigger: &Trigger) -> Result<std::collections::BTreeMap<(String, Scope), u64>, Error> {
+    let mut hints = std::collections::BTreeMap::new();
+    for event in &trigger.hints {
+        let key = serde_json::to_string(&Run::parse(&event.key)?)?;
+        let value = hints.entry((key, event.scope)).or_insert(event.sequence);
+        *value = (*value).max(event.sequence);
+    }
+    Ok(hints)
+}
+
+fn retry_open(record: &Record, now: u64) -> bool {
+    record.retry_after.is_none_or(|at| at <= now)
+        && record.ministration.as_ref().and_then(|m| m.retry_at).is_none_or(|at| at <= now)
+}
+
+fn primary_selection(
+    rows: &[(String, Scope, Record)],
+    hints: &std::collections::BTreeMap<(String, Scope), u64>,
+    trigger: &Trigger,
+    now: u64,
+) -> Result<PrimarySelection, Error> {
+    let mut out = PrimarySelection { due: Vec::new(), epic_groups: Default::default(), child_subjects: Default::default() };
+    for (key, scope, record) in rows {
+        let prior = record.cadence.as_ref().and_then(|c| c.hint);
+        let hint = hints.get(&(key.clone(), *scope)).copied().filter(|id| Some(*id) > prior);
+        let available = record.deferred && !trigger.pending;
+        if retry_open(record, now) && (available || record.plan.due <= now || hint.is_some()
+            || (trigger.resume && (record.resume_due() || matches!(scope, Scope::Epic | Scope::Child)))) {
+            let run: Run = serde_json::from_str(key)?;
+            if *scope == Scope::Epic { out.epic_groups.insert((run.run, run.repository.clone())); }
+            if *scope == Scope::Child {
+                out.child_subjects.insert((run.run, run.repository.clone(), run.subject));
+            }
+            out.due.push(Due { run, scope: *scope, pending: trigger.pending, revision: record.revision, hint });
+        }
+    }
+    Ok(out)
+}
+
+fn append_group_children(
+    rows: &[(String, Scope, Record)],
+    trigger: &Trigger,
+    now: u64,
+    out: &mut PrimarySelection,
+) -> Result<(), Error> {
+    for (key, scope, record) in rows {
+        if *scope != Scope::Child || record.holds.contains(&Scope::Child) || !retry_open(record, now) {
+            continue;
+        }
+        let run: Run = serde_json::from_str(key)?;
+        if out.epic_groups.contains(&(run.run, run.repository.clone()))
+            && out.child_subjects.insert((run.run, run.repository.clone(), run.subject))
+        {
+            out.due.push(Due { run, scope: *scope, pending: trigger.pending, revision: record.revision, hint: None });
+        }
+    }
+    Ok(())
 }
 
 pub(super) struct ResultAt {
@@ -166,7 +233,8 @@ impl Store<'_> {
         };
         let shared = self.attach_updates(&db, true)?;
         let mut query = db.prepare("SELECT run, responsibility, record FROM obligations
-            WHERE NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run)
+            WHERE NOT EXISTS (SELECT 1 FROM stops WHERE
+              json_extract(stops.run,'$.run')=json_extract(obligations.run,'$.run'))
             AND json_extract(record,'$.discharged') IS NULL ORDER BY run,responsibility")?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {
@@ -185,29 +253,15 @@ impl Store<'_> {
 
     /// Selects local work without performing or recording an examination.
     pub fn select(&self, trigger: &Trigger, now: u64) -> Result<Vec<Due>, Error> {
-        let mut hints = std::collections::BTreeMap::new();
-        for event in &trigger.hints {
-            let key = serde_json::to_string(&Run::parse(&event.key)?)?;
-            let value = hints.entry((key, event.scope)).or_insert(event.sequence);
-            *value = (*value).max(event.sequence);
-        }
-        let mut due = Vec::new();
+        let hints = hint_sequences(trigger)?;
+        let mut rows = Vec::new();
         self.active(|key, scope, record| {
-            if record.retry_after.is_some_and(|at| at > now)
-                || record.ministration.as_ref().and_then(|m| m.retry_at).is_some_and(|at| at > now) {
-                return Ok(());
-            }
-            let prior = record.cadence.as_ref().and_then(|c| c.hint);
-            let hint = if hints.is_empty() { None } else {
-                hints.remove(&(key.clone(), scope)).filter(|id| Some(*id) > prior)
-            };
-            let available = record.deferred && !trigger.pending;
-            if available || record.plan.due <= now || hint.is_some() || (trigger.resume && record.resume_due()) {
-                due.push(Due { run: serde_json::from_str(&key)?, scope, pending: trigger.pending, revision: record.revision, hint });
-            }
+            rows.push((key, scope, record));
             Ok(())
         })?;
-        Ok(due)
+        let mut selection = primary_selection(&rows, &hints, trigger, now)?;
+        append_group_children(&rows, trigger, now, &mut selection)?;
+        Ok(selection.due)
     }
 
     /// Returns the earliest remaining actionable deadline, including concurrent changes.
@@ -292,6 +346,9 @@ impl Store<'_> {
         }
         match consumer.decide(fresh) {
             Decision::Wait => (),
+            Decision::Defer => {
+                self.record(&due.run, due.scope, fresh.record.revision, Event::DeferDelivery, consumer.now())?;
+            }
             Decision::Emit(output) => self.output(due, fresh.record.revision, output, consumer)?,
             Decision::Update(id) => return self.update(due, fresh.record.revision, id, consumer),
         }
@@ -361,6 +418,27 @@ impl Store<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_children_deduplicate_by_run_repository_and_subject() {
+        let uuid_a = Uuid::from_u128(11);
+        let uuid_b = Uuid::from_u128(12);
+        let mk = |run_id: Uuid, repo: &str, subject: u64, scope: Scope, due: u64| {
+            let run = Run { workflow: "embark".into(), repository: repo.into(), subject, run: run_id };
+            (serde_json::to_string(&run).unwrap(), scope, Record::new(Authority::Observe, Plan { next: Step::Examine, due }))
+        };
+        let rows = vec![
+            mk(uuid_a, "host/acme/widgets", 7, Scope::Epic, 1),
+            mk(uuid_b, "host/other/widgets", 7, Scope::Epic, 1),
+            mk(uuid_a, "host/acme/widgets", 23, Scope::Child, 50_000),
+            mk(uuid_b, "host/other/widgets", 23, Scope::Child, 50_000),
+        ];
+        let trigger = Trigger::default();
+        let mut selection = primary_selection(&rows, &Default::default(), &trigger, 100).unwrap();
+        assert_eq!(selection.due.len(), 2, "only the two epics are initially due");
+        append_group_children(&rows, &trigger, 100, &mut selection).unwrap();
+        assert_eq!(selection.due.len(), 4, "both non-due sibling #23 rows added despite matching subject number");
+    }
 
     #[test]
     fn unresolved_delivery_requires_revalidation_but_spent_budget_does_not() {

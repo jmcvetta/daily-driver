@@ -1,11 +1,12 @@
 mod ministration;
+use rmb::epic::EpicSnapshot;
 use rmb::examination::{
     BranchCurrencyFacts, BranchCurrencyQuery, CiAssessment, CiStatusQuery, NativePayload,
     PrFeedbackQuery, PrLifecycle, SubjectQuery, VariantFacts, examine_subject, numbered_pr, verify_tip,
 };
 use rmb::github::{Client, Reads};
 use rmb::obligations::{
-    Attention, Event, Failure, Inspection, Outcome, PrEvidence, Scope,
+    Attention, Event, Failure, Inspection, Outcome, PrEvidence, Scope, Store,
     intonation::Ticket,
     schedule::{Consumer, Decision, Examination, Output},
 };
@@ -14,6 +15,9 @@ use sha2::{Digest, Sha256};
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
+/// Epic and child coverage consumer for one shared native pass.
+pub mod epic;
+
 /// One live pass owns a shared set of reads, never a shared decision or authority.
 pub(crate) struct Live<'a> {
     client: Option<&'a Client>,
@@ -21,14 +25,31 @@ pub(crate) struct Live<'a> {
     pub(crate) gaps: usize,
     gap_details: Vec<String>,
     pub(crate) tickets: Vec<Ticket>,
+    pub(crate) native: Option<NativePayload>,
+    pub(crate) store: Option<Store<'a>>,
+    pub(crate) epic_cache: std::collections::BTreeMap<String, EpicSnapshot>,
+    pub(crate) epic_notice_plan: Option<(Uuid, u64, Vec<u64>, Vec<u64>)>,
     pub(crate) notices: Vec<rmb::obligations::Notice>,
     submitted: Option<Uuid>,
 }
 
 impl<'a> Live<'a> {
     pub(crate) fn new(client: Option<&'a Client>) -> Self {
-        Self { client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(),
-            tickets: Vec::new(), notices: Vec::new(), submitted: None }
+        Self {
+            client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(),
+            tickets: Vec::new(), native: None, store: None, epic_cache: Default::default(),
+            epic_notice_plan: None, notices: Vec::new(), submitted: None,
+        }
+    }
+
+    pub(crate) fn with_store(mut self, store: Store<'a>) -> Self {
+        self.store = Some(store);
+        self
+    }
+
+    pub(crate) fn with_native(mut self, native: NativePayload) -> Self {
+        self.native = Some(native);
+        self
     }
 
     pub(crate) fn notice(&self) -> Option<String> {
@@ -204,8 +225,6 @@ fn review_due(work: &Inspection<'_>, facts: &PrEvidence) -> bool {
 fn examined(work: &Inspection<'_>, mut facts: PrEvidence) -> (Event, bool) {
     let prior = work.record.last_pr.as_deref();
     let reason = attention(work, &facts);
-    // A new occurrence after verified clearance is a new matter. Changed poll times,
-    // registration, failed reads and repeated native hints cannot refresh its budget.
     facts.matter = reason.as_ref().map(|why| {
         let same = prior.filter(|old| old.head == facts.head && match why {
             Attention::CiFailure => old.ci == facts.ci && old.ci_digest == facts.ci_digest,
@@ -227,6 +246,11 @@ impl Consumer for Live<'_> {
         if let Some(request) = work.unresolved {
             return self.reconcile_update(work, request);
         }
+        match work.responsibility {
+            Scope::Epic => return self.examine_epic(work),
+            Scope::Child => return self.examine_child(work),
+            _ => {}
+        }
         let (evidence, changed) = if work.run.is_pr() {
             match self.inspect_pr(work) {
                 Ok(facts) => examined(work, facts),
@@ -239,6 +263,11 @@ impl Consumer for Live<'_> {
     }
 
     fn decide(&mut self, work: &Inspection<'_>) -> Decision {
+        match work.responsibility {
+            Scope::Epic => return self.decide_epic(work),
+            Scope::Child => return Decision::Wait,
+            _ => {}
+        }
         if let Some(decision) = self.currency_decision(work) {
             return decision;
         }
@@ -254,7 +283,15 @@ impl Consumer for Live<'_> {
 
     fn emit(&mut self, work: &Inspection<'_>, output: Output) {
         match output {
-            Output::Remembrance(id) => self.tickets.push(Ticket::new(work, id)),
+            Output::Remembrance(id) => {
+                if work.responsibility == Scope::Epic
+                    && let Some(store) = &self.store
+                    && let Some((_, generation, tracked, targets)) = self.epic_notice_plan.take().filter(|p| p.0 == id)
+                {
+                    let _ = store.commit_epic_notice(work.run, id, generation, tracked, targets);
+                }
+                self.tickets.push(Ticket::new(work, id));
+            }
             Output::CoverageGap => {
                 self.gaps += 1;
                 let (repo, number) = work.run.subject();

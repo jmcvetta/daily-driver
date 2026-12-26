@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { allowLegacyPr, connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
+import { allowLegacyEpic, allowLegacyPr, connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -23,6 +23,15 @@ function baseKey(key) { return key.replace(/:run:.*$/u, ""); }
 function prIdentity(key) {
 	if (key.startsWith("pr:")) return baseKey(key);
 	if (key.startsWith("review-cycle:")) return `pr:${baseKey(key).slice("review-cycle:".length)}`;
+}
+
+function epicIdentity(key) {
+	return key.startsWith("embark:") ? baseKey(key) : undefined;
+}
+
+function epicReadIdentity(key) {
+	const epic = epicIdentity(key);
+	return epic ? epic.slice("embark:".length).replace("#", "/") : undefined;
 }
 
 function obligation(key, ownerIssue) {
@@ -314,7 +323,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [] } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [], allowEpic = allowLegacyEpic } = {}) {
 	const z = pi.zod;
 	let current;
 	let sessionId;
@@ -324,6 +333,18 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let triggerRmb;
 	let earlyHints = [];
 	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
+	const rmbOwnedEpics = new Set();
+
+	async function legacyEpicAllowed(ctx, key) {
+		const identity = epicReadIdentity(key);
+		const allowed = identity ? await allowEpic(ctx, identity, rmbSession.signal) : true;
+		const base = epicIdentity(key);
+		if (base) {
+			if (allowed) rmbOwnedEpics.delete(base);
+			else rmbOwnedEpics.add(base);
+		}
+		return allowed;
+	}
 
 	// Native producers can report completion without starting a conversation.
 	// Their payload is only a sequence and subject; rmb obtains its own facts.
@@ -342,7 +363,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		// A new session may not yet have a persisted native lineage.
 		const manager = ctx.sessionManager;
 		if (!manager?.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
-		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb);
+		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb, pi);
 		const hints = earlyHints;
 		earlyHints = [];
 		return triggerRmb({ resume: true, hints });
@@ -715,7 +736,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	function arm(ctx, facts = journal(ctx), defer) {
 		clearTimer();
 		if (shutdown || facts.id !== sessionId) return;
-		const records = facts.active;
+		const records = facts.active.filter(record => !rmbOwnedEpics.has(epicIdentity(record.key)));
 		if (!records.length) return;
 		const time = now();
 		const next = Math.min(...records.map(record => Math.max(
@@ -766,7 +787,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			capturedTimer === timerGeneration && ctx.sessionManager.getSessionId() === capturedSession;
 		const results = new Map();
 		const ownership = async record => {
-			try { return await supervisor(record, ctx); }
+			try {
+				if (!await legacyEpicAllowed(ctx, record.key)) return "rmb";
+				return await supervisor(record, ctx);
+			}
 			catch { return "unavailable"; }
 		};
 		observing = true;
@@ -794,6 +818,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		});
 		if (admission || !ctx.isIdle() || ctx.hasPendingMessages()) {
 			deferBusy(ctx, valid, facts);
+			return;
+		}
+		const rmbOwnedRecords = valid.filter(record => results.get(record.key)?.ownership === "rmb");
+		if (rmbOwnedRecords.length) {
+			stopRecords(ctx, rmbOwnedRecords, facts, CONTROL_STOP);
 			return;
 		}
 		const included = [];
@@ -1070,10 +1099,19 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						if (pr) legacy.push(pr.slice(3).replace("#", "/"));
 					}
 					const reply = await invokeRmb(ctx, params, requestSignal, pi, legacy);
+					let parsedRequest;
+					try { parsedRequest = JSON.parse(params.request); } catch { parsedRequest = undefined; }
+					if (!reply.error && epicIdentity(typeof params.key === "string" ? params.key : "") &&
+						parsedRequest?.command?.op === "register") {
+						const epicBase = epicIdentity(params.key);
+						rmbOwnedEpics.add(epicBase);
+						stopMatching(ctx, record => epicIdentity(record.key) === epicBase, false);
+						arm(ctx);
+					}
 					if (reply.refresh && !lifetime.aborted) {
 						if (!triggerRmb && earlyHints.length) await resumeRmb(ctx);
 						else {
-							triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
+							triggerRmb ??= connectRmb(ctx, lifetime, sendRmb, pi);
 							await triggerRmb();
 						}
 					}
@@ -1099,6 +1137,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				if (pr && ["register", "recover"].includes(params.action) &&
 					!await allowLegacyPr(ctx, pr.slice(3).replace("#", "/"), rmbSession.signal)) {
 					throw new Error("Remembrancer owns this PR; use its existing run");
+				}
+				if (epicIdentity(key) && ["register", "recover", "observe", "checkpoint", "disposition"].includes(params.action) &&
+					!await legacyEpicAllowed(ctx, key)) {
+					throw new Error("Remembrancer owns this epic; use its existing run");
 				}
 				if (params.action === "recover" && (params.state !== undefined || params.delaySeconds !== undefined)) {
 					throw new Error("recover takes only the prior PR watch key");

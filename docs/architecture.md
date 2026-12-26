@@ -369,6 +369,15 @@ ends maintenance unless a prior request still needs reconciliation.
 Inspection shows `last_pr` as of `last_success`; a later gap is not a fresh
 result. A landing hold cannot suppress a CI failure.
 
+Build with `cargo build --locked --manifest-path rmb/Cargo.toml`. Run
+`python3 scripts/probe-rmb.py --pr` for recovery, `--notice` for UI isolation
+through compaction and branching, and `--ministration` for controlled updates
+and interruption. Each uses a disposable Omp home and loopback endpoints.
+`DAILY_DRIVER_RMB=<built-rmb> python3 scripts/probe_rmb_epic.py` exercises
+epic child coverage, native worker capacity and absence, holds, blocker
+closure, unknown inspection and combined epic+PR timer recovery on one
+live timer in a disposable Omp home.
+
 Only explicit `clean-branch-update` authority on PR currency permits a
 same-repository branch update. Rust commits the expected head, source,
 target and examined tip with a per-PR exclusion in private SQLite before
@@ -385,10 +394,36 @@ Only a verified transition returns an Operator Notice for native Omp
 loss or failure does not cause replay. Conflicts and exhausted budgets
 use the separate Remembrance route.
 
-Build with `cargo build --locked --manifest-path rmb/Cargo.toml`. Run
-`python3 scripts/probe-rmb.py --pr` for recovery, `--notice` for UI isolation
-through compaction and branching, and `--ministration` for controlled updates
-and interruption. Each uses a disposable Omp home and loopback endpoints.
+Epic coverage uses one `Scope::Epic` obligation on `embark:...:run:<uuid>`
+plus one durable `Scope::Child` row per open child in the same run group.
+Rust reads current GitHub membership, parents and issue states, and batches
+`blockedBy` and `closedByPullRequestsReferences` with per-subject pagination
+and failure isolation. A due epic selects its unheld child rows into the
+same Considerance, which shares one snapshot of batched facts per full run
+identity. Native job facts for trigger Considerances use the same two-pass
+`native_sources` continuation (`routed` storage check runs on every pass).
+Rust binds worker jobs to children (`assign`), matches only exact native job
+IDs, and requires complete open blockers, complete closing PRs and labels,
+known non-ambiguous worker state and free native `availableSlots` capacity
+and unheld scopes before Intoning the coordinator, formatting one Remembrance
+naming the uncovered child numbers. Notice identity is tracked per child
+on the epic record and committed only after `BeginDelivery` admission:
+already-intoned unresolved subsets stay quiet when a sibling turns unknown or
+held, pending/interrupt retries keep their own notice identity and budget, and
+only verified-resolved children are pruned individually. Incremental notices
+carry only newly uncovered target children (`targets`) so recurrence text names
+only the newly uncovered child and never re-sends an unresolved sibling. Worker
+bindings come solely from durable `assign` (exact native job IDs). `found: false`
+bound jobs, null capacity, unknown blockers/PRs/labels and ambiguous shared
+bindings stay `Unknown` and never advance `last_success`;
+malformed unrelated rows stay isolated from complete siblings. Closed or
+removed child rows are retired (`discharged`) on verified membership and
+excluded from selection and timers. Epic completion and discharge require
+verified non-empty coordinated outcome evidence (including an explicit
+completed epic `state_reason`), never an empty child list. Once Remembrancer
+owns an epic, legacy `embark:` watch registration, observation, checkpoint,
+disposition and legacy timers are fenced; legacy retirement runs only on
+ownership-changing RMB registration, never on read-only inspection.
 
 Omp forwards a session resume, a native result or the expiry of one managed
 timer to `rmb`. A successful change to an obligation also refreshes the timer.

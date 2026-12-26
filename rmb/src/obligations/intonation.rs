@@ -181,8 +181,23 @@ impl Store<'_> {
         if !matches!(work.record.delivery.as_ref().map(|d| &d.state), Some(DeliveryState::Queued)) {
             return Ok(None);
         }
+        let (repo, subject) = ticket.run.subject();
+        if work.responsibility == Scope::Epic {
+            let mut children = self.uncovered_child_numbers(&ticket.run)?;
+            if let Some(notice) = &work.record.coverage_notice
+                && !notice.targets.is_empty()
+                && work.record.delivery.as_ref().is_some_and(|d| d.remembrance == notice.id)
+            {
+                children.retain(|n| notice.targets.contains(n));
+            }
+            if !children.is_empty() {
+                let list = children.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
+                return Ok(Some(format!(
+                    "{repo}#{subject}: epic coverage needs coordinator attention for uncovered child(ren) #{list} (runnable, unassigned, capacity free; no automatic dispatch)."
+                )));
+            }
+        }
         if let Some(id) = work.record.update_escalation() {
-            let (repo, subject) = ticket.run.subject();
             let reason = if work.unresolved.is_some() {
                 "outcome unknown after verification; reconcile before any further write"
             } else {
@@ -199,8 +214,30 @@ impl Store<'_> {
             Some(Attention::Exhausted) => "The retry budget is exhausted",
             None => "The obligation needs attention",
         };
-        let (repo, subject) = ticket.run.subject();
         Ok(Some(format!("{repo}#{subject}: {reason}.")))
+    }
+
+    fn uncovered_child_numbers(&self, epic_run: &Run) -> Result<Vec<u64>, Error> {
+        let mut numbers = Vec::new();
+        let db = self.open(false, true)?;
+        let mut query = db.prepare("SELECT run, record FROM obligations WHERE responsibility = ?1")?;
+        let rows = query.query_map([serde_json::to_string(&Scope::Child)?], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (run_json, rec_json) = row?;
+            let run: Run = serde_json::from_str(&run_json)?;
+            let rec: Record = serde_json::from_str(&rec_json)?;
+            if run.run == epic_run.run && run.workflow == epic_run.workflow
+                && rec.attention == Some(Attention::Stalled) && rec.discharged.is_none()
+                && rec.failure.is_none() && !crate::epic::child_held(&rec.holds)
+            {
+                numbers.push(run.subject);
+            }
+        }
+        numbers.sort_unstable();
+        numbers.dedup();
+        Ok(numbers)
     }
 
     /// A queued copy is not admission. Check controls once more when Omp builds
