@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
 
+const originalPath = process.env.PATH;
 const ENTRY = "daily-driver-watch";
 const CONTEXT = "daily-driver.watch-context";
 const WAKE = "daily-driver.watch-wake";
@@ -620,6 +622,71 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		const receipt = ok(await s.call({ action: "observe", key: EPIC })).details.receipt;
 		for (const kind of ["feedback", "merge"]) {
 			rejected(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind, deadlines: [] } }), /Unsupported wait condition/u);
+		}
+	});
+
+	watchCheck("a removed graph observer wakes the owner and requires a fresh observation", async create => {
+		const root = mkdtempSync(join(tmpdir(), "watch-graph-"));
+		let child;
+		try {
+			mkdirSync(join(root, "extensions"));
+			mkdirSync(join(root, "scripts"));
+			for (const file of ["watch-observation.mjs", "omp-service-inventory.mjs"]) {
+				copyFileSync(new URL(`../extensions/${file}`, import.meta.url), join(root, "extensions", file));
+			}
+			const helper = join(root, "scripts", "watch-embark-observer.py");
+			const { graph, workers, jobs } = workerPrFixture([1066]);
+			graph.children[0].pullRequest = null;
+			const working = `import sys\nsys.stdin.read()\nprint('${JSON.stringify(graph)}')\n`;
+			writeFileSync(helper, working);
+			// Other checks replace python3 on PATH. Keep this module loaded in an isolated process.
+			const source = `import { observeWatch } from "./extensions/watch-observation.mjs";
+				import { createInterface } from "node:readline";
+				for await (const line of createInterface({ input: process.stdin })) {
+					try {
+						const result = await observeWatch(JSON.parse(line), { getAsyncJobSnapshot: () => (${JSON.stringify(jobs)}) });
+						console.log(JSON.stringify({ result }));
+					} catch (error) { console.log(JSON.stringify({ error: error.message })); }
+				}`;
+			child = spawn(process.execPath, ["--input-type=module", "-e", source], {
+				cwd: root, env: { ...process.env, PATH: originalPath }, stdio: ["pipe", "pipe", "inherit"],
+			});
+			const responses = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+			const s = await create({ jobs, observe: async record => {
+				child.stdin.write(JSON.stringify(record) + "\n");
+				const { result, error } = JSON.parse((await responses.next()).value);
+				if (error) throw new Error(error);
+				return result;
+			} });
+			ok(await s.register(EPIC, state({ services: [], workers })));
+			const read = () => s.call({ action: "observe", key: EPIC });
+			const receipt = ok(await read()).details.receipt;
+			ok(await s.call({ action: "checkpoint", key: EPIC, receipt, wait: { kind: "wave", deadlines: [] } }));
+			rmSync(helper);
+			const missing = await read();
+			rejected(missing, /watch-embark-observer\.py.*missing.*same Omp session.*installed plugin.*registration.*observe again.*fresh receipt/u);
+			assert.equal(missing.details.receipt, undefined);
+			assert.ok(!missing.details.error.includes(root));
+			assert.ok(!missing.details.error.includes("example/project"));
+			await s.advance(600_000);
+			assert.ok(s.diagnostics.some(([message]) => message.includes(missing.details.error)));
+			assert.deepEqual(s.sent.map(({ msg }) => msg.details.registrations.map(item => item.key)), [[EPIC]]);
+			assert.equal((await s.record(EPIC)).lifecycle, "active");
+
+			writeFileSync(helper, "import sys\nprint(sys.stdin.read())\nsys.exit('private error')\n");
+			const failed = await read();
+			rejected(failed, /^Epic graph observation: command failed$/u);
+			assert.equal(failed.details.receipt, undefined);
+			writeFileSync(helper, working);
+			const fresh = ok(await read()).details.receipt;
+			assert.notEqual(fresh, receipt);
+			ok(await s.call({ action: "disposition", key: EPIC, receipt: fresh, items: [
+				{ item: "epic", kind: "wait", event: "capacity", jobId: "worker-1066", evidence: "Worker occupies the available slot", resume: "Reassess when the worker finishes" },
+				{ item: "example/project#1066", kind: "job", jobId: "worker-1066", event: "job-result" },
+			] }));
+		} finally {
+			child?.stdin.end();
+			rmSync(root, { recursive: true, force: true });
 		}
 	});
 
