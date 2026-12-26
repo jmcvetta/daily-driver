@@ -89,7 +89,7 @@ pub(crate) fn epic_graph(
         let link = q.workers.iter().find(|w| w.issue == row.number);
         let blockers = child_blockers(reads, &row.repository, row.number)?;
         let closing = child_closing_prs(reads, &row.repository, row.number)?;
-        let current = resolve_current(&closing, link);
+        let current = resolve_current(&closing, link, &row.repository);
         children.push(EpicChildNode {
             number: row.number,
             repository: row.repository,
@@ -243,10 +243,18 @@ fn parse_pr_lifecycle(node: &Value) -> SourceResult<PrLifecycle> {
     }
 }
 
+fn usable_hint(pr: &ClosingPrRef, link: &WorkerLink, expected_repo: &str) -> bool {
+    pr.is_open()
+        && pr.repository.eq_ignore_ascii_case(expected_repo)
+        && link.branch.as_deref().is_none_or(|b| pr.branch.as_deref() == Some(b))
+}
+
 /// Selects current work without mistaking a historical merged closing PR for it.
-fn resolve_current(prs: &[ClosingPrRef], link: Option<&WorkerLink>) -> Option<ClosingPrRef> {
-    if let Some(recorded) = link.and_then(|l| l.pull_request)
+fn resolve_current(prs: &[ClosingPrRef], link: Option<&WorkerLink>, expected_repo: &str) -> Option<ClosingPrRef> {
+    if let Some(l) = link
+        && let Some(recorded) = l.pull_request
         && let Some(found) = prs.iter().find(|pr| pr.number == recorded)
+        && usable_hint(found, l, expected_repo)
     {
         return Some(found.clone());
     }

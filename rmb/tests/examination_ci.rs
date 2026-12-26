@@ -178,11 +178,6 @@ fn ci_denial_and_omitted_required_workflow_leave_unknown_and_preserve_last_succe
     assert!(!omitted.apply_to(&mut history, Some(3), Some(H1), None));
     assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(100));
 
-    // Required workflow still running is also an omitted required result.
-    state.lock().unwrap().runs = vec![run_row(11, 99, "ci", 1, "in_progress", Value::Null, H1)];
-    let running = examine(&client, &ExamineRequest { subjects: vec![ci_query(H1, &["ci"])] }, &native, 250).unwrap();
-    assert_eq!(running[0].outcome, EvidenceOutcome::InsufficientEvidence);
-
     // Deny access: 401 is Denied; 403 rate-limits per transport policy. Neither is complete CI.
     state.lock().unwrap().http_status = 401;
     let denied = examine(&client, &ExamineRequest { subjects: vec![ci_query(H1, &["ci"])] }, &native, 300).unwrap()[0].clone();
@@ -213,6 +208,86 @@ fn ci_denial_and_omitted_required_workflow_leave_unknown_and_preserve_last_succe
     assert_eq!(empty_new_head.insufficient, Some(InsufficientReason::NoChecks));
     assert!(!empty_new_head.apply_to(&mut history, Some(3), Some(H2), None));
     assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(100));
+}
+
+#[test]
+fn ci_present_pending_required_workflow_is_complete_pending_evidence() {
+    let mut s = CiState::pass();
+    s.runs = vec![run_row(11, 99, "ci", 1, "in_progress", Value::Null, H1)];
+    let gh = MockGitHub::new(ci_router(Arc::new(Mutex::new(s))));
+    let out = examine(&gh.client(), &ExamineRequest { subjects: vec![ci_query(H1, &["ci"])] }, &CountingNative::new(None, None), 250).unwrap();
+    let ev = &out[0];
+    assert_eq!(ci_facts(ev).assessment, CiAssessment::Pending);
+    let mut history = ExaminationHistory::default();
+    assert!(ev.apply_to(&mut history, Some(3), Some(H1), None));
+    assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(250));
+}
+
+#[test]
+fn ci_filters_superseded_suites_and_keeps_distinct_events_separate() {
+    let mut old_run = run_row(100, 77, "ci", 1, "completed", json!("cancelled"), H1);
+    old_run["check_suite_url"] = json!("https://api.github.com/repos/acme/widgets/check-suites/501");
+    let mut new_run = run_row(101, 77, "ci", 2, "completed", json!("success"), H1);
+    new_run["check_suite_url"] = json!("https://api.github.com/repos/acme/widgets/check-suites/502");
+    let mut old_check = check_row(1, "test", "completed", json!("cancelled"), H1);
+    old_check["check_suite"] = json!({"id": 501});
+    let mut green_check = check_row(2, "test", "completed", json!("success"), H1);
+    green_check["check_suite"] = json!({"id": 502});
+    let mut s = CiState::pass();
+    s.checks = vec![old_check, green_check];
+    s.statuses = vec![];
+    s.runs = vec![old_run, new_run];
+    let state = Arc::new(Mutex::new(s));
+    let gh = MockGitHub::new(ci_router(state.clone()));
+    let client = gh.client();
+    let native = CountingNative::new(None, None);
+
+    let out = examine(&client, &ExamineRequest { subjects: vec![ci_query(H1, &["ci"])] }, &native, 10).unwrap();
+    let facts = ci_facts(&out[0]);
+    assert_eq!(facts.assessment, CiAssessment::Passing);
+    assert_eq!(facts.checks.len(), 1);
+    assert_eq!(facts.checks[0].id, 2);
+    assert_eq!(facts.checks[0].check_suite_id, Some(502));
+    assert_eq!(facts.runs.len(), 1);
+    assert_eq!(facts.runs[0].id, 101);
+
+    // Same workflow on a distinct event (push) is not overwritten by pull_request.
+    let mut push_run = run_row(102, 77, "ci", 1, "in_progress", Value::Null, H1);
+    push_run["event"] = json!("push");
+    state.lock().unwrap().runs.push(push_run.clone());
+    let pending = examine(&client, &ExamineRequest { subjects: vec![ci_query(H1, &["ci"])] }, &native, 20).unwrap();
+    assert_eq!(ci_facts(&pending[0]).runs.len(), 2);
+    assert!(ci_facts(&pending[0]).runs.iter().any(|r| r.event == "push"));
+    assert_eq!(ci_facts(&pending[0]).assessment, CiAssessment::Pending);
+
+    let mut failed_push = push_run.clone();
+    failed_push["status"] = json!("completed");
+    failed_push["conclusion"] = json!("failure");
+    {
+        let mut s = state.lock().unwrap();
+        let pull_run = s.runs[0].clone();
+        s.runs = vec![pull_run, failed_push];
+    }
+    let failing = examine(&client, &ExamineRequest { subjects: vec![ci_query(H1, &["ci"])] }, &native, 30).unwrap();
+    assert_eq!(ci_facts(&failing[0]).assessment, CiAssessment::Failing);
+}
+
+#[test]
+fn branch_currency_shares_initial_tip_and_refreshes_after_compare() {
+    let gh = MockGitHub::new(|_, req| {
+        if req.url.contains("/branches/") {
+            return MockReply::ok(json!({"commit": {"sha": B1}}));
+        }
+        if req.url.contains("/compare/") {
+            return MockReply::ok(json!({"status": "identical", "behind_by": 0}));
+        }
+        MockReply::ok(json!({"number": 7, "head": {"sha": H1}, "base": {"ref": "main"}, "mergeable": true}))
+    });
+    let client = gh.client();
+    let q = SubjectQuery::BranchCurrency(BranchCurrencyQuery { repository: REPO.into(), number: 7, revision: Some(1) });
+    let out = examine(&client, &ExamineRequest { subjects: vec![q.clone(), q] }, &CountingNative::new(None, None), 1).unwrap();
+    assert!(out[0].is_complete() && out[1].is_complete());
+    assert_eq!(gh.count_containing("/branches/main"), 3, "one shared initial tip plus two fresh post-compare tips");
 }
 
 #[test]
@@ -382,22 +457,33 @@ fn branch_currency_base_moves_then_denied_then_recovers_without_stale_advance() 
     };
     let mut history = ExaminationHistory::default();
 
-    // 1. Base moves from B1 to B2 mid-read.
+    // Establish a prior Complete success so later gaps must not advance it.
+    state.lock().unwrap().tips = VecDeque::from([B1.to_owned(), B1.to_owned()]);
+    let baseline = examine(&client, &req, &native, 50).unwrap()[0].clone();
+    assert!(baseline.is_complete());
+    assert!(baseline.apply_to(&mut history, Some(1), Some(H1), Some(B1)));
+    assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(50));
+
+    // 1. Base moves from B1 to B2 mid-read: last success unchanged, gap recorded.
+    state.lock().unwrap().tips = VecDeque::from([B1.to_owned(), B2.to_owned()]);
     let moved = examine(&client, &req, &native, 100).unwrap()[0].clone();
     assert_eq!(moved.outcome, EvidenceOutcome::InsufficientEvidence);
     assert_eq!(moved.insufficient, Some(InsufficientReason::BaseMoved { before: B1.into(), after: B2.into() }));
     assert!(moved.facts.is_none());
     assert!(!moved.apply_to(&mut history, Some(1), Some(H1), None));
-    assert!(history.last_success.is_none());
+    assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(50));
+    assert_eq!(history.last_gap.as_ref().map(|g| g.outcome), Some(EvidenceOutcome::InsufficientEvidence));
 
     // 2. Next read is denied (base tip denied): comparison is not even attempted.
+    let compares_before_denial = state.lock().unwrap().compares;
     state.lock().unwrap().deny = true;
     let denied = examine(&client, &req, &native, 200).unwrap()[0].clone();
     assert_eq!(denied.outcome, EvidenceOutcome::FailedRead);
     assert_eq!(denied.failure, Some(ReadFailure::Denied));
     assert!(!denied.apply_to(&mut history, Some(1), Some(H1), None));
-    assert!(history.last_success.is_none());
-    assert_eq!(state.lock().unwrap().compares, 1, "denied base read must not reach compare");
+    assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(50));
+    assert!(history.last_gap.as_ref().is_some_and(|g| g.failure.is_some()));
+    assert_eq!(state.lock().unwrap().compares, compares_before_denial, "denied base read must not reach compare");
 
     // 3. Restore access: fresh base B2 and new head H2 are compared and advance last success.
     {
@@ -412,6 +498,7 @@ fn branch_currency_base_moves_then_denied_then_recovers_without_stale_advance() 
     assert_eq!(recovered.coverage.base_sha.as_deref(), Some(B2));
     assert!(recovered.apply_to(&mut history, Some(1), Some(H2), Some(B2)));
     assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(300));
+    assert!(history.last_gap.is_none(), "recovery clears recorded gap");
     assert!(!recovered.apply_to(&mut history, Some(1), Some(H1), Some(B2)), "old head cannot match new evidence");
     assert!(gh.requests().iter().any(|r| r.url.contains(&format!("/compare/{B2}...{H2}"))));
 }

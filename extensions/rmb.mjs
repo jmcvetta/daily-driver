@@ -99,6 +99,36 @@ function readNativeServices(ctx, signal) {
 	});
 }
 
+// Read-only native CLI for the effective async.maxJobs setting; Rust validates the value.
+function readMaxJobs(ctx, signal) {
+	return new Promise(resolve => {
+		const child = execFile("omp", ["config", "get", "async.maxJobs", "--json"], {
+			cwd: ctx.cwd, timeout: 10000, killSignal: "SIGKILL", maxBuffer: 64 * 1024,
+		}, (error, stdout) => {
+			signal?.removeEventListener("abort", cancel);
+			if (signal?.aborted || error) { resolve(null); return; }
+			try {
+				const value = JSON.parse(stdout)?.value;
+				resolve(typeof value === "number" ? value : null);
+			} catch { resolve(null); }
+		});
+		const cancel = () => child.kill("SIGKILL");
+		signal?.addEventListener("abort", cancel, { once: true });
+	});
+}
+
+// Raw native async-result journal details for Rust to match to job ids.
+function nativeJobResults(ctx) {
+	const manager = ctx.sessionManager;
+	const entries = manager.getEntriesView?.() ?? manager.getEntries?.() ?? [];
+	if (!Array.isArray(entries)) return [];
+	return entries
+		.filter(entry => entry?.type === "custom_message" && entry.customType === "async-result" &&
+			entry.details !== null && typeof entry.details === "object")
+		.map(entry => entry.details)
+		.slice(-128);
+}
+
 /** Forward one bounded request, returning only to the originating live Omp agent. */
 export async function invokeRmb(ctx, params, signal) {
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
@@ -120,7 +150,11 @@ export async function invokeRmb(ctx, params, signal) {
 	if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
 		signal?.throwIfAborted();
 		const native = {};
-		if (reply.native_sources.includes("jobs")) native.jobs = ctx.getAsyncJobSnapshot?.() ?? null;
+		if (reply.native_sources.includes("jobs")) {
+			native.jobs = ctx.getAsyncJobSnapshot?.() ?? null;
+			native.job_results = nativeJobResults(ctx);
+			native.max_running = await readMaxJobs(ctx, signal);
+		}
 		if (reply.native_sources.includes("services")) {
 			native.services = await readNativeServices(ctx, signal);
 			native.session_id = ctx.sessionManager.getSessionId();

@@ -54,15 +54,25 @@ pub(crate) fn fresh_get(reads: &Reads<'_>, repository: &str, route: String) -> S
     reads.fresh(&rest_request(repository, route)).map_err(Into::into)
 }
 
-pub(crate) fn fresh_tip(reads: &Reads<'_>, repository: &str, branch: &str) -> SourceResult<String> {
-    let req = Request::Get {
+fn tip_request(repository: &str, branch: &str) -> Request {
+    Request::Get {
         repository: repository.to_owned(),
         route: format!("branches/{}", segment(branch)),
         version: "2022-11-28".to_owned(),
         accept: "application/vnd.github+json".to_owned(),
         projection: Projection::Tip,
-    };
-    let pages = reads.fresh(&req)?;
+    }
+}
+
+pub(crate) fn read_tip(reads: &Reads<'_>, repository: &str, branch: &str) -> SourceResult<String> {
+    tip_from_pages(reads.read(&tip_request(repository, branch))?)
+}
+
+pub(crate) fn fresh_tip(reads: &Reads<'_>, repository: &str, branch: &str) -> SourceResult<String> {
+    tip_from_pages(reads.fresh(&tip_request(repository, branch))?)
+}
+
+fn tip_from_pages(pages: Pages) -> SourceResult<String> {
     if pages.len() != 1 {
         return Err(SourceError::Insufficient(InsufficientReason::IncompletePage));
     }

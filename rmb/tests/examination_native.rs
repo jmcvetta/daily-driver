@@ -43,8 +43,7 @@ fn worker_status_reports_running_terminated_result_and_capacity() {
         "recent": [
             {"id": "w-done", "type": "bash", "status": "completed", "startTime": 200, "endTime": 900, "resultText": "passed 42 tests"}
         ],
-        "delivery": {"queued": 2},
-        "max_running": 4
+        "delivery": {"queued": 2}
     });
     let native = CountingNative::new(Some(jobs), None);
     let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
@@ -75,8 +74,8 @@ fn worker_settled_outcomes_and_shared_batch_reads() {
     let jobs = json!({
         "running": [],
         "recent": [
-            {"id": "j-fail", "status": "failed", "endTime": 500, "startTime": 100},
-            {"id": "j-cancel", "status": "cancelled", "endTime": 600, "startTime": 200}
+            {"id": "j-fail", "status": "failed", "endTime": 500, "startTime": 100, "result": "compile error"},
+            {"id": "j-cancel", "status": "cancelled", "endTime": 600, "startTime": 200, "result": "stopped by owner"}
         ]
     });
     let native = CountingNative::new(Some(jobs), None);
@@ -136,13 +135,64 @@ fn unavailable_native_jobs_is_failed_read_distinct_from_insufficient() {
 }
 
 fn unit(key: &str, state: &str, owner: &str, extra: Value) -> Value {
-    let mut base = json!({"id": format!("u-{key}-{owner}"), "key": key, "state": state, "owner": owner});
+    let mut base = json!({"id": format!("u-{key}-{owner}"), "kind": "proc", "key": key, "state": state, "owner": owner});
     if let (Some(b), Some(e)) = (base.as_object_mut(), extra.as_object()) {
         for (k, v) in e {
             b.insert(k.clone(), v.clone());
         }
     }
     base
+}
+
+#[test]
+fn worker_results_from_journal_and_unavailable_evidence_gaps() {
+    let snapshot = json!({
+        "running": [],
+        "recent": [
+            {"id": "j1", "status": "completed", "endTime": 500, "startTime": 100},
+            {"id": "j2", "status": "completed", "endTime": 600, "startTime": 200}
+        ]
+    });
+    let native = CountingNative::new(Some(snapshot), None);
+    native.set_job_results(vec![
+        json!({"jobs": [{"jobId": "j1", "result": "journal result text"}]}),
+        json!({"jobId": "other", "result": "unrelated"}),
+    ]);
+    let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
+
+    let ok = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j1"])] }, &native, 700).unwrap();
+    assert_eq!(worker_facts(&ok[0]).workers[0].result.as_deref(), Some("journal result text"));
+
+    let missing_result = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j2"])] }, &native, 800).unwrap()[0].clone();
+    assert_eq!(missing_result.outcome, EvidenceOutcome::InsufficientEvidence);
+    assert_eq!(missing_result.insufficient, Some(InsufficientReason::WorkerResultUnavailable { job_id: "j2".into() }));
+    assert!(missing_result.facts.is_none());
+
+    native.set_max_running(None);
+    let missing_cap = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j1"])] }, &native, 900).unwrap()[0].clone();
+    assert_eq!(missing_cap.outcome, EvidenceOutcome::InsufficientEvidence);
+    assert_eq!(missing_cap.insufficient, Some(InsufficientReason::WorkerCapacityUnavailable));
+    assert!(missing_cap.facts.is_none());
+}
+
+#[test]
+fn service_status_requires_proc_kind_exact_owner_and_session() {
+    let mut module_unit = unit("svc", "exited", "sess-1", json!({"exitCode": 1}));
+    module_unit["kind"] = json!("mcp");
+    let mut unowned = unit("svc", "exited", "sess-1", json!({"exitCode": 2}));
+    unowned["owner"] = Value::Null;
+    let listing = json!([module_unit, unowned]);
+    let native = CountingNative::new(None, Some(listing)).with_session("sess-1");
+    let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
+    let out = examine(&client, &ExamineRequest { subjects: vec![service_query(&["svc"])] }, &native, 10).unwrap();
+    assert_eq!(service_facts(&out[0]).services[0].state, ServiceLifecycle::NotListed);
+    assert!(!service_facts(&out[0]).services[0].has_exited());
+
+    let no_owner_context = CountingNative::new(None, Some(json!([unit("svc", "running", "sess-1", json!({}))])));
+    let gap = examine(&client, &ExamineRequest { subjects: vec![service_query(&["svc"])] }, &no_owner_context, 20).unwrap()[0].clone();
+    assert_eq!(gap.outcome, EvidenceOutcome::InsufficientEvidence);
+    assert_eq!(gap.insufficient, Some(InsufficientReason::ServiceOwnershipUnavailable));
+    assert!(gap.facts.is_none());
 }
 
 #[test]

@@ -409,8 +409,9 @@ branch currency, CI status, PR feedback, issue status, epic graph, worker
 status and service status. Each subject returns typed facts with revision
 coverage or distinguishes a failed read from insufficient evidence without
 advancing last success. When native inventories are needed, Rust returns
-`native_sources` first; the adapter collects raw `ctx.getAsyncJobSnapshot()`
-and `omp ps list --json` facts and forwards them on a second pass. JavaScript
+`native_sources` first; the adapter collects raw `ctx.getAsyncJobSnapshot()`,
+`async-result` journal details, `omp config get async.maxJobs --json` and
+`omp ps list --json` facts and forwards them on a second pass. JavaScript
 neither selects variants nor classifies evidence. Epic graph evidence retains
 historical closing PRs separately from current pull request resolution.
 

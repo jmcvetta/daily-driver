@@ -238,6 +238,7 @@ fn expect_issue_facts(ev: &SubjectEvidence) -> &IssueStatusFacts {
 struct FeedbackState {
     reviews_page2_added: bool,
     resolved_all: bool,
+    body_bump: bool,
 }
 
 fn route_feedback(state: &FeedbackState, root: &str, req: &RequestRecord) -> MockReply {
@@ -249,10 +250,18 @@ fn route_feedback(state: &FeedbackState, root: &str, req: &RequestRecord) -> Moc
             "users": [{"login": "reviewer-a"}], "teams": [{"slug": "platform-team"}]
         }));
     }
+    if req.url.starts_with("/repos/acme/widgets/issues/9/comments") {
+        let body = if state.body_bump { "edited conversation" } else { "initial conversation" };
+        return MockReply::ok(json!([{
+            "id": 70, "user": {"login": "talker"}, "body": body,
+            "created_at": "2026-12-26T00:00:00Z", "updated_at": "2026-12-26T00:00:00Z"
+        }]));
+    }
     if req.url.starts_with("/repos/acme/widgets/pulls/9/reviews") {
+        let body = if state.body_bump { "review body v2" } else { "review body v1" };
         if query_page(&req.url) == 1 {
             return MockReply::ok(json!([{
-                "id": 1, "user": {"login": "r1"}, "state": "APPROVED", "commit_id": H1,
+                "id": 1, "user": {"login": "r1"}, "state": "APPROVED", "body": body, "commit_id": H1,
                 "submitted_at": "2026-12-26T00:00:00Z"
             }]))
             .paged(root, &req.url, 2);
@@ -302,6 +311,7 @@ fn pr_feedback_reads_paginated_threads_reviews_and_replies() {
     let state = Arc::new(Mutex::new(FeedbackState {
         reviews_page2_added: false,
         resolved_all: false,
+        body_bump: false,
     }));
     let router_state = state.clone();
     let gh = MockGitHub::new(move |root, req| route_feedback(&router_state.lock().unwrap(), root, req));
@@ -321,6 +331,9 @@ fn pr_feedback_reads_paginated_threads_reviews_and_replies() {
         assert_eq!(facts.reviews.len(), 2);
         assert_eq!(facts.reviews[0].commit_id.as_deref(), Some(H1));
         assert_eq!(facts.reviews[1].commit_id.as_deref(), Some(H2));
+        assert_eq!(facts.reviews[0].body.as_deref(), Some("review body v1"));
+        assert_eq!(facts.discussion.len(), 1);
+        assert_eq!(facts.discussion[0].body.as_deref(), Some("initial conversation"));
         assert_eq!(facts.comments.len(), 2);
         assert_eq!(facts.comments[1].in_reply_to, Some(50));
         assert_eq!(facts.unresolved_threads.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["T1", "T3"]);
@@ -330,10 +343,14 @@ fn pr_feedback_reads_paginated_threads_reviews_and_replies() {
         let mut s = state.lock().unwrap();
         s.reviews_page2_added = true;
         s.resolved_all = true;
+        s.body_bump = true;
     }
     let second = examine(&client, &query_json(&q), &native, 200).unwrap();
     let facts = expect_feedback_facts(&second[0]);
     assert_eq!(facts.reviews.len(), 3);
+    assert_eq!(facts.reviews[0].body.as_deref(), Some("review body v2"));
+    assert_eq!(facts.discussion[0].body.as_deref(), Some("edited conversation"));
+    assert_eq!(expect_feedback_facts(&first[0]).discussion[0].body.as_deref(), Some("initial conversation"));
     assert!(facts.unresolved_threads.iter().all(|t| t.id != "T3"));
     assert_eq!(expect_feedback_facts(&first[0]).reviews.len(), 2);
     assert_eq!(gh.source_mutations(), 0);

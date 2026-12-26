@@ -66,6 +66,9 @@ pub enum InsufficientReason {
     MissingWorkflow { name: String },
     NoChecks,
     MissingWorker { job_id: String },
+    WorkerCapacityUnavailable,
+    WorkerResultUnavailable { job_id: String },
+    ServiceOwnershipUnavailable,
     NativeIncomplete,
     AmbiguousService { name: String },
     MergeabilityUnknown,
@@ -162,29 +165,33 @@ impl SubjectEvidence {
         head: Option<&str>,
         base: Option<&str>,
     ) -> bool {
-        if !self.covers(revision, head, base) {
-            return false;
-        }
-        match (self.is_complete(), self.facts.clone()) {
-            (true, Some(facts)) => {
-                history.last_success = Some(SuccessRecord {
-                    observed_at_ms: self.observed_at_ms,
-                    coverage: self.coverage.clone(),
-                    facts,
-                });
-                history.last_gap = None;
-                true
+        if self.is_complete() {
+            let Some(facts) = self.facts.clone() else { return false };
+            if !self.covers(revision, head, base) {
+                return false;
             }
-            _ => {
-                history.last_gap = Some(GapRecord {
-                    outcome: self.outcome,
-                    observed_at_ms: self.observed_at_ms,
-                    failure: self.failure.clone(),
-                    insufficient: self.insufficient.clone(),
-                });
-                false
-            }
+            history.last_success = Some(SuccessRecord {
+                observed_at_ms: self.observed_at_ms,
+                coverage: self.coverage.clone(),
+                facts,
+            });
+            history.last_gap = None;
+            return true;
         }
+        if self.gap_covers(revision, head) {
+            history.last_gap = Some(GapRecord {
+                outcome: self.outcome,
+                observed_at_ms: self.observed_at_ms,
+                failure: self.failure.clone(),
+                insufficient: self.insufficient.clone(),
+            });
+        }
+        false
+    }
+
+    fn gap_covers(&self, revision: Option<u64>, head: Option<&str>) -> bool {
+        revision.is_none_or(|r| self.coverage.revision == Some(r))
+            && head.is_none_or(|h| self.coverage.head_sha.as_deref().is_none_or(|attempted| attempted == h))
     }
 
     /// Maps to an obligation store event; only Complete advances `last_success`.

@@ -189,13 +189,46 @@ fn epic_graph_recorded_worker_hints_disambiguate_current_pr() {
 
     let by_pr = examine(
         &client,
-        &epic_query(vec![WorkerLink { issue: 23, branch: Some("issue-1523-rust".into()), pull_request: Some(1556) }]),
+        &epic_query(vec![WorkerLink { issue: 23, branch: None, pull_request: Some(1556) }]),
         &native,
         30,
     )
     .unwrap();
     assert_eq!(epic_facts(&by_pr[0]).children[0].current_pull_request.as_ref().map(|p| p.number), Some(1556));
     assert_eq!(epic_facts(&by_pr[0]).children[0].closing_pull_requests.len(), 3);
+
+    // Recorded hint pointing at a terminal merged PR is refused and open branch work is used.
+    let merged_hint = examine(
+        &client,
+        &epic_query(vec![WorkerLink { issue: 23, branch: Some("issue-1523-rust".into()), pull_request: Some(1537) }]),
+        &native,
+        40,
+    )
+    .unwrap();
+    assert_eq!(epic_facts(&merged_hint[0]).children[0].current_pull_request.as_ref().map(|p| p.number), Some(1555));
+}
+
+#[test]
+fn epic_graph_terminal_recorded_pr_with_no_open_work_is_null() {
+    let mut closing = HashMap::new();
+    closing.insert(23, vec![vec![pr_ref(1537, "MERGED", "issue-1523-rust", json!("2026-12-20T00:00:00Z"))]]);
+    let (gh, _) = graph_client(EpicState {
+        sub_pages: vec![vec![child_node(23, "OPEN")]],
+        blockers: HashMap::new(),
+        closing,
+        fail_blocker_page: HashMap::new(),
+    });
+    let out = examine(
+        &gh.client(),
+        &epic_query(vec![WorkerLink { issue: 23, branch: None, pull_request: Some(1537) }]),
+        &CountingNative::new(None, None),
+        10,
+    )
+    .unwrap();
+    let child = &epic_facts(&out[0]).children[0];
+    assert_eq!(child.current_pull_request, None);
+    assert_eq!(child.closing_pull_requests.len(), 1);
+    assert_eq!(child.closing_pull_requests[0].state, PrLifecycle::Merged);
 }
 
 #[test]

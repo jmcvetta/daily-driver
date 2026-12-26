@@ -176,6 +176,7 @@ pub(crate) fn pr_feedback(
                 id: u64_field(row, "id")?,
                 author: opt_str(&row["user"], "login").unwrap_or_default(),
                 state: str_field(row, "state")?,
+                body: opt_str(row, "body"),
                 commit_id: opt_str(row, "commit_id"),
                 submitted_at: opt_str(row, "submitted_at"),
             })
@@ -194,6 +195,7 @@ pub(crate) fn pr_feedback(
         .collect::<SourceResult<Vec<_>>>()?;
     comments.sort_by_key(|c| c.id);
 
+    let discussion = pr_discussion(reads, &q.repository, q.number)?;
     let unresolved_threads = super::graph::review_threads(reads, &q.repository, q.number)?;
     let coverage = RevisionCoverage {
         revision: q.revision,
@@ -204,11 +206,26 @@ pub(crate) fn pr_feedback(
             requested_reviewers,
             requested_teams,
             reviews,
+            discussion,
             comments,
             unresolved_threads,
         }),
         coverage,
     ))
+}
+
+fn pr_discussion(
+    reads: &Reads<'_>,
+    repository: &str,
+    number: u64,
+) -> SourceResult<Vec<IssueCommentSummary>> {
+    let pages = get(reads, repository, format!("issues/{number}/comments?per_page=100"))?;
+    let mut comments = rows(&pages, None)?
+        .iter()
+        .map(parse_issue_comment)
+        .collect::<SourceResult<Vec<_>>>()?;
+    comments.sort_by_key(|c| c.id);
+    Ok(comments)
 }
 
 fn parse_reviewers(pages: &crate::github::Pages) -> SourceResult<(Vec<String>, Vec<String>)> {

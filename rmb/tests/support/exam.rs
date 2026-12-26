@@ -271,6 +271,8 @@ pub struct CountingNative {
     jobs: Mutex<Option<Result<Value, NativeError>>>,
     services: Mutex<Option<Result<Value, NativeError>>>,
     pub session: Option<String>,
+    max_running: Mutex<Option<u64>>,
+    job_results: Mutex<Vec<Value>>,
     job_calls: AtomicUsize,
     service_calls: AtomicUsize,
 }
@@ -281,9 +283,19 @@ impl CountingNative {
             jobs: Mutex::new(jobs.map(Ok)),
             services: Mutex::new(services.map(Ok)),
             session: None,
+            max_running: Mutex::new(Some(4)),
+            job_results: Mutex::new(Vec::new()),
             job_calls: AtomicUsize::new(0),
             service_calls: AtomicUsize::new(0),
         }
+    }
+
+    pub fn set_max_running(&self, value: Option<u64>) {
+        *self.max_running.lock().unwrap() = value;
+    }
+
+    pub fn set_job_results(&self, values: Vec<Value>) {
+        *self.job_results.lock().unwrap() = values;
     }
 
     pub fn with_session(mut self, session: &str) -> Self {
@@ -333,6 +345,14 @@ impl NativeSource for CountingNative {
     fn session_id(&self) -> Option<String> {
         self.session.clone()
     }
+
+    fn max_running(&self) -> Option<u64> {
+        *self.max_running.lock().unwrap()
+    }
+
+    fn job_results(&self) -> Vec<Value> {
+        self.job_results.lock().unwrap().clone()
+    }
 }
 
 pub fn dir_is_private(path: &Path) -> bool {
@@ -356,6 +376,8 @@ pub fn run_row(id: u64, workflow_id: u64, name: &str, attempt: u64, status: &str
     json!({
         "id": id, "workflow_id": workflow_id, "name": name, "run_attempt": attempt,
         "status": status, "conclusion": conclusion, "head_sha": sha,
+        "event": "pull_request",
+        "check_suite_url": format!("https://api.github.com/repos/acme/widgets/check-suites/{}", 900_000 + id),
         "path": format!(".github/workflows/{name}.yml@refs/heads/main"),
         "html_url": format!("https://example.invalid/run/{id}")
     })

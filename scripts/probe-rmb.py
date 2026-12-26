@@ -172,7 +172,8 @@ def exercise(server, base):
     assert child["record"]["holds"] == [] and result("RMB_CHILD-3")["inspection"] == child
     worker = result("RMB_EXAMINE-0")["evidence"][0]
     assert worker["variant"] == "worker-status" and worker["facts"] is None
-    assert worker["outcome"] in ("insufficient-evidence", "failed-read"), worker
+    assert worker["outcome"] == "insufficient-evidence", worker
+    assert worker["insufficient"]["kind"] == "missing-worker", worker
     unlisted = result("RMB_EXAMINE-1")
     assert "error" in unlisted and "evidence" not in unlisted, unlisted
     assert not (base / "sandbox/rmb-marker-never").exists()

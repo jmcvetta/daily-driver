@@ -75,6 +75,7 @@ pub enum CiAssessment {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckRunResult {
     pub id: u64,
+    pub check_suite_id: Option<u64>,
     pub name: String,
     pub status: String,
     pub conclusion: Option<String>,
@@ -96,6 +97,7 @@ pub struct CommitStatusResult {
 pub struct WorkflowRunResult {
     pub id: u64,
     pub workflow_id: Option<u64>,
+    pub event: String,
     pub name: String,
     pub path: Option<String>,
     pub run_attempt: u64,
@@ -131,6 +133,7 @@ pub struct ReviewSummary {
     pub id: u64,
     pub author: String,
     pub state: String,
+    pub body: Option<String>,
     pub commit_id: Option<String>,
     pub submitted_at: Option<String>,
 }
@@ -163,6 +166,7 @@ pub struct PrFeedbackFacts {
     pub requested_reviewers: Vec<String>,
     pub requested_teams: Vec<String>,
     pub reviews: Vec<ReviewSummary>,
+    pub discussion: Vec<IssueCommentSummary>,
     pub comments: Vec<ReviewCommentSummary>,
     pub unresolved_threads: Vec<ReviewThread>,
 }

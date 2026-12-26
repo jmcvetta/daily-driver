@@ -159,8 +159,9 @@ fn binary_handshake_and_end_to_end_native_and_github_evidence() {
             "examine": {"subjects": native_subjects},
             "native": {
                 "jobs": {"running": [{"id": "job-1", "status": "running", "agentId": "Kid", "startTime": 5}], "recent": []},
-                "services": [{"key": "svc-1", "state": "exited", "exitCode": 3, "exitReason": "oom"}],
-                "session_id": "sess-x"
+                "services": [{"key": "svc-1", "kind": "proc", "state": "exited", "owner": "sess-x", "exitCode": 3, "exitReason": "oom"}],
+                "session_id": "sess-x",
+                "max_running": 8
             }
         })),
         &envs,
@@ -170,6 +171,7 @@ fn binary_handshake_and_end_to_end_native_and_github_evidence() {
     assert_eq!(evidence[0]["outcome"], "complete");
     assert_eq!(evidence[0]["facts"]["variant"], "worker-status");
     assert_eq!(evidence[0]["facts"]["workers"][0]["child_assignment"], "Kid");
+    assert_eq!(evidence[0]["facts"]["available_capacity"], 7);
     assert_eq!(evidence[1]["facts"]["services"][0]["state"], "exited");
     assert_eq!(evidence[1]["facts"]["services"][0]["exit_code"], 3);
 

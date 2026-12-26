@@ -6,7 +6,8 @@ use super::outcome::{InsufficientReason, RevisionCoverage};
 use super::query::CiStatusQuery;
 use super::source::{SourceError, SourceResult, get, object, opt_str, rows, str_field, u64_field};
 use crate::github::Reads;
-use std::collections::BTreeMap;
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
 
 const SUCCESS_CONCLUSIONS: [&str; 3] = ["success", "neutral", "skipped"];
 
@@ -14,9 +15,9 @@ pub(crate) fn ci_status(
     reads: &Reads<'_>,
     q: &CiStatusQuery,
 ) -> SourceResult<(VariantFacts, RevisionCoverage)> {
-    let checks = check_runs(reads, &q.repository, &q.head_sha)?;
+    let (runs, superseded_suites) = workflow_runs_and_superseded(reads, &q.repository, &q.head_sha)?;
+    let checks = check_runs(reads, &q.repository, &q.head_sha, &superseded_suites)?;
     let statuses = commit_statuses(reads, &q.repository, &q.head_sha)?;
-    let runs = workflow_runs(reads, &q.repository, &q.head_sha)?;
     check_required_workflows(&runs, &q.required_workflows)?;
     if checks.is_empty() && statuses.is_empty() && runs.is_empty() {
         return Err(SourceError::Insufficient(InsufficientReason::NoChecks));
@@ -41,19 +42,36 @@ pub(crate) fn ci_status(
     ))
 }
 
-fn check_runs(reads: &Reads<'_>, repository: &str, sha: &str) -> SourceResult<Vec<CheckRunResult>> {
+fn check_runs(
+    reads: &Reads<'_>,
+    repository: &str,
+    sha: &str,
+    superseded: &BTreeSet<u64>,
+) -> SourceResult<Vec<CheckRunResult>> {
     let pages = get(
         reads,
         repository,
-        format!("commits/{sha}/check-runs?filter=latest&per_page=100"),
+        format!("commits/{sha}/check-runs?filter=all&per_page=100"),
     )?;
     rows(&pages, Some("check_runs"))?
         .iter()
+        .filter(|row| suite_id(row).is_none_or(|id| !superseded.contains(&id)))
         .map(|row| parse_check(row, sha))
         .collect()
 }
 
-fn parse_check(row: &serde_json::Value, sha: &str) -> SourceResult<CheckRunResult> {
+fn suite_id(row: &Value) -> Option<u64> {
+    let from_url = opt_str(row, "check_suite_url").and_then(|url| {
+        url.trim_end_matches('/').rsplit('/').next()?.parse::<u64>().ok()
+    });
+    row.get("check_suite")
+        .and_then(|suite| suite.get("id"))
+        .and_then(Value::as_u64)
+        .or(from_url)
+        .or_else(|| row.get("check_suite_id").and_then(Value::as_u64))
+}
+
+fn parse_check(row: &Value, sha: &str) -> SourceResult<CheckRunResult> {
     object(row)?;
     if str_field(row, "head_sha")? != sha {
         return Err(SourceError::Insufficient(InsufficientReason::MalformedData));
@@ -65,6 +83,7 @@ fn parse_check(row: &serde_json::Value, sha: &str) -> SourceResult<CheckRunResul
     }
     Ok(CheckRunResult {
         id: u64_field(row, "id")?,
+        check_suite_id: suite_id(row),
         name: str_field(row, "name")?,
         status,
         conclusion,
@@ -103,32 +122,47 @@ fn commit_statuses(reads: &Reads<'_>, repository: &str, sha: &str) -> SourceResu
     Ok(latest.into_values().collect())
 }
 
-fn workflow_runs(reads: &Reads<'_>, repository: &str, sha: &str) -> SourceResult<Vec<WorkflowRunResult>> {
+fn workflow_runs_and_superseded(
+    reads: &Reads<'_>,
+    repository: &str,
+    sha: &str,
+) -> SourceResult<(Vec<WorkflowRunResult>, BTreeSet<u64>)> {
     let pages = get(
         reads,
         repository,
         format!("actions/runs?head_sha={sha}&per_page=100"),
     )?;
+    let raw = rows(&pages, Some("workflow_runs"))?;
     let mut latest: BTreeMap<String, WorkflowRunResult> = BTreeMap::new();
-    for row in rows(&pages, Some("workflow_runs"))? {
-        let run = parse_run(&row, sha)?;
-        let key = run
+    for row in &raw {
+        let run = parse_run(row, sha)?;
+        let group = run
             .workflow_id
             .map(|id| format!("id:{id}"))
             .unwrap_or_else(|| format!("name:{}", run.name));
+        let key = format!("{group}\u{1}{}", run.event);
         latest
             .entry(key)
             .and_modify(|cur| {
-                if (run.run_attempt, run.id) > (cur.run_attempt, cur.id) {
+                if (run.id, run.run_attempt) > (cur.id, cur.run_attempt) {
                     *cur = run.clone();
                 }
             })
             .or_insert(run);
     }
-    Ok(latest.into_values().collect())
+    let current_ids: BTreeSet<u64> = latest.values().map(|r| r.id).collect();
+    let mut superseded = BTreeSet::new();
+    for row in &raw {
+        if !current_ids.contains(&u64_field(row, "id")?)
+            && let Some(sid) = suite_id(row)
+        {
+            superseded.insert(sid);
+        }
+    }
+    Ok((latest.into_values().collect(), superseded))
 }
 
-fn parse_run(row: &serde_json::Value, sha: &str) -> SourceResult<WorkflowRunResult> {
+fn parse_run(row: &Value, sha: &str) -> SourceResult<WorkflowRunResult> {
     object(row)?;
     if str_field(row, "head_sha")? != sha {
         return Err(SourceError::Insufficient(InsufficientReason::MalformedData));
@@ -140,10 +174,11 @@ fn parse_run(row: &serde_json::Value, sha: &str) -> SourceResult<WorkflowRunResu
     }
     Ok(WorkflowRunResult {
         id: u64_field(row, "id")?,
-        workflow_id: row.get("workflow_id").and_then(serde_json::Value::as_u64),
+        workflow_id: row.get("workflow_id").and_then(Value::as_u64),
+        event: str_field(row, "event")?,
         name: str_field(row, "name")?,
         path: opt_str(row, "path"),
-        run_attempt: row.get("run_attempt").and_then(serde_json::Value::as_u64).unwrap_or(1),
+        run_attempt: row.get("run_attempt").and_then(Value::as_u64).unwrap_or(1),
         status,
         conclusion,
         url: opt_str(row, "html_url"),
@@ -163,14 +198,10 @@ fn matches_workflow(run: &WorkflowRunResult, required: &str) -> bool {
 
 fn check_required_workflows(runs: &[WorkflowRunResult], required: &[String]) -> SourceResult<()> {
     for name in required {
-        let found = runs.iter().find(|run| matches_workflow(run, name));
-        match found {
-            Some(run) if run.status == "completed" && run.conclusion.is_some() => (),
-            _ => {
-                return Err(SourceError::Insufficient(InsufficientReason::MissingWorkflow {
-                    name: name.clone(),
-                }));
-            }
+        if !runs.iter().any(|run| matches_workflow(run, name)) {
+            return Err(SourceError::Insufficient(InsufficientReason::MissingWorkflow {
+                name: name.clone(),
+            }));
         }
     }
     Ok(())

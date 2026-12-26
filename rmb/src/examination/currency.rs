@@ -1,7 +1,7 @@
 use super::facts::{BranchCurrencyFacts, VariantFacts};
 use super::outcome::{InsufficientReason, RevisionCoverage};
 use super::query::BranchCurrencyQuery;
-use super::source::{SourceError, SourceResult, fresh_get, fresh_tip, object, str_field, u64_field};
+use super::source::{SourceError, SourceResult, fresh_get, fresh_tip, object, read_tip, str_field, u64_field};
 use crate::github::Reads;
 
 pub(crate) fn branch_currency(
@@ -20,7 +20,7 @@ pub(crate) fn branch_currency(
         InsufficientReason::MergeabilityUnknown,
     ))?;
 
-    let before = fresh_tip(reads, &q.repository, &base_ref)?;
+    let before = read_tip(reads, &q.repository, &base_ref)?;
     let compare = fresh_get(
         reads,
         &q.repository,

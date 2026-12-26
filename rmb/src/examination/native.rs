@@ -28,6 +28,14 @@ pub trait NativeSource {
     fn session_id(&self) -> Option<String> {
         None
     }
+    /// Effective `async.maxJobs` cap from native configuration, if read.
+    fn max_running(&self) -> Option<u64> {
+        None
+    }
+    /// Raw native `async-result` journal `details` payloads, newest last.
+    fn job_results(&self) -> Vec<Value> {
+        Vec::new()
+    }
 }
 
 /// Native Omp facts forwarded by the thin JavaScript adapter.
@@ -40,6 +48,10 @@ pub struct NativePayload {
     pub services: Option<Value>,
     #[serde(default)]
     pub session_id: Option<String>,
+    #[serde(default)]
+    pub max_running: Option<u64>,
+    #[serde(default)]
+    pub job_results: Option<Vec<Value>>,
 }
 
 impl NativeSource for NativePayload {
@@ -54,6 +66,14 @@ impl NativeSource for NativePayload {
     fn session_id(&self) -> Option<String> {
         self.session_id.clone()
     }
+
+    fn max_running(&self) -> Option<u64> {
+        self.max_running
+    }
+
+    fn job_results(&self) -> Vec<Value> {
+        self.job_results.clone().unwrap_or_default()
+    }
 }
 
 /// Adapts an error returned by `NativeSource` into failed-read evidence.
@@ -64,12 +84,17 @@ pub(crate) fn native_unavailable(_: NativeError) -> SourceError {
 pub(crate) fn assess_workers(
     q: &WorkerStatusQuery,
     snapshot: &Value,
+    max_running: Option<u64>,
+    job_results: &[Value],
 ) -> SourceResult<(VariantFacts, RevisionCoverage)> {
     object(snapshot).map_err(|_| SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
     let running = snapshot
         .get("running")
         .and_then(Value::as_array)
         .ok_or(SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
+    let max_running = max_running.ok_or(SourceError::Insufficient(
+        InsufficientReason::WorkerCapacityUnavailable,
+    ))?;
     let recent = snapshot
         .get("recent")
         .and_then(Value::as_array)
@@ -79,14 +104,11 @@ pub(crate) fn assess_workers(
     let mut seen = BTreeSet::new();
     for job_id in &q.jobs {
         if seen.insert(job_id.as_str()) {
-            workers.push(worker_evidence(running, recent, job_id)?);
+            workers.push(worker_evidence(running, recent, job_id, job_results)?);
         }
     }
     let running_jobs = running.len() as u64;
-    let available_capacity = snapshot
-        .get("max_running")
-        .and_then(Value::as_u64)
-        .map(|max| max.saturating_sub(running_jobs));
+    let available_capacity = Some(max_running.saturating_sub(running_jobs));
     let queued_deliveries = snapshot
         .get("delivery")
         .and_then(|d| d.get("queued"))
@@ -105,7 +127,12 @@ pub(crate) fn assess_workers(
     ))
 }
 
-fn worker_evidence(running: &[Value], recent: &[Value], job_id: &str) -> SourceResult<WorkerJobEvidence> {
+fn worker_evidence(
+    running: &[Value],
+    recent: &[Value],
+    job_id: &str,
+    job_results: &[Value],
+) -> SourceResult<WorkerJobEvidence> {
     if let Some(item) = find_running(running, job_id) {
         return Ok(WorkerJobEvidence {
             job_id: job_id.to_owned(),
@@ -119,15 +146,20 @@ fn worker_evidence(running: &[Value], recent: &[Value], job_id: &str) -> SourceR
         });
     }
     if let Some((item, outcome, end)) = find_terminated(recent, job_id) {
+        let result = opt_str(item, "result")
+            .or_else(|| opt_str(item, "resultText"))
+            .or_else(|| opt_str(item, "output"))
+            .or_else(|| journal_result(job_results, job_id))
+            .ok_or_else(|| SourceError::Insufficient(InsufficientReason::WorkerResultUnavailable {
+                job_id: job_id.to_owned(),
+            }))?;
         return Ok(WorkerJobEvidence {
             job_id: job_id.to_owned(),
             job_type: opt_str(item, "type"),
             child_assignment: opt_str(item, "agentId"),
             state: WorkerJobState::Terminated,
             outcome: Some(outcome),
-            result: opt_str(item, "result")
-                .or_else(|| opt_str(item, "resultText"))
-                .or_else(|| opt_str(item, "output")),
+            result: Some(result),
             started_at_ms: item.get("startTime").and_then(Value::as_u64).unwrap_or(0),
             ended_at_ms: Some(end),
         });
@@ -135,6 +167,23 @@ fn worker_evidence(running: &[Value], recent: &[Value], job_id: &str) -> SourceR
     Err(SourceError::Insufficient(InsufficientReason::MissingWorker {
         job_id: job_id.to_owned(),
     }))
+}
+
+fn journal_result(details_list: &[Value], job_id: &str) -> Option<String> {
+    details_list.iter().rev().find_map(|details| result_in_details(details, job_id))
+}
+
+fn result_in_details(details: &Value, job_id: &str) -> Option<String> {
+    if let Some(jobs) = details.get("jobs").and_then(Value::as_array) {
+        return jobs
+            .iter()
+            .find(|row| row.get("jobId").and_then(Value::as_str) == Some(job_id))
+            .and_then(|row| opt_str(row, "result"));
+    }
+    if details.get("jobId").and_then(Value::as_str) == Some(job_id) {
+        return opt_str(details, "result");
+    }
+    None
 }
 
 fn find_running<'a>(running: &'a [Value], job_id: &str) -> Option<&'a Value> {
@@ -168,6 +217,9 @@ pub(crate) fn assess_services(
     listing: &Value,
     session_id: Option<&str>,
 ) -> SourceResult<(VariantFacts, RevisionCoverage)> {
+    let session_id = session_id
+        .filter(|s| !s.is_empty())
+        .ok_or(SourceError::Insufficient(InsufficientReason::ServiceOwnershipUnavailable))?;
     let units = service_units(listing)?;
     let mut services = Vec::new();
     let mut seen = BTreeSet::new();
@@ -225,7 +277,13 @@ fn service_units(listing: &Value) -> SourceResult<Vec<&Value>> {
     Ok(units)
 }
 
-fn matches_service(unit: &Value, name: &str, cwd: Option<&str>, session_id: Option<&str>) -> bool {
+fn matches_service(unit: &Value, name: &str, cwd: Option<&str>, session_id: &str) -> bool {
+    if unit.get("kind").and_then(Value::as_str) != Some("proc") {
+        return false;
+    }
+    if unit.get("owner").and_then(Value::as_str) != Some(session_id) {
+        return false;
+    }
     let key = unit
         .get("key")
         .and_then(Value::as_str)
@@ -233,16 +291,7 @@ fn matches_service(unit: &Value, name: &str, cwd: Option<&str>, session_id: Opti
     if key != Some(name) {
         return false;
     }
-    if cwd.is_some_and(|dir| unit.get("cwd").and_then(Value::as_str) != Some(dir)) {
-        return false;
-    }
-    if let Some(sid) = session_id
-        && let Some(owner) = unit.get("owner").and_then(Value::as_str)
-        && owner != sid
-    {
-        return false;
-    }
-    true
+    !cwd.is_some_and(|dir| unit.get("cwd").and_then(Value::as_str) != Some(dir))
 }
 
 fn absent_service(name: &str) -> ServiceStateEvidence {
