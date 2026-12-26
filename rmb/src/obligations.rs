@@ -5,6 +5,8 @@ use uuid::Uuid;
 
 mod store;
 pub use store::Store;
+/// Selects and processes due work for one live obligee.
+pub mod schedule;
 
 /// A refusal is safe to report without echoing a request or a database path.
 #[derive(Debug, thiserror::Error)]
@@ -68,6 +70,11 @@ pub struct Run {
 }
 
 impl Run {
+     /// Identifies the remote subject for shared fact reads, independent of run.
+     pub fn subject(&self) -> (&str, u64) {
+         (&self.repository, self.subject)
+     }
+
     /// Parses a watch key with an explicit run so restarts cannot invent a run.
     pub fn parse(key: &str) -> Result<Self, Error> {
         static KEY: LazyLock<Regex> = LazyLock::new(|| {
@@ -260,6 +267,9 @@ pub struct Record {
     pub delivery: Option<Delivery>,
     /// Time action was independently observed.
     pub action_at: Option<u64>,
+     /// Durable polling and event history, absent on unscheduled records.
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub cadence: Option<schedule::Cadence>,
 }
 
 impl Record {
@@ -279,6 +289,7 @@ impl Record {
             ministration: None,
             delivery: None,
             action_at: None,
+             cadence: None,
         }
     }
 

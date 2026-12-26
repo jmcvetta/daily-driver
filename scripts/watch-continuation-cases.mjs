@@ -346,6 +346,60 @@ print('{"version":1,"inspection":{}}')
 			}
 		});
 	}
+	watchCheck("native rmb results replace only the obligation timer and cannot wake the agent", async create => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-timer-"));
+		const executable = join(root, "deadline");
+		const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })) });
+		s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
+		function using(path, start) {
+			const before = process.env.DAILY_DRIVER_RMB;
+			try {
+				process.env.DAILY_DRIVER_RMB = path;
+				return start();
+			} finally {
+				if (before === undefined) delete process.env.DAILY_DRIVER_RMB;
+				else process.env.DAILY_DRIVER_RMB = before;
+			}
+		}
+		try {
+			writeFileSync(executable, `#!/usr/bin/python3
+import json, sys, time
+raw = sys.stdin.buffer.read(65537)
+if len(raw) > 65536:
+    sys.exit("request exceeds the native 64 KiB limit")
+requests = json.loads(raw)["triggers"]
+if any(request.get("resume") or request.get("hints") for request in requests):
+    sequences = [hint["sequence"] for request in requests for hint in request.get("hints", [])]
+    print(json.dumps({"version":1,"deadline":int(time.time()*1000) + 60000,"notice":str(sequences)}))
+else:
+    print(json.dumps({"version":1,"error":"Obligation database unavailable"}))
+`, { mode: 0o700 });
+			let reminders = 0;
+			const reminder = s.ctx.setTimeout(() => reminders++, 1);
+			const resumed = using(executable, () => s.fire("session_start"));
+			const hint = sequence => s.service.rmbResult(s.ctx, [{ key: PR_RUN, scope: "ci", sequence }]);
+			await Promise.all([resumed, hint(1), hint(3), hint(2)]);
+			assert.deepEqual(s.diagnostics.map(([notice]) => notice), ["[]", "[1, 3, 2]"]);
+			const batch = Array.from({ length: 700 }, (_, sequence) => ({ key: PR_RUN, scope: "ci", sequence }));
+			await Promise.all([hint(4), s.service.rmbResult(s.ctx, batch.slice(0, 350)), s.service.rmbResult(s.ctx, batch.slice(350))]);
+			const replies = s.diagnostics.slice(3).map(([notice]) => JSON.parse(notice));
+			assert.ok(replies.length > 1, "the burst must span multiple bounded native requests");
+			assert.deepEqual(replies.flat(), batch.map(item => item.sequence));
+			assert.equal(s.timers.size, 2);
+			assert.ok(s.timers.has(reminder));
+			await s.advance(1);
+			assert.equal(reminders, 1);
+			await using(executable, () => s.advance(60000));
+			assert.match(s.diagnostics.at(-1)[0], /database unavailable/);
+			assert.equal(s.timers.size, 0);
+			await using(join(root, "missing"), () => s.fire("session_start"));
+			assert.match(s.diagnostics.at(-1)[0], /Install rmb/);
+			assert.equal(s.timers.size, 0);
+			assert.deepEqual(s.sent, []);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 	watchCheck("ordinary turns do not reread old journal rows or enumerate unrelated jobs", async create => {
 		const entries = Array.from({ length: 384 }, (_, i) => ({
 			type: "message", id: `history-${i}`, parentId: i ? `history-${i - 1}` : null,
