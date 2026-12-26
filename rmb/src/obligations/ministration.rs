@@ -142,7 +142,7 @@ impl Record {
             if self.last_pr.as_ref().and_then(|pr| pr.currency.as_ref()).is_some_and(|c| !c.includes_base) {
                 return observed;
             }
-        } else if attempt.exhausted() && (attempt.outcome != Outcome::Rejected || matches!(self.attention, Some(Attention::Behind))) {
+        } else if attempt.exhausted() && attempt.requires_attention(self.attention.as_ref()) {
             self.attention = Some(Attention::Exhausted);
             attempt.retry_at = None;
         } else if let Some(at) = attempt.retry_at.filter(|at| *at > observed) {
@@ -151,23 +151,78 @@ impl Record {
         due
     }
 
+    pub(super) fn exhausted_request(&self) -> Option<Uuid> {
+        self.ministration.as_ref().filter(|m| m.exhausted() && m.requires_attention(self.attention.as_ref()))
+            .map(|m| m.request)
+    }
+
     pub(super) fn update_escalation(&self) -> Option<Uuid> {
         self.ministration.as_ref().filter(|m| m.exhausted() && matches!(self.attention, Some(Attention::Exhausted)))
             .map(|m| m.request)
     }
 }
 
+impl Ministration {
+    fn requires_attention(&self, attention: Option<&Attention>) -> bool {
+        self.outcome != Outcome::Rejected || matches!(attention, Some(Attention::Behind))
+    }
+}
+
 // One private uniqueness constraint spans agent stores. ATTACH with rollback
 // journals commits the exclusion and the obligation together, including on crash.
 impl Store<'_> {
-    pub(super) fn attach_updates(&self, db: &Connection) -> Result<(), Error> {
+    pub(super) fn attach_updates(&self, db: &Connection, read_only: bool) -> Result<bool, Error> {
         let path = self.path().with_file_name("updates.sqlite");
-        Self::check_database(&path, true)?;
+        match Self::check_database(&path, !read_only) {
+            Err(Error::File(e)) if read_only && e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            result => result?,
+        }
         db.execute("ATTACH DATABASE ? AS updates", [path.to_str().ok_or(Error::Invalid)?])?;
+        if read_only {
+            return Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE name='verified')",
+                [], |row| row.get(0))?);
+        }
         db.execute_batch("CREATE TABLE IF NOT EXISTS updates.active (
-            repository TEXT NOT NULL, subject INTEGER NOT NULL, PRIMARY KEY(repository, subject))")?;
-        Ok(())
+            repository TEXT NOT NULL, subject INTEGER NOT NULL, PRIMARY KEY(repository, subject));
+            CREATE TABLE IF NOT EXISTS updates.verified (
+            repository TEXT NOT NULL, subject INTEGER NOT NULL, generation INTEGER NOT NULL,
+            head TEXT NOT NULL, PRIMARY KEY(repository, subject))")?;
+        Ok(true)
     }
+}
+
+fn latest_update(db: &Connection, run: &Run) -> Result<Option<(u64,String)>, Error> {
+    use rusqlite::OptionalExtension;
+    let (repo, number) = run.subject();
+    let number = i64::try_from(number).map_err(|_| Error::Invalid)?;
+    let latest: Option<(i64, String)> = db.query_row(
+        "SELECT generation,head FROM updates.verified WHERE repository=? AND subject=?",
+        params![repo,number], |row| Ok((row.get(0)?, row.get(1)?))).optional()?;
+    latest.map(|(n,h)| Ok((u64::try_from(n).map_err(|_| Error::Invalid)?, h))).transpose()
+}
+
+// Project the shared generation on every read, including read-only selection.
+// The next local mutation persists it; no lineage opens another owner's store.
+pub(super) fn invalidate(db: &Connection, run: &Run, scope: Scope, record: &mut Record, registering: bool) -> Result<(), Error> {
+    if !run.is_pr() || !matches!(scope, Scope::Ci | Scope::Review | Scope::Landing) || record.discharged.is_some() {
+        return Ok(());
+    }
+    let Some((generation, head)) = latest_update(db, run)? else { return Ok(()) };
+    let delta = generation.checked_sub(record.maintenance_generation).ok_or(Error::Fenced)?;
+    record.maintenance_generation = generation;
+    if registering || delta == 0 { return Ok(()); }
+    record.revision += delta;
+    let Some(pr) = &mut record.last_pr else { return Ok(()) };
+    record.plan.due = 0;
+    record.last_success = None;
+    record.attention = None;
+    record.maintenance_head = Some(head);
+    // Preserve the feedback digest so real findings still cause delivery.
+    pr.ci = None;
+    pr.ci_digest = None;
+    pr.currency = None;
+    pr.matter = None;
+    Ok(())
 }
 
 pub(super) fn coordinate(tx: &Transaction<'_>, run: &Run, scope: Scope, prior: Option<Uuid>, record: &Record)
@@ -182,15 +237,9 @@ pub(super) fn coordinate(tx: &Transaction<'_>, run: &Run, scope: Scope, prior: O
     } else {
         tx.execute("DELETE FROM updates.active WHERE repository=? AND subject=?", params![repo,number])?;
         let Some(head) = record.ministration.as_ref().and_then(|m| m.verified_head.as_ref()) else { return Ok(()) };
-        // Keep the prior feedback digest to detect new findings. Invalidate all
-        // head-dependent conclusions even if the sibling's next read fails.
-        tx.execute("UPDATE obligations SET record=json_set(record,
-            '$.revision',json_extract(record,'$.revision')+1,'$.plan.due',0,
-            '$.last_success',null,'$.last_pr.ci',null,'$.last_pr.ci_digest',null,
-            '$.last_pr.currency',null,'$.last_pr.matter',null,'$.attention',null,'$.maintenance_head',?)
-            WHERE run=? AND responsibility IN ('\"ci\"','\"landing\"','\"review\"')
-            AND json_extract(record,'$.last_pr') IS NOT NULL AND json_extract(record,'$.discharged') IS NULL",
-            params![head, serde_json::to_string(run)?])?;
+        tx.execute("INSERT INTO updates.verified VALUES (?,?,1,?)
+            ON CONFLICT(repository,subject) DO UPDATE SET generation=generation+1,head=excluded.head",
+            params![repo,number,head])?;
     }
     Ok(())
 }

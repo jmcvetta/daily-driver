@@ -353,6 +353,9 @@ pub struct Record {
     /// Exact verified maintenance head, to distinguish an update from a new review finding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maintenance_head: Option<String>,
+    /// Shared verified updates already reflected in this lineage's evidence.
+    #[serde(default)]
+    maintenance_generation: u64,
     /// Time before which GitHub prohibited another request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
@@ -392,6 +395,7 @@ impl Record {
             last_success: None,
             last_pr: None,
             maintenance_head: None,
+            maintenance_generation: 0,
             retry_after: None,
             failure: None,
             blockers: None,
@@ -432,8 +436,9 @@ impl Record {
                     PrLifecycle::Open => None,
                 };
                 self.apply(Event::Examined { blockers: None, attention, completion }, now, responsibility)?;
+                let matter = self.exhausted_request().or(facts.matter);
                 if let Some(delivery) = &mut self.delivery
-                    && facts.matter != Some(delivery.remembrance) {
+                    && matter != Some(delivery.remembrance) {
                     delivery.retry_at = None;
                 }
                 self.maintenance_head = None;

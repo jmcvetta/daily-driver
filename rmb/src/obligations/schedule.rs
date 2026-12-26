@@ -164,15 +164,20 @@ impl Store<'_> {
             Err(Error::File(e)) if e.kind() == ErrorKind::NotFound => return Ok(()),
             result => result?,
         };
+        let shared = self.attach_updates(&db, true)?;
         let mut query = db.prepare("SELECT run, responsibility, record FROM obligations
             WHERE NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run)
             AND json_extract(record,'$.discharged') IS NULL ORDER BY run,responsibility")?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {
             let scope = serde_json::from_str(&row.get::<_, String>(1)?)?;
-            let record: Record = serde_json::from_str(&row.get::<_, String>(2)?)?;
+            let mut record: Record = serde_json::from_str(&row.get::<_, String>(2)?)?;
             if !record.holds.contains(&scope) {
-                visit(row.get(0)?, scope, record)?;
+                let key: String = row.get(0)?;
+                if shared {
+                    ministration::invalidate(&db, &serde_json::from_str(&key)?, scope, &mut record, false)?;
+                }
+                visit(key, scope, record)?;
             }
         }
         Ok(())

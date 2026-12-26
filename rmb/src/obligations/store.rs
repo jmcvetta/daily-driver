@@ -147,12 +147,12 @@ impl<'a> Store<'a> {
         self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
     }
 
-    fn prepare_updates(&self, db: &Connection, scope: Scope, operation: &Operation<'_>) -> Result<(), Error> {
-        if scope == Scope::Currency && matches!(operation, Operation::Modify(_,
-            ChangeKind::Event(Event::BeginUpdate(_) | Event::UpdateResult(..)) | ChangeKind::Schedule(_))) {
-            self.attach_updates(db)?;
+
+    fn open_for_operation(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
+        match self.open(create, read_only) {
+            Err(Error::File(error)) if error.kind() == ErrorKind::NotFound => Err(Error::Missing),
+            result => result,
         }
-        Ok(())
     }
 
     fn transact(
@@ -164,13 +164,8 @@ impl<'a> Store<'a> {
     ) -> Result<Inspection<'a>, Error> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
-        let mut db = match self.open(create, read_only) {
-            Err(Error::File(error)) if error.kind() == ErrorKind::NotFound => {
-                return Err(Error::Missing);
-            }
-            result => result?,
-        };
-        self.prepare_updates(&db, responsibility, &operation)?;
+        let mut db = self.open_for_operation(create, read_only)?;
+        let shared = run.is_pr() && self.attach_updates(&db, read_only)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
         let tx = db.transaction_with_behavior(if read_only {
             TransactionBehavior::Deferred
@@ -202,6 +197,9 @@ impl<'a> Store<'a> {
             .optional()?;
         let record = if let Some(saved) = saved {
             let mut record: Record = serde_json::from_str(&saved)?;
+            if shared && !stopped {
+                ministration::invalidate(&tx, run, responsibility, &mut record, false)?;
+            }
             let prior = record.pending();
             if record.apply_operation(&tx, operation, run, responsibility, &mut stopped, now)? {
                 ministration::coordinate(&tx, run, responsibility, prior, &record)?;
@@ -213,13 +211,9 @@ impl<'a> Store<'a> {
             }
             record
         } else if let Operation::Register(authority, plan, workflows) = operation {
-            if stopped {
-                return Err(Error::Ended);
-            }
-            if conflicting_owner(&tx, run, &key)? {
-                return Err(Error::Fenced);
-            }
+            check_registration(&tx, run, &key, stopped)?;
             let mut record = Record::new(authority, plan);
+            ministration::invalidate(&tx, run, responsibility, &mut record, true)?;
             record.required_workflows = workflows;
             tx.execute(
                 "INSERT INTO obligations VALUES (?,?,?)",
@@ -352,18 +346,18 @@ impl Record {
 
 // A review inside a PR belongs to that run. A different live run must not
 // independently observe or deliver for the same owner and subject.
-fn conflicting_owner(tx: &rusqlite::Transaction<'_>, run: &Run, key: &str) -> Result<bool, Error> {
-    if !run.is_pr() {
-        return Ok(false);
-    }
-    Ok(tx.query_row(
+fn check_registration(tx: &rusqlite::Transaction<'_>, run: &Run, key: &str, stopped: bool) -> Result<(), Error> {
+    if stopped { return Err(Error::Ended); }
+    if !run.is_pr() { return Ok(()); }
+    let conflict: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM obligations
          WHERE run <> ? AND json_extract(run,'$.workflow') IN ('pr','review-cycle')
          AND json_extract(run,'$.repository') = ? AND json_extract(run,'$.subject') = ?
          AND json_extract(record,'$.discharged') IS NULL
          AND NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run))",
         params![key, run.repository, i64::try_from(run.subject).map_err(|_| Error::Invalid)?], |row| row.get(0),
-    )?)
+    )?;
+    if conflict { Err(Error::Fenced) } else { Ok(()) }
 }
 
 // An Omp fork shares the lineage. A stop or a new run does not prove that
