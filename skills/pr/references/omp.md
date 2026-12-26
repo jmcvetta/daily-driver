@@ -6,9 +6,58 @@ session running in Oh My Pi. Claude Code's routes are in
 
 The [opt-in supervisor](../../../docs/pr-supervision.md) has a shadow ledger,
 fenced active controller and verified parent-mediated Omp child recovery.
-Without an explicitly configured `DAILY_DRIVER_PR_SUPERVISOR`, use the legacy
-service and owner continuation below. Configuration alone does not transfer
-ownership, and isolated proofs did not install maintenance on a real PR.
+For new PR work without `DAILY_DRIVER_PR_SUPERVISOR`, use the live
+Remembrancer route below. Configuration alone does not transfer existing
+work. The service and journal instructions are for existing legacy owners,
+not a fallback for a missing executable, denied read or lost session.
+
+Live PR responsibilities
+------------------------
+
+Use the installed `rmb` (`cargo install --locked --path rmb` or an absolute
+`DAILY_DRIVER_RMB`), with the GitHub API token in `RMB_GITHUB_TOKEN`,
+`GH_TOKEN` or `GITHUB_TOKEN`. For an enterprise host set `RMB_GITHUB_ENDPOINT`
+to the matching API root. Do not put credentials in the request.
+
+Register one run `pr:<host>/<owner>/<repo>#<number>:run:<uuid>` with
+`daily_driver_watch`. Use one new UUID for this work, not per session,
+responsibility, review or delivery. Retain the exact key. Call once per
+responsibility, with `request` a JSON **string**. For example:
+
+```js
+daily_driver_watch({action:"rmb", key, request:JSON.stringify({
+  responsibility:"ci", command:{op:"register", authority:"observe",
+    plan:{next:"wait-ci", due:Date.now()}}
+})})
+```
+
+Supply known required workflows on `ci`, `landing`, and standalone review
+registration as `required_workflows:["build","integration"]` alongside
+`responsibility`, using the actual workflow names or file stems. Inspect
+the saved list; registration does not replace a prior inventory. Missing
+required results are unknown, not green.
+
+Also register `currency` with `examine`, `review` with `wait-review` and
+`landing` with `wait-merge` under the same key. Use `observe`; this route
+does not grant branch writes, readiness or merge authority. A borrowed
+review uses this run's `review`, not a standalone registration. Do not
+start a detached updater, CI service, journal continuation, PR reminder
+or other watcher for this work. Do not transfer a legacy or managed PR.
+If coverage is unavailable, report the gap and restore the same route.
+
+On return or a Remembrance, inspect each responsibility with the same
+request shape and `command:{op:"inspect"}`. `record.last_pr` describes
+the last success, not current evidence when coverage failed. Confirm
+the live head and base before acting. Apply the normal current-head review,
+readiness and landing gates independently. Do not acknowledge the message.
+For a change use `command:{op:"change",revision,plan}`. For a hold or
+release use `{op:"hold",revision,scope}` or `{op:"release",revision,scope}`
+on the affected responsibility. Use its inspected `record.revision`.
+A landing hold must leave CI and currency alone. Reinspect after a stale
+revision. Use `{op:"stop",revision}` to stop the whole run on instruction.
+A ready PR stays active until verified merge, closure or explicit termination.
+A stopped run does not restart. Omp shutdown ends all polling. On resume,
+Rust reconciles overdue work once. Do not start a headless replacement.
 
 Opt-in active supervision
 ------------------------

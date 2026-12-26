@@ -222,8 +222,10 @@ flowchart TB
   Entry --> Notify
   Entry --> Watches
   Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
+  Rmb -->|"Fenced delivery tickets"| Pi
   Rmb --> Obligations["Private SQLite per obligee"]
   Rmb --> Client["Rust GitHub read client"]
+  Client -->|"PR status, live base, head CI and feedback"| GitHub
   Client --> Projections["Private REST projections per OS user"]
   Rmb -->|"earliest actionable deadline"| Timer["One native session timer"]
   Timer -->|"expiry while connected"| Rmb
@@ -348,6 +350,26 @@ and one `daily_driver_watch` `embark:` backstop (`delaySeconds: 600` default
 route, `wave` quiet condition) to catch dropped events or stalled workers.
 
 ### Live Remembrancer scheduling
+
+New PR and standalone review work uses `daily_driver_watch` action `rmb`.
+Existing legacy and supervised work stays on its original route. Rust
+refuses a competing run for the same PR and checks for existing native
+journal watches and tagged PR reminders. Do not register both routes.
+The legacy observations and CI services above do not run for this work.
+
+One Rust pass shares GitHub reads, not decisions. The PR owner has separate
+currency, CI, review and landing records. A standalone review checks CI
+and feedback together. The live driver compares the exact head with the
+live base and verifies both again after remote reads. CI checks all three
+inventories; the record stores the assessment and a digest of review facts,
+not discussion text. A ready PR remains open. Verified closure or merge
+ends maintenance unless a prior request still needs reconciliation.
+Inspection shows `last_pr` as of `last_success`; a later gap is not a fresh
+result. A landing hold cannot suppress a CI failure.
+
+Run `cargo build --locked --manifest-path rmb/Cargo.toml` and
+`python3 scripts/probe-rmb.py --pr` to exercise the installed binary in
+a disposable Omp home with loopback GitHub and model endpoints.
 
 Omp forwards a session resume, a native result or the expiry of one managed
 timer to `rmb`. A successful change to an obligation also refreshes the timer.

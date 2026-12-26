@@ -1,9 +1,9 @@
 use rmb::examination::{ExamineRequest, NativePayload, examine_request};
 use rmb::github::{Access, Client};
 use rmb::obligations::{
-    Agent, Command, Error, Event, Failure, Inspection, Outcome, Run, Scope, Store,
+    Agent, Authority, Command, Error, Run, Scope, Store,
     intonation::{Native, Ticket},
-    schedule::{Consumer, Decision, Examination, Output, Trigger},
+    schedule::Trigger,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,7 +14,8 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use uuid::Uuid;
+mod live;
+use live::Live;
 
 const MAX_OBLIGATION_REQUEST: u64 = 64 * 1024;
 const MAX_INPUT: u64 = 512 * 1024;
@@ -30,8 +31,9 @@ struct Envelope {
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Operation {
-    Tool { key: String, request: Request },
-    Native { triggers: Vec<Trigger> },
+    Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
+    Legacy { legacy_pr: String },
+    Native { triggers: Vec<Trigger>, #[serde(default)] routed: bool },
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
@@ -43,6 +45,8 @@ enum Operation {
 struct Request {
     responsibility: Scope,
     command: Command,
+    #[serde(default)]
+    required_workflows: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -117,37 +121,43 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     Ok(json!({"version": 1, "evidence": evidence}))
 }
 
-// An unconnected fact source is a gap, never success or permission to act.
-#[derive(Default)]
-struct Live {
-    gaps: usize,
-    tickets: Vec<Ticket>,
+fn check_registration(run: &Run, request: &Request, legacy: &[String]) -> Result<(), Error> {
+    if !matches!(request.command, Command::Register { .. }) || !run.is_pr() {
+        return Ok(());
+    }
+    let (repo, number) = run.subject();
+    let identity = format!("{repo}/{number}");
+    if legacy.iter().any(|item| identity.eq_ignore_ascii_case(item)) {
+        return Err(Error::Fenced);
+    }
+    if run.standalone_review() && request.responsibility != Scope::Review {
+        return Err(Error::Invalid);
+    }
+    if !matches!(request.responsibility, Scope::Ci | Scope::Review | Scope::Currency | Scope::Landing) {
+        return Err(Error::Invalid);
+    }
+    Ok(())
 }
 
-impl Consumer for Live {
-    fn now(&self) -> u64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
-    }
-
-    fn examine(&mut self, _: &Inspection<'_>) -> Examination {
-        Examination { evidence: Event::Failed(Failure::Incomplete), changed: false, earlier: None, reconciled: None }
-    }
-
-    fn decide(&mut self, _: &Inspection<'_>) -> Decision {
-        Decision::Wait
-    }
-
-    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome {
-        Outcome::Rejected
-    }
-
-    fn emit(&mut self, work: &Inspection<'_>, output: Output) {
-        match output {
-            Output::Remembrance(id) => self.tickets.push(Ticket::new(work, id)),
-            Output::CoverageGap => self.gaps += 1,
-            Output::OperatorNotice => (),
+fn tool_reply(store: &Store<'_>, run: &Run, request: Request, legacy: &[String]) -> Result<Value, Error> {
+    check_registration(run, &request, legacy)?;
+    let refresh = !matches!(request.command, Command::Inspect {});
+    let scope = request.responsibility;
+    let inspection = if request.required_workflows.is_empty() {
+        store.execute(run, scope, request.command, now_ms()?)?
+    } else {
+        let Command::Register { authority: Authority::Observe, plan } = request.command else {
+            return Err(Error::Invalid);
+        };
+        let workflows = request.required_workflows;
+        if !run.is_pr() || workflows.len() > 32 || workflows.iter().any(|w| {
+            w.is_empty() || w.len() > 200 || w.chars().any(char::is_control)
+        }) {
+            return Err(Error::Invalid);
         }
-    }
+        store.register_ci(run, scope, plan, workflows, now_ms()?)?
+    };
+    Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
 }
 
 fn dispatch() -> Result<Value, Error> {
@@ -167,39 +177,44 @@ fn dispatch() -> Result<Value, Error> {
         return Err(Error::Invalid);
     }
     let store = Store::new(&directory, &envelope.agent)?;
-    let mut live = Live::default();
     match envelope.operation {
         Operation::Examine { key, request } => {
             Run::parse(&key)?;
             examine_reply(request, &directory)
         }
-        Operation::Tool { key, request } => {
+        Operation::Legacy { legacy_pr } => {
+            Ok(json!({"version":1, "allow": !store.covers_pr(&legacy_pr)?}))
+        }
+        Operation::Tool { key, request, legacy } => {
             let run = Run::parse(&key)?;
-            let refresh = !matches!(request.command, Command::Inspect {});
-            let inspection = store.execute(&run, request.responsibility, request.command, live.now())?;
-            Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
+            tool_reply(&store, &run, request, &legacy)
         }
         Operation::Delivery { ticket, observation } => {
-            let text = store.native(&ticket, observation, live.now())?;
+            let text = store.native(&ticket, observation, now_ms()?)?;
             Ok(json!({"version":1, "text":text}))
         }
         Operation::Journal { journal, observation } => {
-            store.reconcile(&journal, observation, live.now())?;
+            store.reconcile(&journal, observation, now_ms()?)?;
             Ok(json!({"version":1}))
         }
         Operation::Context { context } => {
-            let decision = store.context(&context, live.now())?;
+            let decision = store.context(&context, now_ms()?)?;
             Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
         }
-        Operation::Native { triggers } => {
+        Operation::Native { triggers, routed } => {
+            if routed {
+                store.require_storage()?;
+            }
             let mut trigger = Trigger::default();
             for incoming in triggers {
                 trigger.resume |= incoming.resume;
                 trigger.pending |= incoming.pending;
                 trigger.hints.extend(incoming.hints);
             }
+            let client = github_client(&directory).ok();
+            let mut live = Live::new(client.as_ref());
             let deadline = store.consider(&trigger, &mut live)?;
-            let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
+            let notices = live.notice();
             Ok(json!({"version":1, "deadline":deadline, "notice":notices, "tickets":live.tickets}))
         }
     }

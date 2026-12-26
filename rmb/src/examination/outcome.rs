@@ -43,7 +43,7 @@ pub enum ReadFailure {
 }
 
 impl ReadFailure {
-    fn obligation_failure(&self) -> Failure {
+    pub(super) fn obligation_failure(&self) -> Failure {
         match self {
             Self::Denied => Failure::Denied,
             Self::RateLimited { .. } => Failure::RateLimited,

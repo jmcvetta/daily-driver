@@ -1,0 +1,243 @@
+use rmb::examination::{
+    BranchCurrencyFacts, BranchCurrencyQuery, CiAssessment, CiStatusQuery, NativePayload,
+    PrFeedbackQuery, PrLifecycle, SubjectQuery, VariantFacts, examine_subject, numbered_pr, verify_tip,
+};
+use rmb::github::{Client, Reads};
+use rmb::obligations::{
+    Attention, Event, Failure, Inspection, Outcome, PrEvidence, Scope,
+    intonation::Ticket,
+    schedule::{Consumer, Decision, Examination, Output},
+};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::time::{SystemTime, UNIX_EPOCH};
+use uuid::Uuid;
+
+/// One live pass owns a shared set of reads, never a shared decision or authority.
+pub(crate) struct Live<'a> {
+    client: Option<&'a Client>,
+    reads: Option<Reads<'a>>,
+    pub(crate) gaps: usize,
+    gap_details: Vec<String>,
+    pub(crate) tickets: Vec<Ticket>,
+}
+
+impl<'a> Live<'a> {
+    pub(crate) fn new(client: Option<&'a Client>) -> Self {
+        Self { client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(), tickets: Vec::new() }
+    }
+
+    pub(crate) fn notice(&self) -> Option<String> {
+        (self.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s): {}",
+            self.gaps, self.gap_details.join("; ")))
+    }
+
+    fn inspect_pr(&self, work: &Inspection<'_>) -> Result<PrEvidence, Failure> {
+        let (subject, number) = work.run.subject();
+        let (host, repository) = subject.split_once('/').ok_or(Failure::Incomplete)?;
+        let reads = self.reads.as_ref().ok_or(Failure::Incomplete)?;
+        if !reads.serves(host) {
+            return Err(Failure::Denied);
+        }
+        let pr = numbered_pr(reads, repository, number, false)?;
+        let mut result = PrEvidence {
+            state: pr.state, draft: pr.draft, head: pr.head_sha, base: pr.target_branch,
+            currency: None, ci: None, ci_digest: None, feedback: None, unresolved_threads: None, matter: None,
+        };
+        if result.state == PrLifecycle::Open {
+            let source = PullRequest { reads, repository, number, revision: work.record.revision, now: self.now() };
+            source.inspect_open(work, &mut result)?;
+        }
+        let after = numbered_pr(reads, repository, number, true)?;
+        if after.state != result.state || after.head_sha != result.head || after.target_branch != result.base
+            || after.draft != result.draft {
+            return Err(Failure::Incomplete);
+        }
+        if let Some(currency) = &result.currency {
+            verify_tip(reads, repository, &result.base, &currency.base_tip)?;
+        }
+        Ok(result)
+    }
+
+    fn gap(&self, failure: Failure) -> Event {
+        let until = self.client.and_then(Client::retry_at)
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+        match until {
+            Some(delay) => Event::ReadLimited(delay.as_nanos().div_ceil(1_000_000) as u64),
+            None => Event::Failed(failure),
+        }
+    }
+}
+
+struct PullRequest<'a> {
+    reads: &'a Reads<'a>,
+    repository: &'a str,
+    number: u64,
+    revision: u64,
+    now: u64,
+}
+
+impl PullRequest<'_> {
+    fn inspect_open(&self, work: &Inspection<'_>, result: &mut PrEvidence) -> Result<(), Failure> {
+        let currency = self.currency()?;
+        if currency.head_sha != result.head || currency.base_ref != result.base {
+            return Err(Failure::Incomplete);
+        }
+        result.currency = Some(currency);
+        if matches!(work.responsibility, Scope::Ci | Scope::Landing) || work.run.standalone_review() {
+            self.ci(result, &work.record.required_workflows)?;
+        }
+        if matches!(work.responsibility, Scope::Review | Scope::Landing) {
+            self.feedback(result)?;
+        }
+        Ok(())
+    }
+
+    fn facts(&self, query: SubjectQuery) -> Result<VariantFacts, Failure> {
+        let result = examine_subject(self.reads, &query, &NativePayload::default(), self.now);
+        if !result.covers(Some(self.revision), None, None) {
+            return Err(Failure::Incomplete);
+        }
+        match result.facts {
+            Some(facts) => Ok(facts),
+            None => match result.obligation_event() {
+                Event::Failed(reason) => Err(reason),
+                _ => Err(Failure::Incomplete),
+            },
+        }
+    }
+
+    fn currency(&self) -> Result<BranchCurrencyFacts, Failure> {
+        let query = SubjectQuery::BranchCurrency(BranchCurrencyQuery {
+            repository: self.repository.into(), number: self.number, revision: Some(self.revision),
+        });
+        match self.facts(query)? {
+            VariantFacts::BranchCurrency(facts) => Ok(facts),
+            _ => Err(Failure::Incomplete),
+        }
+    }
+
+    fn ci(&self, result: &mut PrEvidence, required: &[String]) -> Result<(), Failure> {
+        let query = SubjectQuery::CiStatus(CiStatusQuery {
+            repository: self.repository.into(), head_sha: result.head.clone(),
+            required_workflows: required.to_vec(), revision: Some(self.revision),
+        });
+        let VariantFacts::CiStatus(facts) = self.facts(query)? else { return Err(Failure::Incomplete) };
+        if facts.head_sha != result.head {
+            return Err(Failure::Incomplete);
+        }
+        result.ci = Some(facts.assessment);
+        if !facts.failures.is_empty() {
+            let mut failures: Vec<_> = facts.failures.iter().map(fingerprint).collect();
+            failures.sort_unstable();
+            result.ci_digest = Some(fingerprint(&failures));
+        }
+        Ok(())
+    }
+
+    fn feedback(&self, result: &mut PrEvidence) -> Result<(), Failure> {
+        let query = SubjectQuery::PrFeedback(PrFeedbackQuery {
+            repository: self.repository.into(), number: self.number, revision: Some(self.revision),
+        });
+        let VariantFacts::PrFeedback(facts) = self.facts(query)? else { return Err(Failure::Incomplete) };
+        result.feedback = Some(fingerprint(&facts));
+        result.unresolved_threads = Some(facts.unresolved_threads.len());
+        Ok(())
+    }
+}
+
+fn fingerprint(value: &impl Serialize) -> Uuid {
+    struct Sink(Sha256);
+    impl std::io::Write for Sink {
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            self.0.update(data);
+            Ok(data.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    }
+    let mut digest = Sink(Sha256::new());
+    serde_json::to_writer(&mut digest, value).expect("serializable typed evidence");
+    Uuid::from_slice(&digest.0.finalize()[..16]).unwrap()
+}
+
+fn attention(work: &Inspection<'_>, facts: &PrEvidence) -> Option<Attention> {
+    let currency = facts.currency.as_ref()?;
+    match work.responsibility {
+        Scope::Currency if currency.merge_conflict => Some(Attention::Conflict),
+        Scope::Currency if !currency.includes_base => Some(Attention::Behind),
+        Scope::Ci | Scope::Review if facts.ci == Some(CiAssessment::Failing) => Some(Attention::CiFailure),
+        Scope::Review if review_due(work, facts) => Some(Attention::Review),
+        _ => None,
+    }
+}
+
+fn review_due(work: &Inspection<'_>, facts: &PrEvidence) -> bool {
+    if facts.unresolved_threads.is_some_and(|n| n > 0) {
+        return true;
+    }
+    work.record.last_pr.as_ref().is_some_and(|prior| {
+        prior.feedback != facts.feedback || prior.head != facts.head || prior.base != facts.base
+            || (prior.matter.is_some() && prior.ci != Some(CiAssessment::Failing))
+    })
+}
+
+fn examined(work: &Inspection<'_>, mut facts: PrEvidence) -> (Event, bool) {
+    let prior = work.record.last_pr.as_deref();
+    let reason = attention(work, &facts);
+    // A new occurrence after verified clearance is a new matter. Changed poll times,
+    // registration, failed reads and repeated native hints cannot refresh its budget.
+    facts.matter = reason.as_ref().map(|why| {
+        let same = prior.filter(|old| old.head == facts.head && match why {
+            Attention::CiFailure => old.ci == facts.ci && old.ci_digest == facts.ci_digest,
+            Attention::Review => old.feedback == facts.feedback && old.base == facts.base && old.ci != Some(CiAssessment::Failing),
+            _ => old.currency == facts.currency,
+        });
+        same.and_then(|old| old.matter).unwrap_or_else(|| fingerprint(&(work.run, work.responsibility, work.record.revision, why)))
+    });
+    let changed = prior != Some(&facts);
+    (Event::PullRequest(Box::new(facts), reason), changed)
+}
+
+impl Consumer for Live<'_> {
+    fn now(&self) -> u64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+    }
+
+    fn examine(&mut self, work: &Inspection<'_>) -> Examination {
+        let (evidence, changed) = if work.run.is_pr() {
+            match self.inspect_pr(work) {
+                Ok(facts) => examined(work, facts),
+                Err(error) => (self.gap(error), false),
+            }
+        } else {
+            (Event::Failed(Failure::Incomplete), false)
+        };
+        Examination { evidence, changed, earlier: None, reconciled: None }
+    }
+
+    fn decide(&mut self, work: &Inspection<'_>) -> Decision {
+        match work.record.last_pr.as_ref().and_then(|facts| facts.matter) {
+            Some(id) if work.unresolved.is_none() => Decision::Emit(Output::Remembrance(id)),
+            _ => Decision::Wait,
+        }
+    }
+
+    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome {
+        Outcome::Rejected
+    }
+
+    fn emit(&mut self, work: &Inspection<'_>, output: Output) {
+        match output {
+            Output::Remembrance(id) => self.tickets.push(Ticket::new(work, id)),
+            Output::CoverageGap => {
+                self.gaps += 1;
+                let (repo, number) = work.run.subject();
+                if let Some((reason, _)) = &work.record.failure {
+                    self.gap_details.push(format!("{repo}#{number} {:?}: {reason:?}; retry at {}",
+                        work.responsibility, work.record.plan.due));
+                }
+            }
+            Output::OperatorNotice => (),
+        }
+    }
+}

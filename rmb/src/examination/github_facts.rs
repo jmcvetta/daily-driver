@@ -51,6 +51,42 @@ pub(crate) fn pr_status(
     Ok((VariantFacts::PrStatus(PrStatusFacts { pull_requests }), coverage))
 }
 
+/// Reads the exact numbered PR, bypassing earlier observations for verification.
+pub fn numbered_pr(
+    reads: &Reads<'_>,
+    repository: &str,
+    number: u64,
+    verify: bool,
+) -> Result<PullRequestStatus, crate::obligations::Failure> {
+    use crate::obligations::Failure;
+    let fetch = if verify { super::source::fresh_get } else { get };
+    let pages = fetch(reads, repository, format!("pulls/{number}")).map_err(source_failure)?;
+    let [value] = pages.as_ref() else { return Err(Failure::Incomplete) };
+    let pr = parse_pr(value).map_err(source_failure)?;
+    if pr.number != number || !pr.target_repository.as_deref().is_some_and(|r| r.eq_ignore_ascii_case(repository)) {
+        return Err(Failure::Incomplete);
+    }
+    Ok(pr)
+}
+
+/// Confirms the comparison still covers the live base after CI and feedback reads.
+pub fn verify_tip(
+    reads: &Reads<'_>, repository: &str, branch: &str, expected: &str,
+) -> Result<(), crate::obligations::Failure> {
+    let current = super::source::fresh_tip(reads, repository, branch).map_err(source_failure)?;
+    if current != expected {
+        return Err(crate::obligations::Failure::Incomplete);
+    }
+    Ok(())
+}
+
+fn source_failure(error: SourceError) -> crate::obligations::Failure {
+    match error {
+        SourceError::Failed(failure) => failure.obligation_failure(),
+        SourceError::Insufficient(_) => crate::obligations::Failure::Incomplete,
+    }
+}
+
 fn parse_pr(value: &Value) -> SourceResult<PullRequestStatus> {
     object(value)?;
     let state = parse_lifecycle(value)?;
