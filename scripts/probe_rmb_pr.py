@@ -188,12 +188,13 @@ export default pi => {{
             original = session(rpc)
             database, = set(state.glob('main-*.sqlite')) - prior
             deadlines = scale_plan(database)
+            before_exit = counters()
             if abrupt:
                 rpc.process.kill()
         finally:
             rpc.close()
         assert rpc.process.returncode == (-9 if abrupt else 0), rpc.process.returncode
-        return original, database, deadlines
+        return original, database, deadlines, before_exit
 
     def scale_plan(path):
         # Only while Omp is attached, after its turn has finished. The native
@@ -223,7 +224,7 @@ export default pi => {{
     def counters():
         return len(calls()), len(source.calls), dict(provider.counts), len(events())
 
-    def miss_deadlines(saved):
+    def miss_deadlines(saved, before_exit):
         # The absent owner cannot advance the record. Project each next
         # instant from the stored due and cadence, and check that no writer did.
         instants = {row: [record['plan']['due'] + n * record['cadence']['interval'] for n in range(3)]
@@ -231,6 +232,11 @@ export default pi => {{
         assert all(len(set(times)) == 3 for times in instants.values())
         assert time.time_ns() // 1_000_000 < min(times[0] for times in instants.values())
         before = counters()
+        # Include shutdown itself. Only cancellation of the live native
+        # timer is expected between the last attached sample and exit.
+        assert before[:3] == before_exit[:3], (before_exit, before)
+        shutdown = events()[before_exit[3]:]
+        assert all(event['event'] == 'cancel' for event in shutdown), shutdown
         source.checks = {42: 'failure', 43: 'failure'}
         for due in sorted({t for times in instants.values() for t in times}):
             remaining = max(0, (due * 1_000_000 - time.time_ns()) / 1_000_000_000)
@@ -256,14 +262,14 @@ export default pi => {{
             if db is not None:
                 db.close()
             delivered = len(provider.deliveries)
-            original, database, deadlines = register_pending(abrupt)
+            original, database, deadlines, before_exit = register_pending(abrupt)
             db = sqlite3.connect(database)
             initial = records()
             assert len(initial) == 5 and all(r['last_success'] for r in initial.values()), (initial, source.calls)
             assert initial[42, 'ci']['last_pr']['ci'] == initial[43, 'review']['last_pr']['ci'] == 'pending'
             assert all(r['delivery'] is None for r in initial.values())
             assert len(provider.deliveries) == delivered
-            before = miss_deadlines(deadlines)
+            before = miss_deadlines(deadlines, before_exit)
             rpc = start('--fork' if abrupt else '--session', original)
             try:
                 rpc.terminal()
@@ -271,6 +277,7 @@ export default pi => {{
                 resumed = session(rpc)
                 assert (resumed != original) == abrupt
                 deadlines = scale_plan(database)
+                before_exit = counters()
             finally:
                 rpc.close()
             requests = [r for _, r in calls()[before[0]:]]
@@ -292,7 +299,7 @@ export default pi => {{
                   len(current), 'responsibilities,', len(source.calls) - before[1], 'source reads,',
                   '1 new admission and provider delivery; resolved review quiet')
             # A separate overdue resume for the same failure must not redeliver.
-            before = miss_deadlines(deadlines)
+            before = miss_deadlines(deadlines, before_exit)
             rpc = start('--session', resumed)
             try:
                 session(rpc)
