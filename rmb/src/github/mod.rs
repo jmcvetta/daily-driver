@@ -110,6 +110,9 @@ impl Reads<'_> {
             } else if !fresh
                 && let Some((epoch, flight)) = flights.get(request)
                 && *epoch == generation
+                // Publication can precede the original caller's cleanup. Only
+                // join unfinished work or a completed, reusable observation.
+                && flight.get().is_none_or(|result| result.as_ref().is_ok_and(|o| o.reusable))
             {
                 Arc::clone(flight)
             } else {

@@ -133,10 +133,20 @@ impl Cache {
     }
 
     // Never retain an open handle or a transaction while waiting on GitHub.
-    pub fn replace(&self, key: &Key, entry: Option<(&str, &Value, Option<u32>)>) -> Option<()> {
+    pub fn replace(
+        &self,
+        key: &Key,
+        entry: Option<(&str, &Value, Option<u32>)>,
+        validated: Option<&str>,
+    ) -> Option<()> {
         let mut db = self.open()?;
         let tx = db.transaction().ok()?;
-        tx.execute("DELETE FROM entries WHERE key=?", [key]).ok()?;
+        // A 304 can evict only the validator actually sent. A 200 supersedes it.
+        tx.execute(
+            "DELETE FROM entries WHERE key=?1 AND (?2 IS NULL OR etag=?2)",
+            params![key, validated],
+        )
+        .ok()?;
         if let Some((tag, facts, next)) = entry {
             let data = serde_json::to_vec(facts).ok()?;
             if data.len() <= MAX_BYTES {

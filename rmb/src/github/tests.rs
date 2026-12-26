@@ -195,7 +195,12 @@ fn concurrent_replacement_cannot_repair_a_different_validator() {
             endpoint.client().considerance().read(&tip()).unwrap()[0],
             SECOND
         );
-        waiting.respond(Response::empty(304)).unwrap();
+        waiting
+            .respond(
+                Response::empty(304)
+                    .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
+            )
+            .unwrap();
         assert_eq!(first.join().unwrap().unwrap()[0], FIRST);
     });
     endpoint.respond(304, Value::Null, &[]);
@@ -394,6 +399,68 @@ fn incomplete_pagination_never_proves_a_collection() {
         assert_eq!(client.considerance().read(&request), Err(Gap::Incomplete));
     }
     endpoint.validators(&[None; 4]);
+}
+
+#[test]
+fn completed_restricted_flight_is_not_joined_before_cleanup() {
+    let endpoint = Endpoint::new();
+    let client = endpoint.client();
+    let pass = client.considerance();
+    // Pause in the exact interval between publishing a result and removing it.
+    endpoint.respond(200, branch(FIRST), &[("Cache-Control", "no-store")]);
+    let flight = Flight::default();
+    let result = flight.get_or_init(|| client.fetch(&tip(), 0));
+    assert_eq!(result.as_ref().unwrap().pages[0], FIRST);
+    pass.flights.lock().unwrap().insert(tip(), (0, flight));
+    endpoint.tip(SECOND);
+    assert_eq!(pass.read(&tip()).unwrap()[0], SECOND);
+    endpoint.validators(&[None, None]);
+}
+
+#[test]
+fn unrelated_link_on_validation_does_not_hide_next_page() {
+    let endpoint = Endpoint::new();
+    let client = endpoint.client();
+    let request = get("issues/1/comments?page=2", Projection::Comments);
+    let next = "</repos/a/b/issues/1/comments?page=3>; rel=next";
+    let prev = "</repos/a/b/issues/1/comments?page=1>; rel=prev";
+    endpoint.respond(
+        200,
+        json!([{"id":1,"updated_at":DATE}]),
+        &[("ETag", TAG), ("Link", next)],
+    );
+    endpoint.respond(200, json!([{"id":2,"updated_at":DATE}]), &[]);
+    assert_eq!(client.considerance().read(&request).unwrap()[1][0]["id"], 2);
+    endpoint.respond(304, Value::Null, &[("Link", prev)]);
+    endpoint.respond(404, Value::Null, &[]);
+    assert_eq!(client.considerance().read(&request), Err(Gap::Http(404)));
+    endpoint.validators(&[None, None, Some(TAG), None]);
+}
+
+#[test]
+fn successor_must_advance_without_changing_filters() {
+    let endpoint = Endpoint::new();
+    let client = endpoint.client();
+    let request = get("issues?since=old&page=2", Projection::Json);
+    for query in [
+        "since=old",
+        "since=new&page=3",
+        "since=old&after=next",
+        "since=old&page=3&page=4",
+    ] {
+        let link = format!("</repos/a/b/issues?{query}>; rel=next");
+        endpoint.respond(200, json!([2]), &[("Link", &link)]);
+        assert_eq!(client.considerance().read(&request), Err(Gap::Incomplete));
+    }
+    let cursor = get("issues?since=old&after=one", Projection::Json);
+    endpoint.respond(
+        200,
+        json!([1]),
+        &[("Link", "</repos/a/b/issues?since=old&after=two>; rel=next")],
+    );
+    endpoint.respond(200, json!([2]), &[]);
+    assert_eq!(client.considerance().read(&cursor).unwrap()[1], json!([2]));
+    endpoint.validators(&[None; 6]);
 }
 
 #[test]

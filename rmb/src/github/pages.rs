@@ -118,17 +118,14 @@ impl Client {
         let reply = self.revalidate(request, url, tag)?;
         let allowed = cache::storable(&reply.headers);
         let replaced = reply.body.is_some();
-        let (facts, next) = if let Some(body) = reply.body {
-            (project(projection, body)?, successor(url, &reply.headers)?)
+        let link = successor(url, &reply.headers)?;
+        let (facts, next, validated) = if let Some(body) = reply.body {
+            (project(projection, body)?, link, None)
         } else {
-            // The retained snapshot, not whatever now occupies this key, owns this 304.
+            // An unrelated Link does not establish that a saved later page vanished.
             let entry = saved.ok_or(Gap::Incomplete)?;
-            let next = if reply.headers.contains_key("link") {
-                successor(url, &reply.headers)?
-            } else {
-                entry.next.map(|n| with_page(url, n))
-            };
-            (entry.facts, next)
+            let next = link.or_else(|| entry.next.map(|n| with_page(url, n)));
+            (entry.facts, next, Some(entry.tag))
         };
         if projection == Projection::Tip && next.is_some() {
             return Err(Gap::Incomplete);
@@ -147,7 +144,7 @@ impl Client {
                 let entry = cache::validator(&reply.headers)
                     .filter(|_| replaced && allowed && canonical)
                     .map(|s| (s, &facts, next.as_ref().map(page)));
-                self.cache.replace(&key, entry);
+                self.cache.replace(&key, entry, validated.as_deref());
             }
         }
         Ok(Page {
@@ -263,18 +260,41 @@ fn with_page(url: &Url, number: u32) -> Url {
     next
 }
 
+type Position<'a> = (std::borrow::Cow<'a, str>, std::borrow::Cow<'a, str>);
+
+fn pagination(url: &Url) -> Result<Option<Position<'_>>, Gap> {
+    let mut fields = url
+        .query_pairs()
+        .filter(|(key, _)| matches!(key.as_ref(), "page" | "before" | "after" | "cursor"));
+    let position = fields.next();
+    if fields.next().is_some() {
+        return Err(Gap::Incomplete);
+    }
+    Ok(position)
+}
+
+fn advances<'a>(current: &Url, url: &'a Url) -> Option<std::borrow::Cow<'a, str>> {
+    let previous = pagination(current).ok()?;
+    let (key, value) = pagination(url).ok()??;
+    if value.is_empty()
+        || previous
+            .as_ref()
+            .is_some_and(|(k, v)| *k != key || *v == value)
+    {
+        return None;
+    }
+    if key == "page" && (page(current) == 0 || page(current).checked_add(1) != Some(page(url))) {
+        return None;
+    }
+    Some(key)
+}
+
 fn valid_next(current: &Url, url: &Url) -> bool {
-    let filter = |(key, _): &(std::borrow::Cow<'_, str>, std::borrow::Cow<'_, str>)| {
-        !matches!(
-            key.as_ref(),
-            "page" | "before" | "after" | "cursor" | "since"
-        )
+    let Some(position) = advances(current, url) else {
+        return false;
     };
-    let mut pages = url.query_pairs().filter(|(k, _)| k == "page");
-    let consecutive = pages.next().is_none()
-        || (pages.next().is_none() && page(current).checked_add(1) == Some(page(url)));
-    consecutive
-        && url.origin() == current.origin()
+    let filter = |(key, _): &Position<'_>| *key != position;
+    url.origin() == current.origin()
         && url.username().is_empty()
         && url.password().is_none()
         && url.fragment().is_none()
