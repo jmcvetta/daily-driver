@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { invokeRmb } from "./rmb.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -1019,7 +1020,8 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		label: "Maintain watch continuation",
 		description: "Maintain watches without granting authority. Observe returns exact item IDs, snapshot and one-use receipt; disposition requires the receipt and every item before ordinary pause or finish. Reconcile unknown ownership; do not start a second writer. Checkpoint only updates state. Stop is immediate for explicit stop, cancellation, stand-down or safety. See `pr`, `embark` or `review-cycle` Omp routes for item and quiet-wait contracts.",
 		parameters: z.object({
-			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover"),
+			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover | rmb"),
+			request: z.string().optional().describe('Only for rmb: JSON {"responsibility":"ci","command":{"op":"inspect"}}; key requires :run:<uuid>.'),
 			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>"),
 			delaySeconds: z.number().int().min(1).max(86400).optional(), state: state.optional(),
 			receipt: z.string().optional(), wait: z.object({ kind: z.string(), deadlines: z.array(z.number().int()) }).optional(),
@@ -1027,6 +1029,13 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		}),
 		execute: async (_id, params, signal, _onUpdate, ctx) => {
 			try {
+				if (params.action === "rmb") {
+					if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) throw new Error("Inactive Omp watch session");
+					const start = epoch;
+					const reply = await invokeRmb(ctx, params, signal);
+					if (shutdown || start !== epoch) throw new Error("Omp watch session changed");
+					return response(JSON.stringify(reply), reply, Boolean(reply.error));
+				}
 				object(params, "watch parameters", new Set(["action", "key", "delaySeconds", "state", "receipt", "wait", "items", "finish"]));
 				if (!["register", "observe", "disposition", "checkpoint", "get", "stop", "recover"].includes(params.action)) throw new Error("Unknown watch action");
 				if (!["checkpoint", "disposition"].includes(params.action) && (params.receipt !== undefined || params.wait !== undefined)) {

@@ -286,6 +286,21 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+	watchCheck("rmb refuses asserted identity, incomplete native bindings and stale sessions without journal writes", async create => {
+		const s = await create();
+		const params = { action: "rmb", key: PR_RUN, request: '{"responsibility":"ci","command":{"op":"inspect"}}' };
+		const asserted = await s.call({ ...params, agent: { kind: "main", id: "Main" } });
+		assert.equal(asserted.isError, true);
+		assert.match(asserted.details.error, /Expected only/);
+		assert.match((await s.call(params)).details.error, /native Omp agent/);
+		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
+		s.ctx.agent = { kind: "sub", id: "Main" };
+		assert.match((await s.call(params)).details.error, /native Omp agent/);
+		s.setSessionId("unrelated");
+		assert.match((await s.call(params)).details.error, /Inactive/);
+		assert.deepEqual(s.entries, []);
+		assert.equal(s.timers.size, 0);
+	});
 	watchCheck("ordinary turns do not reread old journal rows or enumerate unrelated jobs", async create => {
 		const entries = Array.from({ length: 384 }, (_, i) => ({
 			type: "message", id: `history-${i}`, parentId: i ? `history-${i - 1}` : null,

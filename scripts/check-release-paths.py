@@ -39,6 +39,7 @@ SHIPPED = frozenset(
         "agents",
         "extensions",
         "hooks",
+        "rmb",
         "rules",
         "scripts",
         "skills",

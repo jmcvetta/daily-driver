@@ -1,0 +1,16 @@
+[package]
+name = "rmb"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+regex = "1.13.2"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+rustix = { version = "1.1.7", features = ["process", "fs"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.24"
+uuid = { version = "1.30.0", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -261,13 +261,9 @@ check-omp-extension:
 check-rust-quality:
 	python3 scripts/check-rust-quality.py
 
-# Remembrancer validation: quality gates plus locked tests when the crate exists.
+# Remembrancer validation: quality gates plus locked tests.
 check-rmb: check-rust-quality
-	@if [ -f rmb/Cargo.toml ]; then \
-		cargo test --locked --manifest-path rmb/Cargo.toml; \
-	else \
-		printf '%s\n' 'check-rmb: rmb/Cargo.toml not present; locked tests skipped'; \
-	fi
+	cargo test --locked --manifest-path rmb/Cargo.toml
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs

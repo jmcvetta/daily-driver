@@ -320,7 +320,7 @@ any `*.rs` file, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml
 `rust-quality-exceptions.json`, `.cargo/`, the checker script or its installer.
 A `check-rmb` selection runs `make check-rmb`, which runs
 `make check-rust-quality` first and then `cargo test --locked --manifest-path
-rmb/Cargo.toml` when `rmb/Cargo.toml` exists. There is no advisory period, no
+rmb/Cargo.toml`. There is no advisory period, no
 baseline and no averaging: an excess of one fails `Checks`.
 
 | Measure | Maximum | Tool / rule |

@@ -81,6 +81,7 @@ check-omp-extension:
   - 'extensions/undertaking-routing.mjs'
   - 'extensions/pr-supervisor-tools.mjs'
   - 'extensions/pr-supervision-inbox.mjs'
+  - 'extensions/rmb.mjs'
   - 'extensions/watch-continuation.mjs'
   - 'scripts/watch-continuation-cases.mjs'
   - 'scripts/undertaking-routing-cases.mjs'
