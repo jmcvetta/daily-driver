@@ -4,9 +4,11 @@ import json
 import os
 from pathlib import Path
 import runpy
+import select
 import sqlite3
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -151,9 +153,18 @@ def exercise(server, base):
     held = result("RMB_MAIN-2")["inspection"]
     assert held["record"]["holds"] == ["landing"]
     assert result("RMB_MAIN-3")["inspection"] == held
-    expected = {**held, "record": {**held["record"], **snapshot}, "unresolved": pending}
-    assert result("RMB_RESUME-1")["inspection"] == expected
-    assert result("RMB_FORK-1")["inspection"] == result("RMB_FORK-2")["inspection"] == expected
+    # Resume reconciles the pending request. Without a connected fact source
+    # it must preserve the original attempt and budget, not invent success.
+    resumed = result("RMB_RESUME-1")["inspection"]
+    fork = result("RMB_FORK-1")["inspection"]
+    assert fork == result("RMB_FORK-2")["inspection"]
+    for view, revision in ((resumed, 14), (fork, 15)):
+        saved = view["record"]
+        assert view["unresolved"] == pending and view["coverage"] == "failed"
+        assert saved["revision"] == revision and saved["failure"][0] == "incomplete", view
+        assert saved["last_success"] is None and saved["holds"] == ["landing"]
+        assert saved["ministration"] == snapshot["ministration"] and saved["delivery"] == snapshot["delivery"]
+        assert saved["plan"]["due"] <= saved["failure"][1] + 30_000
     for key in ("RMB_CHILD-1", "RMB_OTHER-1"):
         assert "not found" in result(key)["error"]
     child = result("RMB_CHILD-2")["inspection"]
@@ -167,6 +178,104 @@ def exercise(server, base):
     assert not (base / "sandbox/rmb-marker-never").exists()
     print("Omp main and child isolated; resume and fork preserved controls, request and budget; unrelated session denied")
     print("Live Omp native worker facts reached Rust and unlisted variant with command was refused")
+    lifecycle(base, env, original, database, extension, server)
+
+
+def lifecycle(base, env, original, database, extension, server):
+    """Stop a real native timer pass while SQLite blocks, then miss three scaled deadlines."""
+    log = base / "native-passes"
+    started = base / "timer-started"
+    os.mkfifo(started)
+    reader = os.open(started, os.O_RDWR | os.O_NONBLOCK)
+    wrapper = base / "record-pass"
+    wrapper.write_text(f"""#!/usr/bin/python3
+import json, os, sys
+raw = sys.stdin.buffer.read()
+fd = os.memfd_create("request")
+os.write(fd, raw)
+os.lseek(fd, 0, 0)
+os.dup2(fd, 0)
+with open({str(log)!r}, "a") as out:
+    print(os.getpid(), *json.loads(raw)["triggers"], file=out)
+with open({str(started)!r}, "w") as out:
+    print(os.getpid(), file=out)
+os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
+""")
+    wrapper.chmod(0o700)
+    env_binary = env["DAILY_DRIVER_RMB"]
+    env = {**env, "DAILY_DRIVER_RMB": str(wrapper)}
+    profile = dict(extensions=[extension], extra_args=["--session", original])
+
+    def resume():
+        rpc = Rpc(base, env, **profile)
+        try:
+            assert select.select([reader], [], [], 6)[0], log.read_text()
+            os.read(reader, 32)
+            rpc.send({"type": "get_state", "id": "resumed"})
+            rpc.until(lambda frame: frame.get("id") == "resumed")
+            return rpc
+        except BaseException:
+            rpc.close()
+            raise
+
+    counts = dict(server.counts)
+    db = sqlite3.connect(database)
+    try:
+        with db:
+            db.execute("UPDATE obligations SET record=json_set(record,'$.ministration',NULL,'$.delivery',NULL)")
+            db.execute("""INSERT INTO obligations SELECT run, '"ci"', record FROM obligations""")
+        for abrupt in (False, True):
+            with db:
+                # The timer is real. A short, explicit deadline keeps the proof bounded.
+                deadline = time.time_ns() // 1_000_000 + 3500
+                db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)", (deadline,))
+            log.write_text("")
+            rpc = resume()
+            try:
+                assert len(log.read_text().splitlines()) == 1, log.read_text()
+                db.execute("BEGIN EXCLUSIVE")
+                assert select.select([reader], [], [], 6)[0], log.read_text()
+                pid = int(os.read(reader, 32))
+                lines = log.read_text().splitlines()
+                assert len(lines) == 2 and lines[1].endswith("{}"), lines
+                assert pid == int(lines[1].split()[0])
+                pidfd = os.pidfd_open(pid)
+                try:
+                    assert not select.select([pidfd], [], [], 0.1)[0], "pass was not blocked"
+                    assert Path(f"/proc/{pid}/exe").resolve() == Path(env_binary)
+                    if abrupt:
+                        rpc.process.kill()
+                    rpc.close()
+                    assert select.select([pidfd], [], [], 0.5)[0], "orphaned rmb"
+                finally:
+                    os.close(pidfd)
+            finally:
+                if rpc.process.poll() is None:
+                    rpc.close()
+                db.rollback()
+            # Advance the disposable deadlines by three healthy CI intervals.
+            with db:
+                db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)", (deadline - 360_000,))
+            before = db.execute("SELECT record FROM obligations ORDER BY responsibility").fetchall()
+            assert log.read_text().splitlines() == lines and server.counts == counts
+            resumed = resume()
+            try:
+                passes = log.read_text().splitlines()[len(lines):]
+                assert len(passes) == 1 and "'resume': True" in passes[0], passes
+                after = db.execute("SELECT record FROM obligations ORDER BY responsibility").fetchall()
+                assert len(after) == 2
+                for old, new in zip(before, after):
+                    record = json.loads(new[0])
+                    assert record["revision"] == json.loads(old[0])["revision"] + 1
+                    assert record["plan"]["due"] > time.time_ns() // 1_000_000
+                    assert record["failure"][0] == "incomplete" and record["last_success"] is None
+                assert server.counts == counts
+            finally:
+                resumed.close()
+            print("Abrupt" if abrupt else "Normal", "disconnect stopped the pass; one resume covered both overdue obligations")
+    finally:
+        os.close(reader)
+        db.close()
 
 
 if __name__ == "__main__":

@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
+const MAX_REQUEST = 65536;
+const MAX_EXAMINE_REQUEST = 512 * 1024;
+
 // Omp gives unrelated main agents the same id. A native fork preserves the
 // original journal entries, not the session id. Use metadata only: no text,
 // session path, prompt, model-supplied owner or mutable session title.
@@ -37,7 +40,10 @@ function childEnv() {
 	];
 	const extra = {};
 	for (const name of names) if (process.env[name] !== undefined) extra[name] = process.env[name];
-	return { HOME: homedir(), PATH: process.env.PATH, XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, ...extra };
+	return {
+		HOME: homedir(), PATH: process.env.PATH, XDG_STATE_HOME: process.env.XDG_STATE_HOME,
+		XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, RMB_OMP_PID: String(process.pid), ...extra,
+	};
 }
 
 function spawnRmb(executable, input, timeout, signal) {
@@ -60,10 +66,10 @@ function spawnRmb(executable, input, timeout, signal) {
 	});
 }
 
-async function exchange(ctx, operation, signal, timeout, maxBytes) {
+async function exchange(ctx, operation, signal, executable = executablePath(), timeout = 5000, maxBytes = MAX_REQUEST) {
 	const session = ctx.sessionManager?.getSessionId?.();
 	const agent = binding(ctx);
-	const executable = executablePath();
+	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
 	const input = JSON.stringify({ version: 1, agent, ...operation });
 	if (Buffer.byteLength(input) > maxBytes) throw new Error("Oversized rmb request");
 	signal?.throwIfAborted();
@@ -103,13 +109,14 @@ export async function invokeRmb(ctx, params, signal) {
 	catch { throw new Error("Invalid rmb request JSON"); }
 	const isExamine = request !== null && typeof request === "object" && !Array.isArray(request) && Object.hasOwn(request, "examine");
 	if (!isExamine) {
-		const reply = await exchange(ctx, { key: params.key, request }, signal, 5000, 65536);
+		const reply = await exchange(ctx, { key: params.key, request }, signal);
 		if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
 		return reply;
 	}
+	// Caller-supplied native facts are discarded; only adapter-gathered facts are forwarded.
 	const clean = { ...request };
 	delete clean.native;
-	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, 30000, 512 * 1024);
+	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, executablePath(), 30000, MAX_EXAMINE_REQUEST);
 	if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
 		signal?.throwIfAborted();
 		const native = {};
@@ -119,8 +126,75 @@ export async function invokeRmb(ctx, params, signal) {
 			native.session_id = ctx.sessionManager.getSessionId();
 		}
 		signal?.throwIfAborted();
-		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, 30000, 512 * 1024);
+		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, executablePath(), 30000, MAX_EXAMINE_REQUEST);
 	}
 	if (!(Array.isArray(reply.evidence) || reply.native_sources || reply.error)) throw new Error("Invalid rmb protocol response");
 	return reply;
+}
+
+/** Forward native triggers and replace the one live timer with Rust's deadline. */
+export function connectRmb(ctx, signal) {
+	let timer;
+	const executable = executablePath();
+	let active;
+	const pending = [];
+	// Reserve the fixed version, native role, 64-byte lineage and array
+	// delimiters. Count each frame's UTF-8 bytes including its separator.
+	const capacity = MAX_REQUEST - 256;
+	let remaining = 0;
+	function enqueue(frame) {
+		const bytes = Buffer.byteLength(JSON.stringify(frame)) + 1;
+		if (bytes > capacity) throw new Error("Oversized rmb event");
+		if (!pending.length || bytes > remaining) {
+			pending.push([]);
+			remaining = capacity;
+		}
+		pending.at(-1).push(frame);
+		remaining -= bytes;
+	}
+	function clear() {
+		if (timer !== undefined) ctx.clearTimer(timer);
+		timer = undefined;
+	}
+	signal.addEventListener("abort", clear, { once: true });
+	async function drain() {
+		try {
+			while (pending.length && !signal.aborted) {
+				// Forward arrivals together. Only Rust interprets or combines them.
+				const triggers = pending.shift();
+				try {
+					const reply = await exchange(ctx, { triggers }, signal, executable);
+					if (signal.aborted) return;
+					if (reply.error) throw new Error(reply.error);
+					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
+					if (pending.length || reply.deadline === null) continue;
+					if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
+					// Native timers use a signed 32-bit millisecond delay.
+					const delay = Math.min(2_147_483_647, Math.max(0, reply.deadline - Date.now()));
+					const id = ctx.setTimeout(() => {
+						if (timer === id) return trigger();
+					}, delay);
+					timer = id;
+				} catch (error) {
+					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+				}
+			}
+		} finally {
+			active = undefined;
+		}
+	}
+	function trigger(event = {}) {
+		if (signal.aborted) return;
+		if (event.hints?.length) {
+			const { hints, ...header } = event;
+			enqueue({ ...header, hints: [hints[0]] });
+			for (let i = 1; i < hints.length; i++) enqueue({ hints: [hints[i]] });
+		} else {
+			enqueue(event);
+		}
+		clear();
+		active ??= drain();
+		return active;
+	}
+	return trigger;
 }

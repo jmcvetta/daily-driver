@@ -1,6 +1,9 @@
 use rmb::examination::{ExamineRequest, NativePayload, examine_request};
 use rmb::github::{Access, Client};
-use rmb::obligations::{Agent, Command, Error, Run, Scope, Store};
+use rmb::obligations::{
+    Agent, Command, Error, Event, Failure, Inspection, Outcome, Run, Scope, Store,
+    schedule::{Consumer, Decision, Examination, Output, Trigger},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -10,29 +13,30 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+use uuid::Uuid;
 
 const MAX_OBLIGATION_REQUEST: u64 = 64 * 1024;
 const MAX_INPUT: u64 = 512 * 1024;
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Envelope {
     version: u8,
     agent: Agent,
-    key: String,
-    request: IncomingRequest,
+    #[serde(flatten)]
+    operation: Operation,
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
-enum IncomingRequest {
-    Obligation(ObligationRequest),
-    Examine(ExamineEnvelope),
+#[serde(untagged, deny_unknown_fields)]
+enum Operation {
+    Tool { key: String, request: Request },
+    Native { triggers: Vec<Trigger> },
+    Examine { key: String, request: ExamineEnvelope },
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ObligationRequest {
+struct Request {
     responsibility: Scope,
     command: Command,
 }
@@ -106,6 +110,36 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     Ok(json!({"version": 1, "evidence": evidence}))
 }
 
+// An unconnected fact source is a gap, never success or permission to act.
+#[derive(Default)]
+struct Live {
+    gaps: usize,
+}
+
+impl Consumer for Live {
+    fn now(&self) -> u64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+    }
+
+    fn examine(&mut self, _: &Inspection<'_>) -> Examination {
+        Examination { evidence: Event::Failed(Failure::Incomplete), changed: false, earlier: None, reconciled: None }
+    }
+
+    fn decide(&mut self, _: &Inspection<'_>) -> Decision {
+        Decision::Wait
+    }
+
+    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome {
+        Outcome::Rejected
+    }
+
+    fn emit(&mut self, _: &Inspection<'_>, output: Output) {
+        if output == Output::CoverageGap {
+            self.gaps += 1;
+        }
+    }
+}
+
 fn dispatch() -> Result<Value, Error> {
     let mut input = Vec::new();
     io::stdin().take(MAX_INPUT + 1).read_to_end(&mut input)?;
@@ -117,26 +151,49 @@ fn dispatch() -> Result<Value, Error> {
         return Err(Error::Invalid);
     }
     let directory = state_directory()?;
-    match envelope.request {
-        IncomingRequest::Examine(examine) => examine_reply(examine, &directory),
-        IncomingRequest::Obligation(request) => {
+    match envelope.operation {
+        Operation::Examine { key, request } => {
+            Run::parse(&key)?;
+            examine_reply(request, &directory)
+        }
+        Operation::Tool { key, request } => {
             if input.len() as u64 > MAX_OBLIGATION_REQUEST {
                 return Err(Error::Invalid);
             }
-            let run = Run::parse(&envelope.key)?;
             let store = Store::new(&directory, &envelope.agent)?;
-            let inspection = store.execute(
-                &run,
-                request.responsibility,
-                request.command,
-                now_ms()?,
-            )?;
-            Ok(json!({"version": 1, "inspection": inspection}))
+            let run = Run::parse(&key)?;
+            let refresh = !matches!(request.command, Command::Inspect {});
+            let inspection = store.execute(&run, request.responsibility, request.command, now_ms()?)?;
+            Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
+        }
+        Operation::Native { triggers } => {
+            if input.len() as u64 > MAX_OBLIGATION_REQUEST {
+                return Err(Error::Invalid);
+            }
+            let store = Store::new(&directory, &envelope.agent)?;
+            let mut live = Live::default();
+            let mut trigger = Trigger::default();
+            for incoming in triggers {
+                trigger.resume |= incoming.resume;
+                trigger.hints.extend(incoming.hints);
+            }
+            let deadline = store.consider(&trigger, &mut live)?;
+            let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
+            Ok(json!({"version":1, "deadline":deadline, "notice":notices}))
         }
     }
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    if let Some(parent) = env::var_os("RMB_OMP_PID") {
+        use rustix::process::{Signal, getppid, set_parent_process_death_signal};
+        // Arm before checking the spawning PID to close the fork/exec race.
+        if set_parent_process_death_signal(Some(Signal::KILL)).is_err()
+            || getppid().map(|pid| pid.as_raw_pid()) != parent.to_str().and_then(|p| p.parse().ok()) {
+            std::process::exit(1);
+        }
+    }
     let reply = dispatch().unwrap_or_else(|error| json!({"version":1,"error":error.to_string()}));
     println!("{reply}");
 }

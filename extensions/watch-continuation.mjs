@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { invokeRmb } from "./rmb.mjs";
+import { connectRmb, invokeRmb } from "./rmb.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -321,6 +321,15 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let journalCache;
 	let epoch = 0;
 	let rmbSession = new AbortController();
+	let triggerRmb;
+
+	function resumeRmb(ctx) {
+		// A new session may not yet have a persisted native lineage.
+		const manager = ctx.sessionManager;
+		if (!manager?.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
+		triggerRmb = connectRmb(ctx, rmbSession.signal);
+		return triggerRmb({ resume: true });
+	}
 	let timer;
 	let timerContext;
 	let admission;
@@ -645,6 +654,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		if (navigation || shutdown || id !== sessionId) {
 			rmbSession.abort();
 			rmbSession = new AbortController();
+			triggerRmb = undefined;
 			journalCache = undefined;
 			clearTimer();
 			epoch++;
@@ -1037,6 +1047,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					const lifetime = rmbSession.signal;
 					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
 					const reply = await invokeRmb(ctx, params, requestSignal);
+					if (reply.refresh && !lifetime.aborted) {
+						triggerRmb ??= connectRmb(ctx, lifetime);
+						await triggerRmb();
+					}
 					if (lifetime.aborted) throw new Error("Omp watch session changed");
 					return response(JSON.stringify(reply), reply, Boolean(reply.error));
 				}
@@ -1242,6 +1256,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			shutdown = false;
 			bind(ctx, true);
 			arm(ctx);
+			return resumeRmb(ctx);
 		});
 	}
 	pi.on("session_shutdown", () => {
@@ -1263,8 +1278,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			journalCache = undefined;
 			rmbSession.abort();
 			rmbSession = new AbortController();
+			triggerRmb = undefined;
 			bind(ctx);
 			arm(ctx);
+			return resumeRmb(ctx);
 		});
 	}
 	pi.on("agent_end", (_event, ctx) => {
@@ -1354,6 +1371,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	return {
 		hasOwnerPr, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
+		/** Forward a bound native result without issuing an independent wake. */
+		rmbResult(ctx, hints) {
+			if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) return;
+			return triggerRmb?.({ hints });
+		},
 		/** Inventory this PR's watches; any damaged registration may match it and is reported. */
 		inspectPr(ctx, identity) {
 			bind(ctx);
