@@ -40,6 +40,9 @@ pub struct PullRequestStatus {
     pub labels: Vec<String>,
     pub head_sha: String,
     pub source_branch: String,
+    /// GitHub may still be computing mergeability for a new head.
+    #[serde(default)]
+    pub mergeable: Option<bool>,
     pub target_branch: String,
     pub source_repository: Option<String>,
     pub target_repository: Option<String>,

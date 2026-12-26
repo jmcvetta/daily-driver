@@ -224,8 +224,10 @@ flowchart TB
   Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
   Rmb -->|"Fenced delivery tickets"| Pi
   Rmb --> Obligations["Private SQLite per obligee"]
-  Rmb --> Client["Rust GitHub read client"]
+  Rmb --> Client["Rust GitHub client"]
   Client -->|"PR status, live base, head CI and feedback"| GitHub
+  Client -->|"Authorized expected-head update, then fresh ancestry checks"| GitHub
+  Rmb -->|"Verified update: operator UI only"| Pi
   Client --> Projections["Private REST projections per OS user"]
   Rmb -->|"earliest actionable deadline"| Timer["One native session timer"]
   Timer -->|"expiry while connected"| Rmb
@@ -367,9 +369,26 @@ ends maintenance unless a prior request still needs reconciliation.
 Inspection shows `last_pr` as of `last_success`; a later gap is not a fresh
 result. A landing hold cannot suppress a CI failure.
 
-Run `cargo build --locked --manifest-path rmb/Cargo.toml` and
-`python3 scripts/probe-rmb.py --pr` to exercise the installed binary in
-a disposable Omp home with loopback GitHub and model endpoints.
+Only explicit `clean-branch-update` authority on PR currency permits a
+same-repository branch update. Rust commits the expected head, source,
+target and examined tip with a per-PR exclusion in private SQLite before
+sending one PUT. A stopped or disconnected request retains its exclusion
+until resolved. A rejection allows at most three submissions in all.
+Acceptance or uncertainty permits up to five fresh verification passes,
+not a second write. Both budgets survive restart and use increasing delays.
+A verified head must contain both original commits. It invalidates prior CI
+and review conclusions, even when the next read fails. A later base advance
+is a separate gap.
+
+Only a verified transition returns an Operator Notice for native Omp
+`ui.notify`. The UI result is inspection evidence, not a delivery ticket;
+loss or failure does not cause replay. Conflicts and exhausted budgets
+use the separate Remembrance route.
+
+Build with `cargo build --locked --manifest-path rmb/Cargo.toml`. Run
+`python3 scripts/probe-rmb.py --pr` for recovery, `--notice` for UI isolation
+through compaction and branching, and `--ministration` for controlled updates
+and interruption. Each uses a disposable Omp home and loopback endpoints.
 
 Omp forwards a session resume, a native result or the expiry of one managed
 timer to `rmb`. A successful change to an obligation also refreshes the timer.

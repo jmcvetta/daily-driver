@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use uuid::Uuid;
 
 mod store;
+mod ministration;
+pub use ministration::{Display, Notice, UpdateBasis};
 /// Admits a Remembrance and reconciles native Omp turn events.
 pub mod intonation;
 pub use store::Store;
@@ -242,6 +244,24 @@ pub enum Outcome {
 pub struct Ministration {
     /// Correlates the outstanding request with later evidence.
     pub request: Uuid,
+    /// Immutable comparison anchors, independent of later observations.
+    #[serde(default)]
+    pub basis: Option<UpdateBasis>,
+    /// Count admitted requests, including the current one.
+    #[serde(default)]
+    pub submissions: u8,
+    /// Count verifications before contacting GitHub, including interrupted reads.
+    #[serde(default)]
+    pub checks: u8,
+    /// A hint cannot advance this retry boundary.
+    #[serde(default)]
+    pub retry_at: Option<u64>,
+    /// Native UI observation, never a delivery obligation.
+    #[serde(default)]
+    pub display: Option<Display>,
+    /// Commit that proved both ancestry checks.
+    #[serde(default)]
+    pub verified_head: Option<String>,
     /// Admission time in Unix milliseconds.
     pub started: u64,
     /// Most recent outcome known for this specific attempt.
@@ -263,6 +283,12 @@ pub enum Event {
     },
     Failed(Failure),
     BeginUpdate(Uuid),
+    /// Reserve one verification read before leaving SQLite.
+    VerifyUpdate,
+    /// No more automatic checks for the unresolved request.
+    VerificationExhausted,
+    /// One-way observation from native Omp UI.
+    Displayed(Uuid, Display),
     UpdateResult(Uuid, Outcome),
     /// Keep a matter due until the native queue and prior turn are clear.
     DeferDelivery,
@@ -280,6 +306,9 @@ pub struct PrEvidence {
     pub draft: bool,
     /// Exact commit examined.
     pub head: String,
+    /// Same-repository source branch eligible for clean updates.
+    #[serde(default)]
+    pub source: Option<String>,
     /// Target branch at the time of the examination.
     pub base: String,
     /// Live comparison, absent for terminal PRs.
@@ -321,6 +350,12 @@ pub struct Record {
     /// Facts as of last_success; a subsequent failure leaves coverage unknown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_pr: Option<Box<PrEvidence>>,
+    /// Exact verified maintenance head, to distinguish an update from a new review finding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maintenance_head: Option<String>,
+    /// Shared verified updates already reflected in this lineage's evidence.
+    #[serde(default)]
+    maintenance_generation: u64,
     /// Time before which GitHub prohibited another request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
@@ -359,6 +394,8 @@ impl Record {
             discharged: None,
             last_success: None,
             last_pr: None,
+            maintenance_head: None,
+            maintenance_generation: 0,
             retry_after: None,
             failure: None,
             blockers: None,
@@ -399,10 +436,12 @@ impl Record {
                     PrLifecycle::Open => None,
                 };
                 self.apply(Event::Examined { blockers: None, attention, completion }, now, responsibility)?;
+                let matter = self.exhausted_request().or(facts.matter);
                 if let Some(delivery) = &mut self.delivery
-                    && facts.matter != Some(delivery.remembrance) {
+                    && matter != Some(delivery.remembrance) {
                     delivery.retry_at = None;
                 }
+                self.maintenance_head = None;
                 self.last_pr = Some(facts);
                 if self.pending().is_none() {
                     self.discharged = completion;
@@ -432,29 +471,11 @@ impl Record {
                 self.blockers = None;
                 self.completion = None;
             }
-            Event::BeginUpdate(request) => {
-                self.permit(Scope::Currency)?;
-                if responsibility != Scope::Currency
-                    || self.authority != Authority::CleanBranchUpdate
-                    || self.pending().is_some()
-                {
-                    return Err(Error::Fenced);
-                }
-                self.ministration = Some(Ministration {
-                    request,
-                    started: now,
-                    outcome: Outcome::Pending,
-                    observed: None,
-                });
-            }
-            Event::UpdateResult(request, outcome) => {
-                if self.pending() != Some(request) {
-                    return Err(Error::Fenced);
-                }
-                let attempt = self.ministration.as_mut().ok_or(Error::Fenced)?;
-                attempt.outcome = outcome;
-                attempt.observed = Some(now);
-            }
+            Event::BeginUpdate(request) => self.begin_update(request, responsibility, now)?,
+            Event::VerifyUpdate => self.reserve_check(now)?,
+            Event::VerificationExhausted => self.attention = Some(Attention::Exhausted),
+            Event::UpdateResult(request, outcome) => self.update_result(request, outcome, now)?,
+            Event::Displayed(id, display) => self.displayed(id, display)?,
             Event::DeferDelivery => self.deferred = true,
             Event::BeginDelivery(remembrance) => {
                 self.permit(Scope::Delivery)?;

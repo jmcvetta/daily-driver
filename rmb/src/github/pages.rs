@@ -37,21 +37,7 @@ impl Client {
                 projection,
                 ..
             } => {
-                let valid = |name: &str| {
-                    !matches!(name, "" | "." | "..")
-                        && name
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-                };
-                if !repository
-                    .split_once('/')
-                    .is_some_and(|(owner, repo)| valid(owner) && valid(repo))
-                {
-                    return Err(Gap::Invalid);
-                }
-                let base = root
-                    .join(&format!("repos/{repository}/"))
-                    .map_err(|_| Gap::Invalid)?;
+                let base = self.repository_url(repository)?;
                 let url = base.join(route).map_err(|_| Gap::Invalid)?;
                 if !url.as_str().starts_with(base.as_str()) || url.fragment().is_some() {
                     return Err(Gap::Invalid);

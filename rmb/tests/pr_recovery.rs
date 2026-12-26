@@ -1,4 +1,6 @@
 mod support;
+#[path = "support/ministration.rs"]
+mod ministration;
 
 use serde_json::{Value, json};
 use std::{io::Write, path::Path, process::{Command, Stdio}, sync::{Arc, Mutex}};
@@ -27,6 +29,7 @@ struct Remote {
     feedback: u64,
     tips: usize,
     during: Option<Box<dyn FnOnce() + Send>>,
+    update: Option<ministration::Update>,
 }
 
 impl Remote {
@@ -36,6 +39,10 @@ impl Remote {
             Some(Fault::Denied) => return MockReply::status(401, json!({})),
             Some(Fault::Limited) => return MockReply::status(429, json!({})).with_header("Retry-After","600"),
             _ => (),
+        }
+        if let Some(update) = &mut self.update
+            && let Some(answer) = update.answer(req, &mut self.head, &mut self.result) {
+            return answer;
         }
         let data = if url.ends_with("/pulls/42") {
             let state = self.state;
@@ -106,7 +113,7 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let remote = Arc::new(Mutex::new(Remote { head:H1, state:"open", result:None,
-            fault:None, checks:CheckInventory::default(), feedback:0, tips:0, during:None }));
+            fault:None, checks:CheckInventory::default(), feedback:0, tips:0, during:None, update:None }));
         let shared = remote.clone();
         let server = MockGitHub::new(move |_, req| shared.lock().unwrap().answer(req));
         let api = server.root.trim_end_matches('/').strip_prefix("http://").unwrap();
