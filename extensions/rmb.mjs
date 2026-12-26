@@ -108,16 +108,22 @@ export function installIntonation(pi, lifetime, refresh) {
 	// Omp can include historical custom messages in agent_end, even on a
 	// fork. Correlate callbacks only with this live send, never a replay.
 	let callback;
+	function correlated(message) {
+		return callback && callback.signal === lifetime() && isRemembrance(message) &&
+			message.details?.callback === callback.id;
+	}
 	function current(message) {
-		return isRemembrance(message) && callback?.signal === lifetime() &&
-			!callback.signal.aborted && message.details?.callback === callback.id;
+		return correlated(message) && !callback.signal.aborted;
+	}
+	async function journal(ticket, observation) {
+		await pi.appendEntry(OBSERVATION, { ticket, observation });
 	}
 	function forward(ctx, ticket, observation) {
 		const signal = lifetime();
 		// Keep native evidence if Omp shuts down before the Rust exchange
 		// finishes. Custom entries never become conversation messages.
-		pi.appendEntry(OBSERVATION, { ticket, observation });
-		const pending = Promise.resolve(events).then(async () => {
+		const pending = Promise.all([events, journal(ticket, observation)]).then(async () => {
+			if (signal.aborted) return;
 			const reply = await exchange(ctx, { ticket, observation }, signal);
 			if (reply.error) throw new Error(reply.error);
 			if (observation.event !== "admission" && !signal.aborted) await refresh();
@@ -136,12 +142,14 @@ export function installIntonation(pi, lifetime, refresh) {
 		if (event.willContinue || event.isTerminal === false) return;
 		const reason = event.messages?.at(-1)?.stopReason;
 		for (const message of event.messages ?? []) {
-			if (current(message)) {
+			// Shutdown can cancel this lifetime before its final callback.
+			// Navigation replaces it, so never journal into the next session.
+			if (correlated(message)) {
 				callback = undefined;
 				return forward(ctx, message.details.ticket, { event: "terminal", reason });
 			}
 		}
-		return refresh();
+		if (!lifetime().aborted) return refresh();
 	});
 	async function includeCurrent(ctx, message, signal) {
 		if (!current(message)) return false;

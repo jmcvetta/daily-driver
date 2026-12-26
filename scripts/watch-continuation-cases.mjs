@@ -6,6 +6,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
+import { installIntonation } from "../extensions/rmb.mjs";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
 
@@ -287,6 +288,37 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+	watchCheck("rmb retains a late terminal only for the cancelled lifetime and waits for the journal", async () => {
+		const handlers = {}, entries = [], diagnostics = [];
+		let controller = new AbortController(), message, refreshes = 0;
+		const ctx = { ui: { notify: text => diagnostics.push(text) } };
+		const send = installIntonation({
+			on: (name, handler) => { handlers[name] = handler; },
+			sendMessage: value => { message = { role: "custom", ...value }; },
+			appendEntry: async (_type, data) => {
+				await setImmediate();
+				if (data.observation.event === "admission") throw new Error("journal unavailable");
+				entries.push(data);
+			},
+		}, () => controller.signal, () => refreshes++);
+		send(controller.signal, "first", "Reminder");
+		await handlers.message_start({ message }, ctx);
+		assert.deepEqual(diagnostics, ["Remembrancer: journal unavailable"]);
+		controller.abort();
+		await handlers.message_start({ message }, ctx);
+		assert.deepEqual(await handlers.context({ messages: [message] }, ctx), { messages: [] });
+		const terminal = () => handlers.agent_end({ messages: [message, { stopReason: "aborted" }] }, ctx);
+		await terminal();
+		assert.deepEqual(entries, [{ ticket: "first", observation: { event: "terminal", reason: "aborted" } }]);
+		assert.equal(refreshes, 0);
+		controller = new AbortController();
+		send(controller.signal, "second", "Reminder");
+		controller.abort();
+		controller = new AbortController();
+		await terminal();
+		assert.equal(entries.length, 1);
+		assert.equal(diagnostics.length, 1);
+	});
 	watchCheck("rmb refuses asserted identity, incomplete native bindings and stale sessions without journal writes", async create => {
 		const s = await create();
 		const params = { action: "rmb", key: PR_RUN, request: '{"responsibility":"ci","command":{"op":"inspect"}}' };
