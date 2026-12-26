@@ -427,6 +427,18 @@ attributable errors fail only their subject, and unattributable failures or
 write fences leave affected answers unknown. These rules are independent of
 the obligation commands above.
 
+**Eight Examinations in Rust.** `{"examine":{"subjects":[...]}}` in the same
+`rmb` watch action runs the closed `rmb::examination` dispatcher: PR status,
+branch currency, CI status, PR feedback, issue status, epic graph, worker
+status and service status. Each subject returns typed facts with revision
+coverage or distinguishes a failed read from insufficient evidence without
+advancing last success. When native inventories are needed, Rust returns
+`native_sources` first; the adapter collects owner-checked native job rows
+(plus native numeric `availableSlots` only when Omp exposes it) and raw
+`omp ps list --json` facts and forwards them on a second pass. JavaScript
+neither selects variants nor classifies evidence. Epic graph evidence retains
+historical closing PRs separately from current pull request resolution.
+
 `github-cache/` under the state directory holds only bounded REST
 projections, keyed by request and access context. Each page needs its own
 GitHub validation. GraphQL answers stay in memory. Removing the cache costs

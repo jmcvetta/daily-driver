@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
 const MAX_REQUEST = 65536;
+const MAX_EXAMINE_REQUEST = 512 * 1024;
 
 // Omp gives unrelated main agents the same id. A native fork preserves the
 // original journal entries, not the session id. Use metadata only: no text,
@@ -26,47 +27,53 @@ function binding(ctx) {
 	return { role: kind, lineage };
 }
 
-/** Forward one bounded request, returning only to the originating live Omp agent. */
-export async function invokeRmb(ctx, params, signal) {
-	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
-		throw new Error("Expected only action, key and request");
-	}
-	let request;
-	try { request = JSON.parse(params.request); }
-	catch { throw new Error("Invalid rmb request JSON"); }
-	const reply = await exchange(ctx, { key: params.key, request }, signal);
-	if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
-	return reply;
-}
-
 function executablePath() {
-	return process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
+	const executable = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
+	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
+	return executable;
 }
 
-async function exchange(ctx, operation, signal, executable = executablePath()) {
-	const session = ctx.sessionManager?.getSessionId?.();
-	const agent = binding(ctx);
-	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
-	const input = JSON.stringify({ version: 1, agent, ...operation });
-	if (Buffer.byteLength(input) > MAX_REQUEST) throw new Error("Oversized rmb request");
-	signal?.throwIfAborted();
-	const raw = await new Promise((resolve, reject) => {
+function childEnv() {
+	const names = [
+		"GH_TOKEN", "GITHUB_TOKEN", "RMB_GITHUB_TOKEN", "GITHUB_API_URL", "RMB_GITHUB_ENDPOINT",
+		"RMB_GITHUB_TIMEOUT_MS", "RMB_GITHUB_SCOPE",
+	];
+	const extra = {};
+	for (const name of names) if (process.env[name] !== undefined) extra[name] = process.env[name];
+	return {
+		HOME: homedir(), PATH: process.env.PATH, XDG_STATE_HOME: process.env.XDG_STATE_HOME,
+		XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, RMB_OMP_PID: String(process.pid), ...extra,
+	};
+}
+
+function spawnRmb(executable, input, timeout, signal) {
+	return new Promise((resolve, reject) => {
 		const child = execFile(executable, [], {
-			timeout: 5000, killSignal: "SIGKILL", maxBuffer: 256 * 1024,
-			env: { HOME: homedir(), XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, RMB_OMP_PID: String(process.pid) },
+			timeout, killSignal: "SIGKILL", maxBuffer: 8 * 1024 * 1024,
+			env: childEnv(),
 		}, (error, stdout) => {
 			signal?.removeEventListener("abort", cancel);
 			if (signal?.aborted) reject(new Error("Omp agent changed or cancelled rmb request"));
 			else if (error) reject(new Error(error.code === "ENOENT" ? "Install rmb with cargo install --locked --path rmb" : "rmb process failed"));
 			else resolve(stdout);
 		});
-		// Terminate a blocked SQLite writer synchronously on navigation. Wait
+		// Terminate a blocked child synchronously on navigation. Wait
 		// for process exit, not just an AbortError from the host.
 		const cancel = () => child.kill("SIGKILL");
 		signal?.addEventListener("abort", cancel, { once: true });
 		child.stdin.on("error", cancel);
 		child.stdin.end(input);
 	});
+}
+
+async function exchange(ctx, operation, signal, executable = executablePath(), timeout = 5000, maxBytes = MAX_REQUEST) {
+	const session = ctx.sessionManager?.getSessionId?.();
+	const agent = binding(ctx);
+	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
+	const input = JSON.stringify({ version: 1, agent, ...operation });
+	if (Buffer.byteLength(input) > maxBytes) throw new Error("Oversized rmb request");
+	signal?.throwIfAborted();
+	const raw = await spawnRmb(executable, input, timeout, signal);
 	if (signal?.aborted || ctx.sessionManager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage) {
 		throw new Error("Omp agent changed during rmb request");
 	}
@@ -74,6 +81,84 @@ async function exchange(ctx, operation, signal, executable = executablePath()) {
 	try { reply = JSON.parse(raw); }
 	catch { throw new Error("Invalid rmb response JSON"); }
 	if (reply?.version !== 1) throw new Error("Invalid rmb protocol response");
+	return reply;
+}
+
+// Fixed native Omp service inventory CLI. Rust validates completeness and matches names.
+function readNativeServices(ctx, signal) {
+	return new Promise(resolve => {
+		const child = execFile("omp", ["ps", "list", "--json", "--dir", ctx.cwd], {
+			timeout: 15000, killSignal: "SIGKILL", maxBuffer: 4 * 1024 * 1024,
+		}, (error, stdout) => {
+			signal?.removeEventListener("abort", cancel);
+			if (signal?.aborted || error) { resolve(null); return; }
+			try { resolve(JSON.parse(stdout)); } catch { resolve(null); }
+		});
+		const cancel = () => child.kill("SIGKILL");
+		signal?.addEventListener("abort", cancel, { once: true });
+	});
+}
+
+// Native AsyncJobManager via bundled AgentRegistry: results only for owner-visible job ids
+// and native numeric availableSlots only when Omp exposes it (never reconstructed from lists).
+function nativeJobBundle(api, ctx, jobIds) {
+	const sid = ctx.sessionManager?.getSessionId?.();
+	const refs = api?.pi?.AgentRegistry?.global?.()?.list?.() ?? [];
+	const session = refs.map(ref => ref.session).find(s =>
+		s && typeof s.inspectAsyncJob === "function" &&
+		(s.getSessionId?.() === sid || s.sessionManager?.getSessionId?.() === sid));
+	if (!session || !session.asyncJobManager) return null;
+	const manager = session.asyncJobManager;
+	const managerJobs = jobIds.map(id => {
+		// Native owner/session check first: an invisible job never touches getJob or resultText.
+		if (!session.inspectAsyncJob(id)) return { id, found: false };
+		const job = manager.getJob(id);
+		if (!job) return { id, found: false };
+		return {
+			id, found: true, status: job.status, startTime: job.startTime,
+			endTime: job.endTime ?? null, agentId: job.agentId ?? null, ownerId: job.ownerId ?? null,
+			type: job.type ?? null,
+			resultText: typeof job.resultText === "string" ? job.resultText : null,
+			errorText: typeof job.errorText === "string" ? job.errorText : null,
+		};
+	});
+	const slots = manager.availableSlots;
+	const nativeSlots = typeof slots === "number" ? slots : (typeof slots === "function" ? slots.call(manager) : null);
+	return { manager_jobs: managerJobs, available_slots: nativeSlots };
+}
+
+/** Forward one bounded request, returning only to the originating live Omp agent. */
+export async function invokeRmb(ctx, params, signal, api) {
+	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
+		throw new Error("Expected only action, key and request");
+	}
+	let request;
+	try { request = JSON.parse(params.request); }
+	catch { throw new Error("Invalid rmb request JSON"); }
+	const isExamine = request !== null && typeof request === "object" && !Array.isArray(request) && Object.hasOwn(request, "examine");
+	if (!isExamine) {
+		const reply = await exchange(ctx, { key: params.key, request }, signal);
+		if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+		return reply;
+	}
+	// Caller-supplied native facts are discarded; only adapter-gathered facts are forwarded.
+	const clean = { ...request };
+	delete clean.native;
+	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, executablePath(), 30000, MAX_EXAMINE_REQUEST);
+	if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
+		signal?.throwIfAborted();
+		const native = {};
+		if (reply.native_sources.includes("jobs")) {
+			native.jobs = nativeJobBundle(api, ctx, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : []);
+		}
+		if (reply.native_sources.includes("services")) {
+			native.services = await readNativeServices(ctx, signal);
+			native.session_id = ctx.sessionManager.getSessionId();
+		}
+		signal?.throwIfAborted();
+		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, executablePath(), 30000, MAX_EXAMINE_REQUEST);
+	}
+	if (!(Array.isArray(reply.evidence) || reply.native_sources || reply.error)) throw new Error("Invalid rmb protocol response");
 	return reply;
 }
 

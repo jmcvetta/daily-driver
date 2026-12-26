@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import re
 import select
 import sqlite3
 import sys
@@ -23,6 +24,35 @@ def watch(op, **args):
     return "daily_driver_watch", {"action": "rmb", "key": KEY, "request": json.dumps(request)}
 
 
+def examine(subjects):
+    """Ask Rust to examine subjects; native facts come only from Omp."""
+    return "daily_driver_watch", {
+        "action": "rmb", "key": KEY,
+        "request": json.dumps({"examine": {"subjects": subjects}}),
+    }
+
+
+FIXTURE_JS = """export default pi => {
+  pi.registerTool({
+    name: "rmb_fixture_job", label: "fixture", description: "disposable native job",
+    parameters: pi.zod.object({}),
+    execute: async (_a, _b, _c, _d, ctx) => {
+      const sid = ctx.sessionManager.getSessionId();
+      const ref = pi.pi.AgentRegistry.global().list().find(r => r.session && r.session.asyncJobManager);
+      const manager = ref?.session?.asyncJobManager;
+      if (!manager) return { content: [{ type: "text", text: "no native manager" }], details: {} };
+      const ownerId = ref.session.getAgentId?.() ?? ref.session.agentId;
+      const jobId = manager.register("task", "disposable-result", async () => {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        return "LIVE_CHILD_RESULT_1527_OK";
+      }, { ownerId });
+      return { content: [{ type: "text", text: JSON.stringify({ jobId }) }], details: { jobId } };
+    }
+  });
+};
+"""
+
+
 TITLE = ("daily_driver_set_session_title", {"title": "Obligation proof"})
 REGISTER = watch("register", authority="clean-branch-update", plan={"next": "wait-ci", "due": 2000000000000})
 INSPECT = watch("inspect")
@@ -38,6 +68,16 @@ SCENARIOS = {
     "RMB_RESUME": [TITLE, INSPECT],
     "RMB_FORK": [TITLE, REGISTER, INSPECT],
     "RMB_OTHER": [TITLE, INSPECT],
+    "RMB_EXAMINE": [
+        examine([{"variant": "worker-status", "jobs": ["absent-worker-job-id"]}]),
+        examine([{"variant": "unlisted-shell", "command": "touch rmb-marker-never"}]),
+    ],
+    "RMB_LIVE_WORKER": [
+        ("rmb_fixture_job", {}),
+        examine([{"variant": "worker-status", "jobs": ["__JOB_ID__"]}]),
+        ("bash", {"command": "sleep 1.5"}),
+        examine([{"variant": "worker-status", "jobs": ["__JOB_ID__"]}]),
+    ],
     "INTONE_MAIN": [TITLE, DUE],
     "INTONE_CHILD": [TITLE, DUE],
     "INTONE_PARENT": [TITLE, ("task", {"i": "Checking child delivery", "context": "Use only local tools.",
@@ -62,12 +102,16 @@ class Provider(BaseHTTPRequestHandler):
             phase = "DELIVERY"
         results = self.server.results
         for message in messages:
-            if message["role"] == "tool":
-                results[message["tool_call_id"]] = message["content"]
+            if message.get("role") == "tool":
+                results[message.get("tool_call_id")] = message.get("content")
+                match = re.search(r'"jobId"\s*:\s*"([^"]+)"', str(message.get("content", "")))
+                if match:
+                    self.server.job_id = match.group(1)
         index = self.server.counts.get(phase, 0)
         self.server.counts[phase] = index + 1
         if index < len(SCENARIOS.get(phase, [])):
             tool, arguments = SCENARIOS[phase][index]
+            arguments = json.loads(json.dumps(arguments).replace("__JOB_ID__", getattr(self.server, "job_id", "")))
             delta = {"role": "assistant", "tool_calls": [{"index": 0, "type": "function", "id": f"{phase}-{index}",
                      "function": {"name": tool, "arguments": json.dumps(arguments)}}]}
             finish = "tool_calls"
@@ -106,7 +150,7 @@ def exercise(server, base):
            "DAILY_DRIVER_RMB": str(ROOT / "rmb/target/debug/rmb")}
 
     def session(phase, args=()):
-        rpc = Rpc(base, env, extensions=[extension], extra_args=args, tools="read,task,wait")
+        rpc = Rpc(base, env, extensions=[extension, str(fixture_ext)], extra_args=args, tools="read,task,wait,bash,rmb_fixture_job")
         try:
             rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
@@ -119,6 +163,8 @@ def exercise(server, base):
         (home / "state").mkdir()
         return intonation(base, env, extension, server)
 
+    fixture_ext = base / "native-job-fixture.mjs"
+    fixture_ext.write_text(FIXTURE_JS)
     original = session("RMB_MAIN")
     # Seed a crash snapshot in the disposable store only. The public tool cannot
     # submit evidence. Rust integration tests exercise the actual transitions.
@@ -141,6 +187,8 @@ def exercise(server, base):
     session("RMB_RESUME", ["--session", original])
     assert session("RMB_FORK", ["--fork", original]) != original
     session("RMB_OTHER")
+    session("RMB_EXAMINE")
+    live_session_file = session("RMB_LIVE_WORKER")
     results = server.results
 
     def result(key):
@@ -173,7 +221,24 @@ def exercise(server, base):
     child = result("RMB_CHILD-2")["inspection"]
     assert child["agent"]["role"] == "sub" and child["agent"] != owner["agent"]
     assert child["record"]["holds"] == [] and result("RMB_CHILD-3")["inspection"] == child
+    worker = result("RMB_EXAMINE-0")["evidence"][0]
+    assert worker["variant"] == "worker-status" and worker["facts"] is None
+    assert worker["outcome"] == "insufficient-evidence", worker
+    assert worker["insufficient"]["kind"] == "missing-worker", worker
+    unlisted = result("RMB_EXAMINE-1")
+    assert "error" in unlisted and "evidence" not in unlisted, unlisted
+    assert not (base / "sandbox/rmb-marker-never").exists()
     print("Omp main and child isolated; resume and fork preserved controls, request and budget; unrelated session denied")
+    print("Live Omp native worker facts reached Rust and unlisted variant with command was refused")
+    live = result("RMB_LIVE_WORKER-3")["evidence"][0]
+    assert live["outcome"] == "complete", live
+    workers = live["facts"]["workers"]
+    assert workers[0]["state"] == "terminated", workers
+    assert "LIVE_CHILD_RESULT_1527_OK" in (workers[0]["result"] or ""), workers
+    slots = live["facts"]["available_capacity"]
+    assert isinstance(slots, int) and 0 <= slots <= 100, live["facts"]
+    assert "running_jobs" not in live["facts"], live["facts"]
+    print("Live Omp native job resultText and native availableSlots capacity verified")
     lifecycle(base, env, original, database, extension, server)
     intonation(base, env, extension, server)
 
@@ -234,7 +299,7 @@ export default pi => pi.on('agent_end', event => {{
             if phase:
                 rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
-            if phase in ("INTONE_MAIN", None):
+            if phase in ("INTONE_MAIN", "INTONE_PARENT", None):
                 assert select.select([reader], [], [], 6)[0], (events(), server.counts)
                 reason = os.read(reader, 32)
                 assert reason == (b"aborted" if interrupt else b"stop"), (reason, server.counts)

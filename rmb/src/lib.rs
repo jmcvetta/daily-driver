@@ -1,4 +1,7 @@
-//! Remembrancer's obligations and GitHub observations.
+//! Remembrancer's obligations, examinations and GitHub observations.
+
+/// Closed read-only Examination dispatcher for the eight shipped variants.
+pub mod examination;
 
 /// Revalidates private REST projections and shares reads within a Considerance.
 pub mod github;
