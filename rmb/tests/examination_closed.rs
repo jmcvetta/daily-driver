@@ -158,10 +158,14 @@ fn binary_handshake_and_end_to_end_native_and_github_evidence() {
         &base_envelope(json!({
             "examine": {"subjects": native_subjects},
             "native": {
-                "jobs": {"running": [{"id": "job-1", "status": "running", "agentId": "Kid", "startTime": 5}], "recent": []},
+                "jobs": {
+                    "manager_jobs": [{"id": "job-1", "found": true, "status": "running", "agentId": "Kid", "startTime": 5}],
+                    "global_jobs": [{"status": "running", "queued": false}],
+                    "at_capacity": false,
+                    "max_running": 8
+                },
                 "services": [{"key": "svc-1", "kind": "proc", "state": "exited", "owner": "sess-x", "exitCode": 3, "exitReason": "oom"}],
-                "session_id": "sess-x",
-                "max_running": 8
+                "session_id": "sess-x"
             }
         })),
         &envs,

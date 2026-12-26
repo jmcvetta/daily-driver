@@ -178,7 +178,7 @@ impl SubjectEvidence {
             history.last_gap = None;
             return true;
         }
-        if self.gap_covers(revision, head) {
+        if self.covers(revision, head, base) {
             history.last_gap = Some(GapRecord {
                 outcome: self.outcome,
                 observed_at_ms: self.observed_at_ms,
@@ -187,11 +187,6 @@ impl SubjectEvidence {
             });
         }
         false
-    }
-
-    fn gap_covers(&self, revision: Option<u64>, head: Option<&str>) -> bool {
-        revision.is_none_or(|r| self.coverage.revision == Some(r))
-            && head.is_none_or(|h| self.coverage.head_sha.as_deref().is_none_or(|attempted| attempted == h))
     }
 
     /// Maps to an obligation store event; only Complete advances `last_success`.

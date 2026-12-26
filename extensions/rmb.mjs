@@ -117,20 +117,31 @@ function readMaxJobs(ctx, signal) {
 	});
 }
 
-// Raw native async-result journal details for Rust to match to job ids.
-function nativeJobResults(ctx) {
-	const manager = ctx.sessionManager;
-	const entries = manager.getEntriesView?.() ?? manager.getEntries?.() ?? [];
-	if (!Array.isArray(entries)) return [];
-	return entries
-		.filter(entry => entry?.type === "custom_message" && entry.customType === "async-result" &&
-			entry.details !== null && typeof entry.details === "object")
-		.map(entry => entry.details)
-		.slice(-128);
+// Native AsyncJobManager via bundled AgentRegistry: results only for Rust-named job ids,
+// global capacity flags only (no labels or results from other jobs).
+function nativeJobBundle(api, jobIds, maxRunning) {
+	const refs = api?.pi?.AgentRegistry?.global?.()?.list?.() ?? [];
+	const managers = [...new Set(refs.map(ref => ref.session?.asyncJobManager).filter(m =>
+		m && typeof m.getJob === "function" && typeof m.getAllJobs === "function"))];
+	if (managers.length !== 1) return null;
+	const manager = managers[0];
+	const managerJobs = jobIds.map(id => {
+		const job = manager.getJob(id);
+		if (!job) return { id, found: false };
+		return {
+			id, found: true, status: job.status, startTime: job.startTime,
+			endTime: job.endTime ?? null, agentId: job.agentId ?? null, ownerId: job.ownerId ?? null,
+			type: job.type ?? null,
+			resultText: typeof job.resultText === "string" ? job.resultText : null,
+			errorText: typeof job.errorText === "string" ? job.errorText : null,
+		};
+	});
+	const globalJobs = manager.getAllJobs().map(job => ({ status: job.status, queued: job.queued === true }));
+	return { manager_jobs: managerJobs, global_jobs: globalJobs, at_capacity: manager.atCapacity === true, max_running: maxRunning };
 }
 
 /** Forward one bounded request, returning only to the originating live Omp agent. */
-export async function invokeRmb(ctx, params, signal) {
+export async function invokeRmb(ctx, params, signal, api) {
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
 		throw new Error("Expected only action, key and request");
 	}
@@ -151,9 +162,8 @@ export async function invokeRmb(ctx, params, signal) {
 		signal?.throwIfAborted();
 		const native = {};
 		if (reply.native_sources.includes("jobs")) {
-			native.jobs = ctx.getAsyncJobSnapshot?.() ?? null;
-			native.job_results = nativeJobResults(ctx);
-			native.max_running = await readMaxJobs(ctx, signal);
+			const maxRunning = await readMaxJobs(ctx, signal);
+			native.jobs = nativeJobBundle(api, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : [], maxRunning);
 		}
 		if (reply.native_sources.includes("services")) {
 			native.services = await readNativeServices(ctx, signal);

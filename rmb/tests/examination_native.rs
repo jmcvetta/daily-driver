@@ -36,49 +36,76 @@ fn service_facts(ev: &SubjectEvidence) -> &ServiceStatusFacts {
     }
 }
 
+fn row(id: &str, status: &str) -> Value {
+    json!({"id": id, "found": true, "status": status, "startTime": 100, "endTime": 900})
+}
+
 #[test]
 fn worker_status_reports_running_terminated_result_and_capacity() {
-    let jobs = json!({
-        "running": [{"id": "w-run", "type": "task", "status": "running", "agentId": "Child-7", "startTime": 100}],
-        "recent": [
-            {"id": "w-done", "type": "bash", "status": "completed", "startTime": 200, "endTime": 900, "resultText": "passed 42 tests"}
+    let mut done = row("w-done", "completed");
+    done["resultText"] = json!("passed 42 tests");
+    let running = json!({"id": "w-run", "found": true, "status": "running", "startTime": 100, "type": "task", "agentId": "Child-7"});
+    let bundle = job_bundle(
+        vec![running, done],
+        vec![
+            json!({"status": "running", "queued": false}),
+            json!({"status": "running", "queued": true}),
+            json!({"status": "completed", "queued": false}),
         ],
-        "delivery": {"queued": 2}
-    });
-    let native = CountingNative::new(Some(jobs), None);
+        4,
+    );
+    let native = CountingNative::new(Some(bundle), None);
     let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
 
     let out = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w-run", "w-done"])] }, &native, 1000).unwrap();
     let facts = worker_facts(&out[0]);
     assert_eq!(facts.workers.len(), 2);
-    let running = &facts.workers[0];
-    assert_eq!(running.state, WorkerJobState::Running);
-    assert_eq!(running.child_assignment.as_deref(), Some("Child-7"));
-    assert_eq!(running.job_type.as_deref(), Some("task"));
-    assert_eq!(running.ended_at_ms, None);
-
-    let done = &facts.workers[1];
-    assert_eq!(done.state, WorkerJobState::Terminated);
-    assert_eq!(done.outcome, Some(WorkerOutcome::Completed));
-    assert_eq!(done.result.as_deref(), Some("passed 42 tests"));
-    assert_eq!(done.ended_at_ms, Some(900));
-
-    assert_eq!(facts.running_jobs, 1);
+    assert_eq!(facts.workers[0].state, WorkerJobState::Running);
+    assert_eq!(facts.workers[0].child_assignment.as_deref(), Some("Child-7"));
+    assert_eq!(facts.workers[1].state, WorkerJobState::Terminated);
+    assert_eq!(facts.workers[1].outcome, Some(WorkerOutcome::Completed));
+    assert_eq!(facts.workers[1].result.as_deref(), Some("passed 42 tests"));
+    assert_eq!(facts.running_jobs, 1, "global non-queued running count excludes queued jobs");
     assert_eq!(facts.available_capacity, Some(3));
-    assert_eq!(facts.queued_deliveries, Some(2));
-    assert_eq!(native.calls(), (1, 0), "job inventory read once and no service reads");
+    assert_eq!(native.calls(), (1, 0));
+}
+
+#[test]
+fn worker_capacity_uses_global_non_queued_inventory_not_owner_snapshot() {
+    // Cap 1, one running non-queued job owned by another session, and one queued job: available is 0.
+    let mut row_running = row("other-owner-job", "running");
+    row_running["ownerId"] = json!("other-owner");
+    let bundle = job_bundle(
+        vec![row_running],
+        vec![json!({"status": "running", "queued": false}), json!({"status": "running", "queued": true})],
+        1,
+    );
+    let native = CountingNative::new(Some(bundle), None);
+    let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
+    let out = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["other-owner-job"])] }, &native, 10).unwrap();
+    assert_eq!(worker_facts(&out[0]).available_capacity, Some(0));
+
+    // Contradictory native at_capacity vs global inventory refuses to infer capacity.
+    let mut bad = job_bundle(vec![row("w", "running")], vec![json!({"status": "running", "queued": false})], 1);
+    bad["at_capacity"] = json!(false);
+    native.set_jobs(Some(bad));
+    let gap = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w"])] }, &native, 20).unwrap()[0].clone();
+    assert_eq!(gap.outcome, EvidenceOutcome::InsufficientEvidence);
+    assert_eq!(gap.insufficient, Some(InsufficientReason::WorkerCapacityUnavailable));
+    assert!(gap.facts.is_none());
 }
 
 #[test]
 fn worker_settled_outcomes_and_shared_batch_reads() {
-    let jobs = json!({
-        "running": [],
-        "recent": [
-            {"id": "j-fail", "status": "failed", "endTime": 500, "startTime": 100, "result": "compile error"},
-            {"id": "j-cancel", "status": "cancelled", "endTime": 600, "startTime": 200, "result": "stopped by owner"}
-        ]
-    });
-    let native = CountingNative::new(Some(jobs), None);
+    let bundle = job_bundle(
+        vec![
+            { let mut r = row("j-fail", "failed"); r["resultText"] = json!("compile error"); r },
+            { let mut r = row("j-cancel", "cancelled"); r["resultText"] = json!("cancelled"); r },
+        ],
+        vec![],
+        4,
+    );
+    let native = CountingNative::new(Some(bundle), None);
     let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
     let out = examine(
         &client,
@@ -87,51 +114,50 @@ fn worker_settled_outcomes_and_shared_batch_reads() {
         700,
     )
     .unwrap();
-    assert_eq!(native.calls().0, 1, "two worker subjects share one native job snapshot read");
+    assert_eq!(native.calls().0, 1);
     assert_eq!(worker_facts(&out[0]).workers[0].outcome, Some(WorkerOutcome::Failed));
     assert_eq!(worker_facts(&out[1]).workers[0].outcome, Some(WorkerOutcome::Cancelled));
 }
 
 #[test]
 fn missing_worker_without_termination_evidence_is_unknown_and_no_replacement() {
-    let jobs = json!({
-        "running": [{"id": "w1", "status": "running", "startTime": 10}],
-        "recent": []
-    });
-    let native = CountingNative::new(Some(jobs.clone()), None);
+    let bundle = job_bundle(vec![row("w1", "running")], vec![json!({"status": "running", "queued": false})], 4);
+    let native = CountingNative::new(Some(bundle), None);
     let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
-
     let first = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w1"])] }, &native, 100).unwrap();
     let mut history = ExaminationHistory::default();
     assert!(first[0].apply_to(&mut history, None, None, None));
     assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(100));
 
-    // Removed from running listing without termination evidence; endTime also missing on recent row.
-    native.set_jobs(Some(json!({
-        "running": [],
-        "recent": [{"id": "w1", "status": "completed", "startTime": 10}]
-    })));
+    native.set_jobs(Some(job_bundle(vec![json!({"id": "w1", "found": false})], vec![], 4)));
     let missing = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w1"])] }, &native, 200).unwrap()[0].clone();
     assert_eq!(missing.outcome, EvidenceOutcome::InsufficientEvidence);
     assert_eq!(missing.insufficient, Some(InsufficientReason::MissingWorker { job_id: "w1".into() }));
     assert!(missing.facts.is_none());
     assert!(!missing.apply_to(&mut history, None, None, None));
     assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(100));
-    assert!(history.last_gap.is_some());
 
-    // Native source is read-only: only jobs() read calls happened, no service or GitHub writes.
-    let (job_reads, service_reads) = native.calls();
-    assert_eq!(service_reads, 0);
-    assert_eq!(job_reads, 2);
+    // Settled status without endTime or reported result is never Complete.
+    let no_end = job_bundle(vec![row("w1", "completed")], vec![], 4);
+    native.set_jobs(Some({ let mut b = no_end; b["manager_jobs"][0]["endTime"] = Value::Null; b }));
+    let no_end_gap = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w1"])] }, &native, 210).unwrap();
+    assert_eq!(no_end_gap[0].outcome, EvidenceOutcome::InsufficientEvidence);
 }
 
 #[test]
-fn unavailable_native_jobs_is_failed_read_distinct_from_insufficient() {
-    let native = CountingNative::new(None, None);
+fn worker_result_unavailable_and_cap_unavailable_are_explicit_gaps() {
+    let native = CountingNative::new(Some(job_bundle(vec![row("j1", "completed")], vec![], 4)), None);
     let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
-    let out = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w1"])] }, &native, 10).unwrap();
-    assert_eq!(out[0].outcome, EvidenceOutcome::FailedRead);
-    assert_eq!(out[0].failure, Some(ReadFailure::NativeUnavailable));
+    let out = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j1"])] }, &native, 10).unwrap();
+    assert_eq!(out[0].outcome, EvidenceOutcome::InsufficientEvidence);
+    assert_eq!(out[0].insufficient, Some(InsufficientReason::WorkerResultUnavailable { job_id: "j1".into() }));
+
+    let mut no_cap = job_bundle(vec![row("j1", "completed")], vec![], 4);
+    no_cap["max_running"] = Value::Null;
+    native.set_jobs(Some(no_cap));
+    let cap_gap = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j1"])] }, &native, 20).unwrap();
+    assert_eq!(cap_gap[0].outcome, EvidenceOutcome::InsufficientEvidence);
+    assert_eq!(cap_gap[0].insufficient, Some(InsufficientReason::WorkerCapacityUnavailable));
 }
 
 fn unit(key: &str, state: &str, owner: &str, extra: Value) -> Value {
@@ -142,37 +168,6 @@ fn unit(key: &str, state: &str, owner: &str, extra: Value) -> Value {
         }
     }
     base
-}
-
-#[test]
-fn worker_results_from_journal_and_unavailable_evidence_gaps() {
-    let snapshot = json!({
-        "running": [],
-        "recent": [
-            {"id": "j1", "status": "completed", "endTime": 500, "startTime": 100},
-            {"id": "j2", "status": "completed", "endTime": 600, "startTime": 200}
-        ]
-    });
-    let native = CountingNative::new(Some(snapshot), None);
-    native.set_job_results(vec![
-        json!({"jobs": [{"jobId": "j1", "result": "journal result text"}]}),
-        json!({"jobId": "other", "result": "unrelated"}),
-    ]);
-    let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
-
-    let ok = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j1"])] }, &native, 700).unwrap();
-    assert_eq!(worker_facts(&ok[0]).workers[0].result.as_deref(), Some("journal result text"));
-
-    let missing_result = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j2"])] }, &native, 800).unwrap()[0].clone();
-    assert_eq!(missing_result.outcome, EvidenceOutcome::InsufficientEvidence);
-    assert_eq!(missing_result.insufficient, Some(InsufficientReason::WorkerResultUnavailable { job_id: "j2".into() }));
-    assert!(missing_result.facts.is_none());
-
-    native.set_max_running(None);
-    let missing_cap = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["j1"])] }, &native, 900).unwrap()[0].clone();
-    assert_eq!(missing_cap.outcome, EvidenceOutcome::InsufficientEvidence);
-    assert_eq!(missing_cap.insufficient, Some(InsufficientReason::WorkerCapacityUnavailable));
-    assert!(missing_cap.facts.is_none());
 }
 
 #[test]

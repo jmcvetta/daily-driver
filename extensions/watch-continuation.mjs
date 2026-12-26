@@ -1047,7 +1047,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) throw new Error("Inactive Omp watch session");
 					const lifetime = rmbSession.signal;
 					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
-					const reply = await invokeRmb(ctx, params, requestSignal);
+					const reply = await invokeRmb(ctx, params, requestSignal, pi);
 					if (reply.refresh && !lifetime.aborted) {
 						triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
 						await triggerRmb();

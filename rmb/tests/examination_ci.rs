@@ -291,6 +291,72 @@ fn branch_currency_shares_initial_tip_and_refreshes_after_compare() {
 }
 
 #[test]
+fn ci_requests_latest_check_view_not_all() {
+    let gh = MockGitHub::new(|_, req| {
+        if req.url.contains("/check-runs") {
+            if req.url.contains("filter=all") {
+                return MockReply::ok(json!({"total_count": 2, "check_runs": [
+                    check_row(9, "unit", "completed", json!("failure"), H1),
+                    check_row(10, "unit", "completed", json!("success"), H1)
+                ]}));
+            }
+            return MockReply::ok(json!({"total_count": 1, "check_runs": [check_row(10, "unit", "completed", json!("success"), H1)]}));
+        }
+        if req.url.contains("/status") {
+            return MockReply::ok(json!({"sha": H1, "total_count": 0, "statuses": []}));
+        }
+        MockReply::ok(json!({"total_count": 0, "workflow_runs": []}))
+    });
+    let out = examine(&gh.client(), &ExamineRequest { subjects: vec![ci_query(H1, &[])] }, &CountingNative::new(None, None), 5).unwrap();
+    assert_eq!(ci_facts(&out[0]).assessment, CiAssessment::Passing);
+    assert_eq!(ci_facts(&out[0]).checks.len(), 1);
+    assert!(gh.requests().iter().filter(|r| r.url.contains("/check-runs")).all(|r| !r.url.contains("filter=all")));
+}
+
+#[test]
+fn delayed_old_gap_cannot_overwrite_newer_recovery() {
+    let gh = MockGitHub::new(|_, req| {
+        if req.url.contains("/branches/") {
+            return MockReply::ok(json!({"commit": {"sha": B2}}));
+        }
+        if req.url.contains("/compare/") {
+            return MockReply::ok(json!({"status": "ahead", "behind_by": 0}));
+        }
+        MockReply::ok(json!({"head": {"sha": H2}, "base": {"ref": "main"}, "mergeable": true}))
+    });
+    let client = gh.client();
+    let q = SubjectQuery::BranchCurrency(BranchCurrencyQuery { repository: REPO.into(), number: 7, revision: Some(1) });
+    let req = ExamineRequest { subjects: vec![q] };
+    let recovered = examine(&client, &req, &CountingNative::new(None, None), 500).unwrap()[0].clone();
+    assert!(recovered.is_complete());
+    let mut history = ExaminationHistory::default();
+    assert!(recovered.apply_to(&mut history, Some(1), Some(H2), Some(B2)));
+
+    let stale_gap = SubjectEvidence {
+        variant: Variant::BranchCurrency,
+        subject: recovered.subject.clone(),
+        coverage: RevisionCoverage {
+            revision: Some(1), head_sha: Some(H1.into()), base_sha: Some(B1.into()), base_ref: Some("main".into()),
+        },
+        observed_at_ms: 400,
+        outcome: EvidenceOutcome::InsufficientEvidence,
+        facts: None,
+        failure: None,
+        insufficient: Some(InsufficientReason::BaseMoved { before: B1.into(), after: B2.into() }),
+    };
+    assert!(!stale_gap.apply_to(&mut history, Some(1), Some(H2), Some(B2)));
+    assert!(history.last_gap.is_none(), "delayed H1/B1 gap must not recreate last_gap after H2/B2 recovery");
+    assert_eq!(history.last_success.as_ref().map(|s| s.observed_at_ms), Some(500));
+
+    // Unknown attempted head/base coverage must not satisfy a supplied head or base.
+    let mut unknown_cov = stale_gap.clone();
+    unknown_cov.coverage.head_sha = None;
+    unknown_cov.coverage.base_sha = None;
+    assert!(!unknown_cov.apply_to(&mut history, Some(1), Some(H2), None));
+    assert!(history.last_gap.is_none());
+}
+
+#[test]
 fn ci_incomplete_total_count_is_insufficient_not_success() {
     let gh = MockGitHub::new(|_, req| {
         if req.url.contains("/check-runs") {

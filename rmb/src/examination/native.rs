@@ -20,21 +20,13 @@ pub enum NativeError {
 ///
 /// Implementations never spawn, cancel or modify jobs or services.
 pub trait NativeSource {
-    /// Return Omp's native `getAsyncJobSnapshot` result (or raw equivalent).
+    /// Native job bundle: manager_jobs, global_jobs, at_capacity and max_running.
     fn jobs(&self) -> Result<Value, NativeError>;
     /// Return Omp's native service listing (`omp ps list --json`).
     fn services(&self) -> Result<Value, NativeError>;
     /// Omp session id supplied by the adapter, used to scope owned services.
     fn session_id(&self) -> Option<String> {
         None
-    }
-    /// Effective `async.maxJobs` cap from native configuration, if read.
-    fn max_running(&self) -> Option<u64> {
-        None
-    }
-    /// Raw native `async-result` journal `details` payloads, newest last.
-    fn job_results(&self) -> Vec<Value> {
-        Vec::new()
     }
 }
 
@@ -48,10 +40,6 @@ pub struct NativePayload {
     pub services: Option<Value>,
     #[serde(default)]
     pub session_id: Option<String>,
-    #[serde(default)]
-    pub max_running: Option<u64>,
-    #[serde(default)]
-    pub job_results: Option<Vec<Value>>,
 }
 
 impl NativeSource for NativePayload {
@@ -66,59 +54,41 @@ impl NativeSource for NativePayload {
     fn session_id(&self) -> Option<String> {
         self.session_id.clone()
     }
-
-    fn max_running(&self) -> Option<u64> {
-        self.max_running
-    }
-
-    fn job_results(&self) -> Vec<Value> {
-        self.job_results.clone().unwrap_or_default()
-    }
 }
 
-/// Adapts an error returned by `NativeSource` into failed-read evidence.
+/// Adapts a native source failure into failed-read evidence.
 pub(crate) fn native_unavailable(_: NativeError) -> SourceError {
     SourceError::Failed(super::outcome::ReadFailure::NativeUnavailable)
 }
 
+struct Capacity {
+    available: u64,
+    global_running: u64,
+}
+
 pub(crate) fn assess_workers(
     q: &WorkerStatusQuery,
-    snapshot: &Value,
-    max_running: Option<u64>,
-    job_results: &[Value],
+    bundle: &Value,
 ) -> SourceResult<(VariantFacts, RevisionCoverage)> {
-    object(snapshot).map_err(|_| SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
-    let running = snapshot
-        .get("running")
+    object(bundle).map_err(|_| SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
+    let manager_jobs = bundle
+        .get("manager_jobs")
         .and_then(Value::as_array)
         .ok_or(SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
-    let max_running = max_running.ok_or(SourceError::Insufficient(
-        InsufficientReason::WorkerCapacityUnavailable,
-    ))?;
-    let recent = snapshot
-        .get("recent")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
+    let capacity = capacity(bundle)?;
     let mut workers = Vec::new();
     let mut seen = BTreeSet::new();
     for job_id in &q.jobs {
         if seen.insert(job_id.as_str()) {
-            workers.push(worker_evidence(running, recent, job_id, job_results)?);
+            workers.push(worker_evidence(manager_jobs, job_id)?);
         }
     }
-    let running_jobs = running.len() as u64;
-    let available_capacity = Some(max_running.saturating_sub(running_jobs));
-    let queued_deliveries = snapshot
-        .get("delivery")
-        .and_then(|d| d.get("queued"))
-        .and_then(Value::as_u64);
     Ok((
         VariantFacts::WorkerStatus(WorkerStatusFacts {
             workers,
-            running_jobs,
-            available_capacity,
-            queued_deliveries,
+            running_jobs: capacity.global_running,
+            available_capacity: Some(capacity.available),
+            queued_deliveries: None,
         }),
         RevisionCoverage {
             revision: q.revision,
@@ -127,88 +97,81 @@ pub(crate) fn assess_workers(
     ))
 }
 
-fn worker_evidence(
-    running: &[Value],
-    recent: &[Value],
-    job_id: &str,
-    job_results: &[Value],
-) -> SourceResult<WorkerJobEvidence> {
-    if let Some(item) = find_running(running, job_id) {
-        return Ok(WorkerJobEvidence {
-            job_id: job_id.to_owned(),
-            job_type: opt_str(item, "type"),
-            child_assignment: opt_str(item, "agentId"),
-            state: WorkerJobState::Running,
-            outcome: None,
-            result: None,
-            started_at_ms: item.get("startTime").and_then(Value::as_u64).unwrap_or(0),
-            ended_at_ms: None,
-        });
+fn capacity(bundle: &Value) -> SourceResult<Capacity> {
+    let unavailable = SourceError::Insufficient(InsufficientReason::WorkerCapacityUnavailable);
+    let rows = bundle
+        .get("global_jobs")
+        .and_then(Value::as_array)
+        .ok_or_else(|| unavailable.clone())?;
+    let max_running = bundle.get("max_running").and_then(Value::as_u64).ok_or_else(|| unavailable.clone())?;
+    let at_capacity = bundle.get("at_capacity").and_then(Value::as_bool).ok_or_else(|| unavailable.clone())?;
+    let mut global_running = 0u64;
+    for row in rows {
+        let status = row.get("status").and_then(Value::as_str).ok_or_else(|| unavailable.clone())?;
+        let queued = row.get("queued").and_then(Value::as_bool).ok_or_else(|| unavailable.clone())?;
+        if status == "running" && !queued {
+            global_running += 1;
+        }
     }
-    if let Some((item, outcome, end)) = find_terminated(recent, job_id) {
-        let result = opt_str(item, "result")
-            .or_else(|| opt_str(item, "resultText"))
-            .or_else(|| opt_str(item, "output"))
-            .or_else(|| journal_result(job_results, job_id))
-            .ok_or_else(|| SourceError::Insufficient(InsufficientReason::WorkerResultUnavailable {
-                job_id: job_id.to_owned(),
-            }))?;
-        return Ok(WorkerJobEvidence {
-            job_id: job_id.to_owned(),
-            job_type: opt_str(item, "type"),
-            child_assignment: opt_str(item, "agentId"),
-            state: WorkerJobState::Terminated,
-            outcome: Some(outcome),
-            result: Some(result),
-            started_at_ms: item.get("startTime").and_then(Value::as_u64).unwrap_or(0),
-            ended_at_ms: Some(end),
-        });
+    // Native Omp 19.8.14 manager cap is min(100, async.maxJobs).
+    let effective_cap = max_running.min(100);
+    if at_capacity != (global_running >= effective_cap) {
+        return Err(unavailable);
     }
-    Err(SourceError::Insufficient(InsufficientReason::MissingWorker {
-        job_id: job_id.to_owned(),
-    }))
-}
-
-fn journal_result(details_list: &[Value], job_id: &str) -> Option<String> {
-    details_list.iter().rev().find_map(|details| result_in_details(details, job_id))
-}
-
-fn result_in_details(details: &Value, job_id: &str) -> Option<String> {
-    if let Some(jobs) = details.get("jobs").and_then(Value::as_array) {
-        return jobs
-            .iter()
-            .find(|row| row.get("jobId").and_then(Value::as_str) == Some(job_id))
-            .and_then(|row| opt_str(row, "result"));
-    }
-    if details.get("jobId").and_then(Value::as_str) == Some(job_id) {
-        return opt_str(details, "result");
-    }
-    None
-}
-
-fn find_running<'a>(running: &'a [Value], job_id: &str) -> Option<&'a Value> {
-    running.iter().find(|item| {
-        item.get("id").and_then(Value::as_str) == Some(job_id)
-            && item
-                .get("status")
-                .and_then(Value::as_str)
-                .is_none_or(|s| s == "running")
+    Ok(Capacity {
+        available: effective_cap.saturating_sub(global_running),
+        global_running,
     })
 }
 
-fn find_terminated<'a>(recent: &'a [Value], job_id: &str) -> Option<(&'a Value, WorkerOutcome, u64)> {
-    recent.iter().find_map(|item| {
-        if item.get("id").and_then(Value::as_str) != Some(job_id) {
-            return None;
-        }
-        let end = item.get("endTime").and_then(Value::as_u64)?;
-        let outcome = match item.get("status").and_then(Value::as_str)? {
-            "completed" => WorkerOutcome::Completed,
-            "failed" => WorkerOutcome::Failed,
-            "cancelled" => WorkerOutcome::Cancelled,
-            _ => return None,
-        };
-        Some((item, outcome, end))
+fn worker_evidence(manager_jobs: &[Value], job_id: &str) -> SourceResult<WorkerJobEvidence> {
+    let row = manager_jobs
+        .iter()
+        .find(|row| row.get("id").and_then(Value::as_str) == Some(job_id))
+        .ok_or_else(|| SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
+    let insufficient_missing = || SourceError::Insufficient(InsufficientReason::MissingWorker {
+        job_id: job_id.to_owned(),
+    });
+    if row.get("found").and_then(Value::as_bool) != Some(true) {
+        return Err(insufficient_missing());
+    }
+    let status = opt_str(row, "status").ok_or_else(insufficient_missing)?;
+    let started_at_ms = row.get("startTime").and_then(Value::as_u64).unwrap_or(0);
+    if status == "running" {
+        return Ok(WorkerJobEvidence {
+            job_id: job_id.to_owned(),
+            job_type: opt_str(row, "type"),
+            child_assignment: opt_str(row, "agentId"),
+            state: WorkerJobState::Running,
+            outcome: None,
+            result: None,
+            started_at_ms,
+            ended_at_ms: None,
+        });
+    }
+    let outcome = match status.as_str() {
+        "completed" => WorkerOutcome::Completed,
+        "failed" => WorkerOutcome::Failed,
+        "cancelled" => WorkerOutcome::Cancelled,
+        _ => return Err(insufficient_missing()),
+    };
+    let end = row.get("endTime").and_then(Value::as_u64).ok_or_else(|| SourceError::Insufficient(
+        InsufficientReason::MissingWorker { job_id: job_id.to_owned() },
+    ))?;
+    let result = opt_str(row, "resultText")
+        .or_else(|| opt_str(row, "errorText"))
+        .ok_or_else(|| SourceError::Insufficient(InsufficientReason::WorkerResultUnavailable {
+            job_id: job_id.to_owned(),
+        }))?;
+    Ok(WorkerJobEvidence {
+        job_id: job_id.to_owned(),
+        job_type: opt_str(row, "type"),
+        child_assignment: opt_str(row, "agentId"),
+        state: WorkerJobState::Terminated,
+        outcome: Some(outcome),
+        result: Some(result),
+        started_at_ms,
+        ended_at_ms: Some(end),
     })
 }
 

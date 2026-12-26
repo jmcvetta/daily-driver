@@ -99,7 +99,10 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     envelope.examine.validate().map_err(|_| Error::Invalid)?;
     let needed = envelope.examine.native_sources();
     let native = match envelope.native {
-        None if !needed.is_empty() => return Ok(json!({"version": 1, "native_sources": needed})),
+        None if !needed.is_empty() => {
+            let worker_ids = envelope.examine.worker_job_ids();
+            return Ok(json!({"version": 1, "native_sources": needed, "worker_job_ids": worker_ids}));
+        }
         None => NativePayload::default(),
         Some(native) => native,
     };

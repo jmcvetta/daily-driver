@@ -313,6 +313,21 @@ impl ExamineRequest {
         Ok(())
     }
 
+    /// Sorted unique worker job ids named by worker-status queries.
+    pub fn worker_job_ids(&self) -> Vec<String> {
+        let ids: std::collections::BTreeSet<String> = self
+            .subjects
+            .iter()
+            .filter_map(|subject| match subject {
+                SubjectQuery::WorkerStatus(q) => Some(q.jobs.iter()),
+                _ => None,
+            })
+            .flatten()
+            .cloned()
+            .collect();
+        ids.into_iter().collect()
+    }
+
     /// Sorted unique native Omp inventories this request requires.
     pub fn native_sources(&self) -> Vec<String> {
         let mut names: Vec<String> = self

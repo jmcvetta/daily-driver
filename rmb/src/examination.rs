@@ -73,8 +73,6 @@ struct NativeBatch {
     jobs: Option<Result<Value, source::SourceError>>,
     services: Option<Result<Value, source::SourceError>>,
     session_id: Option<String>,
-    max_running: Option<u64>,
-    job_results: Vec<Value>,
 }
 
 impl NativeBatch {
@@ -83,8 +81,6 @@ impl NativeBatch {
             jobs: want_jobs.then(|| native.jobs().map_err(native::native_unavailable)),
             services: want_services.then(|| native.services().map_err(native::native_unavailable)),
             session_id: want_services.then(|| native.session_id()).flatten(),
-            max_running: want_jobs.then(|| native.max_running()).flatten(),
-            job_results: if want_jobs { native.job_results() } else { Vec::new() },
         }
     }
 }
@@ -100,11 +96,7 @@ fn run_one(
     }
     match query {
         SubjectQuery::WorkerStatus(q) => match batch.jobs.as_ref() {
-            Some(Ok(value)) => from_result(
-                query,
-                native::assess_workers(q, value, batch.max_running, &batch.job_results),
-                now_ms,
-            ),
+            Some(Ok(value)) => from_result(query, native::assess_workers(q, value), now_ms),
             Some(Err(err)) => SubjectEvidence::from_parts(query, RevisionCoverage::default(), Err(err.clone()), now_ms),
             None => SubjectEvidence::from_parts(
                 query,
@@ -135,14 +127,21 @@ fn run_github(reads: Option<&Reads<'_>>, query: &SubjectQuery, now_ms: u64) -> S
     let Some(reads) = reads else {
         return SubjectEvidence::failed_without_read(query, ReadFailure::Denied, now_ms);
     };
+    if let SubjectQuery::BranchCurrency(q) = query {
+        return match currency::branch_currency(reads, q) {
+            Ok((facts, cov)) => SubjectEvidence::from_parts(query, cov, Ok(facts), now_ms),
+            Err((err, cov)) => SubjectEvidence::from_parts(query, cov, Err(err), now_ms),
+        };
+    }
     let result = match query {
         SubjectQuery::PrStatus(q) => github_facts::pr_status(reads, q),
-        SubjectQuery::BranchCurrency(q) => currency::branch_currency(reads, q),
         SubjectQuery::CiStatus(q) => ci::ci_status(reads, q),
         SubjectQuery::PrFeedback(q) => github_facts::pr_feedback(reads, q),
         SubjectQuery::IssueStatus(q) => github_facts::issue_status(reads, q),
         SubjectQuery::EpicGraph(q) => graph::epic_graph(reads, q),
-        SubjectQuery::WorkerStatus(_) | SubjectQuery::ServiceStatus(_) => unreachable!("native handled"),
+        SubjectQuery::BranchCurrency(_) | SubjectQuery::WorkerStatus(_) | SubjectQuery::ServiceStatus(_) => {
+            unreachable!("handled above")
+        }
     };
     from_result(query, result, now_ms)
 }

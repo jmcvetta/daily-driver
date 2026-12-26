@@ -51,7 +51,7 @@ fn check_runs(
     let pages = get(
         reads,
         repository,
-        format!("commits/{sha}/check-runs?filter=all&per_page=100"),
+        format!("commits/{sha}/check-runs?per_page=100"),
     )?;
     rows(&pages, Some("check_runs"))?
         .iter()
