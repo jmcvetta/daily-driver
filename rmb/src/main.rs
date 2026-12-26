@@ -1,3 +1,6 @@
+mod live;
+
+use live::Live;
 use rmb::examination::{ExamineRequest, NativePayload, examine_request};
 use rmb::github::{Access, Client};
 use rmb::obligations::{
@@ -14,8 +17,6 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-mod live;
-use live::Live;
 
 const MAX_OBLIGATION_REQUEST: u64 = 64 * 1024;
 const MAX_INPUT: u64 = 512 * 1024;
@@ -33,7 +34,12 @@ struct Envelope {
 enum Operation {
     Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
     Legacy { legacy_pr: String },
-    Native { triggers: Vec<Trigger>, #[serde(default)] routed: bool },
+    LegacyEpic { legacy_epic: String },
+    Native {
+        triggers: Vec<Trigger>,
+        #[serde(default)] routed: bool,
+        #[serde(default)] native: Option<NativePayload>,
+    },
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
@@ -161,6 +167,40 @@ fn tool_reply(store: &Store<'_>, run: &Run, request: Request, legacy: &[String])
     Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
 }
 
+fn merge_triggers(triggers: Vec<Trigger>) -> Trigger {
+    let mut trigger = Trigger::default();
+    for incoming in triggers {
+        trigger.resume |= incoming.resume;
+        trigger.pending |= incoming.pending;
+        trigger.hints.extend(incoming.hints);
+    }
+    trigger
+}
+
+fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, routed: bool, native: Option<NativePayload>) -> Result<Value, Error> {
+    if routed {
+        store.require_storage()?;
+    }
+    let trigger = merge_triggers(triggers);
+    let due = store.select(&trigger, now_ms()?)?;
+    let needs_jobs = due.iter().any(|d| matches!(d.scope, Scope::Epic | Scope::Child));
+    if needs_jobs && native.as_ref().and_then(|n| n.jobs.as_ref()).is_none() {
+        return Ok(json!({
+            "version": 1,
+            "native_sources": ["jobs"],
+            "worker_job_ids": store.bound_worker_jobs()?,
+        }));
+    }
+    let client = github_client(directory).ok();
+    let mut live = Live::new(client.as_ref())
+        .with_store(*store)
+        .with_native(native.unwrap_or_default());
+    let deadline = store.consider(&trigger, &mut live)?;
+    let notices = live.notice();
+    Ok(json!({"version": 1, "deadline": deadline, "notice": notices, "tickets": live.tickets,
+        "operator_notices": live.notices}))
+}
+
 fn dispatch() -> Result<Value, Error> {
     let mut input = Vec::new();
     io::stdin().take(MAX_INPUT + 1).read_to_end(&mut input)?;
@@ -172,9 +212,8 @@ fn dispatch() -> Result<Value, Error> {
         return Err(Error::Invalid);
     }
     let directory = state_directory()?;
-    if !matches!(envelope.operation, Operation::Examine { .. })
-        && input.len() as u64 > MAX_OBLIGATION_REQUEST
-    {
+    let large_ok = matches!(envelope.operation, Operation::Examine { .. } | Operation::Native { native: Some(_), .. });
+    if !large_ok && input.len() as u64 > MAX_OBLIGATION_REQUEST {
         return Err(Error::Invalid);
     }
     let store = Store::new(&directory, &envelope.agent)?;
@@ -185,6 +224,9 @@ fn dispatch() -> Result<Value, Error> {
         }
         Operation::Legacy { legacy_pr } => {
             Ok(json!({"version":1, "allow": !store.covers_pr(&legacy_pr)?}))
+        }
+        Operation::LegacyEpic { legacy_epic } => {
+            Ok(json!({"version":1, "allow": !store.covers_epic(&legacy_epic)?}))
         }
         Operation::Tool { key, request, legacy } => {
             let run = Run::parse(&key)?;
@@ -207,23 +249,7 @@ fn dispatch() -> Result<Value, Error> {
             store.record(&run, Scope::Currency, revision, event, now_ms()?)?;
             Ok(json!({"version":1}))
         }
-        Operation::Native { triggers, routed } => {
-            if routed {
-                store.require_storage()?;
-            }
-            let mut trigger = Trigger::default();
-            for incoming in triggers {
-                trigger.resume |= incoming.resume;
-                trigger.pending |= incoming.pending;
-                trigger.hints.extend(incoming.hints);
-            }
-            let client = github_client(&directory).ok();
-            let mut live = Live::new(client.as_ref());
-            let deadline = store.consider(&trigger, &mut live)?;
-            let notices = live.notice();
-            Ok(json!({"version":1, "deadline":deadline, "notice":notices, "tickets":live.tickets,
-                "operator_notices":live.notices}))
-        }
+        Operation::Native { triggers, routed, native } => native_reply(&store, &directory, triggers, routed, native),
     }
 }
 

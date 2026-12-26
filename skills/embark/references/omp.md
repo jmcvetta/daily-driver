@@ -204,6 +204,79 @@ For a live legacy backstop, cancel its exact known `triggerId` with
 retain the legacy owner and report the failure; an unknown ID is not migrated.
 Never cancel unrelated requested reminders.
 
+Remembrancer epic coverage (Rust-owned)
+----------------------------------------
+
+An Omp epic covered by Remembrancer uses **one live scheduling path**: the
+Rust `rmb` obligation store, Considerance and native timer adapter. It does not
+also register a legacy `daily_driver_watch` backstop for the same epic. If a
+legacy `embark:` backstop is active, stop it first with `daily_driver_watch`
+`action: "stop"` for that key before registering the Remembrancer epic
+obligation; never run both schedulers for one wave. Once an epic is registered
+with Remembrancer, Rust also fences legacy `register`/`observe`/`checkpoint`/
+`disposition` actions and legacy timer wakes for that epic identity and stops
+matching legacy watches when its RMB route handles the epic.
+
+Every Remembrancer call goes through `daily_driver_watch` with
+`action: "rmb"`, `key` and `request` (a JSON string of
+`{"responsibility": <scope>, "command": {...}}`). The `key` must include an
+explicit run identity: `embark:<host>/<owner>/<repo>#<number>:run:<run-uuid>`
+(with lowercase normalized host and `owner/repo`). Use a fresh `<run-uuid>`
+only for a new explicitly authorized run, never on restart or resume.
+
+| Purpose | `key` | `request` JSON |
+| --- | --- | --- |
+| Register epic coverage | Epic key | `{"responsibility":"epic","command":{"op":"register","authority":"observe","plan":{"next":"examine","due":<now-ms>}}}` |
+| Bind a native worker job to child `N` | Child key (`#<N>:run:<same-run-uuid>`) | `{"responsibility":"child","command":{"op":"assign","revision":<child-revision>,"job_id":"<native job id>"}}` |
+| Read-only inspection | Epic or child key | `{"responsibility":"epic" or "child","command":{"op":"inspect"}}` |
+| Hold one scope | Epic or child key | `{"responsibility":<scope>,"command":{"op":"hold","revision":<rev>,"scope":"child" or "epic" or "delivery"}}` |
+| Release one scope | Epic or child key | `{"responsibility":<scope>,"command":{"op":"release","revision":<rev>,"scope":<scope>}}` |
+| Stop the run | Epic key | `{"responsibility":"epic","command":{"op":"stop","revision":<rev>}}` |
+| Discharge after evidence | Epic key | `{"responsibility":"epic","command":{"op":"discharge","revision":<rev>,"reason":"coordinated"}}` |
+
+Rust owns coverage and notification policy. During each Considerance `rmb`
+reads current GitHub membership, parents, blocker states, issue outcomes and
+closing PRs in bounded batches with per-child failure isolation, and asks the
+extension for verified native Omp job state and numeric `availableSlots`
+capacity. JavaScript only gathers those owner-checked native facts, forwards
+them to `rmb`, performs native delivery/admission/cancellation and arms the
+one native Omp timer with the earliest deadline `rmb` returns (600 s for an
+unchanged healthy epic, or an earlier applicable PR, child or retry deadline).
+JavaScript has no obligation store, coverage rule, retry budget or scheduler.
+
+Operational rules for the coordinator:
+
+- Rust creates durable child coverage records for current open children from
+  GitHub membership. Bind each dispatched worker job ID to its child with
+  `assign` (reading `record.revision` from a prior `inspect` first). A running
+  job covers only its bound child, never its siblings.
+- A Remembrance reaches the coordinator only for open, unblocked (complete
+  blocker evidence), unheld children with no live assigned job and confirmed
+  free native capacity. A missing job from a listing is not termination, a
+  terminated worker is not a running cover, and Remembrancer never dispatches
+  or replaces a worker — the coordinator decides and acts under its existing
+  authority when intoned.
+- An open blocker delays its dependent child until GitHub verifies the blocker
+  closed, even after the blocking worker exits or its result is lost. A
+  research child needs no pull request to demonstrate progress, and an absent
+  PR alone is never treated as a research stall.
+- Inspection is read-only: `blockers: null` means unknown blockers and
+  `blockers: []` means a confirmed empty open-blocker list. `inspect` makes
+  no GitHub calls, schedules nothing and starts no agent turn.
+- Holds suspend only their scope. `release` rechecks current facts before
+  delivery and cannot clear a stop. `stop` fences the epic and all its child
+  coverage rows immediately; in-flight effects are reconciled on resume.
+- Native job events inform a Considerance only as coalesced hints, never as an
+  independent wake and never by postponing the covering timer. Disconnect and
+  session shutdown clear the native timer with no surviving daemon or
+  headless run; resuming work runs one Considerance that rechecks current
+  graph and workers.
+- An empty child list never discharges an epic. `"coordinated"` discharge is
+  accepted only when Rust has recorded verified coordinated-outcome evidence
+  (non-empty completed child membership and closed completed epic); explicit
+  operator termination uses `"reason":"terminated"`. Remembrancer never
+  closes issues, merges PRs or changes epic completion authority.
+
 After reconciliation establishes completion, by-hand handoff or a genuine
 human-only handoff, submit the corresponding terminal disposition. An ongoing
 human wait uses its evidenced prerequisite and resume path. Stop the persistent

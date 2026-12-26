@@ -25,6 +25,7 @@ pub struct RequestRecord {
     pub url: String,
     pub body: Value,
     pub if_none_match: Option<String>,
+    pub authorization: Option<String>,
 }
 
 pub struct MockReply {
@@ -198,11 +199,17 @@ fn serve_one(
     if method != Method::Get.as_str() {
         let _ = req.as_reader().read_to_string(&mut text);
     }
+    let authorization = req
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("authorization"))
+        .map(|h| h.value.to_string());
     let record = RequestRecord {
         method,
         url,
         body: serde_json::from_str(&text).unwrap_or(Value::Null),
         if_none_match,
+        authorization,
     };
     log.lock().unwrap().push(record.clone());
     let reply = (router.lock().unwrap())(root, &record);

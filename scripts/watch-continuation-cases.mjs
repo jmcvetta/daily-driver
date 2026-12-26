@@ -153,7 +153,8 @@ function fixture(options = {}) {
 		...managed,
 	};
 	const service = installWatchContinuations(pi, { now: () => now, ...(options.observe ? { observe: options.observe } : {}),
-		...(options.supervisor ? { supervisor: options.supervisor } : {}) });
+		...(options.supervisor ? { supervisor: options.supervisor } : {}),
+		...(options.allowEpic ? { allowEpic: options.allowEpic } : {}) });
 	async function fire(name, payload = {}) {
 		let result;
 		for (const handler of handlers.get(name) ?? []) result = await handler({ type: name, ...payload }, ctx) ?? result;
@@ -382,9 +383,164 @@ function runRmbNativeAdapterProbe() {
 	}
 }
 
+function runRmbTriggerAdapterProbe() {
+	const root = mkdtempSync(join(tmpdir(), "rmb-trigger-adapter-"));
+	try {
+		const log = join(root, "calls.jsonl");
+		const fakeRmb = join(root, "fake-rmb.mjs");
+		writeFileSync(fakeRmb, [
+			`#!${process.execPath}`,
+			`import { appendFileSync, readFileSync, existsSync } from "node:fs";`,
+			`const file = ${JSON.stringify(log)};`,
+			`let text = "";`,
+			`for await (const chunk of process.stdin) text += chunk;`,
+			`const body = JSON.parse(text);`,
+			`const prior = existsSync(file) ? readFileSync(file, "utf8").trim().split("\\n").filter(Boolean).map(JSON.parse) : [];`,
+			`appendFileSync(file, JSON.stringify(body) + "\\n");`,
+			`let reply;`,
+			`if (body.triggers && !body.native) reply = { version: 1, native_sources: ["jobs"], worker_job_ids: ["bound-job", "foreign-job"] };`,
+			`else if (body.triggers) { const passes = prior.filter(e => e.triggers && e.native).length; reply = { version: 1, deadline: Date.now() + 600000, notice: null, tickets: passes === 0 ? [{ id: "t1", run: "r", scope: "epic", remembrance: "u", revision: 2 }] : [] }; }`,
+			`else if (body.ticket) reply = { version: 1, text: body.observation.event === "dispatch" ? "fixture.example/team/repo#20: uncovered child(ren) #23 needs coordinator attention (no automatic dispatch)." : null };`,
+			`else reply = { version: 1 };`,
+			`process.stdout.write(JSON.stringify(reply));`,
+		].join("\n"), { mode: 0o755 });
+		chmodSync(fakeRmb, 0o755);
+		const probe = [
+			`import assert from "node:assert/strict";`,
+			`import { readFileSync } from "node:fs";`,
+			`import { connectRmb } from ${JSON.stringify(new URL("../extensions/rmb.mjs", import.meta.url).href)};`,
+			`const controller = new AbortController();`,
+			`const timers = [], cleared = [], delivered = [], notices = [];`,
+			`const ctx = {`,
+			`  cwd: ${JSON.stringify(root)}, agent: { kind: "main", id: "Main" }, hasPendingMessages: () => false,`,
+			`  sessionManager: { getSessionId: () => "sess-1", getSessionFile: () => "/iso/s.jsonl", getEntries: () => [1, 2, 3].map(i => ({ id: "e" + i, timestamp: i })), isOwnedElsewhere: () => false },`,
+			`  ui: { notify: (...args) => notices.push(args) },`,
+			`  setTimeout: (cb, delay) => { const id = timers.length + 1; timers.push({ id, delay, cb }); return id; },`,
+			`  clearTimer: id => cleared.push(id),`,
+			`};`,
+			`const jobStore = { "bound-job": { id: "bound-job", status: "running", startTime: 10, agentId: "AgentC", label: "AgentC" }, "foreign-job": { id: "foreign-job", status: "completed", resultText: "FOREIGN_SECRET_NEVER_LEAK" } };`,
+			`const mgr = { availableSlots: 2, getJob: id => jobStore[id] };`,
+			`const session = { asyncJobManager: mgr, getSessionId: () => "sess-1", inspectAsyncJob: id => id === "foreign-job" ? undefined : jobStore[id] };`,
+			`const api = { pi: { AgentRegistry: { global: () => ({ list: () => [{ session }] }) } } };`,
+			`const trigger = connectRmb(ctx, controller.signal, (_s, _t, content) => delivered.push(content), api);`,
+			`await trigger({ hints: [{ key: "k", scope: "epic", sequence: 1 }] });`,
+			`assert.equal(delivered.length, 1, "exactly one Rust-decided coordinator delivery");`,
+			`assert.ok(delivered[0].includes("#23"));`,
+			`assert.equal(timers.length, 1, "one native timer armed");`,
+			`assert.ok(timers[0].delay > 590000 && timers[0].delay <= 600000, "timer delay comes from Rust deadline");`,
+			`await trigger({ hints: [{ key: "k", scope: "epic", sequence: 2 }, { key: "k", scope: "epic", sequence: 2 }] });`,
+			`assert.equal(delivered.length, 1, "native hint never independently wakes agent");`,
+			`assert.deepEqual(cleared, [1], "prior timer replaced rather than stacked");`,
+			`assert.equal(timers.filter(t => !cleared.includes(t.id)).length, 1, "still one live timer");`,
+			`const calls = readFileSync(${JSON.stringify(log)}, "utf8").trim().split("\\n").map(JSON.parse);`,
+			`const triggers = calls.filter(c => c.triggers);`,
+			`assert.equal(triggers.length, 4, "two passes per trigger drain");`,
+			`assert.equal("native" in triggers[0], false, "pass 1 omits native jobs");`,
+			`assert.equal(triggers[1].native.jobs.available_slots, 2);`,
+			`assert.equal(triggers[1].native.jobs.manager_jobs[0].label, "AgentC");`,
+			`assert.equal("child_issue" in triggers[1].native.jobs.manager_jobs[0], false, "adapter never invents child_issue on native rows");`,
+			`assert.equal("issue" in triggers[1].native.jobs.manager_jobs[0], false, "adapter never forwards unsupported issue field");`,
+			`assert.equal(triggers[1].native.jobs.manager_jobs[1].found, false);`,
+			`assert.ok(!JSON.stringify(triggers[1].native).includes("FOREIGN_SECRET_NEVER_LEAK"), "foreign job result never crosses adapter");`,
+			`controller.abort();`,
+			`assert.equal(timers.filter(t => !cleared.includes(t.id)).length, 0, "abort clears the one native timer");`,
+		].join("\n");
+		const out = execFileSync(process.execPath, ["--input-type=module", "-e", probe], {
+			encoding: "utf8",
+			timeout: 30000,
+			env: { ...process.env, DAILY_DRIVER_RMB: fakeRmb },
+		});
+		assert.equal(out, "");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
 /** Register offline behavioral regressions for coalescing, hydration, and watch lifecycle safety. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
 	check("rmb adapter forwards native job and service facts without selection or caching", () => runRmbNativeAdapterProbe());
+	check("rmb trigger adapter forwards native jobs only on request and arms one Rust timer", () => runRmbTriggerAdapterProbe());
+	check("rmb owns epic key and fences legacy register, observe, checkpoint and legacy timer wakes", async () => {
+		let rmbOwns = false;
+		const allowEpic = async () => !rmbOwns;
+		const legacyKey = "embark:fixture.example/team/repo#20";
+		const epicState = {
+			workflow: "embark", host: "fixture.example", repository: "team/repo", number: 20,
+			nextAction: "wait for children", authorityRefs: ["https://github.com/team/repo/issues/20"],
+		};
+		const s = fixture({ allowEpic, observe: async () => ({ graph: { epic: { state: "OPEN" }, children: [] }, jobs: { running: [] } }) });
+		await s.start();
+		try {
+			ok(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 10 }));
+			rmbOwns = true;
+			rejected(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 10 }), /Remembrancer owns this epic/);
+			rejected(await s.call({ action: "observe", key: legacyKey }), /Remembrancer owns this epic/);
+			rejected(await s.call({ action: "checkpoint", key: legacyKey, state: epicState }), /Remembrancer owns this epic/);
+			const sentBefore = s.sent.length;
+			s.setBusy(false);
+			await s.advance(30_000);
+			assert.equal(s.sent.length, sentBefore, "legacy arm/pump timer never sends a watch wake for RMB-owned epic");
+			assert.equal(s.timers.size, 0, "RMB-owned legacy watch retired and legacy timer removed");
+			const reloaded = await s.call({ action: "get", key: legacyKey });
+			assert.notEqual(reloaded.isError, true, "reloaded pump stop record passes journal validation");
+			assert.equal(reloaded.details.suspended, undefined, "retired epic watch is not suspended as damaged evidence");
+			assert.equal(reloaded.details.record?.lifecycle, "stopped", "reloaded pump record is stopped");
+			assert.equal(reloaded.details.record?.stopCause, "control", "retired epic watch uses valid control stop cause");
+			await s.advance(20_000);
+			const persistent = await s.record(legacyKey);
+			assert.equal(persistent.lifecycle, "stopped", "retired epic watch stays stopped across later timer windows");
+			assert.equal(s.timers.size, 0, "no legacy timer rearmed after persistent retirement");
+		} finally { await s.close(); }
+	});
+	check("rmb read-only inspect leaves legacy journal and timers unchanged while register retires them", async () => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-legacy-inspect-"));
+		const fakeRmb = join(root, "fake-rmb.mjs");
+		const flagFile = join(root, "rmb-registered.flag");
+		writeFileSync(fakeRmb, [
+			`#!${process.execPath}`,
+			`import { existsSync, writeFileSync } from "node:fs";`,
+			`let text = "";`,
+			`for await (const chunk of process.stdin) text += chunk;`,
+			`const body = JSON.parse(text);`,
+			`if (body.legacy_epic) process.stdout.write(JSON.stringify({ version: 1, allow: !existsSync(${JSON.stringify(flagFile)}) }));`,
+			`else { if (body.request?.command?.op === "register") writeFileSync(${JSON.stringify(flagFile)}, "1"); process.stdout.write(JSON.stringify({ version: 1, inspection: { coverage: "current" }, refresh: false })); }`,
+		].join("\n"), { mode: 0o755 });
+		chmodSync(fakeRmb, 0o755);
+		const priorRmb = process.env.DAILY_DRIVER_RMB;
+		process.env.DAILY_DRIVER_RMB = fakeRmb;
+		const rmbKey = "embark:fixture.example/team/repo#20:run:11111111-2222-4333-8444-555555555555";
+		const legacyKey = "embark:fixture.example/team/repo#20";
+		const epicState = {
+			workflow: "embark", host: "fixture.example", repository: "team/repo", number: 20,
+			nextAction: "wait for children", authorityRefs: ["https://github.com/team/repo/issues/20"],
+		};
+		const s = fixture({ entries: [
+			{ id: "e1", timestamp: 1, type: "message" },
+			{ id: "e2", timestamp: 2, type: "custom", customType: "daily-driver:rmb-route", data: { version: 1 } },
+			{ id: "e3", timestamp: 3, type: "message" },
+		] });
+		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
+		try {
+			await s.start();
+			ok(await s.call({ action: "register", key: legacyKey, state: epicState, delaySeconds: 600 }));
+			const entriesBefore = s.entries.map(e => JSON.stringify(e));
+			const timersBefore = [...s.timers.keys()];
+			const recordBefore = await s.record(legacyKey);
+			assert.ok(timersBefore.length >= 1, "legacy timer armed before RMB calls");
+			ok(await s.call({ action: "rmb", key: rmbKey, request: '{"responsibility":"epic","command":{"op":"inspect"}}' }));
+			assert.deepEqual(s.entries.map(e => JSON.stringify(e)), entriesBefore, "inspect adds no journal records");
+			assert.deepEqual(await s.record(legacyKey), recordBefore, "inspect leaves legacy record unchanged");
+			assert.deepEqual([...s.timers.keys()], timersBefore, "inspect neither clears nor rearms legacy timers");
+			ok(await s.call({ action: "rmb", key: rmbKey, request: '{"responsibility":"epic","command":{"op":"register","authority":"observe","plan":{"next":"examine","due":1}}}' }));
+			assert.equal((await s.record(legacyKey)).lifecycle, "stopped", "ownership-changing register retires legacy record");
+			assert.equal(s.timers.size, 0, "legacy timer removed on RMB register");
+		} finally {
+			if (priorRmb === undefined) delete process.env.DAILY_DRIVER_RMB;
+			else process.env.DAILY_DRIVER_RMB = priorRmb;
+			await s.close();
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 	function watchCheck(name, run) {
 		check(`watch continuations: ${name}`, async () => {
 			const sessions = [];

@@ -5,6 +5,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, pa
 use std::{io::ErrorKind, path::Path, time::Duration};
 
 /// A single Omp obligee's local store. Each operation opens only the required access.
+#[derive(Clone, Copy)]
 pub struct Store<'a> {
     directory: &'a Path,
     agent: &'a Agent,
@@ -75,9 +76,9 @@ impl<'a> Store<'a> {
     }
 
     /// Registers a known CI inventory atomically with its original wait condition.
-    pub fn register_ci(
-        &self, run: &'a Run, scope: Scope, plan: Plan, workflows: Vec<String>, now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    pub fn register_ci<'r>(
+        &'r self, run: &'r Run, scope: Scope, plan: Plan, workflows: Vec<String>, now: u64,
+    ) -> Result<Inspection<'r>, Error> {
         if !(matches!(scope, Scope::Ci | Scope::Landing) || run.standalone_review()) {
             return Err(Error::Invalid);
         }
@@ -86,13 +87,13 @@ impl<'a> Store<'a> {
     }
 
     /// Applies an obligee request. Re-registration only returns the original record.
-    pub fn execute(
-        &self,
-        run: &'a Run,
+    pub fn execute<'r>(
+        &'r self,
+        run: &'r Run,
         scope: Scope,
         command: Command,
         now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    ) -> Result<Inspection<'r>, Error> {
         use Command::*;
         let operation = match command {
             Inspect {} => Operation::Inspect,
@@ -103,6 +104,14 @@ impl<'a> Store<'a> {
                     return Err(Error::Invalid);
                 }
                 Operation::Register(authority, plan, Vec::new())
+            }
+            Assign { revision, job_id } => {
+                if scope != Scope::Child || job_id.is_empty() || job_id.len() > 200
+                    || job_id.chars().any(char::is_whitespace) || job_id.chars().any(char::is_control)
+                {
+                    return Err(Error::Invalid);
+                }
+                Operation::Modify(revision, ChangeKind::AssignWorker(job_id))
             }
             Change { revision, plan } => Operation::Modify(revision, ChangeKind::Plan(plan)),
             Hold { revision, scope } => Operation::Modify(revision, ChangeKind::Hold(scope)),
@@ -116,14 +125,14 @@ impl<'a> Store<'a> {
     }
 
     /// Commits evidence only against the revision used to make the decision.
-    pub fn record(
-        &self,
-        run: &'a Run,
+    pub fn record<'r>(
+        &'r self,
+        run: &'r Run,
         scope: Scope,
         revision: u64,
         event: Event,
         now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    ) -> Result<Inspection<'r>, Error> {
         self.transact(
             run,
             scope,
@@ -132,21 +141,20 @@ impl<'a> Store<'a> {
         )
     }
 
-     pub(super) fn schedule(
-         &self,
-         run: &'a Run,
+     pub(super) fn schedule<'r>(
+         &'r self,
+         run: &'r Run,
          scope: Scope,
          revision: u64,
          result: schedule::ResultAt,
-     ) -> Result<Inspection<'a>, Error> {
+     ) -> Result<Inspection<'r>, Error> {
          let now = result.observed;
          self.transact(run, scope, Operation::Modify(revision, ChangeKind::Schedule(result)), now)
      }
 
-    pub(super) fn native_event(&self, ticket: &'a Ticket, event: Native, now: u64) -> Result<Inspection<'a>, Error> {
+    pub(super) fn native_event<'r>(&'r self, ticket: &'r Ticket, event: Native, now: u64) -> Result<Inspection<'r>, Error> {
         self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
     }
-
 
     fn open_for_operation(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
         match self.open(create, read_only) {
@@ -155,13 +163,13 @@ impl<'a> Store<'a> {
         }
     }
 
-    fn transact(
-        &self,
-        run: &'a Run,
+    fn transact<'r>(
+        &'r self,
+        run: &'r Run,
         responsibility: Scope,
         operation: Operation<'_>,
         now: u64,
-    ) -> Result<Inspection<'a>, Error> {
+    ) -> Result<Inspection<'r>, Error> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
         let mut db = self.open_for_operation(create, read_only)?;
@@ -182,9 +190,10 @@ impl<'a> Store<'a> {
         }
         let key = serde_json::to_string(run)?;
         let scope = serde_json::to_string(&responsibility)?;
+        let run_group = run.run.to_string();
         let was_stopped: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM stops WHERE run=?)",
-            [&key],
+            "SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?)",
+            [&run_group],
             |row| row.get(0),
         )?;
         let mut stopped = was_stopped;
@@ -338,11 +347,20 @@ impl Record {
                 }
                 self.discharged = Some(reason);
             }
+            ChangeKind::AssignWorker(job_id) => {
+                if responsibility != Scope::Child {
+                    return Err(Error::Fenced);
+                }
+                self.worker_job = Some(job_id);
+                self.plan.due = self.plan.due.min(now);
+            }
             ChangeKind::Event(event) => self.apply(event, now, responsibility)?,
         }
         Ok(())
     }
 }
+
+mod epic;
 
 // A review inside a PR belongs to that run. A different live run must not
 // independently observe or deliver for the same owner and subject.
@@ -385,4 +403,5 @@ enum ChangeKind {
     Discharge(Completion),
     Event(Event),
      Schedule(schedule::ResultAt),
+    AssignWorker(String),
 }

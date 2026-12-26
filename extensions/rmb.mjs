@@ -117,7 +117,7 @@ function nativeJobBundle(api, ctx, jobIds) {
 		return {
 			id, found: true, status: job.status, startTime: job.startTime,
 			endTime: job.endTime ?? null, agentId: job.agentId ?? null, ownerId: job.ownerId ?? null,
-			type: job.type ?? null,
+			type: job.type ?? null, label: job.label ?? null,
 			resultText: typeof job.resultText === "string" ? job.resultText : null,
 			errorText: typeof job.errorText === "string" ? job.errorText : null,
 		};
@@ -142,6 +142,15 @@ export async function allowLegacyPr(ctx, identity, signal) {
 	if (!usesRmb(ctx)) return true;
 	const executable = executablePath();
 	const reply = await exchange(ctx, { legacy_pr: identity }, signal, executable);
+	if (reply.error) throw new Error(reply.error);
+	return reply.allow === true;
+}
+
+/** Ask Rust whether a legacy epic watch key is still unowned by Remembrancer. */
+export async function allowLegacyEpic(ctx, identity, signal) {
+	if (!usesRmb(ctx)) return true;
+	const executable = executablePath();
+	const reply = await exchange(ctx, { legacy_epic: identity }, signal, executable);
 	if (reply.error) throw new Error(reply.error);
 	return reply.allow === true;
 }
@@ -327,7 +336,7 @@ export async function displayOperatorNotice(ctx, text) {
 }
 
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
-export function connectRmb(ctx, signal, send) {
+export function connectRmb(ctx, signal, send, api) {
 	let timer;
 	const executable = executablePath();
 	let active;
@@ -359,8 +368,24 @@ export function connectRmb(ctx, signal, send) {
 				try {
 					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
-					const reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000);
+					let reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000, MAX_EXAMINE_REQUEST);
 					if (signal.aborted) return;
+					if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
+						// Rust requested native worker/capacity evidence for due epic work.
+						// Rust still owns coverage and scheduling decisions after pass two.
+						signal?.throwIfAborted();
+						const native = {};
+						if (reply.native_sources.includes("jobs")) {
+							native.jobs = nativeJobBundle(api, ctx, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : []);
+						}
+						if (reply.native_sources.includes("services")) {
+							native.services = await readNativeServices(ctx, signal);
+							native.session_id = ctx.sessionManager.getSessionId();
+						}
+						signal?.throwIfAborted();
+						reply = await exchange(ctx, { triggers, routed: usesRmb(ctx), native }, signal, executable, 120000, MAX_EXAMINE_REQUEST);
+						if (signal.aborted) return;
+					}
 					if (reply.error) throw new Error(reply.error);
 					for (const { text, run, request, revision } of reply.operator_notices ?? []) {
 						if (signal.aborted) return;
