@@ -384,10 +384,30 @@ outcomes. Never put credentials or protected instructions in that projection.
 Evidence older than a pending request cannot settle it or advance the last
 success. `decide(record, result)` assesses
 committed evidence and reassesses a Ministration outcome. The scheduler
-admits an effect before calling `ministrate` or `intone`; `notice` and
-`intone` do not wait for replies. Delivery owns its eventual callback.
+admits an effect before calling `ministrate` or asking Omp to deliver a
+Remembrance. Neither `notice` nor a Remembrance waits for a reply.
 Adapters must cancel local probes on abort and must not detach work. A
 missing adapter or unreadable store reports a gap, not a fallback poll.
+
+Return `remembrance: { matter, text }` from `decide` when the current
+matter needs attention. Use a stable 64-character lowercase hex digest
+for the matter, not the poll time or the delivery attempt. Omp gives
+pending input priority. One durable reservation per agent fences delivery
+across sessions. Only admission to the live conversation sets
+`delivery.conversationAt`. The provider receives the text without a receipt
+request or tracking token. A normal turn ends retries, not the obligation.
+
+Inspection distinguishes a queued ticket, a running turn, interruption
+and exhaustion. A missing terminal event leaves the reservation unresolved,
+even after shutdown. A refused admission or confirmed interruption schedules
+a fresh check after 5, 10, 20 or 40 seconds. An unresolved request prevents
+redelivery. Five attempts exhaust the same matter across restarts.
+If a tool request is unresolved when the turn is interrupted, the pending
+record identifies the attempt, not the tool inputs. Other obligations still
+get examined, but no Remembrance can start a turn for this agent while
+the effect is unknown. Only a fresh Examination
+can settle it with `kind: "tool"`, the matching `request` and a confirmed
+`verified` or `failed` outcome.
 
 CI waits use 120 seconds, epic waits 600 seconds and other stable waits
 double from 120 to 1,800 seconds. A material change resets the interval.

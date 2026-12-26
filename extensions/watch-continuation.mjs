@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { canonicalKey, REGISTRATION_ID } from "./watch-key.mjs";
+import { installIntonation } from "./rmb-intonation.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -642,9 +643,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let journalTimer;
 	let owner;
 	let rmbDeadline = Infinity;
+	const intonation = installIntonation(pi, ctx => obligee(pi, ctx, false), report);
 	let gap;
 
 	function disconnect() {
+		intonation.disconnect();
 		owner?.controller.abort();
 		owner = undefined;
 		rmbDeadline = Infinity;
@@ -663,11 +666,12 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		const id = ctx.sessionManager.getSessionId();
 		const controller = new AbortController();
 		const live = () => !controller.signal.aborted && !shutdown && ctx.sessionManager.getSessionId() === id;
-		const binding = { agent, controller, live };
+		const binding = { agent, controller, live, refresh: () => refresh(ctx, binding) };
 		owner = binding;
 		binding.ready = loadRmb().then(({ remembrancer }) => {
 			if (!live()) throw new Error("Inactive obligation owner");
 			binding.rmb = remembrancer({ agent, ctx, now, root: obligationRoot, begin: beginConsiderance,
+				intone: (record, message) => intonation.queue(binding, ctx, record, message),
 				report: message => report(ctx, message), live, signal: controller.signal });
 			return binding;
 		}).catch(error => {
@@ -1142,7 +1146,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					const binding = agent && await connect(ctx, agent);
 					if (binding && (!binding.live() || signal?.aborted)) throw new Error("Inactive obligation owner");
 					const record = binding ? binding.rmb.store(key, params.action, params.obligation) : null;
-					if (binding && params.action !== "inspect") refresh(ctx, binding);
+					if (binding && params.action !== "inspect") {
+						intonation.cancel(ctx);
+						refresh(ctx, binding);
+					}
 					if (record) {
 						const { kind, id, parentId } = ctx.agent;
 						record.obligee = { kind, id, parentId };
@@ -1435,6 +1442,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	}
 
 	pi.on("context", (event, ctx) => {
+		event = { ...event, messages: intonation.context(event.messages, ctx) };
 		bind(ctx);
 		const facts = journal(ctx);
 		const records = facts.active;

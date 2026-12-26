@@ -38,6 +38,8 @@ class Provider(BaseHTTPRequestHandler):
     def do_POST(self):
         messages = json.loads(self.rfile.read(int(self.headers['Content-Length'])))['messages']
         text = PROBE['text']
+        if hasattr(self.server, 'observe'):
+            self.server.observe(messages)
         phase = next((key for m in reversed(messages) if m['role'] == 'user'
                       for key in STEPS if key in text(m['content'])), None)
         index = self.server.counts.get(phase, 0)
@@ -123,12 +125,12 @@ export default function (pi) {{
         rpc.close()
 
 
-def proof(base, server):
+def profile(base, server, extension):
+    """Build a disposable main and child profile on one local provider."""
     home = base / 'home'
     agent = home / '.omp/agent'
     (agent / 'agents').mkdir(parents=True)
     (base / 'sandbox').mkdir()
-    extension = ROOT / 'extensions/daily-driver.js'
     (agent / 'config.yml').write_text(f'model: cold-proof/proof\nextensions:\n  - {json.dumps(str(extension))}\n')
     (agent / 'models.yml').write_text('providers:\n  cold-proof:\n'
         f'    baseUrl: http://127.0.0.1:{server.server_port}/v1\n'
@@ -136,7 +138,12 @@ def proof(base, server):
         '      - id: proof\n        name: Proof\n        api: openai-completions\n'
         '        contextWindow: 131072\n        maxTokens: 1024\n')
     (agent / 'agents/proof.md').write_text('---\nname: proof\ndescription: Local proof\nmodel: cold-proof/proof\n---\nUse the local watch tool only.\n')
-    env = {'PATH': os.environ['PATH'], 'HOME': str(home), 'XDG_STATE_HOME': str(home / 'state')}
+    return {'PATH': os.environ['PATH'], 'HOME': str(home), 'XDG_STATE_HOME': str(home / 'state')}
+
+
+def proof(base, server):
+    extension = ROOT / 'extensions/daily-driver.js'
+    env = profile(base, server, extension)
     rpc = PROBE['FIXTURE'].Rpc(base, env, extensions=[extension], tools='read,task,wait')
 
     def prompt(message):
