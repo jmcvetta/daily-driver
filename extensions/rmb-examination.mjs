@@ -25,6 +25,14 @@ function ids(items) {
 	return items;
 }
 
+function commentFacts(items) {
+	ids(items);
+	requireEvidence(items.every(item => Number.isSafeInteger(item.id) && item.id > 0 && typeof item.body === "string" &&
+		typeof item.updated_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(item.updated_at) &&
+		Number.isFinite(Date.parse(item.updated_at))));
+	return items.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) }));
+}
+
 /** Create a read-only examination dispatcher for one Considerance and its live Omp inventories. */
 export function createExaminations({ pass, access, context, listServices, now = Date.now }) {
 	async function read(repository, path, options = {}) {
@@ -112,9 +120,9 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		requireEvidence(runs.every(run => Array.isArray(run.pull_requests) && run.pull_requests.every(link =>
 			Number.isSafeInteger(link.id) && link.id > 0 && Number.isSafeInteger(link.number) && link.number > 0 &&
 			(link.id !== first.id || link.number === first.number)) &&
-			Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 && run.run_attempt <= 100));
+			Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0));
 		const workflows = runs.filter(run => !run.pull_requests.length || run.pull_requests.some(item => item.id === first.id && item.number === first.number));
-		requireEvidence(workflows.reduce((sum, run) => sum + run.run_attempt - 1, 0) <= 250);
+		requireEvidence(workflows.every(run => run.run_attempt <= 100) && workflows.reduce((sum, run) => sum + run.run_attempt - 1, 0) <= 250);
 		const attempts = [];
 		for (const run of workflows) {
 			for (let start = 1; start < run.run_attempt; start += 4) {
@@ -167,9 +175,8 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		requireEvidence(final.comments === first.comments && final.review_comments === first.review_comments && text(first.updated_at) && final.updated_at === first.updated_at &&
 			same(users, names(first.requested_reviewers, "login")) && same(users, names(final.requested_reviewers, "login")) &&
 			same(teams, names(first.requested_teams, "slug")) && same(teams, names(final.requested_teams, "slug")) &&
-			[...comments, ...replies, ...reviews].every(item => typeof item.body === "string"));
-		const discussions = items => items.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) }));
-		return { revision: first.head.sha, facts: { requestedReviewers: users, requestedTeams: teams, reviews: reviews.map(({ id, state, commit_id, submitted_at, body }) => ({ id, state, commit: commit_id, submittedAt: submitted_at, bodyDigest: digest(body) })), comments: discussions(comments), replies: discussions(replies), threads } };
+			reviews.every(item => typeof item.body === "string"));
+		return { revision: first.head.sha, facts: { requestedReviewers: users, requestedTeams: teams, reviews: reviews.map(({ id, state, commit_id, submitted_at, body }) => ({ id, state, commit: commit_id, submittedAt: submitted_at, bodyDigest: digest(body) })), comments: commentFacts(comments), replies: commentFacts(replies), threads } };
 	}
 	async function issue(subject) {
 		const first = await read(subject.repository, `issues/${subject.number}`);
@@ -177,10 +184,10 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		const issueKinds = first.labels.map(label => label.name?.toLowerCase()).filter(label => kinds.has(label));
 		requireEvidence(issueKinds.length === 1);
 		const comments = await read(subject.repository, `issues/${subject.number}/comments?per_page=100`);
-		ids(comments); requireEvidence(comments.length === first.comments && comments.every(comment => typeof comment.body === "string" && text(comment.updated_at)));
+		requireEvidence(Array.isArray(comments) && comments.length === first.comments);
 		const last = await read(subject.repository, `issues/${subject.number}`, { fresh: true });
 		requireEvidence(first.updated_at === last?.updated_at && first.state === last.state && first.body === last.body && first.comments === last.comments);
-		return { revision: first.updated_at, facts: { state: first.state, reason: first.state_reason ?? null, kind: issueKinds[0], descriptionDigest: digest(first.body), comments: comments.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) })) } };
+		return { revision: first.updated_at, facts: { state: first.state, reason: first.state_reason ?? null, kind: issueKinds[0], descriptionDigest: digest(first.body), comments: commentFacts(comments) } };
 	}
 	async function epic(subject) {
 		const fields = "id number state repository { nameWithOwner }";

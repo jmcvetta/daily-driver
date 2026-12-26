@@ -108,6 +108,18 @@ test("workflow identity excludes another PR and keeps distinct workflows without
 	assert.deepEqual(result.facts.workflows.map(item => item.id), [10, 11]);
 });
 
+test("an unrelated workflow attempt count does not erase current PR evidence", async () => {
+	const { state, adapter } = fixture();
+	state.suites = [{ id: 1, head_sha: head }, { id: 2, head_sha: head }];
+	const run = (id, suite, attempt, links) => ({ id, head_sha: head, status: "completed", conclusion: "success", run_attempt: attempt, check_suite_id: suite, pull_requests: links });
+	state.runs = [run(10, 1, 1, [{ id: 723, number: 7 }]), run(11, 2, 101, [{ id: 930, number: 7 }])];
+	const result = await ask(adapter, "ci-status");
+	assert.equal(result.status, "success");
+	assert.equal(result.facts.state, "success");
+	assert.deepEqual(result.facts.workflows.map(item => item.id), [10]);
+	assert.equal(state.calls.filter(call => call.path?.includes("/attempts/")).length, 0);
+});
+
 test("an excessive workflow attempt count is an evidence gap", async () => {
 	const { state, adapter } = fixture();
 	state.suites = [{ id: 1, head_sha: head }];
@@ -152,6 +164,17 @@ test("reviewer inventories and comment content must be complete", async () => {
 	changed.state.pr.comments = changed.state.issue.comments = 1;
 	changed.state.comments = [{ id: 9, body: "handoff two", updated_at: "2026-01-01T00:00:00Z" }];
 	assert.notEqual((await ask(changed.adapter, "issue-status")).facts.comments[0].bodyDigest, issue.facts.comments[0].bodyDigest);
+});
+
+test("comment digests require numeric IDs and valid modification timestamps", async () => {
+	for (const invalid of [{ id: "9", body: "text", updated_at: "2026-01-01T00:00:00Z" }, { id: 9, body: "text" }, { id: 9, body: "text", updated_at: "not-a-date" }]) {
+		const issue = fixture(); issue.state.issue.comments = 1; issue.state.comments = [invalid];
+		assert.equal((await ask(issue.adapter, "issue-status")).status, "insufficient");
+		const feedback = fixture(); feedback.state.pr.comments = 1; feedback.state.comments = [invalid];
+		assert.equal((await ask(feedback.adapter, "pr-feedback")).status, "insufficient");
+		const reply = fixture(); reply.state.pr.review_comments = 1; reply.state.replies = [invalid];
+		assert.equal((await ask(reply.adapter, "pr-feedback")).status, "insufficient");
+	}
 });
 
 test("graph includes closed PR references and normalizes both blocker readers", async () => {
