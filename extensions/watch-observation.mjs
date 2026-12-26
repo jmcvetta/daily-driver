@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,15 @@ import { serviceInventory } from "./omp-service-inventory.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts");
 const PR_READ_CONCURRENCY = 3;
+
+// A plugin upgrade can remove this version while its adapter is still loaded.
+// Keep the matching standalone helper, never a replacement from another install.
+let supervisorSource;
+try {
+	supervisorSource = readFileSync(resolve(root, "pr-supervisor.py"));
+} catch {
+	// Only PR observations depend on the helper. Fail closed when requested.
+}
 
 function run(stage, command, args, input, protocol = false) {
 	return new Promise((resolveResult, reject) => {
@@ -39,15 +49,16 @@ function run(stage, command, args, input, protocol = false) {
 			}
 			try { resolveResult(JSON.parse(output)); } catch { reject(new Error(`${stage}: malformed response`)); }
 		});
-		child.stdin.end(input === undefined ? undefined : JSON.stringify(input));
+		child.stdin.end(Buffer.isBuffer(input) ? input : JSON.stringify(input));
 	});
 }
 
 function digest(value) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 
 async function pullRequest(host, repository, number, invoke) {
-	const snapshot = await invoke("PR snapshot invocation", "python3", [resolve(root, "pr-supervisor.py"), "watch-observe", "--host", host,
-		"--repository", repository, "--number", String(number)], undefined, true);
+	if (!supervisorSource) throw new Error("PR snapshot invocation: helper unavailable");
+	const snapshot = await invoke("PR snapshot invocation", "python3", ["-I", "-", "watch-observe", "--host", host,
+		"--repository", repository, "--number", String(number)], supervisorSource, true);
 	if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) ||
 		!["identity", "head", "base", "base_sha", "state", "ci"].every(key => typeof snapshot[key] === "string") ||
 		!["currency", "ancestry", "inventory", "metadata"].every(key => Object.hasOwn(snapshot, key)) ||
