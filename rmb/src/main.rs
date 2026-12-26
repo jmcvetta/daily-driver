@@ -43,6 +43,7 @@ enum Operation {
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
+    Display { run: Run, request: uuid::Uuid, revision: u64, display: rmb::obligations::Display },
     Journal { journal: Ticket, observation: Native },
 }
 
@@ -196,7 +197,8 @@ fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, rou
         .with_native(native.unwrap_or_default());
     let deadline = store.consider(&trigger, &mut live)?;
     let notices = live.notice();
-    Ok(json!({"version": 1, "deadline": deadline, "notice": notices, "tickets": live.tickets}))
+    Ok(json!({"version": 1, "deadline": deadline, "notice": notices, "tickets": live.tickets,
+        "operator_notices": live.notices}))
 }
 
 fn dispatch() -> Result<Value, Error> {
@@ -241,6 +243,11 @@ fn dispatch() -> Result<Value, Error> {
         Operation::Context { context } => {
             let decision = store.context(&context, now_ms()?)?;
             Ok(json!({"version":1, "include":decision.include, "refuse":decision.refuse}))
+        }
+        Operation::Display { run, request, revision, display } => {
+            let event = rmb::obligations::Event::Displayed(request, display);
+            store.record(&run, Scope::Currency, revision, event, now_ms()?)?;
+            Ok(json!({"version":1}))
         }
         Operation::Native { triggers, routed, native } => native_reply(&store, &directory, triggers, routed, native),
     }

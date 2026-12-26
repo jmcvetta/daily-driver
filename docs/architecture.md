@@ -224,8 +224,10 @@ flowchart TB
   Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
   Rmb -->|"Fenced delivery tickets"| Pi
   Rmb --> Obligations["Private SQLite per obligee"]
-  Rmb --> Client["Rust GitHub read client"]
+  Rmb --> Client["Rust GitHub client"]
   Client -->|"PR status, live base, head CI and feedback"| GitHub
+  Client -->|"Authorized expected-head update, then fresh ancestry checks"| GitHub
+  Rmb -->|"Verified update: operator UI only"| Pi
   Client --> Projections["Private REST projections per OS user"]
   Rmb -->|"earliest actionable deadline"| Timer["One native session timer"]
   Timer -->|"expiry while connected"| Rmb
@@ -367,34 +369,57 @@ ends maintenance unless a prior request still needs reconciliation.
 Inspection shows `last_pr` as of `last_success`; a later gap is not a fresh
 result. A landing hold cannot suppress a CI failure.
 
-Run `cargo build --locked --manifest-path rmb/Cargo.toml` and
-`python3 scripts/probe-rmb.py --pr` to exercise the installed binary in
-a disposable Omp home with loopback GitHub and model endpoints.
+Build with `cargo build --locked --manifest-path rmb/Cargo.toml`. Run
+`python3 scripts/probe-rmb.py --pr` for recovery, `--notice` for UI isolation
+through compaction and branching, and `--ministration` for controlled updates
+and interruption. Each uses a disposable Omp home and loopback endpoints.
 `DAILY_DRIVER_RMB=<built-rmb> python3 scripts/probe_rmb_epic.py` exercises
 epic child coverage, native worker capacity and absence, holds, blocker
 closure, unknown inspection and combined epic+PR timer recovery on one
 live timer in a disposable Omp home.
+
+Only explicit `clean-branch-update` authority on PR currency permits a
+same-repository branch update. Rust commits the expected head, source,
+target and examined tip with a per-PR exclusion in private SQLite before
+sending one PUT. A stopped or disconnected request retains its exclusion
+until resolved. A rejection allows at most three submissions in all.
+Acceptance or uncertainty permits up to five fresh verification passes,
+not a second write. Both budgets survive restart and use increasing delays.
+A verified head must contain both original commits. It invalidates prior CI
+and review conclusions, even when the next read fails. A later base advance
+is a separate gap.
+
+Only a verified transition returns an Operator Notice for native Omp
+`ui.notify`. The UI result is inspection evidence, not a delivery ticket;
+loss or failure does not cause replay. Conflicts and exhausted budgets
+use the separate Remembrance route.
 
 Epic coverage uses one `Scope::Epic` obligation on `embark:...:run:<uuid>`
 plus one durable `Scope::Child` row per open child in the same run group.
 Rust reads current GitHub membership, parents and issue states, and batches
 `blockedBy` and `closedByPullRequestsReferences` with per-subject pagination
 and failure isolation. A due epic selects its unheld child rows into the
-same Considerance, which shares one snapshot of batched facts. Native job
-facts for trigger Considerances use the same two-pass `native_sources`
-continuation (`routed` storage check runs on every pass). Rust binds worker
-jobs to children (`assign`), requires complete open blockers and free native
-`availableSlots` capacity and unheld scopes before Intoning the coordinator,
-and formats one Remembrance naming the uncovered child numbers. Notice
-identity is a deterministic UUID per occurrence generation and uncovered set,
-shared across retries and unchanged holds, and minted anew after verified
-worker/closure clearance or a changed uncovered set. Worker bindings match
-exact native job IDs only; `found: false` bound jobs, null capacity, unknown
-blockers/PRs/labels and ambiguous shared bindings stay `Unknown` and never
-advance `last_success`. Closed or removed child rows are retired (`discharged`)
-on verified membership and excluded from selection and timers. Epic completion and discharge require verified non-empty
-coordinated outcome evidence, never an empty child list. `scripts/watch-embark-observer.py`
-and the legacy `embark` backstop remain legacy checks, not a second scheduler.
+same Considerance, which shares one snapshot of batched facts per full run
+identity. Native job facts for trigger Considerances use the same two-pass
+`native_sources` continuation (`routed` storage check runs on every pass).
+Rust binds worker jobs to children (`assign`), matches only exact native job
+IDs, and requires complete open blockers, complete closing PRs and labels,
+known non-ambiguous worker state and free native `availableSlots` capacity
+and unheld scopes before Intoning the coordinator, formatting one Remembrance
+naming the uncovered child numbers. Notice identity is a deterministic UUID
+per occurrence generation and uncovered set, shared across retries and
+unchanged holds, and minted anew after verified worker/closure/removal
+clearance or a changed uncovered set. `found: false` bound jobs, explicit
+`child_issue` unknown rows, null capacity, unknown blockers/PRs/labels and
+ambiguous shared bindings stay `Unknown` and never advance `last_success`;
+malformed unrelated rows stay isolated from complete siblings. Closed or
+removed child rows are retired (`discharged`) on verified membership and
+excluded from selection and timers. Epic completion and discharge require
+verified non-empty coordinated outcome evidence (including an explicit
+completed epic `state_reason`), never an empty child list. Once Remembrancer
+owns an epic, legacy `embark:` watch registration, observation, checkpoint,
+disposition and legacy timers are fenced; legacy retirement runs only on
+ownership-changing RMB registration, never on read-only inspection.
 
 Omp forwards a session resume, a native result or the expiry of one managed
 timer to `rmb`. A successful change to an obligation also refreshes the timer.

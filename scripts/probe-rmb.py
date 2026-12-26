@@ -94,7 +94,10 @@ class Provider(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        messages = json.loads(self.rfile.read(int(self.headers["Content-Length"])))['messages']
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        if hasattr(self.server, "inputs"):
+            self.server.inputs.append(body)
+        messages = json.loads(body)['messages']
         phase = next((phase for message in reversed(messages) if message["role"] == "user"
                       for phase in SCENARIOS if phase in str(message["content"])), None)
         if messages[-1]["role"] == "user" and getattr(self.server, "expected", TEXT) in str(messages[-1]["content"]):
@@ -159,9 +162,14 @@ def exercise(server, base):
         finally:
             rpc.close()
 
-    if sys.argv[1:] == ["--pr"]:
+    if sys.argv[1:] == ["--notice"]:
+        from probe_rmb_notice import isolation
+        return isolation(base, env, extension, server, Rpc)
+
+    if sys.argv[1:] in (["--pr"], ["--ministration"]):
         from probe_rmb_pr import proof
-        return proof(base, env, extension, server, Rpc, SCENARIOS, TITLE, KEY)
+        return proof(base, env, extension, server, Rpc, SCENARIOS, TITLE, KEY,
+                     updates=sys.argv[1] == "--ministration")
 
     if sys.argv[1:] == ["--intonation"]:
         (home / "state").mkdir()
@@ -176,7 +184,9 @@ def exercise(server, base):
     pending = "d66a0dfd-eaaf-46b6-8d03-030e0f6a8155"
     snapshot = {
         "revision": 13,
-        "ministration": {"request": pending, "started": 123, "observed": None, "outcome": "pending"},
+        "ministration": {"request": pending, "started": 123, "observed": None, "outcome": "pending",
+                          "basis": None, "submissions": 0, "checks": 0, "retry_at": None,
+                          "display": None, "verified_head": None},
         "delivery": {"remembrance": "8008af9d-574c-4494-a8dc-5d7900dbb130", "state": "rejected",
                      "revision": 12, "started": 124, "attempts": 5, "remaining": 0},
     }

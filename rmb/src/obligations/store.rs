@@ -30,18 +30,8 @@ impl<'a> Store<'a> {
 
      pub(super) fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
          let path = self.path();
-         let file = path.file_name().unwrap().to_string_lossy();
         private_directory(self.directory, create)?;
-        private_file(&path, create)?;
-        for suffix in ["-journal", "-wal", "-shm"] {
-            match private_file(&self.directory.join(format!("{file}{suffix}")), false) {
-                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-                // This store uses rollback journals. Opening a WAL database for
-                // inspection can create shared memory even in read-only mode.
-                Ok(()) if suffix != "-journal" => return Err(Error::Fenced),
-                _ => (),
-            }
-        }
+        Self::check_database(&path, create)?;
         let access = if read_only {
             OpenFlags::SQLITE_OPEN_READ_ONLY
         } else {
@@ -50,6 +40,21 @@ impl<'a> Store<'a> {
         let db = Connection::open_with_flags(path, access | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
         db.busy_timeout(Duration::from_secs(3))?;
         Ok(db)
+    }
+
+    pub(super) fn check_database(path: &Path, create: bool) -> Result<(), Error> {
+        private_file(path, create)?;
+        for suffix in ["-journal", "-wal", "-shm"] {
+            let mut sidecar = path.as_os_str().to_owned();
+            sidecar.push(suffix);
+            match private_file(Path::new(&sidecar), false) {
+                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                // Inspection must not create WAL shared memory.
+                Ok(()) if suffix != "-journal" => return Err(Error::Fenced),
+                result => result?,
+            }
+        }
+        Ok(())
     }
 
     /// Distinguishes missing storage on a routed journal from an unused agent.
@@ -151,6 +156,13 @@ impl<'a> Store<'a> {
         self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
     }
 
+    fn open_for_operation(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
+        match self.open(create, read_only) {
+            Err(Error::File(error)) if error.kind() == ErrorKind::NotFound => Err(Error::Missing),
+            result => result,
+        }
+    }
+
     fn transact<'r>(
         &'r self,
         run: &'r Run,
@@ -160,12 +172,8 @@ impl<'a> Store<'a> {
     ) -> Result<Inspection<'r>, Error> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
-        let mut db = match self.open(create, read_only) {
-            Err(Error::File(error)) if error.kind() == ErrorKind::NotFound => {
-                return Err(Error::Missing);
-            }
-            result => result?,
-        };
+        let mut db = self.open_for_operation(create, read_only)?;
+        let shared = run.is_pr() && self.attach_updates(&db, read_only)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
         let tx = db.transaction_with_behavior(if read_only {
             TransactionBehavior::Deferred
@@ -198,7 +206,12 @@ impl<'a> Store<'a> {
             .optional()?;
         let record = if let Some(saved) = saved {
             let mut record: Record = serde_json::from_str(&saved)?;
+            if shared && !stopped {
+                ministration::invalidate(&tx, run, responsibility, &mut record, false)?;
+            }
+            let prior = record.pending();
             if record.apply_operation(&tx, operation, run, responsibility, &mut stopped, now)? {
+                ministration::coordinate(&tx, run, responsibility, prior, &record)?;
                 record.revision += 1;
                 tx.execute(
                     "UPDATE obligations SET record=? WHERE run=? AND responsibility=?",
@@ -207,13 +220,9 @@ impl<'a> Store<'a> {
             }
             record
         } else if let Operation::Register(authority, plan, workflows) = operation {
-            if stopped {
-                return Err(Error::Ended);
-            }
-            if conflicting_owner(&tx, run, &key)? {
-                return Err(Error::Fenced);
-            }
+            check_registration(&tx, run, &key, stopped)?;
             let mut record = Record::new(authority, plan);
+            ministration::invalidate(&tx, run, responsibility, &mut record, true)?;
             record.required_workflows = workflows;
             tx.execute(
                 "INSERT INTO obligations VALUES (?,?,?)",
@@ -355,18 +364,18 @@ mod epic;
 
 // A review inside a PR belongs to that run. A different live run must not
 // independently observe or deliver for the same owner and subject.
-fn conflicting_owner(tx: &rusqlite::Transaction<'_>, run: &Run, key: &str) -> Result<bool, Error> {
-    if !run.is_pr() {
-        return Ok(false);
-    }
-    Ok(tx.query_row(
+fn check_registration(tx: &rusqlite::Transaction<'_>, run: &Run, key: &str, stopped: bool) -> Result<(), Error> {
+    if stopped { return Err(Error::Ended); }
+    if !run.is_pr() { return Ok(()); }
+    let conflict: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM obligations
          WHERE run <> ? AND json_extract(run,'$.workflow') IN ('pr','review-cycle')
          AND json_extract(run,'$.repository') = ? AND json_extract(run,'$.subject') = ?
          AND json_extract(record,'$.discharged') IS NULL
          AND NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run))",
         params![key, run.repository, i64::try_from(run.subject).map_err(|_| Error::Invalid)?], |row| row.get(0),
-    )?)
+    )?;
+    if conflict { Err(Error::Fenced) } else { Ok(()) }
 }
 
 // An Omp fork shares the lineage. A stop or a new run does not prove that

@@ -59,7 +59,8 @@ impl Delivery {
 
 impl Record {
     pub(super) fn begin_delivery(&mut self, remembrance: Uuid, now: u64) -> Result<(), Error> {
-        if self.pending().is_some() || self.failure.is_some() || self.completion.is_some() {
+        let escalation = self.update_escalation() == Some(remembrance);
+        if !escalation && !self.actionable() {
             return Err(Error::Fenced);
         }
         let mut attempts = 0;
@@ -70,7 +71,7 @@ impl Record {
             if last.remembrance == remembrance {
                 let due = last.retry_at.ok_or(Error::Fenced)?;
                 if last.remaining == 0 || last.attempts >= 5 || due > now
-                    || self.last_success.is_none_or(|at| at < due) {
+                    || (!escalation && self.last_success.is_none_or(|at| at < due)) {
                     return Err(Error::Fenced);
                 }
                 attempts = last.attempts;
@@ -95,10 +96,15 @@ impl Record {
         Ok(())
     }
 
+    fn actionable(&self) -> bool {
+        self.pending().is_none() && self.failure.is_none() && self.completion.is_none()
+    }
+
     fn allowed(&self, scope: Scope) -> bool {
         self.permit(scope).is_ok() && self.permit(Scope::Delivery).is_ok()
-            && self.discharged.is_none() && self.pending().is_none() && self.failure.is_none()
-            && self.completion.is_none()
+            && self.discharged.is_none()
+            && (self.update_escalation().is_some_and(|id| self.delivery.as_ref().is_some_and(|d| d.remembrance == id))
+                || self.actionable())
     }
 
     pub(super) fn observe(&mut self, ticket: &Ticket, event: Native, stopped: bool, now: u64) -> Result<(), Error> {
@@ -184,6 +190,14 @@ impl Store<'_> {
                     "{repo}#{subject}: epic coverage needs coordinator attention for uncovered child(ren) #{list} (runnable, unassigned, capacity free; no automatic dispatch)."
                 )));
             }
+        }
+        if let Some(id) = work.record.update_escalation() {
+            let reason = if work.unresolved.is_some() {
+                "outcome unknown after verification; reconcile before any further write"
+            } else {
+                "rejected on all attempts; inspect the rejection before retrying"
+            };
+            return Ok(Some(format!("{repo}#{subject}: branch update {id} {reason}.")));
         }
         let reason = match work.record.attention {
             Some(Attention::CiFailure) => "CI failed",
