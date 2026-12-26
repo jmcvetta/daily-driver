@@ -182,9 +182,10 @@ fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, rou
         store.require_storage()?;
     }
     let trigger = merge_triggers(triggers);
-    let due = store.select(&trigger, now_ms()?)?;
-    let needs_jobs = due.iter().any(|d| matches!(d.scope, Scope::Epic | Scope::Child));
-    if needs_jobs && native.as_ref().and_then(|n| n.jobs.as_ref()).is_none() {
+    // The adapter answers once. A null jobs result is unavailable evidence, not a new request.
+    if native.is_none() && store.select(&trigger, now_ms()?)?.iter()
+        .any(|d| matches!(d.scope, Scope::Epic | Scope::Child))
+    {
         return Ok(json!({
             "version": 1,
             "native_sources": ["jobs"],

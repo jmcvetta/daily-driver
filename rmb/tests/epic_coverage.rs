@@ -218,6 +218,13 @@ fn graph_server(spec: GraphSpec) -> (MockGitHub, Arc<Mutex<GraphSpec>>) {
         if req.url.contains("/comments") {
             return MockReply::ok(json!([]));
         }
+        if req.url.ends_with("/pulls/42") {
+            return MockReply::ok(json!({
+                "number": 42, "state": "closed", "draft": false, "labels": [],
+                "base": {"ref": "master", "repo": {"full_name": REPO}},
+                "head": {"sha": support::exam::H1, "ref": "task"},
+            }));
+        }
         if req.url.ends_with("/issues/20") {
             let (open, reason_null) = {
                 let spec = inner.lock().unwrap();
@@ -686,6 +693,34 @@ fn add_child_d(shared: &Arc<Mutex<GraphSpec>>) {
     if !spec.children.iter().any(|c| c["number"] == json!(24)) {
         spec.children.push(child_node(24, true, &["task"]));
     }
+}
+
+#[test]
+fn unavailable_job_manager_preserves_retry_and_examines_due_pr() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    let epic = epic_key(ep, EPIC);
+    let pr = epic_key(ep, 42).replacen("embark:", "pr:", 1);
+    for (key, scope) in [(&epic, "epic"), (&pr, "currency")] {
+        tool(dir.path(), ep, key, scope, json!({
+            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+        }));
+    }
+
+    let triggers = json!([{"resume": true}]);
+    let request = native_pass(dir.path(), ep, triggers.clone(), None);
+    assert_eq!(request["native_sources"], json!(["jobs"]));
+    let now = epoch_now();
+    let reply = native_pass(dir.path(), ep, triggers, Some(Value::Null));
+    assert!(reply["deadline"].as_u64().is_some_and(|due| due > now), "{reply}");
+    assert!(reply["notice"].is_string());
+    assert_eq!(reply["tickets"], json!([]));
+    let gap = inspect(dir.path(), ep, &epic, "epic");
+    assert_eq!(gap["record"]["failure"][0], "incomplete");
+    assert_eq!(gap["record"]["last_success"], Value::Null);
+    assert_eq!(gh.count_containing("/pulls/42"), 2);
+    assert!(inspect(dir.path(), ep, &pr, "currency")["record"]["discharged"].is_string());
 }
 
 #[test]
