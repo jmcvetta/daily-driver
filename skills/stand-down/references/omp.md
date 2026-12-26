@@ -34,8 +34,9 @@ new commit. Do not poll for cancellation. A job no longer listed by `proc://` is
 retired, not cancelled. Record failed cancellation, staging, commit, or push as
 residuals under `SKILL.md`; the handoff names the worktree and branch.
 
-That route keeps its one narrow plain-Git recovery for a native helper identity
-failure; no other direct `git add` or `git commit -m` is a stand-down route.
+That route keeps its guarded plain-Git recoveries for a missing native commit
+API or a helper identity failure; no other direct `git add` or `git commit -m`
+is a stand-down route.
 
 Read `git -C <worktree> rev-parse HEAD` for the local tip and
 `git ls-remote origin <branch>` for the observed remote tip. Include local-only

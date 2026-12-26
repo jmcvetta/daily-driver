@@ -73,26 +73,36 @@ model or provider names, or historical commits, and never change configuration
 to obtain one. Invalid or multiline values fail preparation.
 
 **Native selective commit is a preference, not a prohibition.** This route
-prefers Omp's native selective commit and takes it whenever it works. A native
-attempt that meets the confirmed identity condition below is an ordinary
-error, so that preference does not forbid the recovery that follows: use the
-recovery without requesting an Omp fix when no higher-priority instruction
-expressly forbids a plain Git commit. A generic preference for selective
-commits is not such a prohibition and does not stop the commit.
+prefers Omp's native selective commit and takes it whenever the surface is
+available. A generic preference for selective commits does not forbid the
+guarded plain-Git recoveries below when no higher-priority instruction
+expressly forbids a plain Git commit.
 
-**A helper identity failure has one narrow recovery.** It applies only when
+**Missing native API and helper identity failure each have a guarded recovery.**
+Both apply only to an ordinary new task commit, never to an amendment
+(`amend: true`). Before invoking the native helper, check whether the native
+commit surface is available without calling it or any of its methods. A
+confirmed missing entry point — including a `ReferenceError` for the
+referenced `commit` lookup — is not a helper failure and permits the guarded
+plain-Git procedure directly without requesting an Omp fix or an operator
+override. Never infer absence from a failed helper call.
+An available helper's failure uses only the identity recovery: it applies when
 a native `draft.commit` call without `amend: true` fails because the helper
 reports the committer or author identity as not configured. An amendment that
-fails this way stops and is reported; this route never amends. Other helper
-failures do not use it.
+meets either condition stops and is reported. Other helper failures, refusals,
+availability-check failures, and uncertain outcomes do not use either
+recovery.
 
-**Reconcile the worktree around the native attempt.** Before it, record the
-target worktree's `HEAD` with `git rev-parse HEAD` and its staged paths with
-`git diff --cached --name-only`. After an identity error, repeat both reads.
-Use the recovery only when both reads match. If `HEAD` moved, the index
-changed, or the outcome is uncertain, do not run the recovery and do not retry
-as a second commit: inspect and report the actual state, and preserve any
-commit the helper did create.
+**Reconcile the worktree around the availability check or native attempt.**
+Before checking availability or invoking the helper, record the target
+worktree's `HEAD` with `git rev-parse HEAD`, its complete staged tree with
+`git write-tree`, and its staged paths with `git diff --cached --name-only`.
+After a confirmed missing API or an identity error, repeat all three reads.
+Use the recovery only when every read matches. If `HEAD` moved, the index
+changed — including staged content at the same path — or the outcome is
+uncertain, do not run the recovery and do not retry as a second commit:
+inspect and report the actual state, and preserve any commit the helper did
+create.
 
 1. In the task worktree, run `git config --get user.name >/dev/null` and
    `git config --get user.email >/dev/null`. Use only their exit status; do
@@ -117,7 +127,10 @@ commit the helper did create.
    ```
 
    Remove the file after the commit succeeds or the route is abandoned.
-   A failed hook keeps the file for a retry after the fix.
+
+The single commit command makes one attempt. A failed hook is reported, keeps
+the message file for a retry after the fix, and does not authorize another
+commit through the other route.
 
 **A higher-priority prohibition wins.** Where an applicable instruction
 expressly forbids a plain Git commit, create no fallback commit and preserve
@@ -134,11 +147,12 @@ is the precedent for this plain-Git exception.
 For an amendment, prepare the existing commit body again, preserving its
 substantive content and trailers; the tool does not accumulate duplicate
 attribution. Use native `draft.commit` with `amend: true` only when its
-documented amendment conditions hold. For an in-progress mechanical
+documented amendment conditions hold; the missing-API and identity recoveries
+above never apply to amendments. For an in-progress mechanical
 conflict-resolution merge, native selective commits refuse the operation. The
 opted-in conflict publisher prepares attribution from the calling owner with
-the same message preparer. Otherwise use only the independently permitted
-plain-Git completion route in
+the same message preparer. When that publisher does not apply, use only the
+independently permitted plain-Git completion route in
 [`pr`'s Omp reference](../../pr/references/omp.md#the-owner-continuation),
 passing the prepared message and retaining hooks and signing.
 
