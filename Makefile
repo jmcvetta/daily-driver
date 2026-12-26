@@ -254,6 +254,7 @@ check-title-gate:
 # Node ships with the harness; no package install is involved.
 check-omp-extension:
 	node scripts/check-omp-extension.mjs
+	node scripts/test-rmb-github.mjs
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs
