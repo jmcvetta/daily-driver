@@ -346,6 +346,51 @@ print('{"version":1,"inspection":{}}')
 			}
 		});
 	}
+	watchCheck("native rmb results replace only the obligation timer and cannot wake the agent", async create => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-timer-"));
+		const executable = join(root, "deadline");
+		const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })) });
+		s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
+		function using(path, start) {
+			const before = process.env.DAILY_DRIVER_RMB;
+			try {
+				process.env.DAILY_DRIVER_RMB = path;
+				return start();
+			} finally {
+				if (before === undefined) delete process.env.DAILY_DRIVER_RMB;
+				else process.env.DAILY_DRIVER_RMB = before;
+			}
+		}
+		try {
+			writeFileSync(executable, `#!/usr/bin/python3
+import json, sys, time
+request = json.load(sys.stdin)["trigger"]
+if request.get("resume") or request.get("hints"):
+    print(json.dumps({"version":1,"deadline":int(time.time()*1000) + 60000}))
+else:
+    print(json.dumps({"version":1,"error":"Obligation database unavailable"}))
+`, { mode: 0o700 });
+			let reminders = 0;
+			const reminder = s.ctx.setTimeout(() => reminders++, 1);
+			await using(executable, () => s.fire("session_start"));
+			assert.equal(s.timers.size, 2);
+			const hints = [{ key: PR_RUN, scope: "ci", sequence: 1 }];
+			await using(executable, () => s.service.rmbResult(s.ctx, hints));
+			assert.equal(s.timers.size, 2);
+			assert.ok(s.timers.has(reminder));
+			await s.advance(1);
+			assert.equal(reminders, 1);
+			await using(executable, () => s.advance(60000));
+			assert.match(s.diagnostics.at(-1)[0], /database unavailable/);
+			assert.equal(s.timers.size, 0);
+			await using(join(root, "missing"), () => s.fire("session_start"));
+			assert.match(s.diagnostics.at(-1)[0], /Install rmb/);
+			assert.equal(s.timers.size, 0);
+			assert.deepEqual(s.sent, []);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 	watchCheck("ordinary turns do not reread old journal rows or enumerate unrelated jobs", async create => {
 		const entries = Array.from({ length: 384 }, (_, i) => ({
 			type: "message", id: `history-${i}`, parentId: i ? `history-${i - 1}` : null,

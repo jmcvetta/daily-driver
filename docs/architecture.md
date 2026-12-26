@@ -223,6 +223,8 @@ flowchart TB
   Entry --> Watches
   Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
   Rmb --> Obligations["Private SQLite per obligee"]
+  Rmb -->|"earliest actionable deadline"| Timer["One native session timer"]
+  Timer -->|"expiry while connected"| Rmb
   Entry --> PRTools
   Entry --> Inbox
   Entry --> Conflict
@@ -342,6 +344,23 @@ messages, cleared at shutdown) and native Omp async jobs or services
 procedure combining subagent job monitoring, bounded CI watches on child PRs,
 and one `daily_driver_watch` `embark:` backstop (`delaySeconds: 600` default
 route, `wave` quiet condition) to catch dropped events or stalled workers.
+
+### Live Remembrancer scheduling
+
+Omp forwards a session resume, a native result or the expiry of one managed
+timer to `rmb`. A successful change to an obligation also refreshes the timer.
+An empty or entirely held set needs no timer. Navigation cancels the timer
+and the current bounded process. On Linux, the kernel also terminates `rmb`
+if the spawning Omp process dies. Nothing launches a session to catch up.
+
+`obligations::schedule` selects due responsibilities from private local state.
+It serializes passes per agent but leaves SQLite free for control changes
+during external work. Consumers supply facts and decide separately for each
+responsibility. Rust commits the evidence, event sequence and next deadline
+against the same revision. It rechecks pending effects on resume rather than
+replaying elapsed intervals. A missing fact source produces an incomplete
+examination, bounded retry and one coverage warning until recovery, not a
+successful check. There is no independent wake or fallback scheduler in Omp.
 
 ### Structured owner continuation (`daily_driver_watch`)
 

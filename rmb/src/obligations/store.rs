@@ -18,13 +18,17 @@ impl<'a> Store<'a> {
         Ok(Self { directory, agent })
     }
 
-    fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
+     pub(super) fn path(&self) -> std::path::PathBuf {
         let role = match self.agent.role {
             Role::Main => "main",
             Role::Sub => "sub",
         };
-        let file = format!("{role}-{}.sqlite", self.agent.lineage);
-        let path = self.directory.join(&file);
+         self.directory.join(format!("{role}-{}.sqlite", self.agent.lineage))
+     }
+
+     pub(super) fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
+         let path = self.path();
+         let file = path.file_name().unwrap().to_string_lossy();
         private_directory(self.directory, create)?;
         private_file(&path, create)?;
         for suffix in ["-journal", "-wal", "-shm"] {
@@ -92,6 +96,17 @@ impl<'a> Store<'a> {
             now,
         )
     }
+
+     pub(super) fn schedule(
+         &self,
+         run: &'a Run,
+         scope: Scope,
+         revision: u64,
+         result: schedule::ResultAt,
+     ) -> Result<Inspection<'a>, Error> {
+         let now = result.observed;
+         self.transact(run, scope, Operation::Modify(revision, ChangeKind::Schedule(result)), now)
+     }
 
     fn transact(
         &self,
@@ -226,7 +241,13 @@ impl Record {
             return Err(Error::Ended);
         }
         match change {
-            ChangeKind::Plan(plan) => self.plan = plan,
+             ChangeKind::Plan(plan) => {
+                 self.plan = plan;
+                 if let Some(cadence) = &mut self.cadence {
+                     cadence.interval = 0;
+                 }
+             }
+             ChangeKind::Schedule(result) => self.reschedule(result, responsibility, run)?,
             ChangeKind::Hold(scope) => {
                 self.holds.insert(scope);
             }
@@ -235,6 +256,7 @@ impl Record {
                     return Err(Error::Fenced);
                 }
                 self.recheck.insert(scope);
+                 self.plan.due = self.plan.due.min(now);
             }
             ChangeKind::Stop => *stopped = true,
             ChangeKind::Discharge(reason) => {
@@ -264,4 +286,5 @@ enum ChangeKind {
     Stop,
     Discharge(Completion),
     Event(Event),
+     Schedule(schedule::ResultAt),
 }

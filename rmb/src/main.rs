@@ -1,4 +1,7 @@
-use rmb::obligations::{Agent, Command, Error, Run, Scope, Store};
+use rmb::obligations::{
+    Agent, Command, Error, Event, Failure, Inspection, Outcome, Run, Scope, Store,
+    schedule::{Consumer, Decision, Examination, Output, Trigger},
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -7,16 +10,23 @@ use std::{
     path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
+use uuid::Uuid;
 
 const MAX_REQUEST: u64 = 64 * 1024;
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Envelope {
     version: u8,
     agent: Agent,
-    key: String,
-    request: Request,
+    #[serde(flatten)]
+    operation: Operation,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum Operation {
+    Tool { key: String, request: Request },
+    Native { trigger: Trigger },
 }
 
 #[derive(Deserialize)]
@@ -24,6 +34,36 @@ struct Envelope {
 struct Request {
     responsibility: Scope,
     command: Command,
+}
+
+// An unconnected fact source is a gap, never success or permission to act.
+#[derive(Default)]
+struct Live {
+    gaps: usize,
+}
+
+impl Consumer for Live {
+    fn now(&self) -> u64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+    }
+
+    fn examine(&mut self, _: &Inspection<'_>) -> Examination {
+        Examination { evidence: Event::Failed(Failure::Incomplete), changed: false, earlier: None, reconciled: None }
+    }
+
+    fn decide(&mut self, _: &Inspection<'_>) -> Decision {
+        Decision::Wait
+    }
+
+    fn update(&mut self, _: &Inspection<'_>, _: Uuid) -> Outcome {
+        Outcome::Rejected
+    }
+
+    fn emit(&mut self, _: &Inspection<'_>, output: Output) {
+        if output == Output::CoverageGap {
+            self.gaps += 1;
+        }
+    }
 }
 
 fn dispatch() -> Result<Value, Error> {
@@ -36,7 +76,6 @@ fn dispatch() -> Result<Value, Error> {
     if envelope.version != 1 {
         return Err(Error::Invalid);
     }
-    let run = Run::parse(&envelope.key)?;
     let directory = env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
@@ -44,16 +83,32 @@ fn dispatch() -> Result<Value, Error> {
         .ok_or(Error::Invalid)?
         .join("daily-driver/rmb");
     let store = Store::new(&directory, &envelope.agent)?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| Error::Invalid)?
-        .as_millis() as u64;
-    let request = envelope.request;
-    let inspection = store.execute(&run, request.responsibility, request.command, now)?;
-    Ok(json!({"version":1, "inspection":inspection}))
+    let mut live = Live::default();
+    match envelope.operation {
+        Operation::Tool { key, request } => {
+            let run = Run::parse(&key)?;
+            let refresh = !matches!(request.command, Command::Inspect {});
+            let inspection = store.execute(&run, request.responsibility, request.command, live.now())?;
+            Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
+        }
+        Operation::Native { trigger } => {
+            let deadline = store.consider(&trigger, &mut live)?;
+            let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
+            Ok(json!({"version":1, "deadline":deadline, "notice":notices}))
+        }
+    }
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    if let Some(parent) = env::var_os("RMB_OMP_PID") {
+        use rustix::process::{Signal, getppid, set_parent_process_death_signal};
+        // Arm before checking the spawning PID to close the fork/exec race.
+        if set_parent_process_death_signal(Some(Signal::KILL)).is_err()
+            || getppid().map(|pid| pid.as_raw_pid()) != parent.to_str().and_then(|p| p.parse().ok()) {
+            std::process::exit(1);
+        }
+    }
     let reply = dispatch().unwrap_or_else(|error| json!({"version":1,"error":error.to_string()}));
     println!("{reply}");
 }

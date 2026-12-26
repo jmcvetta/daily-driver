@@ -29,20 +29,26 @@ export async function invokeRmb(ctx, params, signal) {
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
 		throw new Error("Expected only action, key and request");
 	}
+	let request;
+	try { request = JSON.parse(params.request); }
+	catch { throw new Error("Invalid rmb request JSON"); }
+	const reply = await exchange(ctx, { key: params.key, request }, signal);
+	if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+	return reply;
+}
+
+async function exchange(ctx, operation, signal) {
 	const session = ctx.sessionManager?.getSessionId?.();
 	const agent = binding(ctx);
 	const executable = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
 	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
-	let request;
-	try { request = JSON.parse(params.request); }
-	catch { throw new Error("Invalid rmb request JSON"); }
-	const input = JSON.stringify({ version: 1, agent, key: params.key, request });
+	const input = JSON.stringify({ version: 1, agent, ...operation });
 	if (Buffer.byteLength(input) > 65536) throw new Error("Oversized rmb request");
 	signal?.throwIfAborted();
 	const raw = await new Promise((resolve, reject) => {
 		const child = execFile(executable, [], {
 			timeout: 5000, killSignal: "SIGKILL", maxBuffer: 256 * 1024,
-			env: { HOME: homedir(), XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME },
+			env: { HOME: homedir(), XDG_STATE_HOME: process.env.XDG_STATE_HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, RMB_OMP_PID: String(process.pid) },
 		}, (error, stdout) => {
 			signal?.removeEventListener("abort", cancel);
 			if (signal?.aborted) reject(new Error("Omp agent changed or cancelled rmb request"));
@@ -62,6 +68,45 @@ export async function invokeRmb(ctx, params, signal) {
 	let reply;
 	try { reply = JSON.parse(raw); }
 	catch { throw new Error("Invalid rmb response JSON"); }
-	if (reply?.version !== 1 || !(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+	if (reply?.version !== 1) throw new Error("Invalid rmb protocol response");
 	return reply;
+}
+
+/** Forward native triggers and replace the one live timer with Rust's deadline. */
+export function connectRmb(ctx, signal) {
+	let timer;
+	let generation = 0;
+	let active;
+	function clear() {
+		if (timer !== undefined) ctx.clearTimer(timer);
+		timer = undefined;
+	}
+	signal.addEventListener("abort", clear, { once: true });
+	return async function trigger(event = {}) {
+		if (signal.aborted) return;
+		// Serialize native calls so that a late reply cannot replace a newer
+		// timer. Rust coalesces the actual work against the committed facts.
+		while (active) await active;
+		if (signal.aborted) return;
+		const expected = ++generation;
+		clear();
+		try {
+			const pass = exchange(ctx, { trigger: event }, signal);
+			active = pass.catch(() => {});
+			const reply = await pass;
+			if (signal.aborted) return;
+			if (reply.error) throw new Error(reply.error);
+			if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
+			if (expected !== generation || reply.deadline === null) return;
+			if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
+			// Native timers use a signed 32-bit millisecond delay.
+			timer = ctx.setTimeout(() => {
+				if (expected === generation) return trigger();
+			}, Math.min(2_147_483_647, Math.max(0, reply.deadline - Date.now())));
+		} catch (error) {
+			if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+		} finally {
+			active = undefined;
+		}
+	};
 }
