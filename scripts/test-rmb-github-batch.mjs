@@ -9,7 +9,7 @@ const repository = "example/project";
 const blocker = number => ({ id: `id-${number}`, number, state: "OPEN", repository: { nameWithOwner: repository } });
 const expected = number => ({ id: `id-${number}`, number, state: "OPEN", repository });
 
-async function endpoint(t, handler) {
+async function endpoint(t, handler, options = {}) {
 	const calls = [];
 	const server = createServer(async (req, res) => {
 		let body = "";
@@ -17,14 +17,14 @@ async function endpoint(t, handler) {
 		const call = { method: req.method, body: body ? JSON.parse(body) : null };
 		calls.push(call);
 		const response = handler(call, calls.length);
-		res.writeHead(response.status ?? 200, { "content-type": "application/json" });
+		res.writeHead(response.status ?? 200, { "content-type": "application/json", ...response.headers });
 		res.end(JSON.stringify(response.value));
 	});
 	server.listen(0, "127.0.0.1");
 	await once(server, "listening");
 	t.after(() => { server.closeAllConnections(); server.close(); });
 	const root = `http://127.0.0.1:${server.address().port}/`;
-	return { calls, root, client: createGitHubClient({ root, cacheDirectory: null, maxBatchSize: 2 }) };
+	return { calls, root, client: createGitHubClient({ root, cacheDirectory: null, maxBatchSize: 2, ...options }) };
 }
 
 function response(call, overrides = {}) {
@@ -34,7 +34,8 @@ function response(call, overrides = {}) {
 		const cursor = call.body.variables[`after${index}`];
 		const connection = overrides[number] ? overrides[number](cursor) : { totalCount: 1,
 			pageInfo: { hasNextPage: false, endCursor: null }, nodes: [blocker(number)] };
-		data[`s${index}`] = { issue: { blockedBy: connection } };
+		data[`s${index}`] = { issue: { id: `subject-${number}`, number, updatedAt: "2026-01-01T00:00:00Z",
+			repository: { nameWithOwner: repository }, blockedBy: connection } };
 	}
 	return { value: { data } };
 }
@@ -65,6 +66,74 @@ test("isolates incomplete pagination and whole-request failure", async t => {
 	const failed = await Promise.all([1, 2].map(number => failedPass.readBlockers(question(number))));
 	assert.deepEqual(failed.map(result => result.reason), ["failed", "failed"]);
 	failedPass.close();
+});
+
+test("fresh answers replace reusable results and retry deadlines preserve prior evidence", async t => {
+	let time = 100000;
+	const { client, calls } = await endpoint(t, (call, count) => count === 3 ?
+		{ status: 429, headers: { "retry-after": "60" }, value: {} } : response(call), { now: () => time });
+	const pass = client.considerance();
+	assert.equal((await pass.readBlockers(question(1))).known, true);
+	assert.equal((await pass.readBlockers({ ...question(1), fresh: true })).known, true);
+	assert.equal((await pass.readBlockers(question(1))).known, true);
+	assert.equal(calls.length, 2);
+	assert.equal((await pass.readBlockers(question(2))).known, false);
+	assert.equal((await pass.readBlockers({ ...question(1), fresh: true })).known, false);
+	assert.equal((await pass.readBlockers(question(1))).known, true);
+	assert.equal(calls.length, 3);
+	time += 60001;
+	pass.close();
+});
+
+test("backs off failed questions without blocking independent subjects", async t => {
+	let time = 100000;
+	const { client, calls } = await endpoint(t, call => call.body.variables.number0 === 1 ?
+		{ status: 503, value: {} } : response(call), { now: () => time });
+	const pass = client.considerance();
+	const first = await pass.readBlockers(question(1));
+	assert.equal(first.reason, "failed");
+	assert.ok(first.retryAt > time);
+	assert.equal((await pass.readBlockers(question(1))).retryAt, first.retryAt);
+	assert.equal((await pass.readBlockers(question(2))).known, true);
+	assert.equal(calls.length, 2);
+	time = first.retryAt;
+	await pass.readBlockers(question(1));
+	assert.equal(calls.length, 3);
+	pass.close();
+});
+
+test("stops later chunks at a rate limit", async t => {
+	const { client, calls } = await endpoint(t, () =>
+		({ status: 429, headers: { "retry-after": "60" }, value: {} }));
+	const pass = client.considerance();
+	const answers = await Promise.all([1, 2, 3].map(number => pass.readBlockers(question(number))));
+	assert.equal(calls.length, 1);
+	assert.ok(answers.every(answer => !answer.known && answer.retryAt > Date.now()));
+	pass.close();
+});
+
+test("rejects mismatched subject aliases and mixed subject revisions", async t => {
+	const mismatch = await endpoint(t, call => {
+		const result = response(call);
+		result.value.data.s1.issue = result.value.data.s0.issue;
+		return result;
+	});
+	const firstPass = mismatch.client.considerance();
+	const answers = await Promise.all([1, 2].map(number => firstPass.readBlockers(question(number))));
+	assert.ok(answers.every(answer => !answer.known));
+	firstPass.close();
+
+	const changed = await endpoint(t, call => {
+		const cursor = call.body.variables.after0;
+		const result = response(call, { 1: () => cursor ?
+			{ totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [blocker(3)] } :
+			{ totalCount: 2, pageInfo: { hasNextPage: true, endCursor: "next" }, nodes: [blocker(1)] } });
+		if (cursor) result.value.data.s0.issue.updatedAt = "2026-01-02T00:00:00Z";
+		return result;
+	});
+	const secondPass = changed.client.considerance();
+	assert.equal((await secondPass.readBlockers(question(1))).known, false);
+	secondPass.close();
 });
 
 test("separates scopes and verifies again across an accepted write", async t => {

@@ -1,6 +1,6 @@
 // createBlockerReader batches independent blocker connections within one Considerance.
 export function createBlockerReader(state) {
-	const { api, limits, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable } = state;
+	const { api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable } = state;
 	const blockerReads = new Map();
 	const batches = new Map();
 	const unknown = Object.freeze({ known: false, reason: "insufficient" });
@@ -15,18 +15,19 @@ export function createBlockerReader(state) {
 			const epoch = state.generation;
 			const auth = digest([api.href, token, principal, scope]);
 			const rateKey = digest([api.href, token]);
-			const key = digest([epoch, auth, repository, number]);
-			const track = share && !state.pending && !fresh;
-			if (fresh) blockerReads.delete(key);
-			if (track && blockerReads.has(key)) return blockerReads.get(key);
-			const earliest = limits.get(rateKey) ?? 0;
-			if (earliest > now()) return Promise.resolve({ known: false, reason: "failed", retryAt: earliest });
+			const question = digest(["blockers", auth, repository, number]);
+			const key = `${epoch}:${question}`;
+			const track = share && !state.pending;
+			if (!fresh && track && blockerReads.has(key)) return blockerReads.get(key);
+			const prior = failures.get(question);
+			const earliest = Math.max(limits.get(rateKey) ?? 0, prior?.retryAt ?? 0);
+			if (earliest > now()) return Promise.resolve({ known: false, reason: prior?.reason ?? "failed", retryAt: earliest });
 			let resolveAnswer;
 			const result = new Promise(resolve => { resolveAnswer = resolve; });
 			if (track) blockerReads.set(key, result);
-			const item = { repository, number, token, rateKey, epoch, key, track, resolve: resolveAnswer,
-				cursor: null, total: null, nodes: [], seen: new Set(), cursors: new Set() };
-			const group = track ? `${epoch}:${auth}` : Symbol();
+			const item = { repository, number, token, rateKey, epoch, key, question, track, result, resolve: resolveAnswer,
+				cursor: null, total: null, subject: null, retain: true, nodes: [], seen: new Set(), cursors: new Set() };
+			const group = track && !fresh ? `${epoch}:${auth}` : Symbol();
 			if (!batches.has(group)) {
 				batches.set(group, []);
 				queueMicrotask(() => flush(group));
@@ -39,14 +40,28 @@ export function createBlockerReader(state) {
 			const items = batches.get(group);
 			batches.delete(group);
 			if (!items) return;
-			await Promise.all(Array.from({ length: Math.ceil(items.length / maxBatchSize) }, (_, index) =>
-				fetchBlockers(items.slice(index * maxBatchSize, (index + 1) * maxBatchSize))));
+			for (let index = 0; index < items.length; index += maxBatchSize) {
+				await fetchBlockers(items.slice(index, index + maxBatchSize));
+			}
 		}
 
 		async function fetchBlockers(items) {
 			const finish = (item, answer) => {
-				if (state.closed || item.epoch !== state.generation) answer = unknown;
-				if (!answer.known && item.track) blockerReads.delete(item.key);
+				if (state.closed || item.epoch !== state.generation ||
+					(item.track && blockerReads.get(item.key) !== item.result)) {
+					item.resolve(unknown);
+					return;
+				}
+				if (answer.known) {
+					failures.delete(item.question);
+				} else {
+					if (item.track) blockerReads.delete(item.key);
+					const prior = failures.get(item.question);
+					const delay = Math.min((prior?.delay ?? 5000) * 2, 120000);
+					const retryAt = Math.max(answer.retryAt ?? 0, now() + delay);
+					failures.set(item.question, { retryAt, delay, reason: answer.reason });
+					answer = { ...answer, retryAt };
+				}
 				item.resolve(answer);
 			};
 			let remaining = items;
@@ -65,7 +80,7 @@ export function createBlockerReader(state) {
 						Object.assign(variables, { [`owner${index}`]: owner, [`name${index}`]: name,
 							[`number${index}`]: item.number, [`after${index}`]: item.cursor });
 						declarations.push(`$owner${index}: String!, $name${index}: String!, $number${index}: Int!, $after${index}: String`);
-						selections.push(`s${index}: repository(owner: $owner${index}, name: $name${index}) { issue(number: $number${index}) { blockedBy(first: 25, after: $after${index}) { totalCount pageInfo { hasNextPage endCursor } nodes { id number state repository { nameWithOwner } } } } }`);
+						selections.push(`s${index}: repository(owner: $owner${index}, name: $name${index}) { issue(number: $number${index}) { id number updatedAt repository { nameWithOwner } blockedBy(first: 25, after: $after${index}) { totalCount pageInfo { hasNextPage endCursor } nodes { id number state repository { nameWithOwner } } } } }`);
 					}
 					const body = JSON.stringify({ query: `query Blockers(${declarations.join(", ")}) { ${selections.join(" ")} }`,
 						operationName: "Blockers", variables });
@@ -87,14 +102,30 @@ export function createBlockerReader(state) {
 						Array.isArray(value.data) || (value.errors && !Array.isArray(value.errors)) ||
 						value.errors?.some(error => !Array.isArray(error.path) ||
 							!/^s(?:0|[1-9]\d*)$/.test(error.path[0]) || Number(error.path[0].slice(1)) >= remaining.length)) break;
-					if (/\b(?:no-store|no-cache)\b/i.test(response.headers.get("cache-control") ?? "") ||
-						response.headers.get("vary")?.split(",").some(name =>
-							!["accept", "authorization", "x-github-api-version", "accept-encoding"].includes(name.trim().toLowerCase()))) {
-						for (const item of remaining) if (item.track) blockerReads.delete(item.key);
+					const seenSubjects = new Set();
+					let ambiguous = false;
+					for (const [index, item] of remaining.entries()) {
+						if (value.errors?.some(error => error.path[0] === `s${index}`)) continue;
+						const subject = value.data[`s${index}`]?.issue;
+						const repository = subject?.repository?.nameWithOwner;
+						if (typeof subject?.id !== "string" || !subject.id || seenSubjects.has(subject.id) ||
+							subject.number !== item.number || typeof repository !== "string" ||
+							repository.toLowerCase() !== item.repository.toLowerCase() ||
+							typeof subject.updatedAt !== "string" ||
+							!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(subject.updatedAt)) {
+							ambiguous = true;
+							break;
+						}
+						seenSubjects.add(subject.id);
 					}
+					if (ambiguous) break;
+					const retain = !/\b(?:no-store|no-cache)\b/i.test(response.headers.get("cache-control") ?? "") &&
+						!response.headers.get("vary")?.split(",").some(name =>
+							!["accept", "authorization", "x-github-api-version", "accept-encoding"].includes(name.trim().toLowerCase()));
 					const next = [];
 					for (const [index, item] of remaining.entries()) {
 						const alias = `s${index}`;
+						item.retain &&= retain;
 						try {
 							const error = value.errors?.find(error => error.path[0] === alias);
 							if (error?.type === "RATE_LIMITED") {
@@ -102,7 +133,11 @@ export function createBlockerReader(state) {
 								continue;
 							}
 							if (error) throw new Error("Incomplete subject");
-							const connection = value.data[alias]?.issue?.blockedBy;
+							const subject = value.data[alias].issue;
+							const stamp = `${subject.id}:${subject.updatedAt}`;
+							if (item.subject !== null && item.subject !== stamp) throw new Error("Changed subject");
+							item.subject = stamp;
+							const connection = subject.blockedBy;
 							const { totalCount, pageInfo, nodes } = connection ?? {};
 							if (!Number.isSafeInteger(totalCount) || totalCount < 0 || totalCount > 250 ||
 								(item.total !== null && item.total !== totalCount) || !Array.isArray(nodes) ||
@@ -128,6 +163,7 @@ export function createBlockerReader(state) {
 							} else {
 								if (item.nodes.length !== totalCount) throw new Error("Missing page");
 								finish(item, immutable({ known: true, value: item.nodes }));
+								if (!item.retain && item.track && blockerReads.get(item.key) === item.result) blockerReads.delete(item.key);
 							}
 						} catch {
 							finish(item, unknown);

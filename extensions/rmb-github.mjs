@@ -194,7 +194,7 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 		const reads = new Map();
 		let closed = false;
 		const blockers = createBlockerReader({
-			api, limits, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable,
+			api, limits, failures, maxBatchSize, now, timeout, digest, request, retryDeadline, immutable,
 			get generation() { return generation; },
 			get pending() { return pending; },
 			get closed() { return closed; },
