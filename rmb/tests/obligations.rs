@@ -328,7 +328,7 @@ fn inspection_uses_only_existing_local_facts_and_time() {
     store
         .record(&run, scope, 1, examined(Some(vec![])), 2)
         .unwrap();
-    let db = fs::read_dir(&path).unwrap().next().unwrap().unwrap().path();
+    let db = path.join(format!("main-{}.sqlite", agent.lineage));
     let before = fs::read(&db).unwrap();
     let healthy = inspect(50).unwrap();
     assert_eq!(healthy.coverage, "current");
@@ -445,7 +445,7 @@ fn private_database_rejects_unsafe_paths_and_sidecars() {
     let root = dir.path().join("state");
     let store = Store::new(&root, &agent).unwrap();
     store.execute(&run, Scope::Ci, register(), 1).unwrap();
-    let db = fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
+    let db = root.join(format!("main-{}.sqlite", agent.lineage));
     let mode = |path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&root), 0o700);
     assert_eq!(mode(&db), 0o600);
