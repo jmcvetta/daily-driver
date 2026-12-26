@@ -446,6 +446,10 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			ok(await sameProject.register(PR, prState({ workers: [] }), 120));
 			assert.deepEqual(ok(await sameProject.call({ action: "observe", key: PR })).details.snapshot.services, [{ key: "currency-service", status: "ready" }]);
 			process.env.WATCH_TEST_PROJECT = s.ctx.cwd;
+			listing(envelope([{ ...actor, cwd: s.ctx.cwd }]));
+			const wrongWorktree = await s.call({ action: "observe", key: PR });
+			rejected(wrongWorktree, /service.*worktree.*literal.*cd/iu);
+			assert.equal(wrongWorktree.details?.receipt, undefined);
 			for (const invalid of [
 				{ reports: [{ units: null }] }, envelope([]), envelope([actor, actor]),
 				envelope([{ ...actor, owner: "foreign" }]), envelope([{ ...actor, cwd: "/foreign" }]),
