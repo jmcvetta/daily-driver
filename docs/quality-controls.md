@@ -372,14 +372,18 @@ Scope and exclusions:
 
 Exception policy — narrow, reasoned, never blanket:
 
-- **Clippy limits:** annotate the specific `fn` item in Rust source with
-  `#[expect(clippy::<lint>, reason = "why this one function must exceed the limit")]`.
-  Each `#[expect]` must name a non-empty reason, must sit directly on a `fn` (not
-  a module, `impl`, crate root or statement) and matches exactly one diagnostic
-  of that rule inside that function. `#[allow]` of any governed lint, inner or
-  module-wide `#[expect]`, missing or empty `reason`, an expectation matching
-  zero diagnostics (stale) or matching multiple diagnostics, and multiple
-  expectations claiming the same diagnostic all fail the gate.
+- **Clippy limits:** annotate the specific item in Rust source with a direct
+  outer `#[expect(clippy::<lint>, reason = "why this item must exceed the limit")]`.
+  The reason must decode to non-whitespace text (ordinary or raw string literal).
+  Allowed target items per rule: `fn` for `too_many_lines`, `excessive_nesting`,
+  `too_many_arguments` and `fn_params_excessive_bools`; `struct` for
+  `struct_excessive_bools`; `fn`, `struct` or `type` for `type_complexity`.
+  Each `#[expect]` matches exactly one diagnostic of that rule owned by that
+  exact item (innermost enclosing item — never a nested item's diagnostic).
+  `#[allow]`, `cfg_attr` wrappers, inner or module/`impl`-wide `#[expect]`,
+  missing/empty/escaped-whitespace `reason`, an expectation matching zero
+  diagnostics (stale) or multiple diagnostics, and multiple expectations
+  claiming the same diagnostic all fail the gate.
 - **Cognitive complexity and file length:** add an entry to an optional
   `rust-quality-exceptions.json` array at the repository root. Each entry names
   `rule` (`"cognitive-complexity"` or `"file-length"`), `path` (exact

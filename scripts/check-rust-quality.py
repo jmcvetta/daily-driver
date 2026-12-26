@@ -20,6 +20,7 @@ unused or broad exceptions, or configuration drift all fail the gate.
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import os
@@ -294,74 +295,197 @@ def mask_rust_source(text: str) -> str:
     return "".join(out)
 
 
-def skip_attributes_and_space(masked: str, pos: int) -> tuple[int, list[tuple[int, int]]]:
-    """Advance past whitespace and further outer attributes, returning bracket spans."""
-    spans: list[tuple[int, int]] = []
+def match_delim(masked: str, open_pos: int) -> int:
+    """Return position just after the closing delimiter matching masked[open_pos] (`(`, `[` or `{`)."""
+    close_for = {"(": ")", "[": "]", "{": "}"}
+    open_ch = masked[open_pos]
+    close_ch = close_for[open_ch]
+    depth = 0
+    j = open_pos
+    while j < len(masked):
+        if masked[j] == open_ch:
+            depth += 1
+        elif masked[j] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
+    return len(masked)
+
+
+def skip_attributes_and_space(masked: str, pos: int) -> int:
+    """Advance past whitespace and further outer `#[...]` attributes."""
     n = len(masked)
+    attr_re = re.compile(r"#\s*\[")
     while True:
         while pos < n and masked[pos].isspace():
             pos += 1
-        m = re.compile(r"#\s*\[").match(masked, pos)
+        m = attr_re.match(masked, pos)
         if not m:
-            return pos, spans
-        depth = 0
-        j = pos + m.end() - 1
-        while j < n:
-            if masked[j] == "[":
-                depth += 1
-            elif masked[j] == "]":
-                depth -= 1
-                if depth == 0:
-                    j += 1
-                    break
-            j += 1
-        spans.append((pos, j))
-        pos = j
+            return pos
+        bracket_pos = masked.find("[", m.start())
+        pos = match_delim(masked, bracket_pos)
 
 
-def fn_item_span(masked: str, after_attrs: int) -> tuple[int, int] | None:
-    """Return (line_start, line_end) of a fn item following attributes, or None."""
-    prefix_re = re.compile(
-        r'(?:pub\s*(?:\([^)]*\)\s*)?)?(?:const\s+|async\s+|unsafe\s+|extern\s*(?:b?"(?:[^"\\]|\\.)*"\s*)?)*fn\b'
-    )
-    m = prefix_re.match(masked, after_attrs)
-    if not m:
-        return None
-    # Find the body `{ ... }` or declaration `;` outside parentheses/brackets.
+def find_item_end(masked: str, start_pos: int) -> int | None:
+    """Return char position just after an item's closing `}` or `;`, skipping signature generics."""
     n = len(masked)
-    j = m.end()
-    paren = bracket = 0
-    body_start = -1
+    angle = 0
+    j = start_pos
     while j < n:
+        if masked.startswith("->", j) or masked.startswith("=>", j):
+            j += 2
+            continue
         c = masked[j]
-        if c == "(":
-            paren += 1
-        elif c == ")":
-            paren = max(0, paren - 1)
-        elif c == "[":
-            bracket += 1
-        elif c == "]":
-            bracket = max(0, bracket - 1)
-        elif paren == 0 and bracket == 0 and c == "{":
-            body_start = j
-            break
-        elif paren == 0 and bracket == 0 and c == ";":
-            line_end = masked.count("\n", 0, j + 1) + 1
-            return (masked.count("\n", 0, after_attrs) + 1, line_end)
-        j += 1
-    if body_start == -1:
-        return None
-    depth = 0
-    j = body_start
-    while j < n:
-        if masked[j] == "{":
-            depth += 1
-        elif masked[j] == "}":
-            depth -= 1
-            if depth == 0:
-                return (masked.count("\n", 0, after_attrs) + 1, masked.count("\n", 0, j + 1) + 1)
+        if c in "([<":
+            if c == "(":
+                j = match_delim(masked, j)
+            elif c == "[":
+                j = match_delim(masked, j)
+            else:
+                angle += 1
+                j += 1
+            continue
+        if c == ">":
+            angle = max(0, angle - 1)
+            j += 1
+            continue
+        if angle == 0 and c == ";":
+            return j + 1
+        if angle == 0 and c == "{":
+            return match_delim(masked, j)
         j += 1
     return None
+
+
+QUALIFIER_RE = re.compile(r"((?:pub(?:\s*\([^)]*\))?\s+|(?:const|async|unsafe|extern)\s+)*)$")
+
+
+def item_start_pos(masked: str, keyword_pos: int) -> int:
+    """Back up over item qualifiers (`pub`, `async`, `const`, ...) to the item's first token."""
+    window_start = max(0, keyword_pos - 200)
+    prefix = masked[window_start:keyword_pos]
+    m = QUALIFIER_RE.search(prefix)
+    if m and m.group(1):
+        return window_start + m.start(1)
+    return keyword_pos
+
+
+def decode_rust_escapes(raw: str) -> str | None:
+    """Decode Rust string escapes; return None on an unrecognized or malformed escape."""
+    out: list[str] = []
+    i = 0
+    while i < len(raw):
+        c = raw[i]
+        if c != "\\":
+            out.append(c)
+            i += 1
+            continue
+        i += 1
+        if i >= len(raw):
+            return None
+        esc = raw[i]
+        simple = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "'": "'", "0": "\0"}
+        if esc in simple:
+            out.append(simple[esc])
+            i += 1
+        elif esc == "x" and i + 2 < len(raw) and all(h in "0123456789abcdefABCDEF" for h in raw[i + 1:i + 3]):
+            val = int(raw[i + 1:i + 3], 16)
+            if val > 0x7F:
+                return None
+            out.append(chr(val))
+            i += 3
+        elif esc == "u" and i + 1 < len(raw) and raw[i + 1] == "{":
+            end = raw.find("}", i + 2)
+            if end == -1:
+                return None
+            hex_digits = raw[i + 2:end].replace("_", "")
+            if not hex_digits or len(hex_digits) > 6 or not all(h in "0123456789abcdefABCDEF" for h in hex_digits):
+                return None
+            try:
+                out.append(chr(int(hex_digits, 16)))
+            except ValueError:
+                return None
+            i = end + 1
+        elif esc in ("\n", "\r"):
+            j = i + 1
+            if esc == "\r" and j < len(raw) and raw[j] == "\n":
+                j += 1
+            while j < len(raw) and raw[j] in " \t\n\r":
+                j += 1
+            i = j
+        else:
+            return None
+    return "".join(out)
+
+
+def extract_reason_literal(body: str) -> str | None:
+    """Extract and decode an ordinary or raw Rust string literal for `reason = ...`."""
+    m = re.search(r"\breason\s*=\s*", body)
+    if not m:
+        return None
+    pos = m.end()
+    raw_m = re.compile(r'r(#{0,255})"').match(body, pos)
+    if raw_m:
+        closing = '"' + raw_m.group(1)
+        end = body.find(closing, raw_m.end())
+        return body[raw_m.end():end] if end != -1 else None
+    if pos < len(body) and body[pos] == '"':
+        j = pos + 1
+        while j < len(body):
+            if body[j] == "\\":
+                j += 2
+                continue
+            if body[j] == '"':
+                return decode_rust_escapes(body[pos + 1:j])
+            j += 1
+    return None
+
+
+LINT_ITEM_KINDS = {
+    "clippy::too_many_lines": frozenset({"fn"}),
+    "clippy::excessive_nesting": frozenset({"fn"}),
+    "clippy::too_many_arguments": frozenset({"fn"}),
+    "clippy::fn_params_excessive_bools": frozenset({"fn"}),
+    "clippy::struct_excessive_bools": frozenset({"struct"}),
+    "clippy::type_complexity": frozenset({"fn", "struct", "type"}),
+}
+
+
+def collect_file_items(rel: str, masked: str) -> tuple[list[dict], list[int]]:
+    """Collect fn/struct/type item byte spans and a char-to-byte offset table."""
+    byte_offsets: list[int] = [0] * (len(masked) + 1)
+    b = 0
+    for idx, ch in enumerate(masked):
+        byte_offsets[idx] = b
+        b += len(ch.encode("utf-8"))
+    byte_offsets[len(masked)] = b
+
+    items: list[dict] = []
+    token_re = re.compile(r"\b(fn|struct|type)\b")
+    next_id = 1
+    for m in token_re.finditer(masked):
+        kind = m.group(1)
+        rest = masked[m.end():m.end() + 120].lstrip()
+        if kind == "fn":
+            if rest.startswith("(") or not re.match(r"[A-Za-z_][A-Za-z0-9_]*", rest):
+                continue
+        elif not re.match(r"[A-Za-z_][A-Za-z0-9_]*", rest):
+            continue
+        end_char = find_item_end(masked, m.end())
+        if end_char is None:
+            continue
+        start_char = item_start_pos(masked, m.start())
+        items.append({
+            "id": f"{rel}:{next_id}",
+            "kind": kind,
+            "start_char": start_char,
+            "end_char": end_char,
+            "start_byte": byte_offsets[start_char],
+            "end_byte": byte_offsets[end_char],
+        })
+        next_id += 1
+    return items, byte_offsets
 
 
 def governed_rules_in(text: str) -> set[str]:
@@ -375,64 +499,79 @@ def governed_rules_in(text: str) -> set[str]:
     return found
 
 
-def find_clippy_expectations(rust_files: list[str], root: Path) -> tuple[list[dict], list[str]]:
-    """Collect narrow fn-level Clippy expectations and reject broad or reasonless ones."""
+def find_clippy_expectations(rust_files: list[str], root: Path) -> tuple[list[dict], dict[str, dict], list[str]]:
+    """Collect narrow item-level Clippy expectations and per-file item ownership metadata.
+
+    Returns (expectations, file_meta, errors) where file_meta[path] holds
+    `items` and `byte_offsets`. Only a direct outer `#[expect(...)]` is accepted
+    for governed rules; `cfg_attr` wrappers, `#[allow]` and inner attributes on
+    them are rejected outright.
+    """
     expectations: list[dict] = []
+    file_meta: dict[str, dict] = {}
     errors: list[str] = []
     attr_open_re = re.compile(r"#\s*(!?)\s*\[")
-    next_id = 0
+    expect_head_re = re.compile(r"\s*expect\s*\(")
+    allow_head_re = re.compile(r"\s*allow\s*\(")
+    wrapped_lint_re = re.compile(r"\b(?:expect|allow)\s*\(")
 
     for rel in rust_files:
         original = (root / rel).read_text(encoding="utf-8", errors="replace")
         masked = mask_rust_source(original)
+        items, byte_offsets = collect_file_items(rel, masked)
+        file_meta[rel] = {"items": items, "byte_offsets": byte_offsets}
         for match in attr_open_re.finditer(masked):
             inner = match.group(1) == "!"
             bracket_start = masked.find("[", match.start())
-            depth = 0
-            j = bracket_start
-            while j < len(masked):
-                if masked[j] == "[":
-                    depth += 1
-                elif masked[j] == "]":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                j += 1
-            body_masked = masked[bracket_start + 1:j]
-            body_original = original[bracket_start + 1:j]
-            if re.search(r"\ballow\s*\(", body_masked):
-                allow_rules = governed_rules_in(body_masked)
-                if allow_rules:
-                    errors.append(f"{rel}: blanket #[allow] of {', '.join(sorted(allow_rules))} is forbidden; use fn-level #[expect(..., reason = \"...\")]")
-            if not re.search(r"\bexpect\b", body_masked):
-                continue
+            end_bracket = match_delim(masked, bracket_start) - 1
+            body_masked = masked[bracket_start + 1:end_bracket]
+            body_original = original[bracket_start + 1:end_bracket]
             rules = governed_rules_in(body_masked)
             if not rules:
                 continue
-            label = f"{rel} #[expect] of {', '.join(sorted(rules))}"
+            sorted_rules = ", ".join(sorted(rules))
+
+            if allow_head_re.match(body_masked):
+                errors.append(f"{rel}: blanket #[allow] of {sorted_rules} is forbidden; use item #[expect(..., reason = \"...\")]")
+                continue
+            expect_m = expect_head_re.match(body_masked)
+            if not expect_m:
+                if wrapped_lint_re.search(body_masked) or inner:
+                    errors.append(f"{rel}: wrapped/conditional or inner lint attribute on {sorted_rules} is forbidden; use a direct outer #[expect(...)] on the item")
+                else:
+                    errors.append(f"{rel}: unsupported attribute form for governed rules {sorted_rules}; use direct #[expect(...)]")
+                continue
+            paren_pos = bracket_start + 1 + expect_m.end() - 1  # position of `(` in full masked text
+            paren_end = match_delim(masked, paren_pos)
+            if paren_end != end_bracket:
+                errors.append(f"{rel}: malformed or wrapped #[expect] for {sorted_rules} (attribute must be exactly #[expect(...)])")
+                continue
+            label = f"{rel} #[expect] of {sorted_rules}"
             if inner:
-                errors.append(f"{label}: inner crate/module attribute is too broad; annotate a specific fn item")
+                errors.append(f"{label}: inner crate/module attribute is too broad; annotate a specific item")
                 continue
-            reason_match = re.search(r'\breason\s*=\s*"((?:[^"\\]|\\.)*)"', body_original)
-            if not reason_match or not reason_match.group(1).strip():
-                errors.append(f"{label}: requires a non-empty reason = \"...\" literal")
+            reason = extract_reason_literal(body_original)
+            if reason is None or not reason.strip():
+                errors.append(f"{label}: requires a non-empty decoded reason string literal")
                 continue
-            after_pos, _ = skip_attributes_and_space(masked, j + 1)
-            span = fn_item_span(masked, after_pos)
-            if span is None:
-                errors.append(f"{label}: must directly annotate a specific fn item (not a module, impl, struct or statement)")
+            after_pos = skip_attributes_and_space(masked, end_bracket + 1)
+            chosen = next((it for it in items if it["start_char"] == after_pos), None)
+            if chosen is None:
+                errors.append(f"{label}: must directly annotate a specific supported item (fn/struct/type as appropriate, not a module, impl or statement)")
                 continue
+            item_kind = chosen["kind"]
             for rule in sorted(rules):
-                next_id += 1
+                if item_kind not in LINT_ITEM_KINDS[rule]:
+                    errors.append(f"{label}: {rule} expectations are only allowed on {sorted(LINT_ITEM_KINDS[rule])} items, not {item_kind}")
+                    continue
                 expectations.append({
-                    "id": next_id,
+                    "id": f"{rel}:{chosen['id']}:{rule}",
                     "rule": rule,
                     "path": rel,
-                    "fn_start_line": span[0],
-                    "fn_end_line": span[1],
-                    "reason": reason_match.group(1).strip(),
+                    "item_id": chosen["id"],
+                    "reason": reason.strip(),
                 })
-    return expectations, errors
+    return expectations, file_meta, errors
 
 
 def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[list[dict], list[str]]:
@@ -451,7 +590,7 @@ def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[l
             "--message-format=json", "--", *force_args,
         ]
         proc = run_tool(cmd, root, env)
-        seen_lint: set[tuple[str, str, int, str]] = set()
+        seen_lint: set[tuple[str, str, int, int, str]] = set()
         seen_err: set[tuple[str, int, str]] = set()
         manifest_dir = os.path.dirname(manifest)
 
@@ -478,11 +617,14 @@ def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[l
             text_msg = str(message.get("message") or "")
 
             if code in CLIPPY_LIMITS:
-                key = (code, rel_file, line_no, text_msg)
+                byte_start = int(primary.get("byte_start") or 0) if primary else 0
+                byte_end = int(primary.get("byte_end") or byte_start) if primary else byte_start
+                key = (code, rel_file, byte_start, byte_end, text_msg)
                 if key not in seen_lint:
                     seen_lint.add(key)
                     lint_diags.append({
                         "rule": code, "path": rel_file, "line": line_no,
+                        "byte_start": byte_start,
                         "message": text_msg, "rendered": (message.get("rendered") or "").strip(),
                     })
             elif level == "error":
@@ -500,25 +642,42 @@ def run_clippy(manifests: list[str], env: dict[str, str], root: Path) -> tuple[l
     return lint_diags, hard_failures
 
 
-def match_clippy_expectations(diags: list[dict], expectations: list[dict]) -> tuple[list[dict], list[str], list[tuple[dict, str]]]:
-    """Match one-to-one Clippy diagnostics to fn-level expectations; unmatched items fail."""
+def assign_diagnostic_owners(diags: list[dict], file_meta: dict[str, dict]) -> None:
+    """Assign each lint diagnostic to its innermost enclosing fn/struct/type item."""
+    for d in diags:
+        meta = file_meta.get(d["path"])
+        if not meta:
+            d["owner_item_id"] = None
+            continue
+        byte_offsets = meta["byte_offsets"]
+        pos = max(0, bisect.bisect_right(byte_offsets, d["byte_start"]) - 1)
+        containing = [it for it in meta["items"] if it["start_char"] <= pos <= it["end_char"]]
+        if containing:
+            owner = min(containing, key=lambda it: it["end_char"] - it["start_char"])
+            d["owner_item_id"] = owner["id"]
+        else:
+            d["owner_item_id"] = None
+
+
+def match_clippy_expectations(diags: list[dict], expectations: list[dict], file_meta: dict[str, dict]) -> tuple[list[dict], list[str], list[tuple[dict, str]]]:
+    """Match one-to-one Clippy diagnostics to item expectations; unmatched items fail."""
+    assign_diagnostic_owners(diags, file_meta)
     failures: list[str] = []
     unexcepted: list[dict] = []
     excepted: list[tuple[dict, str]] = []
-    claimed_by: dict[int, int] = {}  # diag index -> expectation id
+    claimed_by: dict[int, str] = {}  # diag index -> expectation id
 
     for exc in expectations:
         matches = [
             (idx, d) for idx, d in enumerate(diags)
-            if d["rule"] == exc["rule"] and d["path"] == exc["path"]
-            and exc["fn_start_line"] <= d["line"] <= exc["fn_end_line"]
+            if d["rule"] == exc["rule"] and d["owner_item_id"] == exc["item_id"]
         ]
-        desc = f"{exc['rule']} on {exc['path']} fn at lines {exc['fn_start_line']}-{exc['fn_end_line']}"
+        desc = f"{exc['rule']} on item {exc['item_id']}"
         if not matches:
-            failures.append(f"unused or unfulfilled #[expect] for {desc} (suppresses no current diagnostic)")
+            failures.append(f"unused or unfulfilled #[expect] for {desc} (matches no diagnostic on that exact item)")
         elif len(matches) > 1:
             lines = ", ".join(str(d["line"]) for _, d in matches[:10])
-            failures.append(f"one #[expect] for {desc} covers {len(matches)} diagnostics (lines {lines}); use a narrower item")
+            failures.append(f"one #[expect] for {desc} covers {len(matches)} diagnostics (lines {lines}); narrow to one item or refactor")
         else:
             idx, diag = matches[0]
             if idx in claimed_by and claimed_by[idx] != exc["id"]:
@@ -784,7 +943,7 @@ def main() -> int:
 
     manifests = walk_repo_files(root, names={"Cargo.toml"})
     rust_files = walk_repo_files(root, suffix=".rs")
-    expectations, attribute_errors = find_clippy_expectations(rust_files, root)
+    expectations, file_meta, attribute_errors = find_clippy_expectations(rust_files, root)
     failures.extend(attribute_errors)
 
     if rust_files and not manifests:
@@ -798,7 +957,7 @@ def main() -> int:
 
     clippy_diags, clippy_hard_failures = run_clippy(manifests, env, root) if manifests else ([], [])
     failures.extend(clippy_hard_failures)
-    _, clippy_match_errors, clippy_excepted = match_clippy_expectations(clippy_diags, expectations)
+    _, clippy_match_errors, clippy_excepted = match_clippy_expectations(clippy_diags, expectations, file_meta)
     failures.extend(clippy_match_errors)
 
     violations, errors = run_cognitive(rust_files, env, root) if rust_files else ([], [])
