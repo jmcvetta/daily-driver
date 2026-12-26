@@ -140,6 +140,7 @@ function fixture(options = {}) {
 	const ctx = {
 		cwd: "/offline-watch-fixture", agent: { kind: "main", id: "watch-owner" },
 		isIdle: () => !busy, hasPendingMessages: () => pendingMessages,
+		abort() { this.aborted = true; },
 		sessionManager: {
 			getSessionId: () => sessionId,
 			getBranch() { reads.branch += branch.length; return branch; },
@@ -520,11 +521,10 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		watchCheck(`Considerance continues after unanswered ${output}`, create => withStore(async (_, root) => {
 			const calls = [];
 			const never = () => new Promise(() => {});
-			const s = await create({ root, begin: ({ now }) => ({
+			const s = await create({ root, sendMessage() { calls.push("remembrance"); return never(); }, begin: ({ now }) => ({
 				examine(record) { calls.push(record.scope); return covered(now); },
-				decide(record) { return record.responsibility === "ci" ? { [output]: { matter: delivery.matter } } : {}; },
+				decide(record) { return record.responsibility === "ci" ? { [output]: { matter: delivery.matter, text: "CI failed" } } : {}; },
 				notice() { calls.push("notice"); return never(); },
-				intone() { calls.push("remembrance"); return never(); },
 			}) });
 			assert.equal(s.timers.size, 0);
 			await place(s, "ci", 10);
@@ -660,28 +660,168 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.equal((await inspect(s, "review")).lastSuccess, null);
 		assert.equal(next(s), 500);
 	}));
-	watchCheck("Considerance rechecks pending delivery before reuse on resume", create => withStore(async (_, root) => {
-		const attempts = [];
-		let resolved = false;
-		const s = await create({ root, begin: ({ now }) => ({
-			examine(record) {
-				return { ...covered(now), attention: resolved ? null : "ci", outcomes: record.pending.map(item =>
-					({ request: item.request, outcome: "interrupted" })) };
+	const message = { matter: delivery.matter, text: "CI failed" };
+	const attention = ({ now }) => ({
+		examine() { return covered(now); },
+		decide() { return { remembrance: message }; },
+	});
+	const ticket = s => ({ role: "custom", ...s.sent.at(-1).msg });
+	const endTurn = (s, stopReason, extra) => s.fire("agent_end", {
+		messages: [ticket(s), { role: "assistant", stopReason }], ...extra,
+	});
+	watchCheck("Intonation separates queuing, admission, user priority and normal silence", create => withStore(async (_, root) => {
+		const s = await create({ root, begin: attention });
+		await place(s, "ci");
+		s.setPending(true);
+		await s.advance(0);
+		assert.equal(s.sent.length, 0);
+		s.setPending(false);
+		await s.advance(5000);
+		const queued = await inspect(s, "ci");
+		assert.equal(queued.status, "queued");
+		assert.equal(queued.delivery.conversationAt, null);
+		assert.equal(queued.delivery.attempts, 1);
+		const input = await s.context([ticket(s)]);
+		assert.equal(input.messages[0].content, message.text);
+		assert.equal(input.messages[0].details, undefined);
+		assert.equal((await inspect(s, "ci")).status, "running");
+		await endTurn(s, "stop", { willContinue: true });
+		assert.equal((await inspect(s, "ci")).delivery.running, true);
+		await endTurn(s, "stop");
+		await s.close();
+		await s.start();
+		await s.advance(120000);
+		assert.equal(s.sent.length, 1);
+		assert.deepEqual((await s.context([ticket(s)])).messages, []);
+		const record = await inspect(s, "ci");
+		assert.equal(record.delivery.outcome, "delivered");
+		assert.equal(record.lifecycle, "active");
+		assert.equal(record.actionEvidence, null);
+	}));
+	watchCheck("Intonation re-examines interrupted attempts on a new session without replenishing the budget", create => withStore(async (_, root) => {
+		for (const fixed of [false, true]) {
+			let resolved = false;
+			const s = await create({ root, begin: args => ({
+				...attention(args), decide() { return resolved ? {} : { remembrance: message }; },
+			}) });
+			await place(s, "ci");
+			await s.advance(0);
+			await s.context([ticket(s)]);
+			await endTurn(s, "aborted");
+			assert.equal((await inspect(s, "ci")).status, "interrupted");
+			await s.close();
+			resolved = fixed;
+			s.setSessionId("replacement");
+			await s.start();
+			await s.advance(4999);
+			assert.equal(s.sent.length, 1);
+			s.setPending(true);
+			await s.advance(1);
+			assert.equal(s.sent.length, 1);
+			s.setPending(false);
+			await s.advance(5000);
+			assert.equal(s.sent.length, fixed ? 1 : 2);
+			assert.equal((await inspect(s, "ci")).delivery.attempts, fixed ? 1 : 2);
+		}
+	}));
+	watchCheck("Intonation cannot infer termination from shutdown, late hints or a source outcome", create => withStore(async (_, root) => {
+		const s = await create({ root, begin: args => ({
+			...attention(args), examine(record) {
+				return { ...covered(args.now), outcomes: record.pending.map(item => ({ request: item.request, outcome: "interrupted" })) };
 			},
-			decide(_record, result) { return result.attention && { remembrance: delivery }; },
-			intone(record) { attempts.push(record.delivery.attempts); },
 		}) });
 		await place(s, "ci");
 		await s.advance(0);
-		for (const fixed of [false, true]) {
-			await s.close();
-			resolved = fixed;
-			await s.start();
+		await s.context([ticket(s)]);
+		const before = await inspect(s, "ci");
+		for (let i = 0; i < 2; i++) s.service.hint(s.ctx, before);
+		await s.close();
+		s.setSessionId("other");
+		await s.start();
+		await place(s, "review");
+		await s.advance(3600000);
+		assert.equal(s.sent.length, 1);
+		assert.equal((await inspect(s, "ci")).delivery.running, true);
+		assert.equal((await inspect(s, "review")).lastSuccess.at, 3600000);
+	}));
+	watchCheck("Intonation fences a stopped ticket and preserves an in-flight effect", create => withStore(async (_, root) => {
+		for (const admitted of [false, true]) {
+			const s = await create({ root, begin: attention });
+			await place(s, "ci");
 			await s.advance(0);
+			if (admitted) await s.context([ticket(s)]);
+			await place(s, "currency", 1000);
+			const record = await inspect(s, "currency");
+			const store = obligations(record.agent, () => 0, root);
+			store(record.key, "admit", { responsibility: "currency", revision: record.revision,
+				effect: "ministration", scope: "currency", matter: message.matter });
+			await control(s, "stop", "ci");
+			assert.deepEqual((await s.context([ticket(s)])).messages, []);
+			assert.equal(s.ctx.aborted, true);
+			await endTurn(s, "aborted");
+			await endTurn(s, "stop");
+			await s.advance(3600000);
+			const stopped = await inspect(s, "ci");
+			assert.equal(stopped.lifecycle, "stopped");
+			assert.equal((await inspect(s, "currency")).pending[0].kind, "ministration");
+			assert.equal(s.sent.length, 1);
 		}
-		assert.deepEqual(attempts, [1, 2]);
-		assert.deepEqual((await inspect(s, "ci")).pending, []);
-		assert.equal(next(s), 120000);
+	}));
+	watchCheck("Interrupted external work requires fresh reconciliation before another turn", create => withStore(async (_, root) => {
+		let confirmed = false;
+		const s = await create({ root, begin: args => ({
+			...attention(args),
+			examine(record) {
+				return { ...covered(args.now), outcomes: confirmed ? record.pending.map(item =>
+					({ kind: "tool", request: item.request, outcome: "failed" })) : [] };
+			},
+		}) });
+		await place(s, "ci");
+		await s.advance(0);
+		await s.context([ticket(s)]);
+		await s.fire("tool_call", { toolCallId: "external" });
+		await endTurn(s, "aborted");
+		await s.fire("tool_result", { toolCallId: "external" });
+		await s.close();
+		await s.start();
+		await s.advance(5000);
+		const pending = await inspect(s, "ci");
+		assert.equal(pending.delivery.effect.outcome, "unknown");
+		assert.equal(pending.pending[0].kind, "tool");
+		assert.equal(s.sent.length, 1);
+		confirmed = true;
+		for (let i = 0; i < 2; i++) s.service.hint(s.ctx, pending);
+		await s.advance(0);
+		assert.equal(s.sent.length, 2);
+		assert.equal((await inspect(s, "ci")).delivery.attempts, 2);
+	}));
+	watchCheck("Intonation refuses an identity or revision change between queue and conversation", create => withStore(async (_, root) => {
+		for (const change of ["role", "parent", "revision"]) {
+			const s = await create({ root, begin: attention });
+			await place(s, "ci");
+			await s.advance(0);
+			if (change === "role") s.ctx.agent = { kind: "sub", id: s.ctx.agent.id, parentId: "parent" };
+			if (change === "parent") s.ctx.agent.parentId = "other";
+			if (change === "revision") await control(s, "hold", "ci");
+			assert.deepEqual((await s.context([ticket(s)])).messages, []);
+			assert.equal(s.ctx.aborted, true);
+		}
+	}));
+	watchCheck("Intonation refuses a sixth failed admission after reopen", create => withStore(async (_, root) => {
+		let calls = 0;
+		const s = await create({ root, begin: attention, sendMessage() { calls++; throw new Error("refused"); } });
+		await place(s, "ci");
+		for (const delay of [0, 5000, 10000, 20000, 40000]) {
+			await s.advance(delay);
+			await s.close();
+			await s.start();
+		}
+		await s.advance(120000);
+		assert.equal(calls, 5);
+		const final = await inspect(s, "ci");
+		assert.equal(final.status, "exhausted");
+		assert.equal(final.delivery.conversationAt, null);
+		assert.equal(final.lifecycle, "active");
 	}));
 	watchCheck("Considerance bounds repeated read gaps and retains the last success", create => withStore(async (_, root) => {
 		let denied = false;
@@ -704,12 +844,10 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 	watchCheck("Considerance drops stale decisions but retains in-flight writes", create => withStore(async (_, root) => {
 		for (const writing of [false, true]) {
 			const started = Promise.withResolvers(), result = Promise.withResolvers();
-			let deliveries = 0;
 			const s = await create({ root, begin: ({ now }) => ({
 				examine() { if (writing) return covered(now); started.resolve(); return result.promise; },
 				decide() { return { ministration: delivery.matter, remembrance: delivery }; },
 				ministrate() { started.resolve(); return result.promise; },
-				intone() { deliveries++; },
 			}) });
 			await place(s, "currency");
 			const running = s.advance(0);
@@ -717,7 +855,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			await control(s, "stop", "currency");
 			result.resolve(writing ? { outcome: "verified" } : { coverage: "covered", observedAt: 0 });
 			await running;
-			assert.equal(deliveries, 0);
+			assert.equal(s.sent.length, 0);
 			await s.close();
 			await s.start();
 			await place(s, "currency");

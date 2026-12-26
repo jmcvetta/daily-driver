@@ -48,6 +48,8 @@ function inspect(agent, key, responsibility, record, now, runRevision) {
 	const blockers = current?.blockers ?? null;
 	const lastSuccess = current?.lastSuccess ?? null;
 	const status = record.lifecycle !== "active" ? record.lifecycle :
+		record.delivery?.exhausted ? "exhausted" :
+		record.delivery?.running ? (record.delivery.conversationAt == null ? "queued" : "running") :
 		record.delivery?.outcome === "interrupted" ? "interrupted" :
 		gap ? "gap" : overdue ? "overdue" : coverage === "covered" ? record.next.kind : "unknown";
 	// Keep prior matter budgets private; inspection needs only the latest attempts.
@@ -134,17 +136,75 @@ function account(record, input, now) {
 	if (!request) throw new Error("No matching unresolved request");
 	const delivery = request.kind === "delivery";
 	const outcome = choice(input.outcome, delivery ? ["delivered", "failed", "interrupted"] : ["verified", "failed"], "outcome");
-	record[request.kind].outcome = outcome;
-	record.attempts[`${request.kind}:${request.matter}`].outcome = outcome;
-	record[request.kind].resolvedAt = now;
+	if (request.kind === "tool") {
+		record.delivery.effect = { outcome, resolvedAt: now };
+	} else {
+		record[request.kind].outcome = outcome;
+		record.attempts[`${request.kind}:${request.matter}`].outcome = outcome;
+		record[request.kind].resolvedAt = now;
+	}
 	record.pending = record.pending.filter(item => item !== request);
+}
+
+// BEGIN IMMEDIATE serializes the reservation across all Omp sessions for this
+// agent. Include stopped records: stop cannot prove an outstanding turn ended.
+function reserve(db, record, input, now) {
+	const previous = record.attempts[`delivery:${input.matter}`];
+	if (record.lifecycle !== "active" || !record.authority.includes("notify") ||
+		previous && (previous.count >= 5 || !["failed", "interrupted"].includes(previous.outcome))) return false;
+	let due = previous?.retryAt ?? 0;
+	if (record.pending.length || input.busy || db.prepare(`SELECT 1 FROM obligations
+		WHERE json_extract(record, '$.delivery.running') = 1 LIMIT 1`).get()) {
+		due = Math.max(due, now + 5000);
+	}
+	if (due > now) {
+		if (due >= record.next.due) return false;
+		record.next.due = due;
+	} else {
+		admit(record, { ...input, effect: "delivery" }, now);
+		Object.assign(record.delivery, { running: true, queuedAt: now, conversationAt: null });
+	}
+	return true;
+}
+
+function endDelivery(record, input, now) {
+	const delivery = record.delivery;
+	if (!delivery?.running || delivery.request !== input.request) throw new Error("Stale delivery");
+	account(record, input, now);
+	delivery.running = false;
+	if (input.outcome !== "failed") delivery.endedAt = now;
+	if (input.outcome === "delivered") return;
+	if (input.uncertain) {
+		// Do not persist tool arguments, results or native tracking IDs. Only a
+		// trusted examination of this attempt can account for its effects.
+		delivery.effect = { outcome: "unknown" };
+		record.pending.push({ kind: "tool", request: record.revision + 1, scope: delivery.scope,
+			matter: delivery.matter, admittedAt: now });
+	}
+	if (!delivery.remaining) {
+		delivery.exhausted = true;
+		return;
+	}
+	if (record.lifecycle !== "active") return;
+	const retryAt = now + 5000 * 2 ** (delivery.attempts - 1);
+	record.attempts[`delivery:${delivery.matter}`].retryAt = retryAt;
+	delivery.retryAt = retryAt;
+	record.next.due = Math.min(record.next.due, retryAt);
 }
 
 // Called only by the trusted local adapters, never with model-supplied facts.
 function change(record, key, action, input, now) {
+	if (action === "endDelivery") return endDelivery(record, input, now);
+	if (record.delivery?.running && record.delivery.request === input.request &&
+		["callback", "account"].includes(action)) throw new Error("Awaiting Omp turn termination");
 	if (action === "account") return account(record, input, now);
 	if (record.lifecycle !== "active") throw new Error("Obligation is terminal");
 	switch (action) {
+		case "conversation":
+			if (!record.delivery?.running || record.delivery.request !== input.request ||
+				record.delivery.conversationAt !== null) throw new Error("Stale conversation admission");
+			record.delivery.conversationAt = now;
+			break;
 		case "checkpoint": record.next = nextStep(input); delete record.poll; break;
 		case "consider":
 			examination(record, input, now);
@@ -254,7 +314,7 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 				result = register(input, controls);
 				db.prepare("INSERT INTO obligations VALUES (?, ?, ?)").run(key, responsibility, JSON.stringify(result));
 			} else {
-				if (!record || record.revision !== input.revision) {
+				if (!record || (action !== "endDelivery" && record.revision !== input.revision)) {
 					throw Object.assign(new Error("Missing obligation or stale revision"), { code: "STALE_REVISION" });
 				}
 				if (["hold", "release", "stop"].includes(action)) {
@@ -270,13 +330,16 @@ export function obligations(agent, now = Date.now, root = process.env.XDG_STATE_
 						save(item.responsibility, state);
 					}
 				} else {
-					change(record, key, action, input, time);
+					if (action === "queue") {
+						if (!reserve(db, record, input, time)) return null;
+					} else change(record, key, action, input, time);
 					save(responsibility, record);
 				}
 			}
 			db.prepare(`INSERT INTO runs VALUES (?, ?, ?) ON CONFLICT(work) DO UPDATE SET
 				revision=excluded.revision, controls=excluded.controls`).run(key, runRevision, JSON.stringify(controls));
 			db.exec("COMMIT");
+			if (action === "queue" && record.delivery?.request !== record.revision) return null;
 			return inspect(agent, key, responsibility, result, time, runRevision);
 		} finally { db.close(); }
 	}

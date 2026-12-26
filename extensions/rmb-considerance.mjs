@@ -39,7 +39,7 @@ function schedule(record, result, time) {
 
 // Admission and evidence commits use the selected revision. Never hold a
 // transaction across a call to an adapter. A stale write stays pending.
-async function processDue(store, selected, actions, now, live, report) {
+async function processDue(store, selected, actions, now, live, report, intone) {
 	const { key, responsibility, scope } = selected;
 	let record = selected;
 	function current() {
@@ -79,10 +79,11 @@ async function processDue(store, selected, actions, now, live, report) {
 	// unconfirmed effect is not permission to repeat it on return.
 	for (const outcome of result.outcomes ?? []) {
 		const pending = record.pending.find(item => item.request === outcome.request);
-		if (pending && !record.holds.includes(pending.scope)) commit("callback", outcome);
+		if ((pending?.kind === "ministration" || (pending?.kind === "tool" && outcome.kind === "tool")) &&
+			!record.holds.includes(pending.scope)) commit("callback", outcome);
 	}
 	let decision = actions.decide(record, result);
-	if (decision?.ministration && !record.pending.some(item => item.kind === "ministration") && current()) {
+	if (decision?.ministration && !record.pending.length && current()) {
 		commit("admit", { effect: "ministration", matter: decision.ministration });
 		let outcome;
 		try { outcome = await actions.ministrate(record, decision); }
@@ -105,15 +106,13 @@ async function processDue(store, selected, actions, now, live, report) {
 		catch { failed(); }
 	}
 	if (decision.notice) send("notice", decision.notice);
-	if (decision.remembrance && !record.pending.some(item => item.kind === "delivery") && current()) {
-		commit("admit", { effect: "delivery", matter: decision.remembrance.matter });
-		// Delivery owns its eventual callback. Neither output is a reply channel.
-		send("intone", decision.remembrance);
+	if (decision.remembrance && !record.pending.length && current()) {
+		intone({ ...record, scope }, decision.remembrance);
 	}
 }
 
 /** Bind a live Omp obligee to its store and one pass-local set of trusted adapters. */
-export function remembrancer({ agent, ctx, now, root, begin, report, live, signal }) {
+export function remembrancer({ agent, ctx, now, root, begin, report, live, signal, intone }) {
 	const store = obligations(agent, now, root);
 	let resume = true;
 	let hints = [];
@@ -135,7 +134,7 @@ export function remembrancer({ agent, ctx, now, root, begin, report, live, signa
 			const actions = begin({ ctx, signal, due, store, now, resume: returning });
 			for (const record of due) {
 				if (!live()) return;
-				try { await processDue(store, record, actions, now, live, report); }
+				try { await processDue(store, record, actions, now, live, report, intone); }
 				catch (error) {
 					if (error.code === "STALE_REVISION") continue;
 					if (store(record.key, "inspect", record)?.revision === record.revision) throw error;
