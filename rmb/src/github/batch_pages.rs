@@ -124,8 +124,15 @@ fn run_chunk(
     }
 }
 
+/// Measure the exact JSON envelope bytes serialized by `Transport::send_inner`.
+/// `ureq` `send_json` uses `serde_json::to_vec_pretty` on the request object.
 pub(super) fn payload_fits(query: &str, variables: &Value) -> bool {
-    serde_json::to_vec(variables).is_ok_and(|v| query.len() + v.len() <= MAX_BATCH_BYTES)
+    let envelope = json!({
+        "operationName": BATCH_OPERATION,
+        "query": query,
+        "variables": variables,
+    });
+    serde_json::to_vec_pretty(&envelope).is_ok_and(|body| body.len() <= MAX_BATCH_BYTES)
 }
 
 fn finish_all(progress: &[SubjectProgress], outcomes: &mut [Option<SubjectOutcome>], gap: Gap) {

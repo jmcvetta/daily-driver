@@ -138,12 +138,21 @@ pub(super) struct BatchFlight {
 }
 
 impl BatchFlight {
-    fn publish(&self, result: Result<Observation, Gap>) {
+    pub(super) fn publish(&self, result: Result<Observation, Gap>) {
         let mut slot = self.slot.lock().unwrap();
         if slot.is_none() {
             *slot = Some(result);
             self.ready.notify_all();
         }
+    }
+
+    /// True only when a completed observation is non-reusable or an error.
+    pub(super) fn completed_non_reusable(&self) -> bool {
+        self.slot
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|result| !result.as_ref().is_ok_and(|o| o.reusable))
     }
 
     fn reusable_or_pending(&self) -> bool {
@@ -155,7 +164,11 @@ impl BatchFlight {
     }
 
     fn get(&self) -> Result<Observation, Gap> {
-        let deadline = Instant::now() + FLIGHT_WAIT;
+        self.get_within(FLIGHT_WAIT)
+    }
+
+    pub(super) fn get_within(&self, wait: Duration) -> Result<Observation, Gap> {
+        let deadline = Instant::now() + wait;
         let mut slot = self.slot.lock().unwrap();
         while slot.is_none() {
             let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
@@ -171,7 +184,7 @@ impl BatchFlight {
     }
 }
 
-type SharedBatchFlight = Arc<BatchFlight>;
+pub(super) type SharedBatchFlight = Arc<BatchFlight>;
 
 pub(super) type BatchFlights = HashMap<BatchRequest, (u64, SharedBatchFlight)>;
 
@@ -284,15 +297,8 @@ impl Reads<'_> {
         let writes = self.client.writes.lock().unwrap();
         let fenced = writes.generation != generation;
         if !fenced {
-            let mut flights = self.batch_flights.lock().unwrap();
             for (u, request) in unique.iter().enumerate() {
-                let reusable = shared[u].as_ref().is_ok_and(|o| o.reusable);
-                let ours = flights
-                    .get(request)
-                    .is_some_and(|(_, current)| Arc::ptr_eq(current, &planned[u].flight));
-                if !reusable && ours {
-                    flights.remove(request);
-                }
+                self.evict_non_reusable_flight(request, &planned[u].flight);
             }
         }
         let resolved: Vec<Result<Pages, Gap>> = shared
@@ -310,6 +316,23 @@ impl Reads<'_> {
             .collect();
         BatchAnswers {
             slots: slots.iter().map(|&u| resolved[u].clone()).collect(),
+        }
+    }
+
+    /// Evict a batch map entry only if it is still this flight and the flight cell
+    /// itself completed with an error or non-reusable observation. A local waiter
+    /// timeout on a still-pending cell never evicts the shared read.
+    pub(super) fn evict_non_reusable_flight(
+        &self,
+        request: &BatchRequest,
+        flight: &SharedBatchFlight,
+    ) {
+        let mut flights = self.batch_flights.lock().unwrap();
+        let ours = flights
+            .get(request)
+            .is_some_and(|(_, current)| Arc::ptr_eq(current, flight));
+        if ours && flight.completed_non_reusable() {
+            flights.remove(request);
         }
     }
 

@@ -507,6 +507,82 @@ fn repeated_cursor_cycle_or_terminal_cursor_is_rejected() {
 }
 
 #[test]
+fn pending_flight_is_not_evicted_after_a_waiter_timeout() {
+    let endpoint = Endpoint::new();
+    let client = endpoint.client();
+    let pass = client.considerance();
+    let request = blocker_request(A);
+    let flight: super::batch::SharedBatchFlight =
+        std::sync::Arc::new(super::batch::BatchFlight::default());
+    let generation = pass.client.writes.lock().unwrap().generation;
+    pass.batch_flights.lock().unwrap().insert(
+        request.clone(),
+        (generation, std::sync::Arc::clone(&flight)),
+    );
+
+    assert!(matches!(
+        flight.get_within(Duration::from_millis(20)),
+        Err(Gap::Transport)
+    ));
+    pass.evict_non_reusable_flight(&request, &flight);
+    assert!(
+        pass.batch_flights.lock().unwrap().contains_key(&request),
+        "pending flight stays shared"
+    );
+
+    flight.publish(Ok(Observation {
+        pages: [blockers("A")].into(),
+        reusable: true,
+    }));
+    pass.evict_non_reusable_flight(&request, &flight);
+    assert!(
+        pass.batch_flights.lock().unwrap().contains_key(&request),
+        "reusable result stays cached"
+    );
+
+    let failed: super::batch::SharedBatchFlight =
+        std::sync::Arc::new(super::batch::BatchFlight::default());
+    pass.batch_flights.lock().unwrap().insert(
+        request.clone(),
+        (generation, std::sync::Arc::clone(&failed)),
+    );
+    failed.publish(Err(Gap::Http(500)));
+    pass.evict_non_reusable_flight(&request, &failed);
+    assert!(
+        !pass.batch_flights.lock().unwrap().contains_key(&request),
+        "failed completed flight evicted"
+    );
+}
+
+#[test]
+fn payload_budget_measures_full_transport_envelope() {
+    let limit = 128 * 1024;
+    let vars = json!({"after": "c"});
+    let size_of = |q: &str| {
+        serde_json::to_vec_pretty(&json!({
+            "operationName": "RmbBatch",
+            "query": q,
+            "variables": &vars,
+        }))
+        .unwrap()
+        .len()
+    };
+    let mut query = "a".repeat(limit - 100);
+    while size_of(&query) < limit {
+        query.push('a');
+    }
+    while size_of(&query) > limit {
+        query.pop();
+    }
+    assert_eq!(size_of(&query), limit);
+    assert!(query.len() + serde_json::to_vec(&vars).unwrap().len() < limit);
+    assert!(super::batch_pages::payload_fits(&query, &vars));
+    query.push('a');
+    assert!(query.len() + serde_json::to_vec(&vars).unwrap().len() < limit);
+    assert!(!super::batch_pages::payload_fits(&query, &vars));
+}
+
+#[test]
 fn omitted_second_page_isolates_b_while_a_and_duplicates_survive() {
     let endpoint = Endpoint::new();
     let mut specs = PageSpec::new();
