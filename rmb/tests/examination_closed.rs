@@ -160,9 +160,7 @@ fn binary_handshake_and_end_to_end_native_and_github_evidence() {
             "native": {
                 "jobs": {
                     "manager_jobs": [{"id": "job-1", "found": true, "status": "running", "agentId": "Kid", "startTime": 5}],
-                    "global_jobs": [{"status": "running", "queued": false}],
-                    "at_capacity": false,
-                    "max_running": 8
+                    "available_slots": 7
                 },
                 "services": [{"key": "svc-1", "kind": "proc", "state": "exited", "owner": "sess-x", "exitCode": 3, "exitReason": "oom"}],
                 "session_id": "sess-x"

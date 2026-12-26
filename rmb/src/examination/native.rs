@@ -20,7 +20,7 @@ pub enum NativeError {
 ///
 /// Implementations never spawn, cancel or modify jobs or services.
 pub trait NativeSource {
-    /// Native job bundle: manager_jobs, global_jobs, at_capacity and max_running.
+    /// Native job bundle: owner-checked `manager_jobs` and native `available_slots`.
     fn jobs(&self) -> Result<Value, NativeError>;
     /// Return Omp's native service listing (`omp ps list --json`).
     fn services(&self) -> Result<Value, NativeError>;
@@ -61,11 +61,6 @@ pub(crate) fn native_unavailable(_: NativeError) -> SourceError {
     SourceError::Failed(super::outcome::ReadFailure::NativeUnavailable)
 }
 
-struct Capacity {
-    available: u64,
-    global_running: u64,
-}
-
 pub(crate) fn assess_workers(
     q: &WorkerStatusQuery,
     bundle: &Value,
@@ -75,7 +70,11 @@ pub(crate) fn assess_workers(
         .get("manager_jobs")
         .and_then(Value::as_array)
         .ok_or(SourceError::Insufficient(InsufficientReason::NativeIncomplete))?;
-    let capacity = capacity(bundle)?;
+    // Numeric capacity comes only from native availableSlots, never from reconstructed lists.
+    let available = bundle
+        .get("available_slots")
+        .and_then(Value::as_u64)
+        .ok_or(SourceError::Insufficient(InsufficientReason::WorkerCapacityUnavailable))?;
     let mut workers = Vec::new();
     let mut seen = BTreeSet::new();
     for job_id in &q.jobs {
@@ -83,11 +82,15 @@ pub(crate) fn assess_workers(
             workers.push(worker_evidence(manager_jobs, job_id)?);
         }
     }
+    let running_jobs = workers
+        .iter()
+        .filter(|w| w.state == WorkerJobState::Running)
+        .count() as u64;
     Ok((
         VariantFacts::WorkerStatus(WorkerStatusFacts {
             workers,
-            running_jobs: capacity.global_running,
-            available_capacity: Some(capacity.available),
+            running_jobs,
+            available_capacity: Some(available),
             queued_deliveries: None,
         }),
         RevisionCoverage {
@@ -95,33 +98,6 @@ pub(crate) fn assess_workers(
             ..RevisionCoverage::default()
         },
     ))
-}
-
-fn capacity(bundle: &Value) -> SourceResult<Capacity> {
-    let unavailable = SourceError::Insufficient(InsufficientReason::WorkerCapacityUnavailable);
-    let rows = bundle
-        .get("global_jobs")
-        .and_then(Value::as_array)
-        .ok_or_else(|| unavailable.clone())?;
-    let max_running = bundle.get("max_running").and_then(Value::as_u64).ok_or_else(|| unavailable.clone())?;
-    let at_capacity = bundle.get("at_capacity").and_then(Value::as_bool).ok_or_else(|| unavailable.clone())?;
-    let mut global_running = 0u64;
-    for row in rows {
-        let status = row.get("status").and_then(Value::as_str).ok_or_else(|| unavailable.clone())?;
-        let queued = row.get("queued").and_then(Value::as_bool).ok_or_else(|| unavailable.clone())?;
-        if status == "running" && !queued {
-            global_running += 1;
-        }
-    }
-    // Native Omp 19.8.14 manager cap is min(100, async.maxJobs).
-    let effective_cap = max_running.min(100);
-    if at_capacity != (global_running >= effective_cap) {
-        return Err(unavailable);
-    }
-    Ok(Capacity {
-        available: effective_cap.saturating_sub(global_running),
-        global_running,
-    })
 }
 
 fn worker_evidence(manager_jobs: &[Value], job_id: &str) -> SourceResult<WorkerJobEvidence> {

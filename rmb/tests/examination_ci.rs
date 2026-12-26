@@ -354,6 +354,25 @@ fn delayed_old_gap_cannot_overwrite_newer_recovery() {
     unknown_cov.coverage.base_sha = None;
     assert!(!unknown_cov.apply_to(&mut history, Some(1), Some(H2), None));
     assert!(history.last_gap.is_none());
+
+    // Mutable ref supplied as base never matches an attempted immutable base SHA.
+    assert!(!stale_gap.apply_to(&mut history, Some(1), Some(H1), Some("main")));
+    assert!(history.last_gap.is_none(), "base_ref main must not prove base coverage for delayed gap");
+
+    // Same-head stale gap with base B1 cannot match base B2 by shared base_ref main either.
+    let mut same_head_old = stale_gap.clone();
+    same_head_old.coverage.head_sha = Some(H1.into());
+    let mut h1_history = ExaminationHistory::default();
+    assert!(!same_head_old.apply_to(&mut h1_history, Some(1), Some(H1), Some(B2)));
+    assert!(h1_history.last_gap.is_none());
+
+    // Positive control: matching immutable base SHA and head records the gap without advancing last_success.
+    let mut matching_gap = stale_gap.clone();
+    matching_gap.coverage.head_sha = Some(H1.into());
+    matching_gap.coverage.base_sha = Some(B2.into());
+    assert!(!matching_gap.apply_to(&mut h1_history, Some(1), Some(H1), Some(B2)));
+    assert!(h1_history.last_gap.is_some(), "matching immutable SHA gap is recorded separately");
+    assert!(h1_history.last_success.is_none());
 }
 
 #[test]

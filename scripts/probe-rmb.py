@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import runpy
 import re
-import subprocess
 import select
 import sqlite3
 import sys
@@ -189,7 +188,7 @@ def exercise(server, base):
     assert session("RMB_FORK", ["--fork", original]) != original
     session("RMB_OTHER")
     session("RMB_EXAMINE")
-    session("RMB_LIVE_WORKER")
+    live_session_file = session("RMB_LIVE_WORKER")
     results = server.results
 
     def result(key):
@@ -236,11 +235,10 @@ def exercise(server, base):
     workers = live["facts"]["workers"]
     assert workers[0]["state"] == "terminated", workers
     assert "LIVE_CHILD_RESULT_1527_OK" in (workers[0]["result"] or ""), workers
-    cap_json = json.loads(subprocess.check_output(
-        ["omp", "config", "get", "async.maxJobs", "--json"], env={"PATH": os.environ["PATH"], "HOME": str(home)}))
-    eff_cap = min(100, cap_json["value"])
-    assert live["facts"]["available_capacity"] == max(0, eff_cap - live["facts"]["running_jobs"]), live["facts"]
-    print("Live Omp native async job resultText and global cap verified in disposable Omp")
+    slots = live["facts"]["available_capacity"]
+    assert isinstance(slots, int) and 0 <= slots <= 100, live["facts"]
+    assert live["facts"]["running_jobs"] == 0, live["facts"]
+    print("Live Omp native job resultText and native availableSlots capacity verified")
     lifecycle(base, env, original, database, extension, server)
     intonation(base, env, extension, server)
 

@@ -178,7 +178,7 @@ impl SubjectEvidence {
             history.last_gap = None;
             return true;
         }
-        if self.covers(revision, head, base) {
+        if self.gap_covers(revision, head, base) {
             history.last_gap = Some(GapRecord {
                 outcome: self.outcome,
                 observed_at_ms: self.observed_at_ms,
@@ -187,6 +187,13 @@ impl SubjectEvidence {
             });
         }
         false
+    }
+
+    // Gaps match immutable base tip SHAs only; mutable refs never prove base coverage.
+    fn gap_covers(&self, revision: Option<u64>, head: Option<&str>, base: Option<&str>) -> bool {
+        revision.is_none_or(|r| self.coverage.revision == Some(r))
+            && head.is_none_or(|h| self.coverage.head_sha.as_deref() == Some(h))
+            && base.is_none_or(|b| self.coverage.base_sha.as_deref() == Some(b))
     }
 
     /// Maps to an obligation store event; only Complete advances `last_success`.

@@ -365,16 +365,9 @@ pub fn run_row(id: u64, workflow_id: u64, name: &str, attempt: u64, status: &str
 }
 
 
-pub fn job_bundle(manager_jobs: Vec<Value>, global_jobs: Vec<Value>, max_running: u64) -> Value {
-    let running = global_jobs
-        .iter()
-        .filter(|r| r["status"] == "running" && r["queued"] == false)
-        .count() as u64;
-    let at_capacity = running >= max_running.min(100);
+pub fn job_bundle(manager_jobs: Vec<Value>, available_slots: Option<u64>) -> Value {
     json!({
         "manager_jobs": manager_jobs,
-        "global_jobs": global_jobs,
-        "at_capacity": at_capacity,
-        "max_running": max_running
+        "available_slots": available_slots
     })
 }

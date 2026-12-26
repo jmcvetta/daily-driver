@@ -99,27 +99,9 @@ function readNativeServices(ctx, signal) {
 	});
 }
 
-// Read-only native CLI for the effective async.maxJobs setting; Rust validates the value.
-function readMaxJobs(ctx, signal) {
-	return new Promise(resolve => {
-		const child = execFile("omp", ["config", "get", "async.maxJobs", "--json"], {
-			cwd: ctx.cwd, timeout: 10000, killSignal: "SIGKILL", maxBuffer: 64 * 1024,
-		}, (error, stdout) => {
-			signal?.removeEventListener("abort", cancel);
-			if (signal?.aborted || error) { resolve(null); return; }
-			try {
-				const value = JSON.parse(stdout)?.value;
-				resolve(typeof value === "number" ? value : null);
-			} catch { resolve(null); }
-		});
-		const cancel = () => child.kill("SIGKILL");
-		signal?.addEventListener("abort", cancel, { once: true });
-	});
-}
-
-// Native AsyncJobManager via bundled AgentRegistry: results only for Rust-named job ids,
-// global capacity flags only (no labels or results from other jobs).
-function nativeJobBundle(api, ctx, jobIds, maxRunning) {
+// Native AsyncJobManager via bundled AgentRegistry: results only for owner-visible job ids
+// and native numeric availableSlots only when Omp exposes it (never reconstructed from lists).
+function nativeJobBundle(api, ctx, jobIds) {
 	const sid = ctx.sessionManager?.getSessionId?.();
 	const refs = api?.pi?.AgentRegistry?.global?.()?.list?.() ?? [];
 	const session = refs.map(ref => ref.session).find(s =>
@@ -140,8 +122,9 @@ function nativeJobBundle(api, ctx, jobIds, maxRunning) {
 			errorText: typeof job.errorText === "string" ? job.errorText : null,
 		};
 	});
-	const globalJobs = manager.getAllJobs().map(job => ({ status: job.status, queued: job.queued === true }));
-	return { manager_jobs: managerJobs, global_jobs: globalJobs, at_capacity: manager.atCapacity === true, max_running: maxRunning };
+	const slots = manager.availableSlots;
+	const nativeSlots = typeof slots === "number" ? slots : (typeof slots === "function" ? slots.call(manager) : null);
+	return { manager_jobs: managerJobs, available_slots: nativeSlots };
 }
 
 /** Forward one bounded request, returning only to the originating live Omp agent. */
@@ -166,8 +149,7 @@ export async function invokeRmb(ctx, params, signal, api) {
 		signal?.throwIfAborted();
 		const native = {};
 		if (reply.native_sources.includes("jobs")) {
-			const maxRunning = await readMaxJobs(ctx, signal);
-			native.jobs = nativeJobBundle(api, ctx, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : [], maxRunning);
+			native.jobs = nativeJobBundle(api, ctx, Array.isArray(reply.worker_job_ids) ? reply.worker_job_ids : []);
 		}
 		if (reply.native_sources.includes("services")) {
 			native.services = await readNativeServices(ctx, signal);
