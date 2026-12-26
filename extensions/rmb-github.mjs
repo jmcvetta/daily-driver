@@ -212,11 +212,11 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 			const epoch = generation;
 			const question = digest([auth, repository, body ? "POST" : "GET", url.href, body, accept, version, projection]);
 			const key = `${epoch}:${question}`;
+			const track = share && !pending;
+			if (!fresh && track && reads.has(key)) return reads.get(key);
 			const failed = failures.get(question);
 			const earliest = Math.max(failed?.retryAt ?? 0, limits.get(rateKey) ?? 0);
 			if (earliest > now()) return { known: false, retryAt: earliest };
-			const track = share && !pending;
-			if (!fresh && track && reads.has(key)) return reads.get(key);
 			const current = () => !closed && epoch === generation && (!track || reads.get(key) === result);
 			let retain = track;
 			const persist = retain && !body && projection !== "json";

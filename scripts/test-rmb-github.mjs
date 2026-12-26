@@ -275,6 +275,25 @@ test("no-store, missing validators and failed observations never supply stale ev
 	assert.equal(endpoint.calls.length, 11);
 });
 
+test("a rate limit blocks new requests but not completed or in-flight reads in the pass", async t => {
+	const endpoint = await fixture(t);
+	const pass = endpoint.client({ now: () => 1000 }).considerance();
+	assert.deepEqual(await pass.read(tip), ok(first));
+	const gate = endpoint.gate = delay();
+	const other = { ...tip, path: "branches/other" };
+	const pending = pass.read(other);
+	await gate.arrived.promise;
+	endpoint.handle = () => ({ status: 429, headers: { "retry-after": "30" } });
+	const limited = { known: false, retryAt: 31000 };
+	assert.deepEqual(await pass.read(query), limited);
+	assert.deepEqual(await pass.read(tip), ok(first));
+	const shared = pass.read(other);
+	gate.release.resolve();
+	assert.deepEqual(await Promise.all([pending, shared]), [ok(first), ok(first)]);
+	assert.deepEqual(await pass.read({ ...tip, fresh: true }), limited);
+	assert.equal(endpoint.calls.length, 3);
+});
+
 test("rate deadlines apply across passes, even to fresh verification", async t => {
 	const endpoint = await fixture(t);
 	let now = 100000;
