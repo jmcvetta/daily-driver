@@ -1170,6 +1170,108 @@ fn stdio_new_child_during_active_delivery_defers_until_terminal_refresh() {
     assert_ne!(final_rec["deferred"], json!(true));
 }
 
+fn observe_native(state: &Path, endpoint: &str, ticket: &Value, observation: Value) -> Value {
+    rmb_ok(state, endpoint, &json!({"version": 1, "agent": agent_json(), "ticket": ticket, "observation": observation}))
+}
+
+#[test]
+fn stdio_retry_reconciliation_cleared_targets_interrupted() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    // Initial uncovered set A, C (B blocked by open A).
+    let r1 = native_pass(dir.path(), ep, json!([{}]), Some(jobs_bundle(vec![], Some(4))));
+    assert_eq!(r1["tickets"].as_array().unwrap().len(), 1);
+    let t1 = r1["tickets"][0].clone();
+    let text1 = observe_native(dir.path(), ep, &t1, json!({"event": "dispatch", "pending": false}));
+    assert!(text1["text"].as_str().is_some_and(|s| s.contains("#21") && s.contains("#23")));
+    observe_native(dir.path(), ep, &t1, json!({"event": "admission"}));
+    observe_native(dir.path(), ep, &t1, json!({"event": "terminal", "reason": "aborted"}));
+    let d1 = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["delivery"].clone();
+    assert_eq!(d1["state"], json!("interrupted"));
+    let retry_at = d1["retry_at"].as_u64().unwrap();
+    assert!(retry_at > epoch_now(), "retry_at in future backoff");
+
+    // During backoff: A covered by worker, C held, new child #26 uncovered. Old targets all leave uncovered set.
+    bind_child(dir.path(), ep, A, "job-a-cover");
+    let c_rev = inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "hold", "revision": c_rev, "scope": "child"}));
+    shared.lock().unwrap().children.push(child_node(26, true, &["task"]));
+    assert!(epoch_now() < retry_at, "pass runs strictly inside backoff before retry_at");
+    let jobs = jobs_bundle(vec![native_row("job-a-cover", "running", None)], Some(4));
+    let fresh_b = native_pass(dir.path(), ep, json!([{"resume": true}]), Some(jobs));
+    assert_eq!(fresh_b["tickets"].as_array().unwrap().len(), 1,
+        "new child #26 receives prompt attention inside backoff once old targets covered/held: {fresh_b}");
+    assert_ne!(fresh_b["tickets"][0]["remembrance"], t1["remembrance"], "cleared old retry ID not reused for B");
+    let text2 = finish_delivery(dir.path(), ep, &fresh_b["tickets"][0]);
+    assert!(text2.contains("#26") && !text2.contains("#21") && !text2.contains("#23") && !text2.contains("Work has stalled"),
+        "new child notice names only #26 with no generic fallback: {text2}");
+    let final_d = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["delivery"].clone();
+    assert_eq!(final_d["attempts"], json!(1), "new child gets its own fresh budget, prior budget not reused");
+}
+
+#[test]
+fn stdio_retry_reconciliation_surviving_refused_keeps_budget_then_delivers_new() {
+    let (gh, shared) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    let r1 = native_pass(dir.path(), ep, json!([{}]), Some(jobs_bundle(vec![], Some(4))));
+    assert_eq!(r1["tickets"].as_array().unwrap().len(), 1);
+    let t1 = r1["tickets"][0].clone();
+    observe_native(dir.path(), ep, &t1, json!({"event": "dispatch", "pending": false}));
+    observe_native(dir.path(), ep, &t1, json!({"event": "refused"}));
+    let d1 = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["delivery"].clone();
+    assert_eq!(d1["state"], json!("rejected"));
+    let retry_at = d1["retry_at"].as_u64().unwrap();
+
+    // Prior C target held during backoff; A survives. New child #26 appears during backoff.
+    let c_rev = inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"]["revision"].as_u64().unwrap();
+    tool(dir.path(), ep, &epic_key(ep, C), "child", json!({"op": "hold", "revision": c_rev, "scope": "child"}));
+    shared.lock().unwrap().children.push(child_node(26, true, &["task"]));
+    let bundle = jobs_bundle(vec![], Some(4));
+    assert!(epoch_now() < retry_at, "backoff pass before retry_at");
+    let early = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
+    assert!(early["tickets"].as_array().unwrap().is_empty(), "no retry emitted before retry_at backoff elapsed");
+    let early_plan = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["plan"]["due"].as_u64().unwrap();
+    assert!(early_plan <= retry_at, "retry deadline scheduled at retry_at rather than 600s poll");
+
+    while epoch_now() < retry_at + 50 {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let retry_pass = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
+    assert_eq!(retry_pass["tickets"].as_array().unwrap().len(), 1, "due retry emits one ticket: {retry_pass}");
+    let rt = retry_pass["tickets"][0].clone();
+    assert_eq!(rt["remembrance"], t1["remembrance"], "surviving matters retry on original notice ID");
+    let mid = inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"].clone();
+    assert_eq!(mid["delivery"]["attempts"], json!(2), "retry increments attempt without resetting budget");
+    assert_eq!(mid["deferred"], json!(true), "new child #26 deferred for prompt post-retry refresh");
+
+    let retry_text = observe_native(dir.path(), ep, &rt, json!({"event": "dispatch", "pending": false}))["text"].clone();
+    let retry_text = retry_text.as_str().unwrap_or_default();
+    assert!(retry_text.contains("#21") && !retry_text.contains("#23") && !retry_text.contains("#26")
+        && !retry_text.contains("Work has stalled"),
+        "retry text names only surviving A, not held C or new #26: {retry_text}");
+    observe_native(dir.path(), ep, &rt, json!({"event": "admission"}));
+    observe_native(dir.path(), ep, &rt, json!({"event": "terminal", "reason": "stop"}));
+
+    let after_retry = native_pass(dir.path(), ep, json!([{}]), Some(bundle));
+    assert_eq!(after_retry["tickets"].as_array().unwrap().len(), 1,
+        "new child receives prompt independent wake on terminal refresh without hint: {after_retry}");
+    assert_ne!(after_retry["tickets"][0]["remembrance"], t1["remembrance"]);
+    let new_text = finish_delivery(dir.path(), ep, &after_retry["tickets"][0]);
+    assert!(new_text.contains("#26") && !new_text.contains("#21") && !new_text.contains("#23")
+        && !new_text.contains("Work has stalled"),
+        "post-retry new-child text names only #26: {new_text}");
+    let settled = native_pass(dir.path(), ep, json!([{}]), Some(jobs_bundle(vec![], Some(4))));
+    assert!(settled["tickets"].as_array().unwrap().is_empty(), "no generic or repeat wake once settled");
+}
+
 #[test]
 fn stdio_busy_lineage_defers_epic_without_losing_due_delivery() {
     let (gh, _) = graph_server(three_spec());

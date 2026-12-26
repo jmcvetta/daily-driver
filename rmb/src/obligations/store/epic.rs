@@ -2,7 +2,7 @@ use super::*;
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use std::collections::BTreeMap;
 
-pub type NoticePlanTuple = (uuid::Uuid, u64, Vec<u64>, Vec<u64>);
+pub type NoticePlanTuple = (uuid::Uuid, u64, Vec<u64>, Vec<u64>, bool);
 
 /// Worker job bindings and child hold sets for one epic group.
 pub type EpicChildControls = (BTreeMap<u64, String>, crate::epic::ChildHoldMap);
@@ -233,26 +233,45 @@ impl Store<'_> {
         Ok(plan_epic_notice(epic_run, &rec, uncovered, now))
     }
 
-    /// Commits exact planned notice identity and targets after BeginDelivery admission succeeded (called from Live emit).
-    pub fn commit_epic_notice(&self, epic_run: &Run, id: uuid::Uuid, generation: u64, tracked: Vec<u64>, targets: Vec<u64>) -> Result<(), Error> {
+    /// Commits exact planned notice identity, targets and remaining-new-child deferral after BeginDelivery admission.
+    pub fn commit_epic_notice(&self, epic_run: &Run, plan: (uuid::Uuid, u64, Vec<u64>, Vec<u64>, bool)) -> Result<(), Error> {
+        let (id, generation, tracked, targets, defer_rest) = plan;
         self.edit_epic_record(epic_run, |rec| {
             rec.coverage_notice = Some(crate::epic::CoverageNotice {
                 id, generation, active: true, children: tracked, targets,
             });
+            rec.deferred = defer_rest;
         })?;
         Ok(())
     }
+}
+
+fn retry_at_for(rec: &Record, notice: Option<&crate::epic::CoverageNotice>) -> Option<u64> {
+    let d = rec.delivery.as_ref()?;
+    let n = notice?;
+    (d.remembrance == n.id && d.state != crate::obligations::DeliveryState::Finished && d.remaining > 0)
+        .then_some(d.retry_at).flatten()
 }
 
 fn plan_epic_notice(epic_run: &Run, rec: &Record, uncovered: &[u64], now: u64) -> Option<NoticePlanTuple> {
     let prior = rec.coverage_notice.as_ref();
     let notice = prior.filter(|n| n.active);
     let tracked = notice.map_or_else(Vec::new, |n| n.children.clone());
-    if let Some(d) = &rec.delivery
-        && d.state != crate::obligations::DeliveryState::Finished && d.remaining > 0
-        && let Some(at) = d.retry_at && let Some(n) = notice
+    let mut surviving_targets: Vec<u64> = notice.into_iter()
+        .flat_map(|n| n.targets.iter())
+        .filter(|t| uncovered.contains(t))
+        .copied().collect();
+    surviving_targets.sort_unstable();
+    surviving_targets.dedup();
+    if let Some(at) = retry_at_for(rec, notice)
+        && !surviving_targets.is_empty()
     {
-        return if at <= now { Some((n.id, n.generation, tracked, n.targets.clone())) } else { None };
+        if at > now {
+            return None;
+        }
+        let n = notice?;
+        let defer_rest = uncovered.iter().any(|u| !tracked.contains(u));
+        return Some((n.id, n.generation, tracked, surviving_targets, defer_rest));
     }
     let mut newly: Vec<u64> = uncovered.iter().filter(|n| !tracked.contains(n)).copied().collect();
     newly.sort_unstable();
@@ -267,5 +286,5 @@ fn plan_epic_notice(epic_run: &Run, rec: &Record, uncovered: &[u64], now: u64) -
     children.dedup();
     let (repo, epic) = epic_run.subject();
     let id = crate::epic::coverage_remembrance(repo, epic, &newly, generation);
-    Some((id, generation, children, newly))
+    Some((id, generation, children, newly, false))
 }

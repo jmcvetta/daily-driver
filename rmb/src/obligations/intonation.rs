@@ -190,12 +190,13 @@ impl Store<'_> {
             {
                 children.retain(|n| notice.targets.contains(n));
             }
-            if !children.is_empty() {
-                let list = children.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
-                return Ok(Some(format!(
-                    "{repo}#{subject}: epic coverage needs coordinator attention for uncovered child(ren) #{list} (runnable, unassigned, capacity free; no automatic dispatch)."
-                )));
+            if children.is_empty() {
+                return Ok(None);
             }
+            let list = children.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
+            return Ok(Some(format!(
+                "{repo}#{subject}: epic coverage needs coordinator attention for uncovered child(ren) #{list} (runnable, unassigned, capacity free; no automatic dispatch)."
+            )));
         }
         if let Some(id) = work.record.update_escalation() {
             let reason = if work.unresolved.is_some() {

@@ -18,6 +18,8 @@ use uuid::Uuid;
 /// Epic and child coverage consumer for one shared native pass.
 pub mod epic;
 
+type EpicNoticePlan = (Uuid, u64, Vec<u64>, Vec<u64>, bool);
+
 /// One live pass owns a shared set of reads, never a shared decision or authority.
 pub(crate) struct Live<'a> {
     client: Option<&'a Client>,
@@ -28,7 +30,7 @@ pub(crate) struct Live<'a> {
     pub(crate) native: Option<NativePayload>,
     pub(crate) store: Option<Store<'a>>,
     pub(crate) epic_cache: std::collections::BTreeMap<String, EpicSnapshot>,
-    pub(crate) epic_notice_plan: Option<(Uuid, u64, Vec<u64>, Vec<u64>)>,
+    pub(crate) epic_notice_plan: Option<EpicNoticePlan>,
     pub(crate) notices: Vec<rmb::obligations::Notice>,
     submitted: Option<Uuid>,
 }
@@ -286,9 +288,9 @@ impl Consumer for Live<'_> {
             Output::Remembrance(id) => {
                 if work.responsibility == Scope::Epic
                     && let Some(store) = &self.store
-                    && let Some((_, generation, tracked, targets)) = self.epic_notice_plan.take().filter(|p| p.0 == id)
+                    && let Some(plan) = self.epic_notice_plan.take().filter(|p| p.0 == id)
                 {
-                    let _ = store.commit_epic_notice(work.run, id, generation, tracked, targets);
+                    let _ = store.commit_epic_notice(work.run, plan);
                 }
                 self.tickets.push(Ticket::new(work, id));
             }
