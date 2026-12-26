@@ -125,6 +125,21 @@ test("identity includes access, repository, query, representation and GraphQL va
 	assert.equal(endpoint.calls.length, questions.length + 2);
 });
 
+test("tip and comparison normalize full Git IDs and reject mixed widths", async t => {
+	const endpoint = await fixture(t);
+	const client = endpoint.client();
+	const compare = { ...tip, path: "compare/main...head", projection: "comparison" };
+	for (const width of [40, 64]) {
+		const base = "A".repeat(width), mergeBase = "B".repeat(width);
+		endpoint.handle = call => ({ etag: `"${width}"`, value: call.path.includes("compare") ?
+			{ base_commit: { sha: base }, merge_base_commit: { sha: mergeBase }, status: "ahead" } : branch(base) });
+		assert.deepEqual(await observe(client), ok(base.toLowerCase()));
+		assert.deepEqual(await observe(client, compare), ok({ base: base.toLowerCase(), mergeBase: mergeBase.toLowerCase(), status: "ahead" }));
+	}
+	endpoint.handle = () => ({ value: { base_commit: { sha: first }, merge_base_commit: { sha: "B".repeat(64) }, status: "ahead" } });
+	assert.equal((await observe(client, compare)).known, false);
+});
+
 test("ten consumers share a tip, not revision decisions or comparisons across a moved base", async t => {
 	const endpoint = await fixture(t);
 	const pass = endpoint.client().considerance();
@@ -187,7 +202,7 @@ test("page one cannot establish page two; only projected facts survive", async t
 	const comments = { ...tip, path: "issues/1/comments", projection: "comments" };
 	const fact = id => ({ id, updated_at: "2026-01-01T00:00:00Z" });
 	const page = id => ({ etag: `"page-${id}"`, value: [{ ...fact(id), body: "private-comment" }] });
-	const client = endpoint.client();
+	const client = endpoint.client({ now: () => 1000 });
 	await observe(client);
 	let last = page(2);
 	endpoint.handle = call => call.path.endsWith("page=2") ? last : { ...page(1), headers: { link: `<?page=2>; rel="next"` } };
@@ -195,7 +210,7 @@ test("page one cannot establish page two; only projected facts survive", async t
 	last = page(3);
 	assert.deepEqual(await observe(client, comments), ok([fact(1), fact(3)]));
 	last = { status: 404 };
-	assert.equal((await observe(client, comments)).known, false);
+	assert.deepEqual(await observe(client, comments), { known: false, retryAt: 11000 });
 	assert.deepEqual(endpoint.calls.slice(1).map(c => c.validator), [undefined, undefined, '"page-1"', '"page-2"', '"page-1"', '"page-3"']);
 	const bytes = readFileSync(endpoint.db);
 	for (const secret of [access.token, "private-comment", "private-description", "private-ci-log", "private-diff"]) {
@@ -229,7 +244,8 @@ test("eviction, cache loss and insecure directories leave separate durable state
 
 test("no-store, missing validators and failed observations never supply stale evidence", async t => {
 	const endpoint = await fixture(t);
-	const client = endpoint.client();
+	let now = 1000;
+	const client = endpoint.client({ now: () => now });
 	endpoint.headers = { "cache-control": "no-store" };
 	const pass = client.considerance();
 	await pass.read(tip);
@@ -238,16 +254,25 @@ test("no-store, missing validators and failed observations never supply stale ev
 	endpoint.handle = () => endpoint.calls.length === 3 ? { status: 304 } : endpoint;
 	assert.deepEqual(await observe(client), ok(first));
 	assert.deepEqual(endpoint.calls.map(c => c.validator), Array(4).fill(undefined));
-	for (const failure of [{ status: 401 }, { value: {} }, { status: 500 }]) {
+	for (const [failure, delayMs] of [[{ status: 401 }, 10000], [{ value: {} }, 20000], [{ status: 500 }, 40000],
+		[{ status: 502 }, 80000], [{ status: 503 }, 120000]]) {
 		endpoint.handle = () => failure;
-		assert.equal((await observe(client)).known, false);
+		const expected = { known: false, retryAt: now + delayMs };
+		assert.deepEqual(await observe(client), expected);
 		assert.equal(endpoint.calls.at(-1).validator, '"one"');
+		now = expected.retryAt - 1;
+		const count = endpoint.calls.length;
+		assert.deepEqual(await observe(client), expected);
+		assert.equal(endpoint.calls.length, count);
+		now++;
 	}
+	endpoint.handle = null;
+	assert.deepEqual(await observe(client), ok(first));
 	const gate = delay();
 	endpoint.handle = () => ({ gate });
-	assert.equal((await observe(endpoint.client({ timeout: 100 }))).known, false);
+	assert.deepEqual(await observe(endpoint.client({ timeout: 100, now: () => now })), { known: false, retryAt: now + 10000 });
 	gate.release.resolve();
-	assert.equal(endpoint.calls.length, 8);
+	assert.equal(endpoint.calls.length, 11);
 });
 
 test("rate deadlines apply across passes, even to fresh verification", async t => {

@@ -4,7 +4,12 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const unknown = Object.freeze({ known: false });
-const isSha = value => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
+function commitId(value) {
+	if (typeof value !== "string" || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(value)) {
+		throw new Error("Invalid GitHub commit ID");
+	}
+	return value.toLowerCase();
+}
 const defaultCache = join(homedir(), ".cache", "daily-driver", "rmb-github");
 const capacity = 512;
 
@@ -54,20 +59,21 @@ function remember(db, identity, entry) {
 function project(kind, value) {
 	switch (kind) {
 		case "tip":
-			if (isSha(value?.commit?.sha)) return value.commit.sha;
-			break;
+			return commitId(value?.commit?.sha);
 		case "comments":
 			if (Array.isArray(value) && value.every(item => Number.isSafeInteger(item?.id) && typeof item.updated_at === "string" &&
 				/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(item.updated_at))) {
 				return value.map(({ id, updated_at }) => ({ id, updated_at }));
 			}
 			break;
-		case "comparison":
-			if (isSha(value?.base_commit?.sha) && isSha(value?.merge_base_commit?.sha) &&
-				["ahead", "behind", "identical", "diverged"].includes(value.status)) {
-				return { base: value.base_commit.sha, mergeBase: value.merge_base_commit.sha, status: value.status };
+		case "comparison": {
+			const base = commitId(value?.base_commit?.sha);
+			const mergeBase = commitId(value?.merge_base_commit?.sha);
+			if (base.length === mergeBase.length && ["ahead", "behind", "identical", "diverged"].includes(value.status)) {
+				return { base, mergeBase, status: value.status };
 			}
 			break;
+		}
 		case "json":
 			if (value && typeof value === "object") return value;
 	}
@@ -162,6 +168,9 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 		throw new Error("Invalid GitHub endpoint");
 	}
 	const limits = new Map();
+	// Retry metadata is not evidence. Keep failed questions separate from
+	// token-wide GitHub limits so an incomplete page cannot stall other reads.
+	const failures = new Map();
 	let generation = 0, pending = 0;
 
 	function beginWrite() {
@@ -201,7 +210,11 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 				if (!url.href.startsWith(`${api.href}repos/${repository}/`) || url.hash || !path) return unknown;
 			}
 			const epoch = generation;
-			const key = digest([epoch, auth, repository, body ? "POST" : "GET", url.href, body, accept, version, projection]);
+			const question = digest([auth, repository, body ? "POST" : "GET", url.href, body, accept, version, projection]);
+			const key = `${epoch}:${question}`;
+			const failed = failures.get(question);
+			const earliest = Math.max(failed?.retryAt ?? 0, limits.get(rateKey) ?? 0);
+			if (earliest > now()) return { known: false, retryAt: earliest };
 			const track = share && !pending;
 			if (!fresh && track && reads.has(key)) return reads.get(key);
 			const current = () => !closed && epoch === generation && (!track || reads.get(key) === result);
@@ -270,8 +283,17 @@ export function createGitHubClient({ root = "https://api.github.com/", cacheDire
 			const result = Promise.resolve().then(collect).catch(() => unknown).then(answer => {
 				if (!current()) return unknown;
 				if ((!retain || !answer.known) && track) reads.delete(key);
-				const retryAt = limits.get(rateKey);
-				return !answer.known && retryAt > now() ? { known: false, retryAt } : answer;
+				if (answer.known) {
+					failures.delete(question);
+					return answer;
+				}
+				const time = now();
+				const limit = limits.get(rateKey);
+				if (limit > time) return { known: false, retryAt: limit };
+				const delay = Math.min((failed?.delay ?? 5000) * 2, 120000);
+				const retryAt = time + delay;
+				failures.set(question, { retryAt, delay });
+				return { known: false, retryAt };
 			});
 			if (track) reads.set(key, result);
 			return result;
