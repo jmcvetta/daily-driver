@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { Worker } from "node:worker_threads";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
+import { obligations } from "../extensions/rmb-obligations.mjs";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
 
@@ -276,8 +278,208 @@ function localPrFixture(root) {
 	};
 }
 
+const actor = "a".repeat(64);
+const registration = {
+	responsibility: "currency", kind: "wait", condition: "ci", due: 150,
+	authority: ["observe", "notify", "update-branch"], limits: ["no-merge"],
+};
+const delivery = { effect: "delivery", scope: "ci", matter: "b".repeat(64) };
+
+async function withStore(test) {
+	const root = mkdtempSync(join(tmpdir(), "rmb-"));
+	let clock = 100;
+	const store = obligations(actor, () => clock, root);
+	const run = (action, input = {}, key = PR_RUN) => store(key, action, { responsibility: "currency", ...input });
+	try { await test(run, root, time => { clock = time; }); }
+	finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+function competingCheckpoint(root, due) {
+	const worker = new Worker(`
+		const { workerData, parentPort } = require("node:worker_threads");
+		import(workerData.source).then(({ obligations }) => {
+			const run = obligations(workerData.actor, Date.now, workerData.root);
+			parentPort.postMessage(run(workerData.key, "checkpoint", workerData.input));
+		});
+	`, { eval: true, workerData: { root, actor, key: PR_RUN, source: new URL("../extensions/rmb-obligations.mjs", import.meta.url).href,
+		input: { responsibility: "currency", revision: 1, kind: "wait", condition: "review", due } } });
+	return new Promise((resolve, reject) => {
+		worker.once("message", resolve);
+		worker.once("error", reject);
+	});
+}
+
 /** Register offline behavioral regressions for coalescing, hydration, and watch lifecycle safety. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
+	check("Obligation inspection creates nothing and cannot assert the native owner", async () => {
+		const s = fixture();
+		const params = { action: "inspect", key: PR_RUN, obligation: { responsibility: "currency" } };
+		assert.equal(ok(await s.call(params)).details.record, null);
+		rejected(await s.call({ ...params, obligation: { ...params.obligation, agent: actor } }), /unknown fields/);
+		rejected(await s.call({ ...params, action: "examine" }), /Unsupported/);
+		assert.deepEqual(s.entries, []);
+		assert.equal(s.timers.size, 0);
+	});
+	check("Obligations isolate runs, responsibilities and actors; one competing revision commits", () => withStore(async (run, root) => {
+		assert.equal(run("inspect"), null);
+		assert.deepEqual(readdirSync(root), []);
+		const first = run("register", registration);
+		assert.deepEqual(run("register", { ...registration, due: 500 }, PR_RUN.toUpperCase()), first);
+		const other = PR_RUN.replace(/c$/u, "d");
+		run("register", { ...registration, due: 250 }, other);
+		run("register", { ...registration, responsibility: "review", due: 350 });
+		assert.equal(obligations("c".repeat(64), Date.now, root)(PR_RUN, "inspect", registration), null);
+		const results = await Promise.allSettled([competingCheckpoint(root, 400), competingCheckpoint(root, 500)]);
+		assert.equal(results.filter(item => item.status === "fulfilled").length, 1);
+		assert.match(results.find(item => item.status === "rejected").reason.message, /stale revision/);
+		assert.equal(run("inspect").next.due, results.find(item => item.status === "fulfilled").value.next.due);
+		assert.equal(run("inspect", {}, other).next.due, 250);
+		assert.equal(run("inspect", { responsibility: "review" }).next.due, 350);
+	}));
+	check("Local inspection separates missing evidence, empty blockers, lateness and interruption", () => withStore((run, root, setTime) => {
+		run("register", registration);
+		const complete = { scope: "ci", coverage: "covered", observedAt: 100, blockers: [] };
+		run("examine", { ...complete, revision: 1 });
+		const directory = join(root, "daily-driver/rmb", actor);
+		const file = join(directory, "obligations.sqlite");
+		for (const path of [directory, file]) assert.equal(statSync(path).mode & 0o077, 0);
+		const modified = statSync(file).mtimeMs;
+		const healthy = run("inspect");
+		assert.equal(healthy.status, "wait");
+		assert.deepEqual(healthy.blockers, []);
+		setTime(151);
+		assert.deepEqual(run("inspect"), { ...healthy, status: "overdue", overdue: true });
+		assert.equal(statSync(file).mtimeMs, modified);
+		assert.equal(existsSync(`${file}-journal`), false);
+		run("examine", { ...complete, revision: 2, observedAt: 151, coverage: "incomplete", failure: "incomplete" });
+		assert.equal(run("inspect").blockers, null);
+		assert.equal(run("inspect").status, "gap");
+		assert.equal(run("inspect").lastSuccess.at, 100);
+		run("admit", { ...delivery, revision: 3 });
+		run("callback", { revision: 4, request: 4, outcome: "interrupted" });
+		assert.equal(run("inspect").status, "interrupted");
+		assert.equal(run("inspect").actionEvidence, null);
+		const next = run("admit", { ...delivery, revision: 5 });
+		assert.equal(next.delivery.remaining, 3);
+		run("callback", { revision: 6, request: 6, outcome: "delivered" });
+		const reopened = obligations(actor, () => 151, root)(PR_RUN, "register", registration);
+		assert.equal(reopened.lifecycle, "active");
+		assert.equal(reopened.delivery.outcome, "delivered");
+		assert.equal(reopened.actionEvidence, null);
+		writeFileSync(`${file}-journal`, "");
+		chmodSync(`${file}-journal`, 0o644);
+		assert.throws(() => run("inspect"), /owner-only/);
+	}));
+	check("Scope release needs new facts and stop retains a pending request across restart", () => withStore((run, root, setTime) => {
+		run("register", registration);
+		run("register", { ...registration, responsibility: "review" });
+		run("hold", { revision: 1, runRevision: 2, scope: "landing" });
+		const request = run("admit", { ...delivery, revision: 2 });
+		assert.equal(request.delivery.scope, "ci");
+		run("hold", { revision: 3, runRevision: 4, scope: "currency" });
+		const update = { effect: "ministration", scope: "currency", matter: "d".repeat(64) };
+		assert.throws(() => run("admit", { ...update, revision: 4 }), /held/);
+		setTime(125);
+		run("release", { revision: 4, runRevision: 5, scope: "currency" });
+		run("examine", { revision: 5, observedAt: 110, scope: "currency", coverage: "covered" });
+		assert.throws(() => run("admit", { ...update, revision: 6 }), /fresh evidence/);
+		run("examine", { revision: 6, observedAt: 125, scope: "currency", coverage: "covered" });
+		const admitted = run("admit", { ...update, revision: 7 });
+		assert.equal(admitted.pending.length, 2);
+		const stopped = run("stop", { revision: 8, runRevision: 9 });
+		assert.throws(() => run("callback", { revision: 8, request: 8, outcome: "verified" }), /stale/);
+		assert.throws(() => run("callback", { revision: 9, request: 8, outcome: "verified" }), /terminal/);
+		assert.throws(() => run("release", { revision: 9, scope: "landing" }), /terminal/);
+		assert.throws(() => run("register", { ...registration, responsibility: "landing" }), /stopped/);
+		const sibling = run("inspect", { responsibility: "review" });
+		assert.throws(() => run("admit", { ...delivery, responsibility: "review", revision: sibling.revision }), /terminal/);
+		assert.deepEqual(obligations(actor, () => 125, root)(PR_RUN, "register", registration), stopped);
+		const resolved = run("account", { revision: 9, request: 8, outcome: "verified" });
+		assert.equal(resolved.lifecycle, "stopped");
+		assert.equal(resolved.ministration.outcome, "verified");
+		assert.deepEqual(resolved.pending, request.pending);
+	}));
+	check("Inspection leaves a pre-schema SQLite file empty after interrupted registration", () => withStore((run, root) => {
+		const directory = join(root, "daily-driver/rmb", actor);
+		mkdirSync(directory, { recursive: true, mode: 0o700 });
+		const file = join(directory, "obligations.sqlite");
+		writeFileSync(file, "", { mode: 0o600 });
+		assert.equal(run("inspect"), null);
+		assert.equal(statSync(file).size, 0);
+		assert.deepEqual(readdirSync(directory), ["obligations.sqlite"]);
+		assert.equal(run("register", registration).revision, 1);
+	}));
+	check("Unrelated evidence cannot clear a CI gap or erase a known blocker list", () => withStore(run => {
+		run("register", registration);
+		run("examine", { revision: 1, scope: "ci", observedAt: 80, coverage: "covered", blockers: [] });
+		run("examine", { revision: 2, scope: "review", observedAt: 90, coverage: "failed", failure: "timeout" });
+		const waiting = run("inspect");
+		assert.deepEqual(waiting.blockers, []);
+		assert.equal(waiting.status, "wait");
+		assert.equal(waiting.coverage, "covered");
+		assert.equal(waiting.attention, null);
+		assert.equal(waiting.evidence.review.coverage, "failed");
+		run("examine", { revision: 3, scope: "review", observedAt: 91, coverage: "covered" });
+		run("examine", { revision: 4, scope: "ci", observedAt: 92, coverage: "failed", failure: "denied" });
+		run("examine", { revision: 5, scope: "currency", observedAt: 93, coverage: "covered" });
+		const result = run("inspect");
+		assert.equal(result.status, "gap");
+		assert.equal(result.lastSuccess.at, 80);
+		assert.equal(result.evidence.ci.coverage, "failed");
+		assert.equal(result.attention, "coverage");
+		const updated = run("checkpoint", { revision: 6, kind: "wait", condition: "currency", due: 150 });
+		assert.equal(updated.status, "wait");
+		assert.equal(updated.lastSuccess.at, 93);
+		assert.equal(updated.attention, null);
+		assert.equal(updated.evidence.ci.coverage, "failed");
+	}));
+	check("Run controls reject stale sibling state and preserve completed records", () => withStore(run => {
+		run("register", registration);
+		run("register", { ...registration, responsibility: "review" });
+		const before = run("inspect");
+		const completed = run("terminate", { responsibility: "review", revision: 1 });
+		assert.throws(() => run("stop", before), /stale run revision/);
+		assert.equal(run("inspect").lifecycle, "active");
+		run("hold", { revision: 1, runRevision: completed.runRevision, scope: "landing" });
+		run("stop", run("inspect"));
+		const review = run("inspect", { responsibility: "review" });
+		assert.equal(review.lifecycle, "discharged");
+		assert.deepEqual(review.holds, []);
+		assert.equal(review.revision, completed.revision);
+	}));
+	check("New responsibilities inherit release fences after a sibling rechecks", () => withStore(run => {
+		run("register", registration);
+		run("register", { ...registration, responsibility: "review" });
+		run("hold", { revision: 1, runRevision: 2, scope: "ci" });
+		run("release", { revision: 2, runRevision: 3, scope: "ci" });
+		run("examine", { revision: 3, scope: "ci", coverage: "covered", observedAt: 100 });
+		assert.deepEqual(run("inspect").recheck, []);
+		run("register", { ...registration, responsibility: "landing" });
+		assert.throws(() => run("admit", { ...delivery, responsibility: "landing", revision: 1 }), /fresh evidence/);
+	}));
+	check("Delivery budgets survive interleaved matters and duplicate registrations", () => withStore(run => {
+		let record = run("register", registration);
+		for (let i = 0; i < 6; i++) {
+			const matter = i === 3 ? "e".repeat(64) : delivery.matter;
+			const attempt = run("admit", { ...delivery, matter, revision: record.revision });
+			record = run("callback", { revision: attempt.revision, request: attempt.delivery.request, outcome: "failed" });
+		}
+		assert.equal(run("register", registration).delivery.remaining, 0);
+		assert.throws(() => run("admit", { ...delivery, revision: record.revision }), /budget exhausted/);
+		assert.equal(run("terminate", { revision: record.revision }).lifecycle, "discharged");
+		assert.equal(run("register", registration).completion.outcome, "terminated");
+	}));
+	check("PR readiness and an empty epic graph are not completion evidence", () => withStore(run => {
+		const evidence = { revision: 1, scope: "currency", observedAt: 100, coverage: "covered" };
+		run("register", registration);
+		assert.throws(() => run("discharge", { ...evidence, outcome: "ready" }), /completion/);
+		assert.equal(run("discharge", { ...evidence, outcome: "merged" }).lifecycle, "discharged");
+		const epic = PR_RUN.replace(/^pr:/u, "embark:");
+		run("register", { ...registration, responsibility: "epic" }, epic);
+		const epicEvidence = { ...evidence, responsibility: "epic", scope: "epic" };
+		assert.throws(() => run("discharge", { ...epicEvidence, outcome: "closed", blockers: [] }, epic), /completion/);
+		assert.equal(run("discharge", { ...epicEvidence, outcome: "coordinated" }, epic).lifecycle, "discharged");
+	}));
 	function watchCheck(name, run) {
 		check(`watch continuations: ${name}`, async () => {
 			const sessions = [];
