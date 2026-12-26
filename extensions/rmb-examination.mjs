@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { open } from "node:fs/promises";
 import { serviceInventory } from "./omp-service-inventory.mjs";
 
 const variants = new Set(["pr-status", "branch-currency", "ci-status", "pr-feedback", "issue-status", "epic-graph", "worker-status", "service-status"]);
@@ -34,8 +35,181 @@ function commentFacts(items) {
 	return items.map(({ id, updated_at, body }) => ({ id, updatedAt: updated_at, bodyDigest: digest(body) }));
 }
 
+let ompPackage;
+async function loadOmpPackage() {
+	if (ompPackage === undefined) ompPackage = await import("@mariozechner/pi-coding-agent").catch(() => null);
+	return ompPackage ?? undefined;
+}
+
+function normalizeAssignments(value) {
+	const list = typeof value === "function" ? value() : value;
+	if (Array.isArray(list)) return list.filter(item => item && text(item.jobId) && Number.isSafeInteger(item.child) && item.child > 0)
+		.map(item => ({ jobId: item.jobId, child: item.child, ...(text(item.agentId) ? { agentId: item.agentId } : {}) }));
+	if (list && typeof list === "object") {
+		return Object.entries(list).flatMap(([child, item]) => {
+			const number = Number(child);
+			if (!Number.isSafeInteger(number) || number < 1) return [];
+			if (text(item)) return [{ jobId: item, child: number }];
+			return item && text(item.jobId) ? [{ jobId: item.jobId, child: number, ...(text(item.agentId) ? { agentId: item.agentId } : {}) }] : [];
+		});
+	}
+	return [];
+}
+
+// Durable coordinator worker assignments live in validated embark watch entries,
+// never in model-authored job labels or bare native job IDs.
+function journalAssignments(context) {
+	try {
+		const manager = context?.sessionManager;
+		const entries = manager?.getBranch?.() ?? manager?.getEntries?.() ?? [];
+		const byKey = new Map();
+		for (const entry of entries) {
+			if (entry?.type === "custom" && entry.customType === "daily-driver-watch" && entry.data?.key) byKey.set(entry.data.key, entry.data);
+		}
+		const result = [];
+		for (const record of byKey.values()) {
+			if (record.lifecycle !== "active" || record.state?.workflow !== "embark" || !Array.isArray(record.state.workers)) continue;
+			for (const worker of record.state.workers) {
+				if (worker && text(worker.jobId) && Number.isSafeInteger(worker.issue) && worker.issue > 0) {
+					result.push({ jobId: worker.jobId, child: worker.issue, ...(text(worker.agentId) ? { agentId: worker.agentId } : {}) });
+				}
+			}
+		}
+		return result;
+	} catch { return []; }
+}
+
+async function readTailAssistant(file) {
+	const handle = await open(file, "r");
+	try {
+		const { size } = await handle.stat();
+		if (!size) return { text: null, stopReason: null };
+		const length = Math.min(size, 262144);
+		const buffer = Buffer.allocUnsafe(length);
+		await handle.read(buffer, 0, length, size - length);
+		const lines = buffer.toString("utf8").split("\n");
+		if (size > length) lines.shift();
+		for (let index = lines.length - 1; index >= 0; index--) {
+			if (!lines[index].trim()) continue;
+			let entry;
+			try { entry = JSON.parse(lines[index]); } catch { continue; }
+			const message = entry?.type === "message" ? entry.message : entry?.message?.role ? entry.message : undefined;
+			if (message?.role !== "assistant" || !Array.isArray(message.content)) continue;
+			const result = message.content.filter(block => block?.type === "text" && typeof block.text === "string")
+				.map(block => block.text).join("\n").trim();
+			if (result || message.stopReason) return { text: result || null, stopReason: message.stopReason ?? null };
+		}
+		return { text: null, stopReason: null };
+	} finally { await handle.close(); }
+}
+
+async function readWorkerResult(job, { context, registry, readResult }) {
+	if (typeof readResult === "function") {
+		try {
+			const value = await readResult(job);
+			if (value && typeof value === "object") return { text: typeof value.text === "string" && value.text.trim() ? value.text.slice(0, 8192) : null, stopReason: value.stopReason ?? null };
+			return { text: typeof value === "string" && value.trim() ? value.slice(0, 8192) : null, stopReason: null };
+		} catch { return { text: null, stopReason: null }; }
+	}
+	let file = registry?.get?.(job.agentId)?.sessionFile;
+	if (typeof file !== "string" || !file) {
+		try {
+			const sessionFile = context?.sessionManager?.getSessionFile?.();
+			if (typeof sessionFile === "string" && sessionFile.endsWith(".jsonl") && /^[\w.-]+$/u.test(job.agentId)) {
+				file = `${sessionFile.slice(0, -6)}/${job.agentId}.jsonl`;
+			}
+		} catch { /* Transcript path unavailable. */ }
+	}
+	if (!file) return { text: null, stopReason: null };
+	try {
+		const answer = await readTailAssistant(file);
+		return { text: answer.text?.slice(0, 8192) ?? null, stopReason: answer.stopReason };
+	} catch { return { text: null, stopReason: null }; }
+}
+
+/** Compute task-worker capacity from Omp's job snapshot and task.maxConcurrency without mutating jobs. */
+export async function readWorkerCapacity(context, snapshot, options = {}) {
+	if (snapshot === undefined) {
+		try { snapshot = context?.getAsyncJobSnapshot?.(); } catch { snapshot = null; }
+	}
+	if (!snapshot || !Array.isArray(snapshot.running)) return { known: false, limit: null, active: null, available: null, unlimited: false };
+	// Queued spawns hold a running row before acquiring a slot, so counting every
+	// running task row is conservative and never overstates free capacity.
+	const active = snapshot.running.filter(job => job && job.status === "running" && (job.type === undefined || job.type === "task")).length;
+	let limit;
+	try { limit = typeof options.maxConcurrency === "function" ? await options.maxConcurrency() : options.maxConcurrency; }
+	catch { limit = undefined; }
+	if (!Number.isSafeInteger(limit) || limit < 0) limit = context?.taskMaxConcurrency;
+	if (!Number.isSafeInteger(limit) || limit < 0) {
+		const pkg = await loadOmpPackage();
+		try {
+			if (!pkg?.SettingsManager || typeof context?.cwd !== "string") throw new Error("Settings unavailable");
+			const settings = await pkg.SettingsManager.create(context.cwd);
+			limit = settings.rawValue({ segments: ["task", "maxConcurrency"], definition: {} }) ?? 32;
+		} catch { limit = undefined; }
+	}
+	if (!Number.isSafeInteger(limit) || limit < 0) return { known: false, limit: null, active, available: null, unlimited: false };
+	if (limit === 0) return { known: true, limit: 0, active, available: null, unlimited: true };
+	return { known: true, limit, active, available: Math.max(0, limit - active), unlimited: false };
+}
+
+/**
+ * Examine one worker's live job using native job, worker, assignment and owner identity.
+ * Absence from the running list is never evidence of termination: only a settled row
+ * in `recent` with a terminal status confirms termination.
+ */
+export async function examineWorker({ context, subject, snapshot, assignments, registry, maxConcurrency, readResult, now = Date.now }) {
+	if (!text(subject?.jobId) || !Number.isSafeInteger(subject.child) || subject.child < 1 ||
+		(subject.worker !== undefined && !text(subject.worker))) return { status: "insufficient", reason: "insufficient" };
+	if (snapshot === undefined) {
+		try { snapshot = context?.getAsyncJobSnapshot?.(); } catch { snapshot = null; }
+	}
+	if (!snapshot || !Array.isArray(snapshot.running)) return { status: "failed", reason: "failed" };
+	const recent = Array.isArray(snapshot.recent) ? snapshot.recent : [];
+	const ownerId = context?.agent?.id;
+	const bound = normalizeAssignments(assignments === undefined ? journalAssignments(context) : assignments)
+		.filter(item => item.jobId === subject.jobId);
+	const children = [...new Set(bound.map(item => item.child))];
+	if (children.length !== 1 || children[0] !== subject.child) return { status: "insufficient", reason: "insufficient" };
+	const binding = bound.find(item => subject.worker === undefined || item.agentId === undefined || item.agentId === subject.worker);
+	if (subject.worker !== undefined && bound.some(item => item.agentId !== undefined && item.agentId !== subject.worker)) {
+		return { status: "insufficient", reason: "insufficient" };
+	}
+	const runningJob = snapshot.running.find(job => job?.id === subject.jobId);
+	const recentJob = recent.find(job => job?.id === subject.jobId);
+	const job = runningJob?.status === "running" ? runningJob : recentJob ?? runningJob;
+	if (!job || job.type !== "task" || (ownerId !== undefined && job.ownerId !== ownerId)) return { status: "insufficient", reason: "insufficient" };
+	if (!text(job.agentId)) return { status: "insufficient", reason: "insufficient" };
+	const expectedAgent = subject.worker ?? binding?.agentId;
+	if ((expectedAgent !== undefined && job.agentId !== expectedAgent) || (binding?.agentId !== undefined && binding.agentId !== job.agentId)) {
+		return { status: "insufficient", reason: "insufficient" };
+	}
+	const reg = registry !== undefined ? registry : (await loadOmpPackage())?.AgentRegistry?.global?.();
+	const ref = reg?.get?.(job.agentId);
+	if (ref && ownerId !== undefined && ref.kind === "sub" && ref.parentId !== undefined && ref.parentId !== ownerId) {
+		return { status: "insufficient", reason: "insufficient" };
+	}
+	const capacity = await readWorkerCapacity(context, snapshot, { maxConcurrency });
+	const deliveryPending = Array.isArray(snapshot.delivery?.pendingJobIds) ? snapshot.delivery.pendingJobIds.includes(job.id) : null;
+	if (runningJob?.status === "running" && job === runningJob) {
+		if (ref?.status === "aborted") return { status: "insufficient", reason: "insufficient" };
+		return { status: "success", observedAt: now(), revision: digest([job.id, job.agentId, job.startTime, "running"]), facts: {
+			identity: job.agentId, job: job.id, child: subject.child, state: "running", termination: null,
+			result: null, resultDigest: null, deliveryPending, capacity,
+		} };
+	}
+	if (!["completed", "failed", "cancelled"].includes(job.status) || !Number.isSafeInteger(job.endTime)) {
+		return { status: "insufficient", reason: "insufficient" };
+	}
+	const result = await readWorkerResult(job, { context, registry: reg, readResult });
+	return { status: "success", observedAt: now(), revision: digest([job.id, job.agentId, job.endTime, job.status, result.text]), facts: {
+		identity: job.agentId, job: job.id, child: subject.child, state: "terminated", termination: job.status,
+		result: result.text, resultDigest: result.text ? digest(result.text) : null, stopReason: result.stopReason, deliveryPending, capacity,
+	} };
+}
+
 /** Create a read-only examination dispatcher for one Considerance and its live Omp inventories. */
-export function createExaminations({ pass, access, context, listServices, now = Date.now }) {
+export function createExaminations({ pass, access, context, listServices, now = Date.now, assignments, registry, maxConcurrency, readResult }) {
 	async function read(repository, path, options = {}) {
 		const answer = await pass.read({ repository, access, path, ...options });
 		if (!answer?.known) throw new Gap(answer?.reason ?? "failed", answer?.retryAt);
@@ -219,14 +393,9 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		return { revision: digest(children), facts: { children: childFacts } };
 	}
 	async function worker(subject) {
-		const snapshot = context?.getAsyncJobSnapshot?.();
-		requireEvidence(Array.isArray(snapshot?.running));
-		const running = snapshot.running.find(job => job?.id === subject.jobId);
-		const terminated = Array.isArray(snapshot.terminated) && snapshot.terminated.find(job => job?.id === subject.jobId && job.terminated === true);
-		const job = running || terminated;
-		requireEvidence(job && job.worker === subject.worker && job.child === subject.child &&
-			Number.isSafeInteger(snapshot.capacity) && snapshot.capacity >= 0);
-		return { revision: subject.jobId, facts: { identity: job.worker, job: job.id, child: job.child, state: running ? "running" : "terminated", result: running ? null : job.result ?? null, capacity: snapshot.capacity } };
+		const result = await examineWorker({ context, subject, assignments, registry, maxConcurrency, readResult, now });
+		if (result.status !== "success") throw new Gap(result.reason ?? "insufficient");
+		return { revision: subject.jobId, facts: result.facts };
 	}
 	async function service(subject) {
 		requireEvidence(typeof listServices === "function");
@@ -246,8 +415,8 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		async examine(request) {
 			if (!request || !variants.has(request.variant) || Object.hasOwn(request, "command") || !request.subject || typeof request.subject !== "object" || Object.hasOwn(request.subject, "command")) throw new TypeError("Unsupported examination");
 			const subject = request.subject;
-			if (request.variant.endsWith("status") && request.variant === "worker-status") {
-				if (!text(subject.jobId) || !text(subject.worker) || !Number.isSafeInteger(subject.child)) throw new TypeError("Invalid worker subject");
+			if (request.variant === "worker-status") {
+				if (!text(subject.jobId) || !text(subject.worker) || !Number.isSafeInteger(subject.child) || subject.child < 1) throw new TypeError("Invalid worker subject");
 			} else if (request.variant === "service-status") {
 				if (![subject.name, subject.owner, subject.worktree].every(text)) throw new TypeError("Invalid service subject");
 			} else if (!/^[\w.-]+\/[\w.-]+$/.test(subject.repository ?? "") || (!(Number.isSafeInteger(subject.number) && subject.number > 0) && !(request.variant === "pr-status" && text(subject.branch)))) throw new TypeError("Invalid GitHub subject");
