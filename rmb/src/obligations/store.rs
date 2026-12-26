@@ -51,6 +51,31 @@ impl<'a> Store<'a> {
         Ok(db)
     }
 
+    /// Fences legacy PR and review wakes, including held and stopped responsibilities.
+    pub fn covers_pr(&self, identity: &str) -> Result<bool, Error> {
+        let db = match self.open(false, true) {
+            Err(Error::File(e)) if e.kind() == ErrorKind::NotFound => return Ok(false),
+            result => result?,
+        };
+        Ok(db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM obligations
+             WHERE json_extract(run,'$.workflow') IN ('pr','review-cycle')
+             AND json_extract(run,'$.repository') || '/' || json_extract(run,'$.subject') = ?)",
+            [identity.to_ascii_lowercase()], |row| row.get(0),
+        )?)
+    }
+
+    /// Registers a known CI inventory atomically with its original wait condition.
+    pub fn register_ci(
+        &self, run: &'a Run, scope: Scope, plan: Plan, workflows: Vec<String>, now: u64,
+    ) -> Result<Inspection<'a>, Error> {
+        if !(matches!(scope, Scope::Ci | Scope::Landing) || run.standalone_review()) {
+            return Err(Error::Invalid);
+        }
+        let operation = Operation::Register(Authority::Observe, plan, workflows);
+        self.transact(run, scope, operation, now)
+    }
+
     /// Applies an obligee request. Re-registration only returns the original record.
     pub fn execute(
         &self,
@@ -68,7 +93,7 @@ impl<'a> Store<'a> {
                 {
                     return Err(Error::Invalid);
                 }
-                Operation::Register(authority, plan)
+                Operation::Register(authority, plan, Vec::new())
             }
             Change { revision, plan } => Operation::Modify(revision, ChangeKind::Plan(plan)),
             Hold { revision, scope } => Operation::Modify(revision, ChangeKind::Hold(scope)),
@@ -167,11 +192,15 @@ impl<'a> Store<'a> {
                 )?;
             }
             record
-        } else if let Operation::Register(authority, plan) = operation {
+        } else if let Operation::Register(authority, plan, workflows) = operation {
             if stopped {
                 return Err(Error::Ended);
             }
-            let record = Record::new(authority, plan);
+            if conflicting_owner(&tx, run, &key)? {
+                return Err(Error::Fenced);
+            }
+            let mut record = Record::new(authority, plan);
+            record.required_workflows = workflows;
             tx.execute(
                 "INSERT INTO obligations VALUES (?,?,?)",
                 params![key, scope, serde_json::to_string(&record)?],
@@ -301,6 +330,22 @@ impl Record {
     }
 }
 
+// A review inside a PR belongs to that run. A different live run must not
+// independently observe or deliver for the same owner and subject.
+fn conflicting_owner(tx: &rusqlite::Transaction<'_>, run: &Run, key: &str) -> Result<bool, Error> {
+    if !run.is_pr() {
+        return Ok(false);
+    }
+    Ok(tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM obligations
+         WHERE run <> ? AND json_extract(run,'$.workflow') IN ('pr','review-cycle')
+         AND json_extract(run,'$.repository') = ? AND json_extract(run,'$.subject') = ?
+         AND json_extract(record,'$.discharged') IS NULL
+         AND NOT EXISTS (SELECT 1 FROM stops WHERE stops.run=obligations.run))",
+        params![key, run.repository, i64::try_from(run.subject).map_err(|_| Error::Invalid)?], |row| row.get(0),
+    )?)
+}
+
 // An Omp fork shares the lineage. A stop or a new run does not prove that
 // another turn for that lineage has ended.
 fn check_turn(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
@@ -315,7 +360,7 @@ fn check_turn(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
 enum Operation<'a> {
     Native(&'a Ticket, Native),
     Inspect,
-    Register(Authority, Plan),
+    Register(Authority, Plan, Vec<String>),
     Modify(u64, ChangeKind),
 }
 enum ChangeKind {

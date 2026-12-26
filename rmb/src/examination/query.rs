@@ -256,7 +256,7 @@ impl SubjectQuery {
 
     fn validate_ci(&self, q: &CiStatusQuery) -> Result<(), RequestError> {
         let workflows_ok = q.required_workflows.len() <= 32
-            && q.required_workflows.iter().all(|w| valid_token(w));
+            && q.required_workflows.iter().all(|w| !w.trim().is_empty() && w.len() <= 200 && !w.chars().any(char::is_control));
         (valid_token(&q.head_sha) && workflows_ok)
             .then_some(())
             .ok_or(RequestError::Invalid)

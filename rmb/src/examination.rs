@@ -11,6 +11,7 @@ mod query;
 mod source;
 
 pub use facts::*;
+pub use github_facts::{numbered_pr, verify_tip};
 pub use native::{NativeError, NativePayload, NativeSource};
 pub use outcome::*;
 pub use query::*;

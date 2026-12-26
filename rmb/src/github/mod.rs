@@ -97,6 +97,13 @@ pub struct Reads<'a> {
 }
 
 impl Reads<'_> {
+    /// Checks the web identity against this client's GitHub API host.
+    pub fn serves(&self, host: &str) -> bool {
+        let endpoint = &self.client.access.endpoint;
+        let api = &endpoint[url::Position::BeforeHost..url::Position::AfterPort];
+        api == host || (api == "api.github.com" && host == "github.com")
+    }
+
     /// Share the exact question unless access is uncertain or verification is pending.
     pub fn read(&self, request: &Request) -> Result<Pages, Gap> {
         self.observe(request, false)

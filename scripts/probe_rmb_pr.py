@@ -1,0 +1,327 @@
+"""Disposable GitHub and live PR recovery scenario for the loaded Omp extension."""
+import json
+import os
+import select
+import shutil
+import sqlite3
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+class GitHub(BaseHTTPRequestHandler):
+    """Serve only PR status, currency, CI and review evidence on loopback."""
+
+    def log_message(self, *_args):
+        pass
+
+    def reply(self, value, status=200):
+        self.server.calls.append((self.command, self.path))
+        body = json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        route = urlsplit(self.path).path.removeprefix('/repos/team/repo/')
+        parts = route.split('/')
+        if parts[0] == 'pulls' and len(parts) == 2:
+            number = int(parts[1])
+            return self.reply(dict(number=number, state='open', draft=False, labels=[], mergeable=True,
+                                   head={'sha': str(number) * 20, 'ref': 'feature'},
+                                   base={'ref': 'master', 'repo': {'full_name': 'team/repo'}}))
+        if route == 'branches/master':
+            return self.reply({'commit': {'sha': 'a' * 40}})
+        if route.startswith('compare/'):
+            return self.reply({'status': 'ahead', 'behind_by': 0})
+        if route == 'actions/runs':
+            return self.reply({'total_count': 0, 'workflow_runs': []})
+        if route.endswith('/check-runs'):
+            sha = parts[1]
+            result = self.server.checks[int(sha[:2])]
+            return self.reply({'total_count': 1, 'check_runs': [dict(id=1, name='suite', head_sha=sha,
+                               status='completed' if result else 'in_progress', conclusion=result)]})
+        if route.endswith('/status'):
+            return self.reply({'sha': parts[1], 'statuses': [], 'total_count': 0})
+        if route.endswith('/requested_reviewers'):
+            return self.reply({'users': [], 'teams': []})
+        if route.endswith(('/reviews', '/comments')):
+            return self.reply([])
+        self.reply({}, 404)
+
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if self.path != '/graphql' or not payload['query'].lstrip().startswith('query '):
+            return self.reply({}, 405)
+        threads = {'nodes': [], 'pageInfo': {'hasNextPage': False, 'endCursor': None}}
+        self.reply({'data': {'repository': {'pullRequest': {'reviewThreads': threads}}}})
+
+    def do_PUT(self):
+        self.reply({}, 405)
+
+
+def proof(base, env, extension, provider, rpc_class, scenarios, title, key):
+    """Run one installed executable for all exits, recoveries, controls and deliveries."""
+    with ThreadingHTTPServer(('127.0.0.1', 0), GitHub) as source:
+        source.calls, source.checks = [], {42: None, 43: None}
+        threading.Thread(target=source.serve_forever, daemon=True).start()
+        try:
+            env = {**env, 'RMB_GITHUB_ENDPOINT': f'http://127.0.0.1:{source.server_port}/',
+                   'RMB_GITHUB_TOKEN': 'local-only'}
+            key = key.replace('fixture.example', f'127.0.0.1:{source.server_port}')
+            provider.expected = f'127.0.0.1:{source.server_port}/team/repo#42: CI failed.'
+            recovery(base, env, extension, provider, rpc_class, scenarios, title, key, source)
+        finally:
+            source.shutdown()
+
+
+def recovery(base, env, extension, provider, rpc_class, scenarios, title, key, source):
+    binary = Path(env['HOME']) / '.cargo/bin/rmb'
+    binary.parent.mkdir(parents=True)
+    shutil.copy2(env.pop('DAILY_DRIVER_RMB'), binary)
+    state = Path(env['XDG_STATE_HOME']) / 'daily-driver/rmb'
+    log = base / 'requests'
+    wrapper = base / 'capture'
+    wrapper.write_text(f'''#!/usr/bin/python3
+import json, os, sys
+raw = sys.stdin.buffer.read()
+with open({str(log)!r}, 'a') as out:
+    print(json.dumps([os.getpid(), json.loads(raw)]), file=out)
+fd = os.memfd_create('request')
+os.write(fd, raw)
+os.lseek(fd, 0, 0)
+os.dup2(fd, 0)
+os.execl({str(binary)!r}, 'rmb')
+''')
+    wrapper.chmod(0o700)
+    env['DAILY_DRIVER_RMB'] = str(wrapper)
+    done = base / 'terminal'
+    os.mkfifo(done)
+    barrier = base / 'terminal.mjs'
+    barrier.write_text(f'''import {{ writeFileSync }} from 'node:fs';
+export default pi => pi.on('agent_end', event => {{
+    if (event.messages.some(m => m.customType === 'daily-driver:rmb'))
+        writeFileSync({json.dumps(str(done))}, event.messages.at(-1).stopReason);
+}});
+''')
+    reader = os.open(done, os.O_RDWR | os.O_NONBLOCK)
+    trace = base / 'native.jsonl'
+    instrument = base / 'watch-native.mjs'
+    instrument.write_text(f'''import dailyDriver from {json.dumps(str(extension))};
+import {{ appendFileSync }} from 'node:fs';
+export default pi => {{
+    const timers = new Set();
+    function track(event, extra) {{
+        appendFileSync({json.dumps(str(trace))}, JSON.stringify({{ event, extra, timers:timers.size }})+'\\n');
+    }}
+    const observe = ctx => ctx && new Proxy(ctx, {{
+        get(target, name) {{
+            if (name === 'setTimeout') return (fn, ms) => {{
+                const id = target.setTimeout((...args) => {{
+                    timers.delete(id); track('expiry'); return fn(...args);
+                }}, ms);
+                timers.add(id); track('timer', ms); return id;
+            }};
+            if (name === 'clearTimer') return id => {{
+                timers.delete(id); track('cancel'); return target.clearTimer(id);
+            }};
+            if (name === 'ui') return new Proxy(target.ui, {{
+                get(ui, k) {{
+                    if (k === 'notify') return (...args) => {{ track('notice', args[0]); return ui.notify(...args); }};
+                    return ui[k];
+                }}
+            }});
+            return target[name];
+        }}
+    }});
+    dailyDriver(new Proxy(pi, {{
+        get(target, name) {{
+            if (name === 'on') return (type, cb) => target.on(type, (event, ctx) => cb(event, observe(ctx)));
+            if (name === 'registerTool') return tool => target.registerTool({{...tool,
+                execute: (id, args, signal, update, ctx) => tool.execute(id,args,signal,update,observe(ctx)) }});
+            return target[name];
+        }}
+    }}));
+    pi.on('session_start', () => track('start'));
+    pi.on('message_start', ({{message}}) => {{
+        if (message.customType === 'daily-driver:rmb') track('admission');
+    }});
+}};
+''')
+
+    def events():
+        return [json.loads(line) for line in trace.read_text().splitlines()]
+
+    def register(scope, subject=42, workflow='pr'):
+        request = {'responsibility': scope, 'command': {'op': 'register', 'authority': 'observe',
+                   'plan': {'next': 'wait-ci' if scope == 'ci' else 'wait-review', 'due': 1}}}
+        return 'daily_driver_watch', {'action': 'rmb', 'request': json.dumps(request),
+            'key': key.replace('#42', f'#{subject}').replace('pr:', f'{workflow}:')}
+
+    def calls():
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def start(*args):
+        return rpc_class(base, env, extensions=[instrument, barrier], extra_args=args)
+
+    def session(rpc):
+        rpc.send({'type': 'get_state', 'id': 'state'})
+        return rpc.until(lambda f: f.get('id') == 'state')['data']['sessionFile']
+
+    scenarios['RECOVER_PR'] = [title, register('ci'), register('review'), register('landing'),
+                               register('currency'), register('review', 43, 'review-cycle'), register('ci')]
+    rpc = start()
+    try:
+        rpc.send({'type': 'prompt', 'message': 'RECOVER_PR'})
+        rpc.terminal()
+        original = session(rpc)
+    finally:
+        rpc.close()
+    database, = state.glob('main-*.sqlite')
+    db = sqlite3.connect(database)
+
+    def records():
+        return {(json.loads(run)['subject'], json.loads(scope)): json.loads(record)
+                for run, scope, record in db.execute('SELECT * FROM obligations')}
+
+    try:
+        initial = records()
+        assert len(initial) == 5 and all(r['last_success'] for r in initial.values()), (initial, source.calls)
+        assert not provider.deliveries
+        for abrupt in (False, True):
+            rpc = start('--session', original)
+            try:
+                session(rpc)
+                if abrupt:
+                    rpc.process.kill()
+            finally:
+                rpc.close()
+            before = (len(calls()), len(source.calls), dict(provider.counts), len(events()))
+            source.checks = {42: 'failure', 43: 'failure'}
+            with db:
+                db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)",
+                           (time.time_ns() // 1_000_000 - 360_000,))
+            source.checks[43] = 'success'
+            assert before == (len(calls()), len(source.calls), provider.counts, len(events()))
+            assert not any(Path(f'/proc/{pid}/exe').resolve() == binary for pid, _ in calls())
+            rpc = start('--fork' if abrupt else '--session', original)
+            try:
+                if not abrupt:
+                    rpc.terminal()
+                    assert select.select([reader], [], [], 6)[0] and os.read(reader, 32) == b'stop'
+                resumed = session(rpc)
+                assert (resumed != original) == abrupt
+            finally:
+                rpc.close()
+            requests = [r for _, r in calls()[before[0]:]]
+            assert sum(any(t.get('resume') for t in r.get('triggers', [])) for r in requests) == 1
+            assert len(provider.deliveries) == 1, (provider.counts, provider.deliveries)
+            assert provider.deliveries[0] in (provider.expected, [{'type': 'text', 'text': provider.expected}])
+            assert sum(e['event'] == 'admission' for e in events()) == 1
+            assert max(e['timers'] for e in events()) == 1, events()
+            assert sum(provider.counts.values()) - sum(before[2].values()) == (0 if abrupt else 1)
+            assert len([r for r in requests if 'ticket' in r and r['observation']['event'] == 'admission']) == (0 if abrupt else 1)
+            assert sum('/check-runs' in path for _, path in source.calls[before[1]:]) == 2, source.calls[before[1]:]
+            current = records()
+            assert current[42, 'ci']['delivery']['state'] == 'finished', current
+            assert current[43, 'review']['delivery'] is None
+            assert all(r['plan']['due'] > time.time_ns() // 1_000_000 for r in current.values())
+            assert all(method == 'GET' or (method, path) == ('POST', '/graphql') for method, path in source.calls)
+            print('Abrupt' if abrupt else 'Normal', 'exit: 3 missed deadlines, 0 absent calls, 1 resume,',
+                  len(current), 'responsibilities,', len(source.calls) - before[1], 'source reads,',
+                  len(provider.deliveries), 'total provider deliveries')
+        # Replay two identical native hints under the original binding. A second
+        # read is due only for the first sequence; neither is a new model turn.
+        hints = base / 'hints.mjs'
+        hints.write_text(f'''export default pi => pi.on('session_start', (_, ctx) => {{
+            const event = {{sessionId:ctx.sessionManager.getSessionId(),
+                hints:[{{key:{json.dumps(key)},scope:"ci",sequence:9}}]}};
+            pi.events.emit("daily-driver:rmb-result", event);
+            pi.events.emit("daily-driver:rmb-result", event);
+        }});''')
+        before = (len(source.calls), dict(provider.counts), len(calls()))
+        rpc = rpc_class(base, env, extensions=[instrument, hints], extra_args=['--session', original])
+        try:
+            session(rpc)
+            # A registration is idempotent and waits for the native event drain.
+            scenarios['DUPLICATE_HINT'] = [register('ci')]
+            rpc.send({'type': 'prompt', 'message': 'DUPLICATE_HINT'})
+            rpc.terminal()
+        finally:
+            rpc.close()
+        assert len(provider.deliveries) == 1 and records()[42, 'ci']['delivery']['attempts'] == 1
+        assert sum(len(t.get('hints', [])) for _, r in calls()[before[2]:] for t in r.get('triggers', [])) == 2
+        assert sum('/check-runs' in path for _, path in source.calls[before[0]:]) == 1
+        assert provider.counts['DUPLICATE_HINT'] == 2
+        before = (len(source.calls), dict(provider.counts), len(events()))
+        database.chmod(0o644)
+        try:
+            rpc = start('--session', original)
+            try:
+                session(rpc)
+            finally:
+                rpc.close()
+        finally:
+            database.chmod(0o600)
+        lost = events()[before[2]:]
+        assert any(e['event'] == 'notice' and 'unavailable' in e['extra'] for e in lost), lost
+        assert all(e['timers'] == 0 for e in lost), lost
+        assert before[:2] == (len(source.calls), provider.counts)
+        print('One live timer, one native admission, one exact model input; lost storage reported with no timer')
+        print('Final live inspection:', json.dumps({
+            'role': 'main', 'changed_session': resumed != original,
+            'last_pr': records()[42, 'ci']['last_pr'],
+            'provider': provider.deliveries, 'notices': lost,
+            'records': {f'{subject}/{scope}': [r['revision'], r['plan']['due'], r['last_success']]
+                        for (subject, scope), r in records().items()},
+        }, sort_keys=True))
+        # Bind a pending obligation to a real child. Reopen its exact session
+        # as a main agent after dropping the event and passing its deadline.
+        child_info = base / 'child-binding'
+        capture = base / 'child-binding.mjs'
+        capture.write_text(f'''import {{ writeFileSync }} from 'node:fs';
+export default pi => pi.on('session_start', (_, ctx) => {{
+    if (ctx.agent.kind === 'sub') writeFileSync({json.dumps(str(child_info))},
+        JSON.stringify([ctx.sessionManager.getSessionId(), ctx.sessionManager.getSessionFile()]));
+}});''')
+        scenarios['PR_ROLE_PARENT'] = [title, ('task', {'i': 'Binding child watch', 'context': 'Isolated proof only.',
+            'tasks': [{'agent': 'proof', 'name': 'BoundChild', 'task': 'PR_ROLE_CHILD',
+                       'solutionSpace': 'Only the listed extension tools.'}]}), ('wait', {'i': 'Waiting for child watch'})]
+        scenarios['PR_ROLE_CHILD'] = [title, register('ci')]
+        source.checks[42] = None
+        rpc = rpc_class(base, env, extensions=[extension, capture], tools='read,task,wait')
+        try:
+            rpc.send({'type': 'prompt', 'message': 'PR_ROLE_PARENT'})
+            rpc.terminal()
+        finally:
+            rpc.close()
+        child_id, child_file = json.loads(child_info.read_text())
+        child_db, = state.glob('sub-*.sqlite')
+        child = sqlite3.connect(child_db)
+        try:
+            with child:
+                child.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',1)")
+            saved, = child.execute('SELECT record FROM obligations').fetchone()
+            assert json.loads(saved)['last_pr']['ci'] == 'pending'
+            source.checks[42] = 'failure'
+            before = (len(source.calls), dict(provider.counts), len(calls()))
+            rpc = start('--session', child_file)
+            try:
+                rpc.send({'type': 'get_state', 'id': 'wrong-role'})
+                assert rpc.until(lambda f: f.get('id') == 'wrong-role')['data']['sessionId'] == child_id
+            finally:
+                rpc.close()
+            wrong = calls()[before[2]:]
+            assert wrong and all(req['agent']['role'] == 'main' and 'ticket' not in req for _, req in wrong)
+            assert before[:2] == (len(source.calls), provider.counts)
+            assert child.execute('SELECT record FROM obligations').fetchone() == (saved,)
+            print('Child session reopened as main: 0 reads, admissions or model calls; child record unchanged')
+        finally:
+            child.close()
+    finally:
+        db.close()
+        os.close(reader)

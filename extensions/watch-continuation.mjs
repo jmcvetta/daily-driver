@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
+import { allowLegacyPr, connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -314,7 +314,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {} } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [] } = {}) {
 	const z = pi.zod;
 	let current;
 	let sessionId;
@@ -323,6 +323,17 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let rmbSession = new AbortController();
 	let triggerRmb;
 	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
+
+	// Native producers can report completion without starting a conversation.
+	// Their payload is only a sequence and subject; rmb obtains its own facts.
+	pi.events?.on("daily-driver:rmb-result", event => {
+		if (current && event?.sessionId === sessionId) return rmbResult(current, event.hints);
+	});
+
+	function rmbResult(ctx, hints) {
+		if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) return;
+		return triggerRmb?.({ hints });
+	}
 
 	function resumeRmb(ctx) {
 		// A new session may not yet have a persisted native lineage.
@@ -1047,7 +1058,12 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) throw new Error("Inactive Omp watch session");
 					const lifetime = rmbSession.signal;
 					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
-					const reply = await invokeRmb(ctx, params, requestSignal, pi);
+					const legacy = reminderPrs(ctx);
+					for (const record of journal(ctx).active) {
+						const pr = prIdentity(record.key);
+						if (pr) legacy.push(pr.slice(3).replace("#", "/"));
+					}
+					const reply = await invokeRmb(ctx, params, requestSignal, pi, legacy);
 					if (reply.refresh && !lifetime.aborted) {
 						triggerRmb ??= connectRmb(ctx, lifetime, sendRmb);
 						await triggerRmb();
@@ -1070,6 +1086,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if ((params.receipt === undefined) !== (params.wait === undefined)) throw new Error("Receipt and wait must be supplied together");
 				}
 				const key = canonicalKey(params.key);
+				const pr = prIdentity(key);
+				if (pr && ["register", "recover"].includes(params.action) &&
+					!await allowLegacyPr(ctx, pr.slice(3).replace("#", "/"), rmbSession.signal)) {
+					throw new Error("Remembrancer owns this PR; use its existing run");
+				}
 				if (params.action === "recover" && (params.state !== undefined || params.delaySeconds !== undefined)) {
 					throw new Error("recover takes only the prior PR watch key");
 				}
@@ -1373,10 +1394,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	return {
 		hasOwnerPr, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
 		/** Forward a bound native result without issuing an independent wake. */
-		rmbResult(ctx, hints) {
-			if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) return;
-			return triggerRmb?.({ hints });
-		},
+		rmbResult,
 		/** Inventory this PR's watches; any damaged registration may match it and is reported. */
 		inspectPr(ctx, identity) {
 			bind(ctx);
