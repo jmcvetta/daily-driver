@@ -203,6 +203,7 @@ flowchart TB
   Commits["commit-message.mjs<br/>Commit attribution text"]
   Notify["notification-policy.mjs<br/>Explicit notification policy and deduplication"]
   Watches["watch-continuation.mjs<br/>Typed watches and bounded continuation state"]
+  Obligations["rmb-obligations.mjs<br/>One obligee's private SQLite records"]
   PRTools["pr-supervisor-tools.mjs<br/>Managed supervision operation and transfer"]
   Active["pr-active-supervisor.py<br/>Managed supervision backend"]
   Inbox["pr-supervision-inbox.mjs<br/>Durable fenced owner delivery"]
@@ -240,6 +241,7 @@ flowchart TB
   Publisher -->|"Drafts ready PR, verifies refs, and pushes commit"| Local
   Watches -->|"Schedules or resumes bounded observations"| Pi
   Watches --> Obs
+  Watches -->|"Native work binding, explicit obligation operations"| Obligations
   Obs -->|"Reads PR and epic evidence via Python snapshots"| GitHub
 ```
 
@@ -341,10 +343,42 @@ procedure combining subagent job monitoring, bounded CI watches on child PRs,
 and one `daily_driver_watch` `embark:` backstop (`delaySeconds: 600` default
 route, `wave` quiet condition) to catch dropped events or stalled workers.
 
+### Remembrancer obligations
+
+`daily_driver_watch` accepts an explicit `obligation` instead of journal watch
+parameters. Use a normalized workflow key with `:run:<uuid>` and a
+`responsibility` (`currency`, `review`, `landing`, `ci`, `epic` or `child`).
+This mode does not start a timer, contact GitHub, deliver messages or import
+existing watches.
+
+- `register` records `kind` (`action` or `wait`), `condition` (a scope, `merge`,
+  `feedback`, `dependency`, `capacity`, `hold` or `reconcile`), UTC `due` in
+  milliseconds, `authority` (`observe`, `notify`, `update-branch`, `land`) and
+  `limits` (`read-only`, `draft-only`, `no-merge`, `no-update`, `manual`).
+  Use arrays for authority and limits. These describe existing permission;
+  registration does not grant it. Duplicate registration returns the record.
+- `inspect` needs only the key and responsibility. It reads local state and
+  time. `blockers: null` means unknown, `[]` means confirmed absent. Delivery,
+  action evidence and request outcomes are separate.
+- Changes require the last `revision`. `checkpoint` replaces the next step.
+  `hold` and `release` apply to one `scope` across that run. Release requires
+  fresh evidence before the affected action. `stop` fences the run permanently;
+  `terminate` explicitly ends a responsibility. Neither loses unresolved
+  requests. Only trusted adapters record evidence and settle requests.
+
+Omp binds the native role, ID and parent to a random work identifier in the
+session journal. A native fork carries that binding to the new session.
+Unrelated sessions have separate bindings even when both agents are named
+Main. The extension passes one opaque identity to the store, not a session
+ID or a tool-supplied owner. This is application isolation, not a sandbox
+against processes with the same OS credentials. The owner-only SQLite files
+live under `$XDG_STATE_HOME/daily-driver/rmb` (default
+`~/.local/state/daily-driver/rmb`), outside Git and plugin caches.
+
 ### Structured owner continuation (`daily_driver_watch`)
 
 `daily_driver_watch` is a Daily Driver extension tool, not a separate native Omp
-watch API. It accepts seven actions: `register`, `get`, `checkpoint`, `observe`,
+watch API. Journal mode accepts seven actions: `register`, `get`, `checkpoint`, `observe`,
 `disposition`, `stop`, and `recover`. Its parameters are `action`, `key`, and
 optional `delaySeconds`, `state`, `receipt`, `wait`, `items`, and `finish`.
 

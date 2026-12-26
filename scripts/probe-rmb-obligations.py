@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +24,9 @@ STEPS = {
                       'solutionSpace': 'Use only the local obligation store.'}]}),
                  ('wait', {'i': 'Waiting for child proof'})],
     'CHILD_RMB': [INSPECT, REGISTER, INSPECT], 'BRANCH_RMB': [INSPECT], 'OTHER_RMB': [INSPECT],
+    'CONTROL_RMB': [('daily_driver_watch', {'action': 'hold', 'key': KEY, 'obligation': {
+        **SCOPE, 'scope': 'landing', 'revision': 1}})],
+    'REOPEN_RMB': [REGISTER, INSPECT],
 }
 
 
@@ -87,15 +91,39 @@ def proof(base, server):
     try:
         prompt('SEED_RMB')
         original = record('SEED_RMB', 2)
-        assert original['revision'] == 1
+        assert original['revision'] == 1 and original['obligee']['kind'] == 'main'
         assert record('CHILD_RMB', 0) is None
         assert record('CHILD_RMB', 2)['agent'] != original['agent']
+        assert record('CHILD_RMB', 2)['obligee']['kind'] == 'sub'
         state = PROBE['state']
         before = state(rpc, 'before', 'get_state')['sessionId']
         state(rpc, 'fork', 'fork')
         assert state(rpc, 'after', 'get_state')['sessionId'] != before
         prompt('BRANCH_RMB')
         assert record('BRANCH_RMB', 0) == original
+        prompt('CONTROL_RMB')
+        assert record('CONTROL_RMB', 0)['holds'] == ['landing']
+        # Drive only the local storage contract, not delivery transport.
+        seed = '''
+import { obligations } from './extensions/rmb-obligations.mjs';
+const store = obligations(process.argv[1]);
+const input = { responsibility: 'currency', effect: 'delivery', scope: 'ci', matter: 'c'.repeat(64) };
+let record = store(process.argv[2], 'inspect', input);
+for (let attempt = 1; attempt <= 5; attempt++) {
+    record = store(process.argv[2], 'admit', { ...input, revision: record.revision });
+    if (attempt !== 5) record = store(process.argv[2], 'callback', {
+        ...input, revision: record.revision, request: record.delivery.request, outcome: 'interrupted'
+    });
+}
+console.log(JSON.stringify(record));
+'''
+        saved = json.loads(subprocess.check_output(
+            ['node', '--input-type=module', '-e', seed, original['agent'], KEY], cwd=ROOT, env=env))
+        assert saved['pending'] and saved['delivery']['remaining'] == 0
+        saved['obligee'] = original['obligee']
+        state(rpc, 'again', 'fork')
+        prompt('REOPEN_RMB')
+        assert record('REOPEN_RMB', 0) == record('REOPEN_RMB', 1) == saved
         state(rpc, 'other', 'new_session')
         prompt('OTHER_RMB')
         assert record('OTHER_RMB', 0) is None
