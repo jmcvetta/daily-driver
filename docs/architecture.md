@@ -204,6 +204,7 @@ flowchart TB
   Notify["notification-policy.mjs<br/>Explicit notification policy and deduplication"]
   Watches["watch-continuation.mjs<br/>Typed watches and bounded continuation state"]
   Obligations["rmb-obligations.mjs<br/>One obligee's private SQLite records"]
+  Considerance["rmb-considerance.mjs<br/>Live obligation scheduling and decisions"]
   PRTools["pr-supervisor-tools.mjs<br/>Managed supervision operation and transfer"]
   Active["pr-active-supervisor.py<br/>Managed supervision backend"]
   Inbox["pr-supervision-inbox.mjs<br/>Durable fenced owner delivery"]
@@ -242,6 +243,9 @@ flowchart TB
   Watches -->|"Schedules or resumes bounded observations"| Pi
   Watches --> Obs
   Watches -->|"Native work binding, explicit obligation operations"| Obligations
+  Watches -->|"Resume, revision hint or earliest deadline"| Considerance
+  Considerance -->|"Select locally and commit evidence by revision"| Obligations
+  Considerance -->|"Earliest remaining deadline"| Watches
   Obs -->|"Reads PR and epic evidence via Python snapshots"| GitHub
 ```
 
@@ -348,8 +352,10 @@ route, `wave` quiet condition) to catch dropped events or stalled workers.
 `daily_driver_watch` accepts an explicit `obligation` instead of journal watch
 parameters. Use a normalized workflow key with `:run:<uuid>` and a
 `responsibility` (`currency`, `review`, `landing`, `ci`, `epic` or `child`).
-This mode does not start a timer, contact GitHub, deliver messages or import
-existing watches.
+Omp uses one session timer for the earliest applicable deadline. Journal
+watches can share that timer, but their deadlines never drive an obligation.
+Inspection alone does not schedule work. Native results can advance a check
+through `hint(ctx, { key, responsibility, revision })`, not wake an agent.
 
 - `register` records `kind` (`action` or `wait`), `condition` (a scope, `merge`,
   `feedback`, `dependency`, `capacity`, `hold` or `reconcile`), UTC `due` in
@@ -367,6 +373,24 @@ existing watches.
   fresh evidence before the affected action. `stop` fences the run permanently;
   `terminate` explicitly ends a responsibility. Neither loses unresolved
   requests. Only trusted adapters record evidence and settle requests.
+
+`rmb-considerance.mjs` selects due, unheld records locally. A trusted
+`beginConsiderance` adapter receives the due set, live context, store,
+clock, resume flag and abort signal. Share reads within this pass, not
+decisions. `examine(record)` returns scoped evidence with `coverage`,
+`observedAt`, material facts for change detection, and optionally an earlier
+deadline or confirmed pending outcomes. `decide(record, result)` assesses
+committed evidence and reassesses a Ministration outcome. The scheduler
+admits an effect before calling `ministrate` or `intone`; `notice` and
+`intone` do not wait for replies. Delivery owns its eventual callback.
+Adapters must cancel local probes on abort and must not detach work. A
+missing adapter or unreadable store reports a gap, not a fallback poll.
+
+CI waits use 120 seconds, epic waits 600 seconds and other stable waits
+double from 120 to 1,800 seconds. A material change resets the interval.
+Read gaps back off independently and retain the previous successful time.
+On shutdown the timer and live probes stop. Resume considers overdue work
+and unresolved requests together against current evidence, not missed ticks.
 
 Omp binds the native role, ID and parent to a random work identifier in the
 session journal. A native fork carries that binding to the new session.

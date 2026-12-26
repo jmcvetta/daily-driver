@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { obligations } from "../extensions/rmb-obligations.mjs";
+import { selectDue } from "../extensions/rmb-considerance.mjs";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
 
@@ -153,6 +154,7 @@ function fixture(options = {}) {
 		...managed,
 	};
 	const service = installWatchContinuations(pi, { now: () => now, ...(options.observe ? { observe: options.observe } : {}),
+		obligationRoot: options.root, beginConsiderance: options.begin, loadRmb: options.loadRmb,
 		...(options.supervisor ? { supervisor: options.supervisor } : {}) });
 	async function fire(name, payload = {}) {
 		let result;
@@ -488,6 +490,228 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			finally { for (const session of sessions.reverse()) await session.close(); }
 		});
 	}
+	check("Considerance selection alone cannot establish coverage", () => withStore((run, root) => {
+		const store = obligations(actor, () => 200, root);
+		for (const responsibility of ["ci", "review", "landing"]) run("register", { ...registration, responsibility });
+		for (let pass = 0; pass < 2; pass++) {
+			const { due } = selectDue(store, 200);
+			assert.equal(due.length, 3);
+			for (const record of due) {
+				assert.equal(record.lastSuccess, null);
+				assert.equal(record.revision, 1);
+			}
+		}
+	}));
+	const epicRun = PR_RUN.replace(/^pr:/u, "embark:");
+	const place = (s, scope, due = 0) => s.call({ action: "register", key: scope === "epic" ? epicRun : PR_RUN,
+		obligation: { ...registration, responsibility: scope, condition: scope, due } }).then(ok);
+	const inspect = async (s, responsibility) => ok(await s.call({ action: "inspect", key: responsibility === "epic" ? epicRun : PR_RUN,
+		obligation: { responsibility } })).details.record;
+	const control = async (s, action, scope) => {
+		const { revision, runRevision } = await inspect(s, scope);
+		return ok(await s.call({ action, key: PR_RUN, obligation: { revision, runRevision, responsibility: scope, scope } }));
+	};
+	const next = s => {
+		assert.equal(s.timers.size, 1);
+		return [...s.timers.values()][0].at;
+	};
+	const covered = now => ({ coverage: "covered", observedAt: now() });
+	for (const output of ["notice", "remembrance"]) {
+		watchCheck(`Considerance continues after unanswered ${output}`, create => withStore(async (_, root) => {
+			const calls = [];
+			const never = () => new Promise(() => {});
+			const s = await create({ root, begin: ({ now }) => ({
+				examine(record) { calls.push(record.scope); return covered(now); },
+				decide(record) { return record.responsibility === "ci" ? { [output]: { matter: delivery.matter } } : {}; },
+				notice() { calls.push("notice"); return never(); },
+				intone() { calls.push("remembrance"); return never(); },
+			}) });
+			assert.equal(s.timers.size, 0);
+			await place(s, "ci", 10);
+			await place(s, "review", 10);
+			await place(s, "epic", 20);
+			await s.advance(9);
+			assert.deepEqual(calls, []);
+			await s.advance(1);
+			assert.deepEqual(calls, ["ci", output, "review"]);
+			assert.equal(next(s), 20);
+			assert.equal((await inspect(s, "ci")).actionEvidence, null);
+			assert.equal((await inspect(s, "review")).lastSuccess.at, 10);
+			assert.equal((await inspect(s, "epic")).lastSuccess, null);
+		}));
+	}
+	watchCheck("Considerance keeps one backstop for held, hinted and healthy waits", create => withStore(async (_, root) => {
+		const calls = [];
+		let material = 1;
+		const s = await create({ root, begin: ({ now }) => ({
+			examine(record) { calls.push([record.scope, now()]); return { ...covered(now), material }; },
+			decide() {},
+		}) });
+		await place(s, "landing");
+		await control(s, "hold", "landing");
+		assert.equal(s.timers.size, 0);
+		await place(s, "ci", 100);
+		await place(s, "epic", 300);
+		await s.advance(99);
+		assert.deepEqual(calls, []);
+		const hint = await inspect(s, "ci");
+		s.service.hint(s.ctx, hint);
+		s.service.hint(s.ctx, hint);
+		await s.advance(0);
+		s.service.hint(s.ctx, hint);
+		assert.equal(next(s), 100);
+		await s.advance(1);
+		await s.advance(200);
+		assert.equal((await inspect(s, "epic")).next.due, 600300);
+		await s.advance(119800);
+		await s.advance(120000);
+		assert.deepEqual(calls, [["ci", 99], ["ci", 100], ["epic", 300], ["ci", 120100], ["ci", 240100]]);
+		assert.equal(s.sent.length, 0);
+		await control(s, "release", "landing");
+		await s.advance(0);
+		assert.equal((await inspect(s, "landing")).lastSuccess.at, 240100);
+		for (const seconds of [120, 240, 480, 960, 1800, 1800]) {
+			const record = await inspect(s, "landing");
+			assert.equal(record.next.due - record.lastSuccess.at, seconds * 1000);
+			await s.advance(seconds * 1000);
+		}
+		material++;
+		await s.advance(1800000);
+		const changed = await inspect(s, "landing");
+		assert.equal(changed.next.due - changed.lastSuccess.at, 120000);
+	}));
+	watchCheck("Considerance shares facts without extending coverage to another scope", create => withStore(async (_, root) => {
+		let reads = 0;
+		const decisions = [];
+		const s = await create({ root, begin: ({ now }) => {
+			let answer;
+			return {
+				examine() {
+					if (!answer) { reads++; answer = { ...covered(now), scope: "ci", deadline: 500 }; }
+					return answer;
+				},
+				decide(record) { decisions.push(record.responsibility); },
+			};
+		} });
+		await place(s, "ci");
+		await place(s, "review");
+		await s.advance(0);
+		assert.equal(reads, 1);
+		assert.deepEqual(decisions, ["ci"]);
+		assert.equal((await inspect(s, "ci")).lastSuccess.at, 0);
+		assert.equal((await inspect(s, "review")).lastSuccess, null);
+		assert.equal(next(s), 500);
+	}));
+	watchCheck("Considerance rechecks pending delivery before reuse on resume", create => withStore(async (_, root) => {
+		const attempts = [];
+		let resolved = false;
+		const s = await create({ root, begin: ({ now }) => ({
+			examine(record) {
+				return { ...covered(now), attention: resolved ? null : "ci", outcomes: record.pending.map(item =>
+					({ request: item.request, outcome: "interrupted" })) };
+			},
+			decide(_record, result) { return result.attention && { remembrance: delivery }; },
+			intone(record) { attempts.push(record.delivery.attempts); },
+		}) });
+		await place(s, "ci");
+		await s.advance(0);
+		for (const fixed of [false, true]) {
+			await s.close();
+			resolved = fixed;
+			await s.start();
+			await s.advance(0);
+		}
+		assert.deepEqual(attempts, [1, 2]);
+		assert.deepEqual((await inspect(s, "ci")).pending, []);
+		assert.equal(next(s), 120000);
+	}));
+	watchCheck("Considerance bounds repeated read gaps and retains the last success", create => withStore(async (_, root) => {
+		let denied = false;
+		const s = await create({ root, begin: ({ now }) => ({
+			examine() { if (denied) throw new Error("denied"); return covered(now); }, decide() {},
+		}) });
+		await place(s, "ci");
+		await s.advance(0);
+		denied = true;
+		for (const seconds of [120, 120, 240, 480, 960, 1800, 1800]) await s.advance(seconds * 1000);
+		assert.equal(s.diagnostics.length, 1);
+		assert.equal((await inspect(s, "ci")).lastSuccess.at, 0);
+		denied = false;
+		await s.advance(1800000);
+		denied = true;
+		await s.advance(120000);
+		assert.equal(s.diagnostics.length, 2);
+		assert.equal(s.sent.length, 0);
+	}));
+	watchCheck("Considerance drops stale decisions but retains in-flight writes", create => withStore(async (_, root) => {
+		for (const writing of [false, true]) {
+			const started = Promise.withResolvers(), result = Promise.withResolvers();
+			let deliveries = 0;
+			const s = await create({ root, begin: ({ now }) => ({
+				examine() { if (writing) return covered(now); started.resolve(); return result.promise; },
+				decide() { return { ministration: delivery.matter, remembrance: delivery }; },
+				ministrate() { started.resolve(); return result.promise; },
+				intone() { deliveries++; },
+			}) });
+			await place(s, "currency");
+			const running = s.advance(0);
+			await started.promise;
+			await control(s, "stop", "currency");
+			result.resolve(writing ? { outcome: "verified" } : { coverage: "covered", observedAt: 0 });
+			await running;
+			assert.equal(deliveries, 0);
+			await s.close();
+			await s.start();
+			await place(s, "currency");
+			const record = await inspect(s, "currency");
+			assert.equal(record.lifecycle, "stopped");
+			assert.equal(record.pending.length, Number(writing));
+			assert.equal(record.lastSuccess !== null, writing);
+			assert.equal(s.timers.size, 0);
+		}
+	}));
+	watchCheck("Considerance aborts probes, fences late results and resumes overdue work together", create => withStore(async (_, root) => {
+		const passes = [];
+		const started = Promise.withResolvers(), result = Promise.withResolvers();
+		const s = await create({ root, begin: ({ now, due, signal }) => {
+			passes.push(due.map(record => record.scope));
+			return {
+				examine() { if (passes.length > 1) return covered(now); started.resolve(signal); return result.promise; },
+				decide() {},
+			};
+		} });
+		await place(s, "ci");
+		await place(s, "epic", 100);
+		const running = s.advance(0);
+		const signal = await started.promise;
+		await s.close();
+		assert.ok(signal.aborted);
+		result.resolve({ coverage: "covered", observedAt: 0 });
+		await running;
+		await s.advance(1800000);
+		assert.equal(s.timers.size, 0);
+		await s.start();
+		await s.advance(0);
+		assert.deepEqual(passes, [["ci"], ["ci", "epic"]]);
+		assert.equal(next(s), 1920000);
+		assert.equal((await inspect(s, "ci")).revision, 2);
+	}));
+	watchCheck("Considerance reports unavailable module and storage without fallback", create => withStore(async (_, root) => {
+		const s = await create({ root });
+		await place(s, "review");
+		await s.close();
+		const missing = await create({ root, entries: s.entries, loadRmb: async () => { throw new Error("absent"); } });
+		assert.equal(missing.timers.size, 0);
+		assert.match(missing.diagnostics[0][0], /Remembrancer unavailable/);
+		const binding = s.entries.find(entry => entry.customType === "daily-driver-obligee");
+		assert.ok(binding);
+		const [directory] = readdirSync(join(root, "daily-driver/rmb"));
+		chmodSync(join(root, "daily-driver/rmb", directory), 0o755);
+		await s.start();
+		assert.equal(s.timers.size, 0);
+		assert.match(s.diagnostics[0][0], /storage unavailable/);
+		assert.equal(s.sent.length, 0);
+	}));
 	watchCheck("ordinary turns do not reread old journal rows or enumerate unrelated jobs", async create => {
 		const entries = Array.from({ length: 384 }, (_, i) => ({
 			type: "message", id: `history-${i}`, parentId: i ? `history-${i - 1}` : null,
