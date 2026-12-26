@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { watch } from "node:fs/promises";
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -284,6 +285,65 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			const create = async options => { const session = fixture(options); sessions.push(session); await session.start(); return session; };
 			try { await run(create); }
 			finally { for (const session of sessions.reverse()) await session.close(); }
+		});
+	}
+	watchCheck("rmb refuses asserted identity, incomplete native bindings and stale sessions without journal writes", async create => {
+		const s = await create();
+		const params = { action: "rmb", key: PR_RUN, request: '{"responsibility":"ci","command":{"op":"inspect"}}' };
+		const asserted = await s.call({ ...params, agent: { kind: "main", id: "Main" } });
+		assert.equal(asserted.isError, true);
+		assert.match(asserted.details.error, /Expected only/);
+		assert.match((await s.call(params)).details.error, /native Omp agent/);
+		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
+		s.ctx.agent = { kind: "sub", id: "Main" };
+		assert.match((await s.call(params)).details.error, /native Omp agent/);
+		s.setSessionId("unrelated");
+		assert.match((await s.call(params)).details.error, /Inactive/);
+		assert.deepEqual(s.entries, []);
+		assert.equal(s.timers.size, 0);
+	});
+	for (const event of ["session_switch", "session_shutdown"]) {
+		watchCheck(`rmb cancels a blocked SQLite writer on ${event}`, async create => {
+			const { DatabaseSync } = await import("node:sqlite");
+			const root = mkdtempSync(join(tmpdir(), "rmb-writer-"));
+			const executable = join(root, "writer");
+			const db = new DatabaseSync(join(root, "state.sqlite"));
+			const changes = watch(root, { signal: AbortSignal.timeout(4000) });
+			try {
+				db.exec("CREATE TABLE changes (revision INTEGER); BEGIN IMMEDIATE");
+				writeFileSync(executable, `#!/usr/bin/python3
+import pathlib, sqlite3, sys
+root = pathlib.Path(__file__).parent
+sys.stdin.read()
+with sqlite3.connect(root / "state.sqlite") as db:
+    (root / "waiting").touch()
+    db.execute("INSERT INTO changes VALUES (1)")
+print('{"version":1,"inspection":{}}')
+`, { mode: 0o700 });
+				const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })) });
+				s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
+				// The checks run concurrently. Bind only the synchronous spawn.
+				const previous = process.env.DAILY_DRIVER_RMB;
+				let blocked;
+				try {
+					process.env.DAILY_DRIVER_RMB = executable;
+					blocked = s.call({ action: "rmb", key: PR_RUN,
+						request: '{"responsibility":"ci","command":{"op":"stop","revision":1}}' });
+				} finally {
+					if (previous === undefined) delete process.env.DAILY_DRIVER_RMB;
+					else process.env.DAILY_DRIVER_RMB = previous;
+				}
+				for await (const change of changes) if (change.filename === "waiting") break;
+				if (event === "session_switch") s.setSessionId("replacement");
+				await s.fire(event);
+				db.exec("COMMIT");
+				rejected(await blocked, /changed|cancelled/);
+				assert.deepEqual(db.prepare("SELECT revision FROM changes").all(), []);
+			} finally {
+				await changes.return();
+				db.close();
+				rmSync(root, { recursive: true, force: true });
+			}
 		});
 	}
 	watchCheck("ordinary turns do not reread old journal rows or enumerate unrelated jobs", async create => {

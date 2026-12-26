@@ -221,6 +221,8 @@ flowchart TB
   Entry --> Commits
   Entry --> Notify
   Entry --> Watches
+  Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
+  Rmb --> Obligations["Private SQLite per obligee"]
   Entry --> PRTools
   Entry --> Inbox
   Entry --> Conflict
@@ -344,9 +346,26 @@ route, `wave` quiet condition) to catch dropped events or stalled workers.
 ### Structured owner continuation (`daily_driver_watch`)
 
 `daily_driver_watch` is a Daily Driver extension tool, not a separate native Omp
-watch API. It accepts seven actions: `register`, `get`, `checkpoint`, `observe`,
+watch API. It accepts seven journal actions: `register`, `get`, `checkpoint`, `observe`,
 `disposition`, `stop`, and `recover`. Its parameters are `action`, `key`, and
 optional `delaySeconds`, `state`, `receipt`, `wait`, `items`, and `finish`.
+
+The separate `rmb` action uses an explicit `:run:<uuid>` key and a JSON
+`request` string, for example
+`{"responsibility":"ci","command":{"op":"inspect"}}`. Install the executable
+with `cargo install --locked --path rmb` at `~/.cargo/bin/rmb` or set
+`DAILY_DRIVER_RMB` to its absolute path. `extensions/rmb.mjs` binds each
+version 1 request to the native role, agent, parent and original journal
+entries. A native fork retains that lineage; an unrelated session with the
+same display name does not. Session IDs only guard the live call.
+
+Rust stores each lineage separately under `$XDG_STATE_HOME/daily-driver/rmb`
+(default `~/.local/state/daily-driver/rmb`). `register` needs `authority`
+and a `plan` (`next`, `due` in Unix milliseconds). `change`, `hold`, `release`,
+`stop` and `discharge` require the current record revision. Holds name a
+scope; release requires fresh evidence before resuming that scope. Stop
+fences the whole run. Inspection opens existing state read-only. No journal
+watch is imported, scheduled or cancelled by this action.
 
 Keys have the form `<workflow>:<host>/<owner>/<repo>#<number>` (lowercase host and
 repository, optional `:run:<uuid>`) with `workflow` one of `pr`, `review-cycle`,

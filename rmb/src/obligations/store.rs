@@ -1,0 +1,267 @@
+use super::*;
+use crate::privacy::{private_directory, private_file};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
+use std::{io::ErrorKind, path::Path, time::Duration};
+
+/// A single Omp obligee's local store. Each operation opens only the required access.
+pub struct Store<'a> {
+    directory: &'a Path,
+    agent: &'a Agent,
+}
+
+impl<'a> Store<'a> {
+    /// Binds an agent without opening or initializing any files.
+    pub fn new(directory: &'a Path, agent: &'a Agent) -> Result<Self, Error> {
+        if agent.lineage.len() != 64 || !agent.lineage.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(Error::Invalid);
+        }
+        Ok(Self { directory, agent })
+    }
+
+    fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
+        let role = match self.agent.role {
+            Role::Main => "main",
+            Role::Sub => "sub",
+        };
+        let file = format!("{role}-{}.sqlite", self.agent.lineage);
+        let path = self.directory.join(&file);
+        private_directory(self.directory, create)?;
+        private_file(&path, create)?;
+        for suffix in ["-journal", "-wal", "-shm"] {
+            match private_file(&self.directory.join(format!("{file}{suffix}")), false) {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+                // This store uses rollback journals. Opening a WAL database for
+                // inspection can create shared memory even in read-only mode.
+                Ok(()) if suffix != "-journal" => return Err(Error::Fenced),
+                _ => (),
+            }
+        }
+        let access = if read_only {
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+        } else {
+            OpenFlags::SQLITE_OPEN_READ_WRITE
+        };
+        let db = Connection::open_with_flags(path, access | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
+        db.busy_timeout(Duration::from_secs(3))?;
+        Ok(db)
+    }
+
+    /// Applies an obligee request. Re-registration only returns the original record.
+    pub fn execute(
+        &self,
+        run: &'a Run,
+        scope: Scope,
+        command: Command,
+        now: u64,
+    ) -> Result<Inspection<'a>, Error> {
+        use Command::*;
+        let operation = match command {
+            Inspect {} => Operation::Inspect,
+            Register { authority, plan } => {
+                if authority == Authority::CleanBranchUpdate
+                    && (scope != Scope::Currency || run.workflow != "pr")
+                {
+                    return Err(Error::Invalid);
+                }
+                Operation::Register(authority, plan)
+            }
+            Change { revision, plan } => Operation::Modify(revision, ChangeKind::Plan(plan)),
+            Hold { revision, scope } => Operation::Modify(revision, ChangeKind::Hold(scope)),
+            Release { revision, scope } => Operation::Modify(revision, ChangeKind::Release(scope)),
+            Stop { revision } => Operation::Modify(revision, ChangeKind::Stop),
+            Discharge { revision, reason } => {
+                Operation::Modify(revision, ChangeKind::Discharge(reason))
+            }
+        };
+        self.transact(run, scope, operation, now)
+    }
+
+    /// Commits evidence only against the revision used to make the decision.
+    pub fn record(
+        &self,
+        run: &'a Run,
+        scope: Scope,
+        revision: u64,
+        event: Event,
+        now: u64,
+    ) -> Result<Inspection<'a>, Error> {
+        self.transact(
+            run,
+            scope,
+            Operation::Modify(revision, ChangeKind::Event(event)),
+            now,
+        )
+    }
+
+    fn transact(
+        &self,
+        run: &'a Run,
+        responsibility: Scope,
+        operation: Operation,
+        now: u64,
+    ) -> Result<Inspection<'a>, Error> {
+        let read_only = matches!(operation, Operation::Inspect);
+        let create = matches!(operation, Operation::Register(..));
+        let mut db = match self.open(create, read_only) {
+            Err(Error::File(error)) if error.kind() == ErrorKind::NotFound => {
+                return Err(Error::Missing);
+            }
+            result => result?,
+        };
+        // Acquire the writer lock before reading the revision. No external work runs under it.
+        let tx = db.transaction_with_behavior(if read_only {
+            TransactionBehavior::Deferred
+        } else {
+            TransactionBehavior::Immediate
+        })?;
+        if create {
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS obligations (
+                run TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
+                PRIMARY KEY(run, responsibility));
+                CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);",
+            )?;
+        }
+        let key = serde_json::to_string(run)?;
+        let scope = serde_json::to_string(&responsibility)?;
+        let was_stopped: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM stops WHERE run=?)",
+            [&key],
+            |row| row.get(0),
+        )?;
+        let mut stopped = was_stopped;
+        let saved: Option<String> = tx
+            .query_row(
+                "SELECT record FROM obligations WHERE run=? AND responsibility=?",
+                params![key, scope],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let record = if let Some(saved) = saved {
+            let mut record: Record = serde_json::from_str(&saved)?;
+            if let Operation::Modify(expected, change) = operation {
+                record.check_revision(expected)?;
+                record.modify(change, run, responsibility, &mut stopped, now)?;
+                record.revision += 1;
+                tx.execute(
+                    "UPDATE obligations SET record=? WHERE run=? AND responsibility=?",
+                    params![serde_json::to_string(&record)?, key, scope],
+                )?;
+            }
+            record
+        } else if let Operation::Register(authority, plan) = operation {
+            if stopped {
+                return Err(Error::Ended);
+            }
+            let record = Record::new(authority, plan);
+            tx.execute(
+                "INSERT INTO obligations VALUES (?,?,?)",
+                params![key, scope, serde_json::to_string(&record)?],
+            )?;
+            record
+        } else {
+            return Err(Error::Missing);
+        };
+        if stopped && !was_stopped {
+            tx.execute("INSERT INTO stops VALUES (?)", [&key])?;
+            // Fence callbacks for sibling responsibilities in the same transaction.
+            tx.execute("UPDATE obligations SET record=json_set(record,'$.revision',json_extract(record,'$.revision')+1)
+                WHERE run=? AND responsibility<>?", params![key, scope])?;
+        }
+        tx.commit()?;
+        let coverage = record.coverage(responsibility, stopped, now);
+        Ok(Inspection {
+            agent: self.agent,
+            run,
+            responsibility,
+            stopped,
+            coverage,
+            unresolved: record.pending(),
+            record,
+        })
+    }
+}
+
+impl Record {
+    fn coverage(&self, responsibility: Scope, stopped: bool, now: u64) -> &'static str {
+        if stopped {
+            "stopped"
+        } else if self.discharged.is_some() {
+            "discharged"
+        } else if self.holds.contains(&responsibility) {
+            "held"
+        } else if self.failure.is_some() {
+            "failed"
+        } else if self.recheck.contains(&responsibility) {
+            "recheck"
+        } else if self.plan.due <= now {
+            "overdue"
+        } else if self.last_success.is_none() {
+            "unknown"
+        } else {
+            "current"
+        }
+    }
+
+    fn check_revision(&self, expected: u64) -> Result<(), Error> {
+        if self.revision == expected {
+            Ok(())
+        } else {
+            Err(Error::Stale)
+        }
+    }
+
+    fn modify(
+        &mut self,
+        change: ChangeKind,
+        run: &Run,
+        responsibility: Scope,
+        stopped: &mut bool,
+        now: u64,
+    ) -> Result<(), Error> {
+        // Only evidence about a prior request may arrive after termination.
+        if (*stopped || self.discharged.is_some())
+            && !matches!(change, ChangeKind::Event(Event::UpdateResult(..)))
+        {
+            return Err(Error::Ended);
+        }
+        match change {
+            ChangeKind::Plan(plan) => self.plan = plan,
+            ChangeKind::Hold(scope) => {
+                self.holds.insert(scope);
+            }
+            ChangeKind::Release(scope) => {
+                if !self.holds.remove(&scope) {
+                    return Err(Error::Fenced);
+                }
+                self.recheck.insert(scope);
+            }
+            ChangeKind::Stop => *stopped = true,
+            ChangeKind::Discharge(reason) => {
+                if reason != Completion::Terminated
+                    && (self.completion != Some(reason)
+                        || (run.workflow == "embark") != (reason == Completion::Coordinated))
+                {
+                    return Err(Error::Fenced);
+                }
+                self.discharged = Some(reason);
+            }
+            ChangeKind::Event(event) => self.apply(event, now, responsibility)?,
+        }
+        Ok(())
+    }
+}
+
+enum Operation {
+    Inspect,
+    Register(Authority, Plan),
+    Modify(u64, ChangeKind),
+}
+enum ChangeKind {
+    Plan(Plan),
+    Hold(Scope),
+    Release(Scope),
+    Stop,
+    Discharge(Completion),
+    Event(Event),
+}

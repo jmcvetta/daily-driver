@@ -1,0 +1,415 @@
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeSet, sync::LazyLock};
+use uuid::Uuid;
+
+mod store;
+pub use store::Store;
+
+/// A refusal is safe to report without echoing a request or a database path.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("Invalid obligation request")]
+    Invalid,
+    #[error("Obligation not found for this agent")]
+    Missing,
+    #[error("Stale obligation revision")]
+    Stale,
+    #[error("Obligation stopped or discharged")]
+    Ended,
+    #[error("Control, authority or evidence prevents this transition")]
+    Fenced,
+    #[error("Private obligation storage unavailable")]
+    File(#[from] std::io::Error),
+    #[error("Obligation database unavailable")]
+    Database(#[from] rusqlite::Error),
+    #[error("Invalid stored obligation")]
+    Corrupt(#[from] serde_json::Error),
+}
+
+/// Identifies the native Omp lineage without recording a session or a prompt.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Agent {
+    /// Omp's main or child role.
+    pub role: Role,
+    /// Digest of native agent, parent and journal provenance.
+    pub lineage: String,
+}
+
+/// Distinguishes child agents even if their native IDs match a main agent.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Main,
+    Sub,
+}
+
+/// A scope can be held independently of other work on the same subject.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scope {
+    Currency,
+    Ci,
+    Review,
+    Landing,
+    Epic,
+    Child,
+    Delivery,
+}
+
+/// A normalized work identity shared by the responsibilities in one run.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Run {
+    workflow: String,
+    repository: String,
+    subject: u64,
+    run: Uuid,
+}
+
+impl Run {
+    /// Parses a watch key with an explicit run so restarts cannot invent a run.
+    pub fn parse(key: &str) -> Result<Self, Error> {
+        static KEY: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(
+            r"^(pr|review-cycle|embark):([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::[0-9]+)?/[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+)#([1-9][0-9]*):run:([0-9a-fA-F-]{36})$"
+        ).unwrap()
+        });
+        let parts = KEY.captures(key).ok_or(Error::Invalid)?;
+        if parts[2].len() > 512 || parts[2].split('/').any(|p| matches!(p, "." | "..")) {
+            return Err(Error::Invalid);
+        }
+        Ok(Self {
+            workflow: parts[1].into(),
+            repository: parts[2].to_ascii_lowercase(),
+            subject: parts[3].parse().map_err(|_| Error::Invalid)?,
+            run: parts[4].parse().map_err(|_| Error::Invalid)?,
+        })
+    }
+}
+
+/// Only bounded, typed authority is persisted, never instructions or credentials.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Authority {
+    Observe,
+    CleanBranchUpdate,
+}
+
+/// A change of plan never replaces controls, evidence or retry history.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// Accepted action or wait condition.
+    pub next: Step,
+    /// Absolute deadline in Unix milliseconds.
+    pub due: u64,
+}
+
+/// Names an action or wait without accepting executable commands.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Step {
+    Examine,
+    VerifyUpdate,
+    Reconcile,
+    WaitCi,
+    WaitReview,
+    WaitMerge,
+    WaitWorker,
+    WaitDependency,
+    WaitOperator,
+}
+
+/// Operations available to the obligee. Evidence callbacks are not tool arguments.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Command {
+    Register { authority: Authority, plan: Plan },
+    Inspect {},
+    Change { revision: u64, plan: Plan },
+    Hold { revision: u64, scope: Scope },
+    Release { revision: u64, scope: Scope },
+    Stop { revision: u64 },
+    Discharge { revision: u64, reason: Completion },
+}
+
+/// Explicit termination needs no inference from an examination.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Completion {
+    Merged,
+    Closed,
+    Coordinated,
+    Terminated,
+}
+
+/// Failed reads do not advance the last successful examination.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Failure {
+    Denied,
+    Timeout,
+    Incomplete,
+    RateLimited,
+}
+
+/// A successful examination can still identify an actionable failure.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Attention {
+    CiFailure,
+    Conflict,
+    Stalled,
+    Review,
+    Exhausted,
+}
+
+/// Interruption is distinct from failure to admit or normal completion.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum DeliveryState {
+    Running,
+    Admitted,
+    Interrupted,
+    Rejected,
+    Finished,
+}
+
+/// One recorded delivery and its remaining budget, independent of action evidence.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Delivery {
+    /// Stable identity across retries.
+    pub remembrance: Uuid,
+    /// Latest attempt state.
+    pub state: DeliveryState,
+    /// Time this attempt started, in Unix milliseconds.
+    pub started: u64,
+    /// Number of attempts made, including the latest.
+    pub attempts: u8,
+    /// Number of attempts left for this matter.
+    pub remaining: u8,
+}
+
+/// A pending or uncertain request remains unresolved, even after a stop.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Outcome {
+    Pending,
+    Unknown,
+    Verified,
+    Rejected,
+}
+
+/// Durable admission and outcome evidence for a branch update.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Ministration {
+    /// Correlates the outstanding request with later evidence.
+    pub request: Uuid,
+    /// Admission time in Unix milliseconds.
+    pub started: u64,
+    /// Most recent outcome known for this specific attempt.
+    pub outcome: Outcome,
+    /// Time the outcome was established, not the admission time.
+    pub observed: Option<u64>,
+}
+
+/// Callbacks from Rust operations, never accepted from the model-facing protocol.
+pub enum Event {
+    Examined {
+        blockers: Option<Vec<u64>>,
+        attention: Option<Attention>,
+        completion: Option<Completion>,
+    },
+    Failed(Failure),
+    BeginUpdate(Uuid),
+    UpdateResult(Uuid, Outcome),
+    BeginDelivery(Uuid),
+    DeliveryResult(Uuid, DeliveryState),
+    ActionObserved,
+}
+
+/// The durable portion of an inspection. None means unknown, not an empty list.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Record {
+    /// Expected by every change and callback.
+    pub revision: u64,
+    /// Maximum permission accepted on registration.
+    pub authority: Authority,
+    /// Next action or wait and its deadline.
+    pub plan: Plan,
+    /// Scopes held until explicit release.
+    pub holds: BTreeSet<Scope>,
+    /// Released scopes still fenced pending a fresh examination.
+    pub recheck: BTreeSet<Scope>,
+    /// Established terminal evidence, if any.
+    pub completion: Option<Completion>,
+    /// Reason the responsibility ended, distinct from completion evidence.
+    pub discharged: Option<Completion>,
+    /// Time of the most recent successful examination.
+    pub last_success: Option<u64>,
+    /// Latest failed read and when it occurred.
+    pub failure: Option<(Failure, u64)>,
+    /// Complete blocker list or unknown.
+    pub blockers: Option<Vec<u64>>,
+    /// Last established reason for agent attention.
+    pub attention: Option<Attention>,
+    /// Latest update attempt including pending and uncertain outcomes.
+    pub ministration: Option<Ministration>,
+    /// Latest delivery, separate from evidence the agent acted.
+    pub delivery: Option<Delivery>,
+    /// Time action was independently observed.
+    pub action_at: Option<u64>,
+}
+
+impl Record {
+    fn new(authority: Authority, plan: Plan) -> Self {
+        Self {
+            revision: 1,
+            authority,
+            plan,
+            holds: BTreeSet::new(),
+            recheck: BTreeSet::new(),
+            completion: None,
+            discharged: None,
+            last_success: None,
+            failure: None,
+            blockers: None,
+            attention: None,
+            ministration: None,
+            delivery: None,
+            action_at: None,
+        }
+    }
+
+    fn pending(&self) -> Option<Uuid> {
+        self.ministration
+            .as_ref()
+            .filter(|m| matches!(m.outcome, Outcome::Pending | Outcome::Unknown))
+            .map(|m| m.request)
+    }
+
+    fn permit(&self, scope: Scope) -> Result<(), Error> {
+        if self.holds.contains(&scope) || self.recheck.contains(&scope) {
+            return Err(Error::Fenced);
+        }
+        Ok(())
+    }
+
+    fn begin_delivery(&mut self, remembrance: Uuid, now: u64) -> Result<(), Error> {
+        let mut attempts = 0;
+        if let Some(last) = &self.delivery {
+            if matches!(last.state, DeliveryState::Running | DeliveryState::Admitted) {
+                return Err(Error::Fenced);
+            }
+            if last.remembrance == remembrance {
+                if last.remaining == 0 || last.state == DeliveryState::Finished {
+                    return Err(Error::Fenced);
+                }
+                attempts = last.attempts;
+            }
+        }
+        self.delivery = Some(Delivery {
+            remembrance,
+            state: DeliveryState::Running,
+            started: now,
+            attempts: attempts + 1,
+            remaining: 4 - attempts,
+        });
+        Ok(())
+    }
+
+    fn apply(&mut self, event: Event, now: u64, responsibility: Scope) -> Result<(), Error> {
+        match event {
+            Event::Examined { .. } | Event::Failed(_) if self.holds.contains(&responsibility) => {
+                return Err(Error::Fenced);
+            }
+            Event::Examined {
+                blockers,
+                attention,
+                completion,
+            } => {
+                self.last_success = Some(now);
+                self.failure = None;
+                self.blockers = blockers;
+                self.attention = attention;
+                self.completion = completion;
+                self.recheck.clear();
+            }
+            Event::Failed(failure) => {
+                self.failure = Some((failure, now));
+                self.blockers = None;
+                self.completion = None;
+            }
+            Event::BeginUpdate(request) => {
+                self.permit(Scope::Currency)?;
+                if responsibility != Scope::Currency
+                    || self.authority != Authority::CleanBranchUpdate
+                    || self.pending().is_some()
+                {
+                    return Err(Error::Fenced);
+                }
+                self.ministration = Some(Ministration {
+                    request,
+                    started: now,
+                    outcome: Outcome::Pending,
+                    observed: None,
+                });
+            }
+            Event::UpdateResult(request, outcome) => {
+                if self.pending() != Some(request) {
+                    return Err(Error::Fenced);
+                }
+                let attempt = self.ministration.as_mut().ok_or(Error::Fenced)?;
+                attempt.outcome = outcome;
+                attempt.observed = Some(now);
+            }
+            Event::BeginDelivery(remembrance) => {
+                self.permit(Scope::Delivery)?;
+                self.permit(responsibility)?;
+                self.begin_delivery(remembrance, now)?;
+            }
+            Event::DeliveryResult(id, state) => {
+                let attempt = self.delivery.as_mut().ok_or(Error::Fenced)?;
+                if attempt.remembrance != id
+                    || !matches!(
+                        (&attempt.state, &state),
+                        (
+                            DeliveryState::Running,
+                            DeliveryState::Admitted
+                                | DeliveryState::Rejected
+                                | DeliveryState::Interrupted
+                        ) | (
+                            DeliveryState::Admitted,
+                            DeliveryState::Interrupted | DeliveryState::Finished
+                        )
+                    )
+                {
+                    return Err(Error::Fenced);
+                }
+                attempt.state = state;
+            }
+            Event::ActionObserved => self.action_at = Some(now),
+        }
+        Ok(())
+    }
+}
+
+/// Local, read-only projection at the inspection time.
+#[derive(Debug, Serialize)]
+pub struct Inspection<'a> {
+    /// Omp-supplied owner, not a tool argument.
+    pub agent: &'a Agent,
+    /// Normalized identity of this run.
+    pub run: &'a Run,
+    /// Responsibility within the run.
+    pub responsibility: Scope,
+    /// Irreversible fence across the run.
+    pub stopped: bool,
+    /// Timeliness of examination coverage, independent of delivery.
+    pub coverage: &'static str,
+    /// Original request until its outcome is established.
+    pub unresolved: Option<Uuid>,
+    /// Stored facts and controls, unchanged by inspection.
+    pub record: Record,
+}
