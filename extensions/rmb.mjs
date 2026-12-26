@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
+const MAX_REQUEST = 65536;
+
 // Omp gives unrelated main agents the same id. A native fork preserves the
 // original journal entries, not the session id. Use metadata only: no text,
 // session path, prompt, model-supplied owner or mutable session title.
@@ -46,7 +48,7 @@ async function exchange(ctx, operation, signal, executable = executablePath()) {
 	const agent = binding(ctx);
 	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
 	const input = JSON.stringify({ version: 1, agent, ...operation });
-	if (Buffer.byteLength(input) > 65536) throw new Error("Oversized rmb request");
+	if (Buffer.byteLength(input) > MAX_REQUEST) throw new Error("Oversized rmb request");
 	signal?.throwIfAborted();
 	const raw = await new Promise((resolve, reject) => {
 		const child = execFile(executable, [], {
@@ -80,7 +82,21 @@ export function connectRmb(ctx, signal) {
 	let timer;
 	const executable = executablePath();
 	let active;
-	let pending = [];
+	const pending = [];
+	// Reserve the fixed version, native role, 64-byte lineage and array
+	// delimiters. Count each frame's UTF-8 bytes including its separator.
+	const capacity = MAX_REQUEST - 256;
+	let remaining = 0;
+	function enqueue(frame) {
+		const bytes = Buffer.byteLength(JSON.stringify(frame)) + 1;
+		if (bytes > capacity) throw new Error("Oversized rmb event");
+		if (!pending.length || bytes > remaining) {
+			pending.push([]);
+			remaining = capacity;
+		}
+		pending.at(-1).push(frame);
+		remaining -= bytes;
+	}
 	function clear() {
 		if (timer !== undefined) ctx.clearTimer(timer);
 		timer = undefined;
@@ -90,8 +106,7 @@ export function connectRmb(ctx, signal) {
 		try {
 			while (pending.length && !signal.aborted) {
 				// Forward arrivals together. Only Rust interprets or combines them.
-				const triggers = pending;
-				pending = [];
+				const triggers = pending.shift();
 				try {
 					const reply = await exchange(ctx, { triggers }, signal, executable);
 					if (signal.aborted) return;
@@ -115,8 +130,14 @@ export function connectRmb(ctx, signal) {
 	}
 	function trigger(event = {}) {
 		if (signal.aborted) return;
+		if (event.hints?.length) {
+			const { hints, ...header } = event;
+			enqueue({ ...header, hints: [hints[0]] });
+			for (let i = 1; i < hints.length; i++) enqueue({ hints: [hints[i]] });
+		} else {
+			enqueue(event);
+		}
 		clear();
-		pending.push(event);
 		active ??= drain();
 		return active;
 	}

@@ -377,6 +377,10 @@ else:
 			const hint = sequence => s.service.rmbResult(s.ctx, [{ key: PR_RUN, scope: "ci", sequence }]);
 			await Promise.all([resumed, hint(1), hint(3), hint(2)]);
 			assert.deepEqual(s.diagnostics.map(([notice]) => notice), ["[]", "[1, 3, 2]"]);
+			const batch = Array.from({ length: 700 }, (_, sequence) => ({ key: PR_RUN, scope: "ci", sequence }));
+			await Promise.all([hint(4), s.service.rmbResult(s.ctx, batch.slice(0, 350)), s.service.rmbResult(s.ctx, batch.slice(350))]);
+			const replies = s.diagnostics.slice(3).map(([notice]) => JSON.parse(notice));
+			assert.deepEqual(replies.flat(), batch.map(item => item.sequence));
 			assert.equal(s.timers.size, 2);
 			assert.ok(s.timers.has(reminder));
 			await s.advance(1);
