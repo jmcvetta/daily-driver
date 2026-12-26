@@ -1,5 +1,9 @@
 //! GitHub read transport and revalidation. Only one Considerance owns a shared answer;
 //! the disk cache supplies validators, never evidence on its own.
+mod batch;
+mod batch_pages;
+#[cfg(test)]
+mod batch_tests;
 mod cache;
 mod pages;
 mod request;
@@ -7,6 +11,7 @@ mod request;
 mod tests;
 mod transport;
 
+pub use batch::{BatchAnswers, BatchRequest};
 pub use request::{Access, Gap, Projection, Request};
 use serde_json::Value;
 use std::{
@@ -46,6 +51,7 @@ impl Client {
         Reads {
             client: self,
             flights: Mutex::default(),
+            batch_flights: Mutex::default(),
         }
     }
 
@@ -75,6 +81,7 @@ impl Client {
 /// Shared evidence in page order. A GraphQL response is a single envelope's data object.
 pub type Pages = Arc<[Value]>;
 
+#[derive(Clone)]
 struct Observation {
     pages: Pages,
     reusable: bool,
@@ -86,6 +93,7 @@ type Flight = Arc<OnceLock<Result<Observation, Gap>>>;
 pub struct Reads<'a> {
     client: &'a Client,
     flights: Mutex<HashMap<Request, (u64, Flight)>>,
+    batch_flights: Mutex<batch::BatchFlights>,
 }
 
 impl Reads<'_> {
