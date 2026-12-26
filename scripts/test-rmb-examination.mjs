@@ -62,6 +62,34 @@ test("all eight examinations read current facts without mutations or model calls
 	assert.ok(state.calls.every(call => !call.command && (!call.graphql || /^query /.test(call.graphql.query))));
 });
 
+test("each examination reports independently changed source facts without changing the source", async () => {
+	const worker = { worker: "agent", jobId: "job", child: 8 };
+	const service = { name: "builder", worktree: "/work", owner: "owner" };
+	const cases = [
+		["pr-status", subject, state => { state.pr.draft = true; }],
+		["branch-currency", subject, state => { state.tip = moved; }],
+		["ci-status", subject, state => { state.statuses = [{ id: 1, context: "check", state: "failure" }]; }],
+		["pr-feedback", subject, state => { state.pr.requested_reviewers = [{ login: "reviewer" }]; state.requests.users = [{ login: "reviewer" }]; }],
+		["issue-status", subject, state => { state.issue.body = "changed outcome"; }],
+		["epic-graph", subject, state => { state.graphChildren = [{ id: "child", number: 8, state: "OPEN", repository: { nameWithOwner: repository } }]; }],
+		["worker-status", worker, state => { state.running = []; state.terminated = [{ id: "job", worker: "agent", child: 8, terminated: true, result: "done" }]; }],
+		["service-status", service, state => { state.services[0].state = "exited"; state.services[0].exitCode = 1; }],
+	];
+	for (const [variant, target, change] of cases) {
+		const before = fixture(), after = fixture();
+		before.state.services = [{ name: "builder", cwd: "/work", owner: "owner", state: "running" }];
+		after.state.services = structuredClone(before.state.services);
+		change(after.state);
+		const source = JSON.stringify(Object.fromEntries(Object.entries(after.state).filter(([key]) => key !== "calls")));
+		const first = await ask(before.adapter, variant, target);
+		const second = await ask(after.adapter, variant, target);
+		assert.equal(first.status, "success", variant);
+		assert.equal(second.status, "success", variant);
+		assert.notDeepEqual(second.facts, first.facts, variant);
+		assert.equal(JSON.stringify(Object.fromEntries(Object.entries(after.state).filter(([key]) => key !== "calls"))), source, variant);
+	}
+});
+
 test("unknown requests and commands are rejected before contacting sources", async () => {
 	const { state, adapter } = fixture();
 	await assert.rejects(adapter.examine({ variant: "execute", subject, command: "touch x" }), TypeError);
