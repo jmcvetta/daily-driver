@@ -37,8 +37,11 @@ resuming work. It reads only stored state. Check coverage, last successful
 head and live base, holds, pending requests, attention and delivery.
 A gap is unknown, not success. Do not repeat an unresolved request.
 Use `checkpoint` with the current `revision`, `kind`, `condition` and
-`due` to replace a next step. A native result is only a `hint` with
-the same key, responsibility and revision. No reply to a Remembrance
+`due` to replace a next step. For an existing live Omp Bash or extension
+job that supplies only a CI or review hint, use `bind` with the key and
+`obligation: {responsibility, revision, jobId}` before completion. Do not
+bind unrelated work. The result advances the check only for that revision.
+It is not a verdict or an independent wake. No reply to a Remembrance
 is required. Do not start a CI window, detached updater, journal wake
 or PR reminder alongside these obligations, even on a coverage gap.
 Unrelated reminders are independent. One session timer covers due work;

@@ -190,7 +190,13 @@ console.log(JSON.stringify(record));
         saved['obligee'] = original['obligee']
         state(rpc, 'again', 'fork')
         prompt('REOPEN_RMB')
-        assert record('REOPEN_RMB', 0) == record('REOPEN_RMB', 1) == saved
+        reopened = record('REOPEN_RMB', 0)
+        assert reopened == record('REOPEN_RMB', 1)
+        # Return now examines the pending request even before its next deadline.
+        # The disposable profile has no GitHub access. Unknown is not settlement.
+        assert reopened['coverage'] == 'failed' and reopened['lastSuccess'] is None
+        for field in ('agent', 'obligee', 'key', 'responsibility', 'authority', 'limits', 'holds', 'delivery', 'pending', 'lifecycle'):
+            assert reopened[field] == saved[field], field
         state(rpc, 'other', 'new_session')
         prompt('OTHER_RMB')
         assert record('OTHER_RMB', 0) is None

@@ -644,10 +644,15 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let owner;
 	let rmbDeadline = Infinity;
 	const intonation = installIntonation(pi, ctx => obligee(pi, ctx, false), report);
+	const nativeJobs = new Map();
+	let firstContext = false;
+	let userTurn = false;
 	let gap;
 
 	function disconnect() {
 		intonation.disconnect();
+		nativeJobs.clear();
+		firstContext = userTurn = false;
 		owner?.controller.abort();
 		owner = undefined;
 		rmbDeadline = Infinity;
@@ -1141,9 +1146,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		label: "Maintain watch continuation",
 		description: "Maintain watches without granting authority. Observe returns exact item IDs, snapshot and one-use receipt; disposition requires the receipt and every item before ordinary pause or finish. Reconcile unknown ownership; do not start a second writer. Checkpoint only updates state. Stop is immediate for explicit stop, cancellation, stand-down or safety. See `pr`, `embark` or `review-cycle` Omp routes for item and quiet-wait contracts.",
 		parameters: z.object({
-			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover; with obligation: register | inspect | hint | checkpoint | hold | release | stop | terminate"),
+			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover; with obligation: register | inspect | bind | checkpoint | hold | release | stop | terminate"),
 			obligation: z.object({
 				responsibility: z.string().describe("currency | review | landing | ci | epic | child"),
+				jobId: z.string().optional(),
 				revision: z.number().int().optional(), runRevision: z.number().int().optional(), scope: z.string().optional(),
 				authority: z.array(z.string()).optional(), limits: z.array(z.string()).optional(),
 				kind: z.string().optional(), condition: z.string().optional(), due: z.number().int().optional(),
@@ -1157,9 +1163,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			try {
 				if (params.obligation !== undefined) {
 					object(params, "obligation operation", new Set(["action", "key", "obligation"]));
-					object(params.obligation, "obligation", new Set(["responsibility", "revision", "runRevision", "scope", "authority", "limits", "kind", "condition", "due"]));
+					object(params.obligation, "obligation", new Set(params.action === "bind" ?
+						["responsibility", "revision", "jobId"] : ["responsibility", "revision", "runRevision", "scope", "authority", "limits", "kind", "condition", "due"]));
 					const key = canonicalKey(params.key, "key", true);
-					if (!["register", "inspect", "hint", "checkpoint", "hold", "release", "stop", "terminate"].includes(params.action)) {
+					if (!["register", "inspect", "bind", "checkpoint", "hold", "release", "stop", "terminate"].includes(params.action)) {
 						throw new Error("Unsupported obligation operation");
 					}
 					if (shutdown || signal?.aborted) throw new Error("Inactive obligation owner");
@@ -1182,10 +1189,17 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						if (other) throw new Error(`Use the existing PR responsibility on ${other.key}`);
 						input = { ...input, ownerIssue: currentIssue?.(ctx) };
 					}
-					if (params.action === "hint") {
-						binding.rmb.hint({ key, ...input });
-						refresh(ctx, binding);
-						return response("Hint considered against the current revision.", {});
+					if (params.action === "bind") {
+						const { jobId, responsibility, revision } = input;
+						const record = binding.rmb.store(key, "inspect", input);
+						const job = ctx.getAsyncJobSnapshot?.()?.running?.find(item => item.id === jobId);
+						if (!identity || !["ci", "review"].includes(responsibility) || record?.lifecycle !== "active" ||
+							record.revision !== revision || !job || job.ownerId !== ctx.agent.id ||
+							!["bash", "extension"].includes(job.type) || nativeJobs.has(jobId)) {
+							throw new Error("Expected an unbound live job and current PR responsibility");
+						}
+						nativeJobs.set(jobId, { key, responsibility, revision, type: job.type, start: job.startTime });
+						return response(JSON.stringify({ jobId, revision }), { jobId, revision });
 					}
 					const record = binding ? binding.rmb.store(key, params.action, input) : null;
 					if (binding && params.action !== "inspect") {
@@ -1486,9 +1500,52 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		return record?.lifecycle === "active" && record.registrationId === item.registrationId && record.revision === item.revision;
 	}
 
+	// Native job completion is already queued by Omp when context runs.
+	// Fence a result-only turn before the provider, not a user or mixed turn.
+	pi.on("before_agent_start", () => { userTurn = true; });
+	pi.on("agent_start", () => { firstContext = true; });
+	pi.on("agent_end", () => { firstContext = userTurn = false; });
+
+	function resultTarget(job, ctx) {
+		const target = nativeJobs.get(job.jobId);
+		if (target && target.type === job.type && owner?.live() && ctx.sessionManager.getSessionId() === sessionId) return target;
+	}
+
+	function hint(ctx, { key, responsibility, revision }) {
+		if (!owner?.rmb || !owner.live() || ctx.sessionManager.getSessionId() !== sessionId) return;
+		try { owner.rmb.hint({ key, responsibility, revision }); }
+		catch { unavailable(ctx, "Remembrancer storage unavailable"); scheduleTimer(ctx); return; }
+		refresh(ctx, owner);
+	}
+
+	function nativeResults(messages, ctx) {
+		const synthetic = firstContext && !userTurn;
+		firstContext = false;
+		if (!nativeJobs.size || !owner?.live()) return messages;
+		let filtered;
+		for (const [index, message] of messages.entries()) {
+			const jobs = message.details?.jobs;
+			if (message.role === "custom" && message.customType === "async-result" && Array.isArray(jobs) && jobs.length) {
+				const targets = jobs.map(job => resultTarget(job, ctx));
+				for (const target of targets) {
+					if (!target || target.start > message.timestamp || target.consumed) continue;
+					target.consumed = true;
+					hint(ctx, target);
+				}
+				if (targets.every(target => target?.consumed && target.start <= message.timestamp)) {
+					filtered ??= messages.slice(0, index);
+					if (synthetic && index === messages.length - 1 && !ctx.hasPendingMessages()) ctx.abort();
+					continue;
+				}
+			}
+			filtered?.push(message);
+		}
+		return filtered ?? messages;
+	}
+
 	pi.on("context", (event, ctx) => {
-		event = { ...event, messages: intonation.context(event.messages, ctx) };
 		bind(ctx);
+		event = { ...event, messages: intonation.context(nativeResults(event.messages, ctx), ctx) };
 		const facts = journal(ctx);
 		const records = facts.active;
 		let lastInput, messages;
@@ -1532,12 +1589,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	return {
 		hasOwnerPr, hasObligation, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
-		hint(ctx, { key, responsibility, revision }) {
-			if (!owner?.rmb || !owner.live() || ctx.sessionManager.getSessionId() !== sessionId) return;
-			try { owner.rmb.hint({ key, responsibility, revision }); }
-			catch { unavailable(ctx, "Remembrancer storage unavailable"); scheduleTimer(ctx); return; }
-			refresh(ctx, owner);
-		},
+		hint,
 		/** Inventory this PR's watches; any damaged registration may match it and is reported. */
 		inspectPr(ctx, identity) {
 			bind(ctx);

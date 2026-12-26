@@ -151,6 +151,38 @@ export default function registerPrRecoveryChecks(check, withStore) {
 		assert.equal(fresh.lastSuccess.at, 240000);
 		assert.equal(fresh.attention, "feedback");
 	});
+	for (const field of ["base", "head"]) test(`a moving ${field} during CI expires a backed-off review`, async s => {
+		await s.register("ci");
+		await s.register("review");
+		await s.advance(0);
+		await s.advance(120000);
+		const prior = await s.inspect("review");
+		assert.equal(prior.next.due, 360000);
+		s.source.onRead = () => { s.source[field] = "e".repeat(40); };
+		await s.advance(120000);
+		const ci = await s.inspect("ci");
+		assert.equal(ci.coverage, "incomplete");
+		assert.equal(ci.lastSuccess.at, 120000);
+		const review = await s.inspect("review");
+		assert.equal(review.lastSuccess.at, 240000);
+		assert.equal(review.lastSuccess.revision[field], s.source[field]);
+	});
+	test("mixed native results and user input survive a bound hint", async s => {
+		const job = { id: "ci", type: "extension", ownerId: s.ctx.agent.id, startTime: 0 };
+		s.ctx.getAsyncJobSnapshot = () => ({ running: [job] });
+		await s.register("ci");
+		await s.change("bind", "ci", { revision: 1, jobId: job.id });
+		const result = { role: "custom", customType: "async-result", timestamp: 1, details: {
+			jobs: [{ type: "extension", jobId: "ci" }, { type: "task", jobId: "other" }] } };
+		const user = { role: "user", content: "A separate question" };
+		await s.fire("agent_start");
+		assert.deepEqual((await s.context([user, result])).messages, [user, result]);
+		assert.ok(!s.ctx.aborted);
+		await s.fire("before_agent_start");
+		await s.fire("agent_start");
+		assert.deepEqual((await s.context([user, { ...result, details: { jobs: result.details.jobs.slice(0, 1) } }])).messages, [user]);
+		assert.ok(!s.ctx.aborted);
+	});
 	test("a revision change during a shared read fences only that consumer", async s => {
 		await s.register("ci");
 		await s.register("landing");
@@ -163,13 +195,21 @@ export default function registerPrRecoveryChecks(check, withStore) {
 		assert.equal(s.source.calls.filter(path => path === "actions/runs").length, 1);
 	});
 	for (const outcome of ["closed", "merged"]) test(`open ready PR stays active until ${outcome}`, async s => {
+		await s.register("ci");
 		await s.register("currency");
+		await s.register("review");
 		await s.advance(0);
+		await s.advance(120000);
 		assert.equal((await s.inspect("currency")).lifecycle, "active");
+		assert.equal((await s.inspect("review")).next.due, 360000);
 		s.source.state = "closed";
 		s.source.merged = outcome === "merged";
 		await s.advance(120000);
-		assert.equal((await s.inspect("currency")).completion.outcome, outcome);
+		for (const scope of ["ci", "currency", "review"]) {
+			const saved = await s.inspect(scope);
+			assert.equal(saved.lifecycle, "discharged");
+			assert.equal(saved.completion.outcome, outcome);
+		}
 		assert.equal(s.timers.size, 0);
 	});
 }

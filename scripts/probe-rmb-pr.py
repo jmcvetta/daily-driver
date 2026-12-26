@@ -66,13 +66,16 @@ class GitHub(BaseHTTPRequestHandler):
         self.reply({}, 403)
 
 
-def proof(base, model, github, abrupt, failure, standalone=False):
-    phase = f'PR_SEED_{int(abrupt)}_{int(failure)}_{int(standalone)}'
+def proof(base, model, github, abrupt, failure, standalone=False, native=False):
+    phase = f'PR_SEED_{int(abrupt)}_{int(failure)}_{int(standalone)}_{int(native)}'
     key = KEY.replace('pr:', 'review-cycle:') if standalone else KEY
     scopes = ['ci', 'review'] if standalone else ['ci', 'review', 'currency', 'landing']
     FIXTURE['STEPS'][phase] = [('daily_driver_watch', {'action': 'register', 'key': key, 'obligation': {
         'responsibility': scope, 'condition': scope, 'kind': 'wait', 'due': 120000,
         'authority': ['observe', 'notify'], 'limits': ['read-only']}}) for scope in scopes]
+    if native:
+        FIXTURE['STEPS'][phase].append(('daily_driver_watch', {'action': 'bind', 'key': key, 'obligation': {
+            'responsibility': 'ci', 'revision': 1, 'jobId': 'ci-proof'}}))
     adapter = base / 'adapter.js'
     trace = base / 'trace'
     adapter.write_text(f'''import dailyDriver from {json.dumps(str(ROOT / 'extensions/daily-driver.js'))};
@@ -91,6 +94,15 @@ export default function(pi) {{
     }};
     dailyDriver(pi, {{ rmb: {{ host: 'example.org', client, now,
         authenticate: async () => ({{ token: 'isolated', principal: 'proof', scope: 'read' }}) }} }});
+    if (process.env.NATIVE) {{
+        let finish;
+        pi.on('before_agent_start', (_, ctx) => {{
+            if (finish) return;
+            const ready = new Promise(resolve => {{ finish = resolve; }});
+            emit(ctx.startAsyncJob('CI proof', async () => {{ await ready; return 'NATIVE_RESULT_ONLY'; }}));
+        }});
+        pi.on('agent_end', () => finish?.());
+    }}
     pi.on('context', event => {{
         if (event.messages.some(m => m.customType === 'daily-driver.remembrance' && m.content)) emit('admitted');
     }});
@@ -99,12 +111,15 @@ export default function(pi) {{
     env = FIXTURE['profile'](base, model, adapter)
     env['PROOF_TIME'] = '0'
     github.calls.clear()
-    github.result = 'pending'
+    github.result = 'failure' if native else 'pending'
+    if native:
+        env['NATIVE'] = '1'
     signals = []
 
     def observe(messages):
         for message in messages:
             text = PROBE['text'](message['content'])
+            assert 'NATIVE_RESULT_ONLY' not in text
             if 'CI failed for ' in text:
                 signals.append(text)
 
@@ -117,6 +132,17 @@ export default function(pi) {{
         for index in range(len(scopes)):
             record = json.loads(model.results[phase, index])['record']
             assert record['responsibility'] == scopes[index]
+        if native:
+            binding = model.results[phase, len(scopes)]
+            assert binding.startswith('{') and json.loads(binding)['jobId'] == 'ci-proof', binding
+            rpc.until(lambda event: event.get('type') == 'message_start' and
+                      event['message'].get('customType') == 'daily-driver.remembrance')
+            rpc.terminal()
+            assert model.counts[phase] == len(scopes) + 3 and len(signals) == 1
+            assert trace.read_text().splitlines().count('admitted') == 1
+            assert github.calls.count('actions/runs') == 1 and not github.updates
+            print('Native CI job: 1 early examination, 0 result inputs, 1 failure admission and model call', flush=True)
+            return
         original = state(rpc, 'before', 'get_state')['sessionId']
         state(rpc, 'fork', 'fork')
         resumed = state(rpc, 'after', 'get_state')
@@ -177,7 +203,7 @@ if __name__ == '__main__':
         for server in (model, github):
             threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            for case in ((False, True), (True, False), (True, True), (False, False), (False, True, True)):
+            for case in ((False, True, False, True), (False, True), (True, False), (True, True), (False, False), (False, True, True)):
                 with tempfile.TemporaryDirectory(prefix='rmb-pr-') as directory:
                     proof(Path(directory), model, github, *case)
         finally:

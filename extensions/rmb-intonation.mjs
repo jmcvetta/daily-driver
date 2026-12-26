@@ -70,11 +70,13 @@ export function installIntonation(pi, identity, report) {
 			const turn = { owner, ctx, store, key, responsibility, scope: record.scope, request: queued.delivery.request,
 				id: randomUUID(), session: ctx.sessionManager.getSessionId(), text, tools: new Set() };
 			active = turn;
+			// Omp can fold an aside into history without starting a turn after
+			// a native result was fenced. Request a distinct next turn instead.
 			// An enqueue rejection is not evidence that an admitted turn ended.
 			const refused = () => { if (!turn.admitted) finish(turn, "failed"); };
 			try {
 				Promise.resolve(pi.sendMessage({ customType: MESSAGE, content: "", display: false,
-					attribution: "agent", details: { id: turn.id } }, { deliverAs: "aside", triggerTurn: true })).catch(refused);
+					attribution: "agent", details: { id: turn.id } }, { deliverAs: "nextTurn", triggerTurn: true })).catch(refused);
 			} catch { refused(); }
 		},
 		context(messages, ctx) {

@@ -10,7 +10,7 @@ import { obligations } from "../extensions/rmb-obligations.mjs";
 import { selectDue } from "../extensions/rmb-considerance.mjs";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
-import registerPrRecoveryChecks from "./rmb-pr-cases.mjs";
+import registerPrCases from "./rmb-pr-cases.mjs";
 
 const originalPath = process.env.PATH;
 const ENTRY = "daily-driver-watch";
@@ -313,6 +313,22 @@ function competingCheckpoint(root, due) {
 	});
 }
 
+function watchFixture(check) {
+	return function watchCheck(name, run) {
+		check(`watch continuations: ${name}`, async () => {
+			const sessions = [];
+			const create = async options => { const session = fixture(options); sessions.push(session); await session.start(); return session; };
+			try { await run(create); }
+			finally { for (const session of sessions.reverse()) await session.close(); }
+		});
+	};
+}
+
+/** Run the HTTP-backed PR scenarios in their own group with the same managed timers. */
+export function registerPrRecoveryChecks(check) {
+	registerPrCases(watchFixture(check), withStore);
+}
+
 /** Register offline behavioral regressions for coalescing, hydration, and watch lifecycle safety. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
 	check("Obligation inspection creates nothing and cannot assert the native owner", async () => {
@@ -484,15 +500,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 		assert.throws(() => run("discharge", { ...epicEvidence, outcome: "closed", blockers: [] }, epic), /completion/);
 		assert.equal(run("discharge", { ...epicEvidence, outcome: "coordinated" }, epic).lifecycle, "discharged");
 	}));
-	function watchCheck(name, run) {
-		check(`watch continuations: ${name}`, async () => {
-			const sessions = [];
-			const create = async options => { const session = fixture(options); sessions.push(session); await session.start(); return session; };
-			try { await run(create); }
-			finally { for (const session of sessions.reverse()) await session.close(); }
-		});
-	}
-	registerPrRecoveryChecks(watchCheck, withStore);
+	const watchCheck = watchFixture(check);
 	check("Considerance selection alone cannot establish coverage", () => withStore((run, root) => {
 		const store = obligations(actor, () => 200, root);
 		for (const responsibility of ["ci", "review", "landing"]) run("register", { ...registration, responsibility });

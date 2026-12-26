@@ -6,10 +6,10 @@ function matches(record, hint) {
 }
 
 /** Select locally without contacting a source, advancing a clock or consuming evidence. */
-export function selectDue(store, time, resume = false, hints = []) {
+export function selectDue(store, time, resume = false, hints = [], active = store.active()) {
 	const due = [];
 	let deadline = Infinity;
-	for (const record of store.active()) {
+	for (const record of active) {
 		if (record.holds.includes(record.scope) || !record.authority.includes("observe")) continue;
 		if (record.next.due <= time || (resume && record.pending.some(item => !record.holds.includes(item.scope))) ||
 			hints.some(hint => matches(record, hint))) due.push(record);
@@ -130,13 +130,14 @@ export function remembrancer({ agent, ctx, now, root, begin, report, live, signa
 		},
 		deadline() { return selectDue(store, now(), resume, hints).deadline; },
 		async consider() {
-			const { due } = selectDue(store, now(), resume, hints);
+			const active = store.active();
+			const { due } = selectDue(store, now(), resume, hints, active);
 			const returning = resume;
 			resume = false;
 			hints = [];
 			if (!due.length || !live()) return;
 			if (!begin) throw new Error("Remembrancer consumers unavailable");
-			const actions = await begin({ ctx, signal, due, store, now, resume: returning });
+			const actions = await begin({ ctx, signal, active, due, store, now, resume: returning });
 			try {
 				for (const record of due) {
 					if (!live()) return;

@@ -73,7 +73,9 @@ export function createExaminations({ pass, access, context, listServices, now = 
 	}
 	async function stablePr(repository, original) {
 		const final = await pr(repository, original.number, true);
-		requireEvidence(same(subjectKey(original), subjectKey(final)));
+		if (!same(subjectKey(original), subjectKey(final))) {
+			throw Object.assign(new Gap("insufficient"), { moved: true });
+		}
 		return final;
 	}
 	async function prStatus(subject) {
@@ -98,8 +100,9 @@ export function createExaminations({ pass, access, context, listServices, now = 
 		const base = await read(subject.repository, branch, { projection: "tip" });
 		const comparison = await read(subject.repository, `compare/${base}...${first.head.sha}`, { projection: "comparison" });
 		const second = await read(subject.repository, branch, { projection: "tip", fresh: true });
+		if (base !== second) throw Object.assign(new Gap("insufficient"), { moved: true });
 		const final = await stablePr(subject.repository, first);
-		requireEvidence(sha(base) && base === second && comparison.base === base && sha(comparison.mergeBase) && typeof final.mergeable === "boolean" && final.mergeable === first.mergeable && final.mergeable_state === first.mergeable_state);
+		requireEvidence(sha(base) && comparison.base === base && sha(comparison.mergeBase) && typeof final.mergeable === "boolean" && final.mergeable === first.mergeable && final.mergeable_state === first.mergeable_state);
 		return { revision: { head: first.head.sha, base }, facts: { base, includesBase: comparison.mergeBase === base, conflict: !final.mergeable || final.mergeable_state === "dirty" } };
 	}
 	async function ci(subject) {
@@ -259,7 +262,8 @@ export function createExaminations({ pass, access, context, listServices, now = 
 					return { variant: request.variant, subject, status: "success", observedAt: now(), ...result };
 				} catch (error) {
 					if (!(error instanceof Gap)) throw error;
-					return { variant: request.variant, subject, status: error.reason, ...(error.retryAt ? { retryAt: error.retryAt } : {}) };
+					return { variant: request.variant, subject, status: error.reason,
+						...(error.moved ? { moved: true } : {}), ...(error.retryAt ? { retryAt: error.retryAt } : {}) };
 				}
 			})();
 			inflight.set(key, pending);

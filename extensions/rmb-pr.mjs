@@ -5,7 +5,7 @@ const digest = value => createHash("sha256").update(JSON.stringify(value)).diges
 function gap(answer, now) {
 	const incomplete = answer.status === "insufficient";
 	return { coverage: incomplete ? "incomplete" : "failed", failure: incomplete ? "incomplete" : "unavailable",
-		observedAt: now(), deadline: answer.retryAt };
+		observedAt: now(), deadline: answer.retryAt, invalidateDependents: answer.moved };
 }
 
 function feedbackFacts(facts) {
@@ -15,7 +15,8 @@ function feedbackFacts(facts) {
 }
 
 /** Examine current PR facts and decide separately for each due responsibility. Never authorize a write. */
-export function prActions({ examinations, now }) {
+export function prActions({ examinations, now, active }) {
+	const moved = () => gap({ status: "insufficient", moved: true }, now);
 	async function examine(record) {
 		const { key, scope, responsibility, lastSuccess } = record;
 		if (!["currency", "ci", "review", "landing"].includes(scope) ||
@@ -29,11 +30,13 @@ export function prActions({ examinations, now }) {
 		if (status.status !== "success") return gap(status, now);
 		const { state, draft, head, target, source } = status.facts;
 		const material = { state, draft };
-		if (state !== "open") return { coverage: "covered", observedAt: status.observedAt, revision: { head }, material };
+		if (state !== "open") return { coverage: "covered", observedAt: status.observedAt, revision: { head }, material,
+			siblings: active.filter(item => item.key === key && item.responsibility !== responsibility)
+				.map(item => ({ responsibility: item.responsibility, revision: item.revision })) };
 		const currency = await ask("branch-currency");
 		if (currency.status !== "success") return gap(currency, now);
 		const { base, includesBase, conflict } = currency.facts;
-		if (currency.revision.head !== head) return gap({ status: "insufficient" }, now);
+		if (currency.revision.head !== head) return moved();
 		const revision = { head, base, target, source };
 		Object.assign(material, { includesBase, conflict });
 		let attention;
@@ -45,7 +48,7 @@ export function prActions({ examinations, now }) {
 			if (scope === "ci" || scope === "landing") {
 				const ci = await ask("ci-status");
 				if (ci.status !== "success") return gap(ci, now);
-				if (ci.revision !== head) return gap({ status: "insufficient" }, now);
+				if (ci.revision !== head) return moved();
 				material.ci = { state: ci.facts.state, failures: ci.facts.failures.length,
 					digest: digest([ci.facts.checks, ci.facts.statuses, ci.facts.workflows]),
 					failureDigest: digest(ci.facts.failures) };
@@ -54,7 +57,7 @@ export function prActions({ examinations, now }) {
 			if (scope === "review" || scope === "landing") {
 				const feedback = await ask("pr-feedback");
 				if (feedback.status !== "success") return gap(feedback, now);
-				if (feedback.revision !== head) return gap({ status: "insufficient" }, now);
+				if (feedback.revision !== head) return moved();
 				material.feedback = feedbackFacts(feedback.facts);
 				const previous = lastSuccess?.material?.feedback;
 				const changed = previous ? previous.digest !== material.feedback.digest || lastSuccess.revision.head !== head :
@@ -73,7 +76,7 @@ export function prActions({ examinations, now }) {
 			const final = await ask("branch-currency");
 			if (final.status !== "success") return gap(final, now);
 			if (final.revision.head !== head || final.revision.base !== base || final.facts.conflict !== conflict ||
-				final.facts.includesBase !== includesBase) return gap({ status: "insufficient" }, now);
+				final.facts.includesBase !== includesBase) return moved();
 		}
 		return { key, scope, coverage: "covered", revision, observedAt: now(), material, invalidateDependents: true,
 			attention: scope === responsibility ? attention : undefined };
