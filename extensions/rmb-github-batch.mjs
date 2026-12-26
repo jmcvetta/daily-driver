@@ -10,6 +10,7 @@ export function createBlockerReader(state) {
 		function readBlockers({ repository, access, number, fresh = false }) {
 			if (state.closed || !/^[\w.-]+\/[\w.-]+$/.test(repository) || !access?.token ||
 				!Number.isSafeInteger(number) || number < 1 || number > 2147483647) return Promise.resolve(unknown);
+			repository = repository.toLowerCase();
 			const { token, principal, scope } = access;
 			const share = [principal, scope].every(part => typeof part === "string" && part.trim());
 			const epoch = state.generation;
@@ -126,6 +127,10 @@ export function createBlockerReader(state) {
 					for (const [index, item] of remaining.entries()) {
 						const alias = `s${index}`;
 						item.retain &&= retain;
+						if (!item.retain && item.track && blockerReads.get(item.key) === item.result) {
+							blockerReads.delete(item.key);
+							item.track = false;
+						}
 						try {
 							const error = value.errors?.find(error => error.path[0] === alias);
 							if (error?.type === "RATE_LIMITED") {
@@ -163,7 +168,6 @@ export function createBlockerReader(state) {
 							} else {
 								if (item.nodes.length !== totalCount) throw new Error("Missing page");
 								finish(item, immutable({ known: true, value: item.nodes }));
-								if (!item.retain && item.track && blockerReads.get(item.key) === item.result) blockerReads.delete(item.key);
 							}
 						} catch {
 							finish(item, unknown);

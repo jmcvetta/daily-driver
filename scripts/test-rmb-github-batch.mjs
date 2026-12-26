@@ -16,7 +16,7 @@ async function endpoint(t, handler, options = {}) {
 		for await (const chunk of req) body += chunk;
 		const call = { method: req.method, body: body ? JSON.parse(body) : null };
 		calls.push(call);
-		const response = handler(call, calls.length);
+		const response = await handler(call, calls.length);
 		res.writeHead(response.status ?? 200, { "content-type": "application/json", ...response.headers });
 		res.end(JSON.stringify(response.value));
 	});
@@ -82,6 +82,47 @@ test("fresh answers replace reusable results and retry deadlines preserve prior 
 	assert.equal((await pass.readBlockers(question(1))).known, true);
 	assert.equal(calls.length, 3);
 	time += 60001;
+	pass.close();
+});
+
+test("case variants share one subject answer", async t => {
+	const { client, calls } = await endpoint(t, call => response(call));
+	const pass = client.considerance();
+	const [a, b] = await Promise.all([
+		pass.readBlockers(question(1)),
+		pass.readBlockers({ ...question(1), repository: "Example/Project" }),
+	]);
+	assert.deepEqual(a.value, [expected(1)]);
+	assert.deepEqual(b.value, a.value);
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0].body.variables.number1, undefined);
+	pass.close();
+});
+
+test("restricted first pages cannot be reused while pagination is pending", async t => {
+	const arrived = Promise.withResolvers();
+	const release = Promise.withResolvers();
+	let pageTwo = 0;
+	const { client, calls } = await endpoint(t, async call => {
+		const cursor = call.body.variables.after0;
+		if (cursor && ++pageTwo === 1) {
+			arrived.resolve();
+			await release.promise;
+		}
+		const result = response(call, { 1: () => cursor ?
+			{ totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [blocker(2)] } :
+			{ totalCount: 2, pageInfo: { hasNextPage: true, endCursor: "next" }, nodes: [blocker(1)] } });
+		if (!cursor) result.headers = { "cache-control": "no-store" };
+		return result;
+	});
+	const pass = client.considerance();
+	const first = pass.readBlockers(question(1));
+	await arrived.promise;
+	const second = await pass.readBlockers(question(1));
+	assert.deepEqual(second.value, [expected(1), expected(2)]);
+	assert.equal(calls.length, 4);
+	release.resolve();
+	assert.deepEqual((await first).value, second.value);
 	pass.close();
 });
 
