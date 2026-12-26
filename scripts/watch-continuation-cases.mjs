@@ -364,18 +364,19 @@ print('{"version":1,"inspection":{}}')
 		try {
 			writeFileSync(executable, `#!/usr/bin/python3
 import json, sys, time
-request = json.load(sys.stdin)["trigger"]
-if request.get("resume") or request.get("hints"):
-    print(json.dumps({"version":1,"deadline":int(time.time()*1000) + 60000}))
+requests = json.load(sys.stdin)["triggers"]
+if any(request.get("resume") or request.get("hints") for request in requests):
+    sequences = [hint["sequence"] for request in requests for hint in request.get("hints", [])]
+    print(json.dumps({"version":1,"deadline":int(time.time()*1000) + 60000,"notice":str(sequences)}))
 else:
     print(json.dumps({"version":1,"error":"Obligation database unavailable"}))
 `, { mode: 0o700 });
 			let reminders = 0;
 			const reminder = s.ctx.setTimeout(() => reminders++, 1);
-			await using(executable, () => s.fire("session_start"));
-			assert.equal(s.timers.size, 2);
-			const hints = [{ key: PR_RUN, scope: "ci", sequence: 1 }];
-			await using(executable, () => s.service.rmbResult(s.ctx, hints));
+			const resumed = using(executable, () => s.fire("session_start"));
+			const hint = sequence => s.service.rmbResult(s.ctx, [{ key: PR_RUN, scope: "ci", sequence }]);
+			await Promise.all([resumed, hint(1), hint(3), hint(2)]);
+			assert.deepEqual(s.diagnostics.map(([notice]) => notice), ["[]", "[1, 3, 2]"]);
 			assert.equal(s.timers.size, 2);
 			assert.ok(s.timers.has(reminder));
 			await s.advance(1);

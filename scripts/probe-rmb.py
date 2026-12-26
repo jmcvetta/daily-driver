@@ -176,7 +176,7 @@ os.write(fd, raw)
 os.lseek(fd, 0, 0)
 os.dup2(fd, 0)
 with open({str(log)!r}, "a") as out:
-    print(os.getpid(), json.loads(raw).get("trigger"), file=out)
+    print(os.getpid(), *json.loads(raw)["triggers"], file=out)
 with open({str(started)!r}, "w") as out:
     print(os.getpid(), file=out)
 os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")

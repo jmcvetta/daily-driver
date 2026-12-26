@@ -37,10 +37,13 @@ export async function invokeRmb(ctx, params, signal) {
 	return reply;
 }
 
-async function exchange(ctx, operation, signal) {
+function executablePath() {
+	return process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
+}
+
+async function exchange(ctx, operation, signal, executable = executablePath()) {
 	const session = ctx.sessionManager?.getSessionId?.();
 	const agent = binding(ctx);
-	const executable = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
 	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
 	const input = JSON.stringify({ version: 1, agent, ...operation });
 	if (Buffer.byteLength(input) > 65536) throw new Error("Oversized rmb request");
@@ -75,38 +78,47 @@ async function exchange(ctx, operation, signal) {
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
 export function connectRmb(ctx, signal) {
 	let timer;
-	let generation = 0;
+	const executable = executablePath();
 	let active;
+	let pending = [];
 	function clear() {
 		if (timer !== undefined) ctx.clearTimer(timer);
 		timer = undefined;
 	}
 	signal.addEventListener("abort", clear, { once: true });
-	return async function trigger(event = {}) {
-		if (signal.aborted) return;
-		// Serialize native calls so that a late reply cannot replace a newer
-		// timer. Rust coalesces the actual work against the committed facts.
-		while (active) await active;
-		if (signal.aborted) return;
-		const expected = ++generation;
-		clear();
+	async function drain() {
 		try {
-			const pass = exchange(ctx, { trigger: event }, signal);
-			active = pass.catch(() => {});
-			const reply = await pass;
-			if (signal.aborted) return;
-			if (reply.error) throw new Error(reply.error);
-			if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
-			if (expected !== generation || reply.deadline === null) return;
-			if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
-			// Native timers use a signed 32-bit millisecond delay.
-			timer = ctx.setTimeout(() => {
-				if (expected === generation) return trigger();
-			}, Math.min(2_147_483_647, Math.max(0, reply.deadline - Date.now())));
-		} catch (error) {
-			if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+			while (pending.length && !signal.aborted) {
+				// Forward arrivals together. Only Rust interprets or combines them.
+				const triggers = pending;
+				pending = [];
+				try {
+					const reply = await exchange(ctx, { triggers }, signal, executable);
+					if (signal.aborted) return;
+					if (reply.error) throw new Error(reply.error);
+					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
+					if (pending.length || reply.deadline === null) continue;
+					if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
+					// Native timers use a signed 32-bit millisecond delay.
+					const delay = Math.min(2_147_483_647, Math.max(0, reply.deadline - Date.now()));
+					const id = ctx.setTimeout(() => {
+						if (timer === id) return trigger();
+					}, delay);
+					timer = id;
+				} catch (error) {
+					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+				}
+			}
 		} finally {
 			active = undefined;
 		}
-	};
+	}
+	function trigger(event = {}) {
+		if (signal.aborted) return;
+		clear();
+		pending.push(event);
+		active ??= drain();
+		return active;
+	}
+	return trigger;
 }

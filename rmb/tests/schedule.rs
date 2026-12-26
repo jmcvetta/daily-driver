@@ -128,6 +128,26 @@ fn earlier_wait_and_duplicate_hints_never_delay_coverage() {
 }
 
 #[test]
+fn early_hints_do_not_spend_the_next_poll_or_retry() {
+    for (denied, first) in [(None, 120_000), (Some(Scope::Review), 30_000)] {
+        fixture(|store, run| {
+            register(store, run, Scope::Review, 0);
+            let mut facts = Facts { denied, ..Facts::default() };
+            assert_eq!(pass(store, &mut facts), Some(first));
+            facts.now = 10_000;
+            let hint = |sequence| Hint { key: KEY.into(), scope: Scope::Review, sequence };
+            let trigger = Trigger { resume: false, hints: vec![hint(1), hint(3), hint(2)] };
+            assert_eq!(store.consider(&trigger, &mut facts).unwrap(), Some(first));
+            let duplicate = Trigger { resume: false, hints: vec![hint(3)] };
+            assert_eq!(store.consider(&duplicate, &mut facts).unwrap(), Some(first));
+            assert_eq!(facts.calls, [Scope::Review, Scope::Review]);
+            facts.now = first;
+            assert_eq!(pass(store, &mut facts), Some(first * 3));
+        });
+    }
+}
+
+#[test]
 fn polling_resets_caps_and_uses_the_current_clock() {
     for (scope, seconds) in [(Scope::Ci, vec![120,120,120]), (Scope::Epic, vec![600,600]),
                              (Scope::Review, vec![120,240,480,960,1800,1800])] {

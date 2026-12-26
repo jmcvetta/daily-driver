@@ -26,7 +26,7 @@ struct Envelope {
 #[serde(untagged, deny_unknown_fields)]
 enum Operation {
     Tool { key: String, request: Request },
-    Native { trigger: Trigger },
+    Native { triggers: Vec<Trigger> },
 }
 
 #[derive(Deserialize)]
@@ -91,7 +91,14 @@ fn dispatch() -> Result<Value, Error> {
             let inspection = store.execute(&run, request.responsibility, request.command, live.now())?;
             Ok(json!({"version":1, "inspection":inspection, "refresh":refresh}))
         }
-        Operation::Native { trigger } => {
+        Operation::Native { triggers } => {
+            let mut trigger = Trigger::default();
+            for incoming in triggers {
+                trigger.resume |= incoming.resume;
+                trigger.hints.extend(incoming.hints);
+            }
+            // Store::select reduces hints by normalized run and scope, retaining
+            // the greatest event sequence in this single combined pass.
             let deadline = store.consider(&trigger, &mut live)?;
             let notices = (live.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s)", live.gaps));
             Ok(json!({"version":1, "deadline":deadline, "notice":notices}))

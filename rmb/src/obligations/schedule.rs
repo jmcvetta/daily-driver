@@ -119,9 +119,15 @@ impl Record {
         }
         let interval = self.interval(scope, run, &examination);
         let mut due = observed.saturating_add(interval);
-        if self.plan.due > observed {
-            due = due.min(self.plan.due);
+        let early = self.plan.due > observed && self.plan.due <= due;
+        if early {
+            due = self.plan.due;
         }
+        // A hint or resume that leaves the timer in place did not consume a
+        // polling interval. Still reset on change, recovery or a new gap.
+        let failed = matches!(examination.evidence, Event::Failed(_));
+        let preserve = early && self.failure.is_some() == failed
+            && (failed || (!examination.changed && self.recheck.is_empty()));
         if let Some(earlier) = examination.earlier {
             due = due.min(earlier);
         }
@@ -131,7 +137,9 @@ impl Record {
         self.apply(examination.evidence, observed, scope)?;
         self.plan.due = due;
         let cadence = self.cadence.get_or_insert_default();
-        cadence.interval = interval;
+        if !preserve {
+            cadence.interval = interval;
+        }
         cadence.hint = hint.or(cadence.hint);
         Ok(())
     }
