@@ -203,8 +203,6 @@ flowchart TB
   Commits["commit-message.mjs<br/>Commit attribution text"]
   Notify["notification-policy.mjs<br/>Explicit notification policy and deduplication"]
   Watches["watch-continuation.mjs<br/>Typed watches and bounded continuation state"]
-  Obligations["rmb-obligations.mjs<br/>One obligee's private SQLite records"]
-  Considerance["rmb-considerance.mjs<br/>Live obligation scheduling and decisions"]
   PRTools["pr-supervisor-tools.mjs<br/>Managed supervision operation and transfer"]
   Active["pr-active-supervisor.py<br/>Managed supervision backend"]
   Inbox["pr-supervision-inbox.mjs<br/>Durable fenced owner delivery"]
@@ -242,10 +240,6 @@ flowchart TB
   Publisher -->|"Drafts ready PR, verifies refs, and pushes commit"| Local
   Watches -->|"Schedules or resumes bounded observations"| Pi
   Watches --> Obs
-  Watches -->|"Native work binding, explicit obligation operations"| Obligations
-  Watches -->|"Resume, revision hint or earliest deadline"| Considerance
-  Considerance -->|"Select locally and commit evidence by revision"| Obligations
-  Considerance -->|"Earliest remaining deadline"| Watches
   Obs -->|"Reads PR and epic evidence via Python snapshots"| GitHub
 ```
 
@@ -347,87 +341,10 @@ procedure combining subagent job monitoring, bounded CI watches on child PRs,
 and one `daily_driver_watch` `embark:` backstop (`delaySeconds: 600` default
 route, `wave` quiet condition) to catch dropped events or stalled workers.
 
-### Remembrancer obligations
-
-`daily_driver_watch` accepts an explicit `obligation` instead of journal watch
-parameters. Use a normalized workflow key with `:run:<uuid>` and a
-`responsibility` (`currency`, `review`, `landing`, `ci`, `epic` or `child`).
-Omp uses one session timer for the earliest applicable deadline. Journal
-watches can share that timer, but their deadlines never drive an obligation.
-Inspection alone does not schedule work. Native results can advance a check
-through `hint(ctx, { key, responsibility, revision })`, not wake an agent.
-
-- `register` records `kind` (`action` or `wait`), `condition` (a scope, `merge`,
-  `feedback`, `dependency`, `capacity`, `hold` or `reconcile`), UTC `due` in
-  milliseconds, `authority` (`observe`, `notify`, `update-branch`, `land`) and
-  `limits` (`read-only`, `draft-only`, `no-merge`, `no-update`, `manual`).
-  Use arrays for authority and limits. These describe existing permission;
-  registration does not grant it. Duplicate registration returns the record.
-- `inspect` needs only the key and responsibility. It reads local state and
-  time. `blockers: null` means unknown, `[]` means confirmed absent. Delivery,
-  action evidence and request outcomes are separate.
-- Changes require the last `revision`. `checkpoint` replaces the next step.
-  `hold`, `release` and `stop` also require the current `runRevision`, which
-  advances on any change in the run. They leave completed records intact.
-  `hold` and `release` apply to one `scope` across that run. Release requires
-  fresh evidence before the affected action. `stop` fences the run permanently;
-  `terminate` explicitly ends a responsibility. Neither loses unresolved
-  requests. Only trusted adapters record evidence and settle requests.
-
-`rmb-considerance.mjs` selects due, unheld records locally. A trusted
-`beginConsiderance` adapter receives the due set, live context, store,
-clock, resume flag and abort signal. Share reads within this pass, not
-decisions. `examine(record)` returns scoped evidence with `coverage`,
-`observedAt`, subject `revision`, a safe `material` projection for inspection
-and change detection, and optionally an earlier deadline or confirmed pending
-outcomes. Never put credentials or protected instructions in that projection.
-Evidence older than a pending request cannot settle it or advance the last
-success. `decide(record, result)` assesses
-committed evidence and reassesses a Ministration outcome. The scheduler
-admits an effect before calling `ministrate` or asking Omp to deliver a
-Remembrance. Neither `notice` nor a Remembrance waits for a reply.
-Adapters must cancel local probes on abort and must not detach work. A
-missing adapter or unreadable store reports a gap, not a fallback poll.
-
-Return `remembrance: { matter, text }` from `decide` when the current
-matter needs attention. Use a stable 64-character lowercase hex digest
-for the matter, not the poll time or the delivery attempt. Omp gives
-pending input priority. One durable reservation per agent fences delivery
-across sessions. Only admission to the live conversation sets
-`delivery.conversationAt`. The provider receives the text without a receipt
-request or tracking token. A normal turn ends retries, not the obligation.
-
-Inspection distinguishes a queued ticket, a running turn, interruption
-and exhaustion. A missing terminal event leaves the reservation unresolved,
-even after shutdown. A refused admission or confirmed interruption schedules
-a fresh check after 5, 10, 20 or 40 seconds. An unresolved request prevents
-redelivery. Five attempts exhaust the same matter across restarts.
-If a tool request is unresolved when the turn is interrupted, the pending
-record identifies the attempt, not the tool inputs. Other obligations still
-get examined, but no Remembrance can start a turn for this agent while
-the effect is unknown. Only a fresh Examination
-can settle it with `kind: "tool"`, the matching `request` and a confirmed
-`verified` or `failed` outcome.
-
-CI waits use 120 seconds, epic waits 600 seconds and other stable waits
-double from 120 to 1,800 seconds. A material change resets the interval.
-Read gaps back off independently and retain the previous successful time.
-On shutdown the timer and live probes stop. Resume considers overdue work
-and unresolved requests together against current evidence, not missed ticks.
-
-Omp binds the native role, ID and parent to a random work identifier in the
-session journal. A native fork carries that binding to the new session.
-Unrelated sessions have separate bindings even when both agents are named
-Main. The extension passes one opaque identity to the store, not a session
-ID or a tool-supplied owner. This is application isolation, not a sandbox
-against processes with the same OS credentials. The owner-only SQLite files
-live under `$XDG_STATE_HOME/daily-driver/rmb` (default
-`~/.local/state/daily-driver/rmb`), outside Git and plugin caches.
-
 ### Structured owner continuation (`daily_driver_watch`)
 
 `daily_driver_watch` is a Daily Driver extension tool, not a separate native Omp
-watch API. Journal mode accepts seven actions: `register`, `get`, `checkpoint`, `observe`,
+watch API. It accepts seven actions: `register`, `get`, `checkpoint`, `observe`,
 `disposition`, `stop`, and `recover`. Its parameters are `action`, `key`, and
 optional `delaySeconds`, `state`, `receipt`, `wait`, `items`, and `finish`.
 
@@ -803,8 +720,6 @@ permission requirements.
 | --- | --- | --- |
 | Source and task changes | Git repositories and registered worktrees | Durable task execution state; the primary checkout stays unchanged. |
 | Issues, PRs, reviews, checks | GitHub | Authoritative remote workflow and readiness evidence. |
-| Remembrancer GitHub reads | [`rmb-github.mjs`](../extensions/rmb-github.mjs), private `~/.cache/daily-driver/rmb-github/reads.sqlite` | Each Considerance shares identical reads in memory. Sessions revalidate bounded REST projections with GitHub before reuse. Deleting this cache removes no obligation or pending write. |
-| Remembrancer examinations | [`rmb-examination.mjs`](../extensions/rmb-examination.mjs) | A closed read-only dispatcher combines GitHub reads and explicitly supplied Omp inventories. Results cover one subject and revision, or report a failed or incomplete read without advancing evidence time. |
 | Session identity and transcript | Harness session manager and journal | Owner binding, native evidence references, routing, and recovery. |
 | Structured owner watch records | Omp session journal (`daily-driver-watch` custom entries) plus one in-process timer | Records, holds, dispositions, and quiet baselines are journaled and rebuild on same-session resume. One-use receipts and the timer handle are process-local; timers stop at shutdown and nothing polls across shutdown. |
 | Detached currency watch state | Git common directory `daily-driver-pr-currency/` (or supervisor store) | Retained expected-head update requests prevent duplicate server merges across service restarts. Local to one clone unless the supervisor store is used. |

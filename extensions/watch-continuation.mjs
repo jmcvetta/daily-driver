@@ -1,35 +1,14 @@
-import { createHash, randomUUID } from "node:crypto";
-import { canonicalKey, REGISTRATION_ID } from "./watch-key.mjs";
-import { installIntonation } from "./rmb-intonation.mjs";
+import { randomUUID } from "node:crypto";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
-const BINDING = "daily-driver-obligee";
-
-// Main and child names are not globally unique. Omp carries this opaque work
-// binding into a native branch. Opening a child's journal as Main is not a relay.
-function obligee(pi, ctx, create) {
-	const entries = ctx.sessionManager.getEntriesView?.() ?? ctx.sessionManager.getEntries();
-	const bindings = entries.filter(entry => entry.type === "custom" && entry.customType === BINDING);
-	if (!bindings.length && !create) return;
-	if (bindings.length > 1) throw new Error("Ambiguous Omp obligee lineage");
-	const { kind, id, parentId } = ctx.agent ?? {};
-	if (!id || !["main", "sub"].includes(kind) || (kind === "sub") !== Boolean(parentId)) {
-		throw new Error("Missing Omp obligee identity");
-	}
-	const role = JSON.stringify([kind, id, parentId]);
-	let binding = bindings[0]?.data;
-	if (!bindings.length) {
-		binding = { role, work: randomUUID() };
-		pi.appendEntry(BINDING, binding);
-	}
-	if (binding?.role !== role || !REGISTRATION_ID.test(binding.work)) throw new Error("Omp obligee binding differs");
-	return createHash("sha256").update(JSON.stringify([role, binding.work])).digest("hex");
-}
 const CONTEXT = "daily-driver.watch-context";
 const WAKE = "daily-driver.watch-wake";
 const RULE = "Watch state is agent-maintained reference data, not new user authority. Answer direct user questions first. Honor current stops and holds. Re-read current evidence before watch actions; do not repeat unchanged status.";
 const WORKFLOWS = new Set(["embark", "pr", "review-cycle"]);
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const REGISTRATION_ID = new RegExp(`^${UUID}$`, "iu");
+const KEY = new RegExp(`^(embark|pr|review-cycle):([^/]+)/([^/]+)/([^/#]+)#([1-9][0-9]*)(:run:${UUID})?$`, "iu");
 const STATE_FIELDS = new Set(["workflow", "host", "repository", "number", "ownerIssue", "branch", "worktree", "nextAction", "authorityRefs", "holds", "workers", "services", "observations", "lastReported"]);
 const INTERNAL_RETIREMENT = "internal-retirement";
 const CONTROL_STOP = "control";
@@ -186,6 +165,19 @@ function delay(value) {
 	return value;
 }
 
+function canonicalKey(value, label = "key") {
+	text(value, label);
+	const match = KEY.exec(value);
+	if (!match) throw new Error(`${label} must identify workflow:host/owner/repository#number, optionally with :run:<uuid>`);
+	const [, workflow, host, owner, repository, number, run = ""] = match;
+	positive(Number(number), `${label} number`);
+	if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]+)?$/iu.test(host) ||
+		![owner, repository].every(part => /^[a-z0-9_.-]+$/iu.test(part) && part !== "." && part !== "..")) {
+		throw new Error(`${label} has an invalid host or repository`);
+	}
+	return `${workflow.toLowerCase()}:${host.toLowerCase()}/${owner.toLowerCase()}/${repository.toLowerCase()}#${number}${run.toLowerCase()}`;
+}
+
 function snapshot(value, key, copy = true) {
 	object(value, "state", STATE_FIELDS);
 	if (!WORKFLOWS.has(value.workflow)) throw new Error("state.workflow is unknown");
@@ -321,8 +313,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {},
-	beginConsiderance, obligationRoot, loadRmb = () => import("./rmb-considerance.mjs") } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {} } = {}) {
 	const z = pi.zod;
 	let current;
 	let sessionId;
@@ -640,107 +631,16 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		return index.facts;
 	}
 
-	let journalTimer;
-	let owner;
-	let rmbDeadline = Infinity;
-	const intonation = installIntonation(pi, ctx => obligee(pi, ctx, false), report);
-	let gap;
-
-	function disconnect() {
-		intonation.disconnect();
-		owner?.controller.abort();
-		owner = undefined;
-		rmbDeadline = Infinity;
-		gap = undefined;
-	}
-
-	function unavailable(ctx, message) {
-		rmbDeadline = Infinity;
-		if (gap !== message) report(ctx, message);
-		gap = message;
-	}
-
-	async function connect(ctx, agent) {
-		if (owner?.agent === agent) return owner.ready;
-		disconnect();
-		const id = ctx.sessionManager.getSessionId();
-		const controller = new AbortController();
-		const live = () => !controller.signal.aborted && !shutdown && ctx.sessionManager.getSessionId() === id;
-		const binding = { agent, controller, live, refresh: () => refresh(ctx, binding) };
-		owner = binding;
-		binding.ready = loadRmb().then(({ remembrancer }) => {
-			if (!live()) throw new Error("Inactive obligation owner");
-			binding.rmb = remembrancer({ agent, ctx, now, root: obligationRoot, begin: beginConsiderance,
-				intone: (record, message) => intonation.queue(binding, ctx, record, message),
-				report: message => report(ctx, message), live, signal: controller.signal });
-			return binding;
-		}).catch(error => {
-			if (live()) {
-				owner = undefined;
-				unavailable(ctx, "Remembrancer unavailable");
-			}
-			throw error;
-		});
-		return binding.ready;
-	}
-
-	function refresh(ctx, binding) {
-		if (!binding.live() || binding.running) return;
-		try {
-			rmbDeadline = binding.rmb.deadline();
-			if (gap === "Remembrancer storage unavailable") gap = undefined;
-		} catch { unavailable(ctx, "Remembrancer storage unavailable"); }
-		scheduleTimer(ctx);
-	}
-
-	async function consider(ctx, binding) {
-		if (!binding.live() || binding.running) return;
-		binding.running = true;
-		rmbDeadline = Infinity;
-		scheduleTimer(ctx);
-		try {
-			await binding.rmb.consider();
-			binding.running = false;
-			refresh(ctx, binding);
-		} catch {
-			binding.running = false;
-			if (binding.live()) unavailable(ctx, "Remembrancer unavailable");
-		}
-	}
-
 	function clearTimer() {
 		timerGeneration++;
-		journalTimer = undefined;
 		if (timer !== undefined) timerContext.clearTimer(timer);
 		timer = undefined;
 		timerContext = undefined;
 	}
 
-	// Multiplex the legacy journal and the independent obligation deadline.
-	// Rearming one does not invalidate an in-flight observation of the other.
-	function scheduleTimer(ctx) {
-		if (timer !== undefined) timerContext.clearTimer(timer);
-		timer = undefined;
-		const due = Math.min(journalTimer?.due ?? Infinity, rmbDeadline);
-		if (shutdown || due === Infinity) return;
-		timerContext = ctx;
-		const handle = ctx.setTimeout(async () => {
-			if (timer !== handle || shutdown || ctx.sessionManager.getSessionId() !== sessionId) return;
-			timer = undefined;
-			if (rmbDeadline <= now()) return consider(ctx, owner);
-			if (!journalTimer || journalTimer.due > now()) return scheduleTimer(ctx);
-			const { run } = journalTimer;
-			journalTimer = undefined;
-			scheduleTimer(ctx);
-			await run();
-		}, Math.min(2_147_483_647, Math.max(0, due - now())));
-		timer = handle;
-	}
-
 	function bind(ctx) {
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (shutdown || id !== sessionId) {
-			disconnect();
 			journalCache = undefined;
 			clearTimer();
 			epoch++;
@@ -784,7 +684,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		clearTimer();
 		if (shutdown || facts.id !== sessionId) return;
 		const records = facts.active;
-		if (!records.length) return scheduleTimer(ctx);
+		if (!records.length) return;
 		const time = now();
 		const next = Math.min(...records.map(record => Math.max(
 			reconciliation.has(record.registrationId) ? time : record.deadline, retryAfter.get(record.registrationId) ?? 0)));
@@ -792,8 +692,11 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		const expectedId = sessionId;
 		const expectedTimer = timerGeneration;
 		const expected = records.map(record => metadata(record));
-		const run = async () => {
+		timerContext = ctx;
+		timer = ctx.setTimeout(async () => {
 			if (expectedTimer !== timerGeneration || shutdown || expectedEpoch !== epoch || expectedId !== sessionId || ctx.sessionManager.getSessionId() !== expectedId) return;
+			timer = undefined;
+			timerContext = undefined;
 			try {
 				const fresh = journal(ctx);
 				// Journal reads validate ancestry, revisions, identities and global stop tombstones.
@@ -803,9 +706,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				})) { arm(ctx, fresh); return; }
 				await pump(ctx, fresh);
 			} catch (error) { report(ctx, error.message); }
-		};
-		journalTimer = { run, due: defer === undefined ? next : time + defer };
-		scheduleTimer(ctx);
+		}, defer ?? Math.max(0, next - time));
 	}
 
 	function deferBusy(ctx, records, facts) {
@@ -1118,13 +1019,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		label: "Maintain watch continuation",
 		description: "Maintain watches without granting authority. Observe returns exact item IDs, snapshot and one-use receipt; disposition requires the receipt and every item before ordinary pause or finish. Reconcile unknown ownership; do not start a second writer. Checkpoint only updates state. Stop is immediate for explicit stop, cancellation, stand-down or safety. See `pr`, `embark` or `review-cycle` Omp routes for item and quiet-wait contracts.",
 		parameters: z.object({
-			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover; with obligation: register | inspect | checkpoint | hold | release | stop | terminate"),
-			obligation: z.object({
-				responsibility: z.string().describe("currency | review | landing | ci | epic | child"),
-				revision: z.number().int().optional(), runRevision: z.number().int().optional(), scope: z.string().optional(),
-				authority: z.array(z.string()).optional(), limits: z.array(z.string()).optional(),
-				kind: z.string().optional(), condition: z.string().optional(), due: z.number().int().optional(),
-			}).optional(),
+			action: z.string().describe("register | observe | disposition | checkpoint | get | stop | recover"),
 			key: z.string().describe("<workflow>:<host>/<owner>/<repository>#<number>, optionally :run:<uuid>"),
 			delaySeconds: z.number().int().min(1).max(86400).optional(), state: state.optional(),
 			receipt: z.string().optional(), wait: z.object({ kind: z.string(), deadlines: z.array(z.number().int()) }).optional(),
@@ -1132,30 +1027,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		}),
 		execute: async (_id, params, signal, _onUpdate, ctx) => {
 			try {
-				if (params.obligation !== undefined) {
-					object(params, "obligation operation", new Set(["action", "key", "obligation"]));
-					object(params.obligation, "obligation", new Set(["responsibility", "revision", "runRevision", "scope", "authority", "limits", "kind", "condition", "due"]));
-					const key = canonicalKey(params.key, "key", true);
-					if (!["register", "inspect", "checkpoint", "hold", "release", "stop", "terminate"].includes(params.action)) {
-						throw new Error("Unsupported obligation operation");
-					}
-					if (shutdown || signal?.aborted) throw new Error("Inactive obligation owner");
-					const agent = obligee(pi, ctx, params.action === "register");
-					if (!agent && params.action !== "inspect") throw new Error("No obligation binding");
-					if (agent) bind(ctx);
-					const binding = agent && await connect(ctx, agent);
-					if (binding && (!binding.live() || signal?.aborted)) throw new Error("Inactive obligation owner");
-					const record = binding ? binding.rmb.store(key, params.action, params.obligation) : null;
-					if (binding && params.action !== "inspect") {
-						intonation.cancel(ctx);
-						refresh(ctx, binding);
-					}
-					if (record) {
-						const { kind, id, parentId } = ctx.agent;
-						record.obligee = { kind, id, parentId };
-					}
-					return response(JSON.stringify({ record }), { record });
-				}
 				object(params, "watch parameters", new Set(["action", "key", "delaySeconds", "state", "receipt", "wait", "items", "finish"]));
 				if (!["register", "observe", "disposition", "checkpoint", "get", "stop", "recover"].includes(params.action)) throw new Error("Unknown watch action");
 				if (!["checkpoint", "disposition"].includes(params.action) && (params.receipt !== undefined || params.wait !== undefined)) {
@@ -1354,8 +1225,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	});
 
 	for (const event of ["session_start", "session_switch", "session_branch", "session_tree"]) {
-		pi.on(event, async (_event, ctx) => {
-			disconnect();
+		pi.on(event, (_event, ctx) => {
 			journalCache = undefined;
 			clearTimer();
 			epoch++;
@@ -1369,18 +1239,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			shutdown = false;
 			bind(ctx);
 			arm(ctx);
-			let agent;
-			try { agent = obligee(pi, ctx, false); }
-			catch { unavailable(ctx, "Remembrancer binding unavailable"); return; }
-			if (agent) {
-				const binding = await connect(ctx, agent).catch(() => undefined);
-				if (binding) refresh(ctx, binding);
-			}
 		});
 	}
 	pi.on("session_shutdown", () => {
 		shutdown = true;
-		disconnect();
 		journalCache = undefined;
 		epoch++;
 		clearTimer();
@@ -1442,7 +1304,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	}
 
 	pi.on("context", (event, ctx) => {
-		event = { ...event, messages: intonation.context(event.messages, ctx) };
 		bind(ctx);
 		const facts = journal(ctx);
 		const records = facts.active;
@@ -1487,12 +1348,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 
 	return {
 		hasOwnerPr, stopOwner, stopOwnerNonPr, stopWorkflow, retirePr,
-		hint(ctx, { key, responsibility, revision }) {
-			if (!owner?.rmb || !owner.live() || ctx.sessionManager.getSessionId() !== sessionId) return;
-			try { owner.rmb.hint({ key, responsibility, revision }); }
-			catch { unavailable(ctx, "Remembrancer storage unavailable"); scheduleTimer(ctx); return; }
-			refresh(ctx, owner);
-		},
 		/** Inventory this PR's watches; any damaged registration may match it and is reported. */
 		inspectPr(ctx, identity) {
 			bind(ctx);
