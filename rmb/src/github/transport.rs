@@ -52,6 +52,23 @@ impl Transport {
         url: &Url,
         validator: Option<&str>,
     ) -> Result<Reply, Gap> {
+        self.send_inner(access, request, url, validator, false)
+    }
+
+    /// Send a GraphQL batch query, leaving per-alias GraphQL errors in the envelope
+    /// while still recording any rate-limit deadline on the transport.
+    pub fn send_batch(&self, access: &Access, request: &Request, url: &Url) -> Result<Reply, Gap> {
+        self.send_inner(access, request, url, None, true)
+    }
+
+    fn send_inner(
+        &self,
+        access: &Access,
+        request: &Request,
+        url: &Url,
+        validator: Option<&str>,
+        batch: bool,
+    ) -> Result<Reply, Gap> {
         if let Some(deadline) = self.deadline() {
             return Err(Gap::Limited(deadline));
         }
@@ -124,20 +141,24 @@ impl Transport {
             ),
             _ => return Err(self.deadline().map_or(Gap::Http(status), Gap::Limited)),
         };
-        if matches!(request, Request::Graph { .. })
-            && body
-                .as_ref()
-                .and_then(|v| v["errors"].as_array())
-                .is_some_and(|errors| {
-                    errors.iter().any(|e| {
-                        e["type"] == "RATE_LIMITED" || e["extensions"]["code"] == "RATE_LIMITED"
-                    })
-                })
-        {
+        if matches!(request, Request::Graph { .. }) && rate_limited_body(&body) {
             let until = self.deadline().unwrap_or(fallback);
             self.defer(until);
+            if batch {
+                return Ok(Reply { headers, body });
+            }
             return Err(Gap::Limited(until));
         }
         Ok(Reply { headers, body })
     }
+}
+
+fn rate_limited_body(body: &Option<Value>) -> bool {
+    body.as_ref()
+        .and_then(|v| v["errors"].as_array())
+        .is_some_and(|errors| {
+            errors
+                .iter()
+                .any(|e| e["type"] == "RATE_LIMITED" || e["extensions"]["code"] == "RATE_LIMITED")
+        })
 }
