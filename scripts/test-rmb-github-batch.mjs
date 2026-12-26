@@ -79,6 +79,38 @@ test("epic examinations classify batched authorization errors as failed", async 
 	}
 });
 
+test("scoped denial does not classify an unrelated subject as denied when data is missing", async t => {
+	for (const data of [undefined, null, [], "invalid"]) {
+		const { client } = await endpoint(t, () => ({ value: { data, errors: [{ type: "FORBIDDEN", path: ["s0", "issue"] }] } }));
+		const pass = client.considerance();
+		const [denied, missing] = await Promise.all([1, 2].map(number => pass.readBlockers(question(number))));
+		assert.equal(denied.reason, "failed");
+		assert.equal(missing.reason, "insufficient");
+		assert.equal((await pass.readBlockers(question(1))).reason, "failed");
+		assert.equal((await pass.readBlockers(question(2))).reason, "insufficient");
+		pass.close();
+	}
+});
+
+test("scoped denial preserves an independent complete answer and global denial fails both", async t => {
+	const scoped = await endpoint(t, call => {
+		const value = response(call).value;
+		value.data.s0 = null;
+		value.errors = [{ type: "UNAUTHORIZED", path: ["s0"] }];
+		return { value };
+	});
+	const pass = scoped.client.considerance();
+	const [denied, complete] = await Promise.all([1, 2].map(number => pass.readBlockers(question(number))));
+	assert.equal(denied.reason, "failed");
+	assert.deepEqual(complete.value, [expected(2)]);
+	pass.close();
+	const global = await endpoint(t, () => ({ value: { data: null, errors: [{ type: "FORBIDDEN" }] } }));
+	const globalPass = global.client.considerance();
+	const results = await Promise.all([1, 2].map(number => globalPass.readBlockers(question(number))));
+	assert.deepEqual(results.map(result => result.reason), ["failed", "failed"]);
+	globalPass.close();
+});
+
 test("isolates incomplete pagination and whole-request failure", async t => {
 	const { client } = await endpoint(t, call => response(call, { 2: cursor => cursor ? null : {
 		totalCount: 2, pageInfo: { hasNextPage: true, endCursor: "next" }, nodes: [blocker(2)],
