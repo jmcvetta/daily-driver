@@ -74,10 +74,16 @@ async function services(state, ctx, invoke) {
 	const result = await invoke("Omp service inventory invocation", "omp", ["ps", "list", "--json", "--dir", ctx.cwd]);
 	const actors = serviceInventory(result);
 	return state.services.map(key => {
-		const matches = actors.filter(actor => (actor?.key ?? actor?.name ?? actor?.unit) === key &&
-			actor.cwd === state.worktree && actor.owner === ctx.sessionManager.getSessionId());
+		const named = actors.filter(actor => (actor?.key ?? actor?.name ?? actor?.unit) === key);
+		const matches = named.filter(actor => actor.cwd === state.worktree && actor.owner === ctx.sessionManager.getSessionId());
 		const status = matches[0]?.status ?? matches[0]?.state;
-		if (matches.length !== 1 || typeof status !== "string" || !status.trim()) throw new Error("Service lifecycle is unavailable");
+		if (matches.length !== 1 || typeof status !== "string" || !status.trim()) {
+			if (named.length === 1 && named[0].owner === ctx.sessionManager.getSessionId() &&
+				named[0].cwd === ctx.cwd && ctx.cwd !== state.worktree) {
+				throw new Error("Service worktree does not match its recorded directory; inspect the owned service and, if safe, relaunch it with the documented literal cd <worktree> form (without --)");
+			}
+			throw new Error("Service lifecycle is unavailable");
+		}
 		return { key, status };
 	}).sort((a, b) => a.key.localeCompare(b.key));
 }
