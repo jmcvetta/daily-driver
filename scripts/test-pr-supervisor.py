@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -392,8 +393,16 @@ class GitHubConsumerTests(unittest.TestCase):
     def test_watch_adapter_invokes_real_helper_against_offline_github(self):
         self.prepare_watch()
         self.fixture.write_text(json.dumps(self.state))
-        adapter = (ROOT / "extensions/watch-continuation.mjs").as_uri()
+        plugin = self.base / "plugin"
+        shutil.copytree(ROOT / "extensions", plugin / "extensions")
+        shutil.copytree(ROOT / "scripts", plugin / "scripts")
+        adapter = (plugin / "extensions/watch-continuation.mjs").as_uri()
+        helper = str(plugin / "scripts/pr-supervisor.py")
         program = """import { installWatchContinuations } from %s;
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+const helper = %s;
 const entries = [], handlers = {}, tools = {};
 const schema = () => ({describe(){return this}, optional(){return this}, int(){return this}, min(){return this}, max(){return this}});
 const pi = {zod: {object: schema, string: schema, number: schema, array: schema},
@@ -412,17 +421,32 @@ const state = {workflow:'pr', host:'enterprise.example', repository:'example/pro
   workers:[], services:[], observations:[], holds:[]};
 let r = await call({action:'register', key, state, delaySeconds:120});
 if (r.isError) throw Error(r.details.error);
-r = await call({action:'observe', key});
-if (r.isError) { console.error(r.details.error); process.exitCode=1; }
-else {
-  const receipt = r.details.receipt;
-  const snapshot = r.details.snapshot;
-  const checkpoint = {action:'checkpoint', key, receipt, wait:{kind:'review',deadlines:[]}};
-  const first = await call(checkpoint), second = await call(checkpoint);
-  if (first.isError || !second.isError) throw Error('receipt single-use contract failed');
-  console.log(JSON.stringify(snapshot));
+r = await call({action:'get', key});
+if (r.isError || !r.details.found || r.details.record.lifecycle !== 'active') throw Error('active watch unavailable');
+for (let iteration = 0; iteration < 2; iteration++) {
+  r = await call({action:'observe', key});
+  if (r.isError) { console.error(r.details.error); process.exit(1); }
+  const direct = spawnSync('python3', [helper, 'watch-observe', '--host', 'enterprise.example',
+    '--repository', 'example/project', '--number', '7'], {encoding:'utf8'});
+  if (direct.status !== 0) throw Error('direct helper failed');
+  if (!isDeepStrictEqual(r.details.snapshot.pr, JSON.parse(direct.stdout))) throw Error('helper and adapter differ');
+  if (!isDeepStrictEqual(r.details.items, ['currency', 'review', 'landing'])) throw Error('unexpected item IDs');
+  if (r.details.snapshot.pr.ci !== (iteration ? 'in_flight' : 'success')) throw Error('stale CI evidence');
+  if (!iteration) {
+    const fixture = JSON.parse(readFileSync(process.env.SHADOW_FIXTURE, 'utf8'));
+    const ref = 'commits/' + 'a'.repeat(40);
+    for (const suffix of ['/check-runs?filter=all&per_page=100', '/check-runs?per_page=100']) {
+      fixture.responses[ref + suffix][0].check_runs[0].status = 'in_progress';
+      fixture.responses[ref + suffix][0].check_runs[0].conclusion = null;
+    }
+    writeFileSync(process.env.SHADOW_FIXTURE, JSON.stringify(fixture));
+  }
 }
-""" % json.dumps(adapter)
+const checkpoint = {action:'checkpoint', key, receipt:r.details.receipt, wait:{kind:'review',deadlines:[]}};
+const first = await call(checkpoint), second = await call(checkpoint);
+if (first.isError || !second.isError) throw Error('receipt single-use contract failed');
+console.log(JSON.stringify(r.details.snapshot));
+""" % (json.dumps(adapter), json.dumps(helper))
         def run():
             return subprocess.run(["node", "--input-type=module", "-e", program],
                                   capture_output=True, text=True, env=self.environment, timeout=20)
