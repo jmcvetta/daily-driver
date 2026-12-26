@@ -1,0 +1,282 @@
+import { createHash } from "node:crypto";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+const unknown = Object.freeze({ known: false });
+const isSha = value => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
+const defaultCache = join(homedir(), ".cache", "daily-driver", "rmb-github");
+const capacity = 512;
+
+function privatePath(directory) {
+	if (!process.getuid || resolve(directory) !== directory || directory.split("/").includes("plugins")) return false;
+	for (let path = directory; path !== dirname(path); path = dirname(path)) {
+		if (existsSync(join(path, ".git")) || path.endsWith("/.git")) return false;
+	}
+	mkdirSync(directory, { recursive: true, mode: 0o700 });
+	const info = lstatSync(directory);
+	return realpathSync(directory) === directory && info.isDirectory() &&
+		info.uid === process.getuid() && !(info.mode & 0o077);
+}
+
+// A transaction stores the validator, facts and next page as a single row.
+// Close between accesses: no locks or open handles span a network operation.
+async function cache(directory, action) {
+	if (!directory) return;
+	let db;
+	try {
+		const Database = process.versions.bun ? (await import("bun:sqlite")).Database :
+			(await import("node:sqlite")).DatabaseSync;
+		if (!privatePath(directory)) return;
+		const path = join(directory, "reads.sqlite");
+		if (!existsSync(path)) closeSync(openSync(path, "wx", 0o600));
+		const info = lstatSync(path);
+		if (!info.isFile() || info.nlink !== 1 || info.uid !== process.getuid() || info.mode & 0o077) return;
+		db = new Database(path);
+		db.exec(`CREATE TABLE IF NOT EXISTS reads (identity TEXT UNIQUE, entry TEXT NOT NULL)`);
+		return action(db);
+	} catch {
+		// Missing SQLite support, contention and cache loss cost only a fresh GET.
+	} finally {
+		db?.close();
+	}
+}
+
+function remember(db, identity, entry) {
+	const encoded = JSON.stringify(entry);
+	if (Buffer.byteLength(encoded) > 65536) return;
+	db.exec("BEGIN IMMEDIATE");
+	db.prepare("INSERT OR REPLACE INTO reads VALUES (?, ?)").run(identity, encoded);
+	db.prepare("DELETE FROM reads WHERE rowid <= (SELECT rowid FROM reads ORDER BY rowid DESC LIMIT 1 OFFSET ?)").run(capacity);
+	db.exec("COMMIT");
+}
+
+function project(kind, value) {
+	switch (kind) {
+		case "tip":
+			if (isSha(value?.commit?.sha)) return value.commit.sha;
+			break;
+		case "comments":
+			if (Array.isArray(value) && value.every(item => Number.isSafeInteger(item?.id) && typeof item.updated_at === "string" &&
+				/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(item.updated_at))) {
+				return value.map(({ id, updated_at }) => ({ id, updated_at }));
+			}
+			break;
+		case "comparison":
+			if (isSha(value?.base_commit?.sha) && isSha(value?.merge_base_commit?.sha) &&
+				["ahead", "behind", "identical", "diverged"].includes(value.status)) {
+				return { base: value.base_commit.sha, mergeBase: value.merge_base_commit.sha, status: value.status };
+			}
+			break;
+		case "json":
+			if (value && typeof value === "object") return value;
+	}
+	throw new Error("Incomplete GitHub response");
+}
+
+function nextPage(headers, url) {
+	const links = headers.get("link");
+	if (!links) return null;
+	let next = null;
+	for (const link of links.split(/,\s*(?=<)/)) {
+		const match = /^<([^>]+)>;\s*rel="([^"]+)"$/.exec(link.trim());
+		if (!match) throw new Error("Invalid pagination");
+		if (match[2] !== "next") continue;
+		const target = new URL(match[1], url);
+		if (next || target.origin !== url.origin || target.pathname !== url.pathname ||
+			target.username || target.password || target.hash) throw new Error("Unexpected page");
+		next = target.searchParams.get("page");
+		const expected = new URL(url);
+		expected.searchParams.set("page", next);
+		if (!/^[1-9]\d{0,8}$/.test(next) || expected.href !== target.href) throw new Error("Unexpected page filter");
+	}
+	return next;
+}
+
+function retryDeadline(status, headers, now) {
+	const after = headers.get("retry-after");
+	const reset = headers.get("x-ratelimit-remaining") === "0" && Number(headers.get("x-ratelimit-reset")) * 1000;
+	const deadline = Math.max(reset || 0, after && (/^\d+$/.test(after) ?
+		now + Number(after) * 1000 : Date.parse(after)) || 0);
+	return deadline > now ? deadline : [429, 403].includes(status) ? now + 60000 : 0;
+}
+
+function immutable(value) {
+	if (value && typeof value === "object" && !Object.isFrozen(value)) {
+		for (const child of Object.values(value)) immutable(child);
+		Object.freeze(value);
+	}
+	return value;
+}
+
+function digest(value) {
+	return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+async function request(url, headers, body, timeout) {
+	const response = await fetch(url, {
+		method: body ? "POST" : "GET", headers, body,
+		redirect: "error", cache: "no-store", signal: AbortSignal.timeout(timeout),
+	});
+	if (response.status !== 200) {
+		await response.body?.cancel();
+		return { status: response.status, headers: response.headers };
+	}
+	const decoder = new TextDecoder("utf-8", { fatal: true });
+	let text = "", size = 0;
+	for await (const chunk of response.body) {
+		size += chunk.length;
+		if (size > 8 * 1024 * 1024) throw new Error("Oversized GitHub response");
+		text += decoder.decode(chunk, { stream: true });
+	}
+	return { status: 200, headers: response.headers, value: JSON.parse(text + decoder.decode()) };
+}
+
+function reusable(headers) {
+	return !/\bno-store\b/i.test(headers.get("cache-control") ?? "") &&
+		!headers.get("vary")?.split(",").some(name =>
+			!["accept", "authorization", "x-github-api-version", "accept-encoding"].includes(name.trim().toLowerCase()));
+}
+
+function validator(value) {
+	return typeof value === "string" && /^(W\/)?"[\x21\x23-\x7e]{1,256}"$/.test(value);
+}
+
+function saved(db, identity) {
+	const row = db.prepare("SELECT entry FROM reads WHERE identity = ?").get(identity);
+	if (!row) return;
+	const { etag, facts, next, checksum } = JSON.parse(row.entry);
+	if (validator(etag) && facts != null && (next === null || /^[1-9]\d{0,8}$/.test(next)) &&
+		checksum === digest([identity, etag, facts, next])) return { etag, facts, next };
+}
+
+// createGitHubClient owns a session's write fences and rate deadlines. Supply
+// the trusted REST root (including /api/v3 on GHES) and current access on each
+// read. An unknown principal or permission scope disables all sharing.
+export function createGitHubClient({ root = "https://api.github.com/", cacheDirectory = defaultCache,
+	timeout = 30000, now = Date.now } = {}) {
+	const api = new URL(root);
+	if (!api.pathname.endsWith("/")) api.pathname += "/";
+	if (api.username || api.password || api.search || api.hash ||
+		(api.protocol !== "https:" && !(api.protocol === "http:" && api.hostname === "127.0.0.1"))) {
+		throw new Error("Invalid GitHub endpoint");
+	}
+	const limits = new Map();
+	let generation = 0, pending = 0;
+
+	function beginWrite() {
+		generation++;
+		pending++;
+		let resolved = false;
+		// Call only once the outcome is known, not merely on transport return.
+		return () => {
+			if (resolved) return;
+			resolved = true;
+			pending--;
+			generation++;
+		};
+	}
+
+	function considerance() {
+		const reads = new Map();
+		let closed = false;
+
+		async function read({ repository, access, path, graphql, projection = "json",
+			accept = "application/vnd.github+json", version = "2022-11-28", fresh = false }) {
+			if (closed || !/^[\w.-]+\/[\w.-]+$/.test(repository) || !access?.token) return unknown;
+			const { token, principal, scope } = access;
+			const share = [principal, scope].every(part => typeof part === "string" && part.trim());
+			const auth = digest([api.href, token, principal, scope]);
+			const rateKey = digest([api.href, token]);
+			const headers = { authorization: `Bearer ${token}`, accept, "x-github-api-version": version };
+			let body, url;
+			if (graphql) {
+				if (!/^\s*query\b/.test(graphql.query) || /\b(mutation|subscription)\b/.test(graphql.query) ||
+					path || projection !== "json") return unknown;
+				body = JSON.stringify({ query: graphql.query, operationName: graphql.operationName, variables: graphql.variables });
+				headers["content-type"] = "application/json";
+				url = new URL(api.pathname === "/api/v3/" ? "../graphql" : "graphql", api);
+			} else {
+				url = new URL(`repos/${repository}/${path}`, api);
+				if (!url.href.startsWith(`${api.href}repos/${repository}/`) || url.hash || !path) return unknown;
+			}
+			const epoch = generation;
+			const key = digest([epoch, auth, repository, body ? "POST" : "GET", url.href, body, accept, version, projection]);
+			const track = share && !pending;
+			if (!fresh && track && reads.has(key)) return reads.get(key);
+			const current = () => !closed && epoch === generation && (!track || reads.get(key) === result);
+			let retain = track;
+			const persist = retain && !body && projection !== "json";
+
+			async function page() {
+				const identity = digest([auth, "GET", url.href, accept, version, projection]);
+				const entry = persist && await cache(cacheDirectory, db => saved(db, identity));
+				let etag = entry?.etag;
+				for (let attempt = 0; attempt < 2; attempt++) {
+					if (!current() || limits.get(rateKey) > now()) return;
+					const response = await request(url, etag ? { ...headers, "if-none-match": etag } : headers, body, timeout);
+					const { status, headers: metadata, value } = response;
+					const retryAt = retryDeadline(status, metadata, now());
+					if (retryAt) limits.set(rateKey, Math.max(limits.get(rateKey) ?? 0, retryAt));
+					if (!current()) return;
+					const tag = metadata.get("etag");
+					if (!body && status === 304 && (!etag || (tag && tag !== etag))) {
+						etag = undefined;
+						continue;
+					}
+					if (status !== 200 && !(status === 304 && etag)) return;
+					const allowed = reusable(metadata);
+					if (!allowed || /\bno-cache\b/i.test(metadata.get("cache-control") ?? "")) retain = false;
+					if (body) {
+						if (value?.errors?.some(error => error.type === "RATE_LIMITED") && !retryAt) {
+							limits.set(rateKey, Math.max(limits.get(rateKey) ?? 0, now() + 60000));
+						}
+						if (!value?.data || typeof value.data !== "object" || Array.isArray(value.data) || value.errors?.length) return;
+						return { facts: value.data };
+					}
+					const next = status === 304 && !metadata.has("link") ? entry.next : nextPage(metadata, url);
+					const facts = status === 304 ? entry.facts : project(projection, value);
+					if (persist && (status === 200 || !allowed || next !== entry.next)) {
+						await cache(cacheDirectory, db => {
+							if (!current()) return;
+							const validatorSent = tag ?? (status === 304 ? etag : null);
+							if (allowed && validator(validatorSent)) {
+								remember(db, identity, { etag: validatorSent, facts, next,
+									checksum: digest([identity, validatorSent, facts, next]) });
+							} else db.prepare("DELETE FROM reads WHERE identity = ?").run(identity);
+						});
+					}
+					return { facts, next };
+				}
+			}
+
+			async function collect() {
+				const pages = [];
+				for (let count = 0; count < 100; count++) {
+					const item = await page();
+					if (!item || !current()) return unknown;
+					if (!item.next && !pages.length) return immutable({ known: true, value: item.facts });
+					if (!Array.isArray(item.facts)) return unknown;
+					pages.push(item.facts);
+					if (!item.next) return immutable({ known: true, value: pages.flat() });
+					if (+item.next <= +(url.searchParams.get("page") ?? 1)) return unknown;
+					url.searchParams.set("page", item.next);
+				}
+				return unknown;
+			}
+
+			// Register before starting even a cacheless fetch. A fresh request
+			// supersedes the prior promise, not another consumer's revision.
+			const result = Promise.resolve().then(collect).catch(() => unknown).then(answer => {
+				if (!current()) return unknown;
+				if ((!retain || !answer.known) && track) reads.delete(key);
+				const retryAt = limits.get(rateKey);
+				return !answer.known && retryAt > now() ? { known: false, retryAt } : answer;
+			});
+			if (track) reads.set(key, result);
+			return result;
+		}
+		return { read, close() { closed = true; reads.clear(); } };
+	}
+	return { considerance, beginWrite };
+}
