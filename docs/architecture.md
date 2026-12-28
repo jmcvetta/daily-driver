@@ -351,6 +351,28 @@ procedure combining subagent job monitoring, bounded CI watches on child PRs,
 and one `daily_driver_watch` `embark:` backstop (`delaySeconds: 600` default
 route, `wave` quiet condition) to catch dropped events or stalled workers.
 
+### Legacy Remembrancer handoff
+
+The native migration interface is separate from registration. It does not run
+at startup or accept tool arguments. Omp supplies the original verified binding,
+journal history, Git common directory and any configured supervisor database.
+Rust inspects the sources without changing them. Preparation reserves the
+subject in private SQLite without scheduling work. Keep the receipt: after a
+restart, inspect the reservation and compare revisions before continuing.
+
+Activation requires the exclusive native lease, durable retirement of legacy
+actors, drained services, an empty queue and positive proof of turn termination.
+An idle session alone proves none of these. A changed snapshot needs a fresh
+comparison with the reserved receipt. Stops remain terminal. Uncertain requests,
+unknown controls and delivery attempts without a corresponding Remembrance
+require reconciliation, not a new registration. Do not repeat an expected-head
+write or clear a spent budget to recover coverage. Publication commits the
+reservation, responsibilities and stop or request fences together. The normal
+scheduler uses fresh evidence before any action.
+
+`python3 scripts/probe-rmb.py --migration` exercises the native boundary with
+a disposable journal, local provider and loopback GitHub endpoint.
+
 ### Live Remembrancer scheduling
 
 New PR and standalone review work uses `daily_driver_watch` action `rmb`.

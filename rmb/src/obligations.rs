@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use uuid::Uuid;
 
 mod store;
+/// Reserves and imports verified legacy work under a native retirement fence.
+pub mod migration;
 mod ministration;
 pub use ministration::{Display, Notice, UpdateBasis};
 /// Admits a Remembrance and reconciles native Omp turn events.
