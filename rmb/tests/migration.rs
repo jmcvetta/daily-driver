@@ -98,6 +98,8 @@ fn restart_after_reservation_or_lost_commit_reply_does_not_replay(){
     let fresh=migrate(home,&changed,json!({"refresh":{"receipt":token}}));
     let receipt=&fresh["migration"]["receipt"];
     assert_eq!(activate(home,&changed,receipt)["migration"]["status"],"imported");
+    assert_eq!(inspect(home,"ci")["error"], "Obligation not found for this agent");
+    assert_eq!(inspect(home,"review")["inspection"]["record"]["plan"]["due"],41);
     let currency=inspect(home,"currency");
     assert_eq!(currency["inspection"]["record"]["authority"],"observe");
     assert_eq!(currency["inspection"]["record"]["plan"]["due"],41);
@@ -242,6 +244,48 @@ fn shadow_observation_is_not_authority(){
     let response=activate(home,&s,&token);
     assert_eq!(response["migration"]["status"],"imported");
     assert_eq!(inspect(home,"currency")["inspection"]["record"]["authority"],"observe");
+}
+
+#[test]
+fn managed_v1_is_not_a_shadow_ledger() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path();
+    fs::set_permissions(home, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = home.join("old-managed.sqlite");
+    let db = rusqlite::Connection::open(&path).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    db.execute_batch(r#"PRAGMA user_version=1;
+        CREATE TABLE records(identity,context,stopped,held,next_due,lease_owner,mode);
+        INSERT INTO records VALUES('github.com/example/project/19','{"session":"native-id"}',NULL,NULL,1,NULL,'shadow');
+        CREATE TABLE authorities(identity,state,update_head);
+        INSERT INTO authorities VALUES('github.com/example/project/19','active','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');"#).unwrap();
+    let mut s = source(home);
+    s["supervisor"] = json!(path);
+    let result = migrate(home, &s, json!("prepare"));
+    assert_eq!(result["migration"]["status"], "blocked");
+    assert!(result["migration"]["recovery"].as_str().unwrap().contains("offline upgrade"));
+    assert!(!home.join("daily-driver").exists());
+    assert_eq!(db.query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0)).unwrap(), 1);
+}
+
+#[test]
+fn cleared_pending_does_not_replenish_a_prior_wake() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path();
+    let mut s = source(home);
+    s["journal"][0]["lastDeliveryTime"] = json!(37);
+    let receipt = prepare(home, &s);
+    let result = activate(home, &s, &receipt);
+    assert_eq!(result["migration"]["status"], "prepared");
+    assert!(result["migration"]["recovery"].as_str().unwrap().contains("attempt budget"));
+    assert_eq!(prepare(home, &s), receipt);
+    let mut changed = s.clone();
+    changed["journal"][0]["revision"] = json!(5);
+    changed["journal"][0]["lastDeliveryTime"] = Value::Null;
+    let stale = migrate(home, &changed, json!({"refresh":{"receipt":receipt}}));
+    assert_eq!(stale["migration"]["status"], "blocked");
+    assert_eq!(call(home, json!({"triggers":[{"resume":true}]}))["tickets"], json!([]));
+    assert!(inspect(home, "review")["error"].is_string());
 }
 
 #[test]

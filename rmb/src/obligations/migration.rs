@@ -61,6 +61,7 @@ impl Migration {
         match self.read(store){
             Ok(result)=>result,
             Err(error)=>json!({"status":"blocked","recovery":match error {
+                Error::UpgradeRequired => "Keep version 1 fenced. Obtain an explicit offline upgrade of the managed store before retrying.",
                 Error::Fenced=>"Verify the original native owner, role and exclusive handoff; reconcile competing registrations.",
                 Error::Stale=>"Inspect the reserved revision and refresh with its receipt before activation.",
                 Error::Busy=>"Drain the legacy service, activation, queue and running turn; obtain positive termination evidence.",
@@ -169,7 +170,9 @@ impl Snapshot {
             }
         }
         if !self.stopped && self.expected_head.is_some(){return Some("Verify the outstanding expected-head request against fresh remote evidence; never resubmit it.")}
-        if !self.stopped && (self.watch.pending || self.watch.failed){return Some("Reconcile legacy delivery and the remaining attempt budget before transfer.")}
+        if !self.stopped && self.watch.has_delivery_history() {
+            return Some("Reconcile legacy delivery and the remaining attempt budget before transfer.");
+        }
         None
     }
 
@@ -207,6 +210,9 @@ impl Snapshot {
         let watch = json!(self.watch);
         if old["run"] != json!(self.run) || old["watch"]["registration"] != watch["registration"]
             || old["expected_head"] != json!(self.expected_head) || old["stopped"] == true && !self.stopped {
+            return Err(Error::Stale);
+        }
+        if old["watch"]["last_delivery"].as_u64() > self.watch.last_delivery {
             return Err(Error::Stale);
         }
         if old["watch"] != watch && old["watch"]["revision"].as_u64() >= Some(self.watch.revision) {
@@ -260,7 +266,8 @@ impl Snapshot {
     fn publish(&self,tx:&Transaction<'_>)->Result<(),Error>{
         if self.stopped{tx.execute("INSERT INTO stops VALUES (?)",[serde_json::to_string(&self.run)?])?;}
         let scopes:&[Scope]=match self.run.workflow.as_str(){
-            "pr"=>&[Scope::Currency,Scope::Ci,Scope::Review,Scope::Landing],
+            // The legacy review item already covers CI failures.
+            "pr" => &[Scope::Currency, Scope::Review, Scope::Landing],
             "review-cycle"=>&[Scope::Review],
             _=>&[Scope::Epic],
         };

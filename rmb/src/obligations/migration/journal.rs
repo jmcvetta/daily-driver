@@ -29,11 +29,15 @@ pub(super) struct Watch {
 }
 
 impl Watch {
+    pub(super) fn has_delivery_history(&self) -> bool {
+        self.pending || self.failed || self.last_delivery.is_some()
+    }
+
     pub fn read(source:&Source)->Result<Self,Error>{
         let mut watch=Self::default();
         for raw in &source.journal {
             if !relevant(raw,&source.key)? {continue}
-            let entry:Entry=serde_json::from_value(raw.clone())?;
+            let entry = parse_entry(raw)?;
             if entry.schema!=1 || entry.session_id!=source.session || entry.key!=source.key ||
                 watch.registration.is_some_and(|id|id!=entry.registration_id) || entry.revision<=watch.revision || entry.revision>9_007_199_254_740_991 {return Err(Error::Invalid)}
             watch.revision=entry.revision;
@@ -42,8 +46,9 @@ impl Watch {
         }
         for raw in &source.off_branch {
             if !relevant(raw,&source.key)? {continue}
-            let entry:Entry=serde_json::from_value(raw.clone())?;
+            let entry = parse_entry(raw)?;
             if entry.session_id!=source.session || Some(entry.registration_id)!=watch.registration {return Err(Error::Fenced)}
+            watch.last_delivery = watch.last_delivery.max(entry.last_delivery_time);
             if entry.lifecycle=="stopped"{watch.stopped=true;}
             else if entry.revision>=watch.revision{return Err(Error::Fenced)}
         }
@@ -60,7 +65,9 @@ impl Watch {
         if !matches!(entry.delay_seconds,Some(1..=86400)) {return Err(Error::Invalid)}
         self.due=Some(entry.deadline.ok_or(Error::Invalid)?);
         self.pending=entry.pending.ok_or(Error::Invalid)?;
-        self.last_delivery=entry.last_delivery_time;
+        // A checkpoint can clear pending without proving the previous matter
+        // was resolved. Do not restore attempts after a branch rewind either.
+        self.last_delivery = self.last_delivery.max(entry.last_delivery_time);
         self.failed=entry.last_delivery_error.is_some();
         self.state(entry.state.ok_or(Error::Invalid)?,&entry.key)
     }
@@ -80,6 +87,14 @@ impl Watch {
         }
         Ok(())
     }
+}
+
+fn parse_entry(raw: &Value) -> Result<Entry, Error> {
+    let entry: Entry = serde_json::from_value(raw.clone())?;
+    if !entry.tombstone && (raw.get("lastDeliveryTime").is_none() || raw.get("lastDeliveryError").is_none()) {
+        return Err(Error::Invalid);
+    }
+    Ok(entry)
 }
 
 fn relevant(raw:&Value,key:&str)->Result<bool,Error>{

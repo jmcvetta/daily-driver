@@ -75,7 +75,19 @@ pub(super) fn supervisor(path:&Path,identity:&str,source:&Source)->Result<(Manag
     db.execute_batch("PRAGMA trusted_schema=OFF; BEGIN")?;
     let version:u32=db.query_row("PRAGMA user_version",[],|r|r.get(0))?;
     let mut result=match version {
-        1=>Managed::default(),
+        // A v1 shadow ledger has only records. Older managed ledgers also
+        // report version 1; reading them as shadow would drop actor fences.
+        1 => {
+            let controlled: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table'
+                 AND lower(name) IN ('authorities','obligations','activations','deliveries','handoffs'))",
+                [], |row| row.get(0),
+            )?;
+            if controlled {
+                return Err(Error::UpgradeRequired);
+            }
+            Managed::default()
+        }
         2=>managed(&db,identity,session)?,
         _=>return Err(Error::Invalid),
     };

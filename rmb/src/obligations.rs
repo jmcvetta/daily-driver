@@ -29,6 +29,8 @@ pub enum Error {
     Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
+    #[error("Managed version 1 requires an explicit offline upgrade before migration")]
+    UpgradeRequired,
     #[error("Private obligation storage unavailable")]
     File(#[from] std::io::Error),
     #[error("Obligation database unavailable")]
