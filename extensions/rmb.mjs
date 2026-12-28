@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { availableRmb, reportRmbUnavailable } from "./rmb-install.mjs";
 
 const MAX_REQUEST = 65536;
 const MAX_EXAMINE_REQUEST = 512 * 1024;
@@ -46,6 +47,16 @@ function childEnv() {
 	};
 }
 
+async function readyRmb(ctx, signal) {
+	const path = executablePath();
+	try {
+		return await availableRmb(path, signal);
+	} catch (error) {
+		reportRmbUnavailable(ctx, error, path);
+		throw error;
+	}
+}
+
 function spawnRmb(executable, input, timeout, signal) {
 	return new Promise((resolve, reject) => {
 		const child = execFile(executable, [], {
@@ -66,7 +77,8 @@ function spawnRmb(executable, input, timeout, signal) {
 	});
 }
 
-async function exchange(ctx, operation, signal, executable = executablePath(), timeout = 5000, maxBytes = MAX_REQUEST) {
+async function exchange(ctx, operation, signal, executable, timeout = 5000, maxBytes = MAX_REQUEST) {
+	executable ??= await readyRmb(ctx, signal);
 	const session = ctx.sessionManager?.getSessionId?.();
 	const agent = binding(ctx);
 	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
@@ -178,7 +190,8 @@ export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 	// Caller-supplied native facts are discarded; only adapter-gathered facts are forwarded.
 	const clean = { ...request };
 	delete clean.native;
-	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, executablePath(), 30000, MAX_EXAMINE_REQUEST);
+	const executable = await readyRmb(ctx, signal);
+	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, executable, 30000, MAX_EXAMINE_REQUEST);
 	if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
 		signal?.throwIfAborted();
 		const native = {};
@@ -190,7 +203,7 @@ export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 			native.session_id = ctx.sessionManager.getSessionId();
 		}
 		signal?.throwIfAborted();
-		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, executablePath(), 30000, MAX_EXAMINE_REQUEST);
+		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, executable, 30000, MAX_EXAMINE_REQUEST);
 	}
 	if (!(Array.isArray(reply.evidence) || reply.native_sources || reply.error)) throw new Error("Invalid rmb protocol response");
 	return reply;
@@ -338,7 +351,7 @@ export async function displayOperatorNotice(ctx, text) {
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
 export function connectRmb(ctx, signal, send, api) {
 	let timer;
-	const executable = executablePath();
+	let executable;
 	let active;
 	const pending = [];
 	// Reserve the fixed version, native role, 64-byte lineage and array
@@ -366,6 +379,7 @@ export function connectRmb(ctx, signal, send, api) {
 				// Forward arrivals together. Only Rust interprets or combines them.
 				const triggers = pending.shift();
 				try {
+					executable ??= await readyRmb(ctx, signal);
 					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
 					let reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000, MAX_EXAMINE_REQUEST);
@@ -406,7 +420,10 @@ export function connectRmb(ctx, signal, send, api) {
 					}, delay);
 					timer = id;
 				} catch (error) {
-					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+					if (!signal.aborted) {
+						if (error.message.startsWith("Remembrancer unavailable:")) reportRmbUnavailable(ctx, error, executablePath());
+						else ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+					}
 				}
 			}
 		} finally {

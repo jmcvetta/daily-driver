@@ -353,6 +353,14 @@ route, `wave` quiet condition) to catch dropped events or stalled workers.
 
 ### Live Remembrancer scheduling
 
+The Omp extension starts one non-blocking, load-scoped check for the managed
+Remembrancer executable before journal readiness. If it is absent, the plugin
+installs the locked crate from its own packaged source into a private staging
+directory and publishes only a validated executable. Active sessions await the
+shared result before any Rust exchange; cancellation and session changes cancel
+the waiter, not the installation. Failed installation is reported once, and a
+later plugin load can try again.
+
 New PR and standalone review work uses `daily_driver_watch` action `rmb`.
 Existing legacy and supervised work stays on its original route. Rust
 refuses a competing run for the same PR and checks for existing native

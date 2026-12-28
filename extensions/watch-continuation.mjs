@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { allowLegacyEpic, allowLegacyPr, connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
+import { startRmbInstallation } from "./rmb-install.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -325,6 +326,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
 export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [], allowEpic = allowLegacyEpic } = {}) {
 	const z = pi.zod;
+	startRmbInstallation();
 	let current;
 	let sessionId;
 	let journalCache;
@@ -334,7 +336,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let earlyHints = [];
 	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
 	const rmbOwnedEpics = new Set();
-
 	async function legacyEpicAllowed(ctx, key) {
 		const identity = epicReadIdentity(key);
 		const allowed = identity ? await allowEpic(ctx, identity, rmbSession.signal) : true;
@@ -1333,7 +1334,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		});
 	}
 	pi.on("message_end", (_event, ctx) => {
-		if (earlyHints.length && !shutdown && ctx.sessionManager.getSessionId() === sessionId) return resumeRmb(ctx);
+		if (!shutdown && ctx.sessionManager.getSessionId() === sessionId) return resumeRmb(ctx);
 	});
 	pi.on("session_shutdown", () => {
 		shutdown = true;
