@@ -98,7 +98,7 @@ fn restart_after_reservation_or_lost_commit_reply_does_not_replay(){
     let fresh=migrate(home,&changed,json!({"refresh":{"receipt":token}}));
     let receipt=&fresh["migration"]["receipt"];
     assert_eq!(activate(home,&changed,receipt)["migration"]["status"],"imported");
-    assert_eq!(inspect(home,"ci")["error"], "Obligation not found for this agent");
+    assert_eq!(inspect(home,"ci")["inspection"]["record"]["plan"]["due"],41);
     assert_eq!(inspect(home,"review")["inspection"]["record"]["plan"]["due"],41);
     let currency=inspect(home,"currency");
     assert_eq!(currency["inspection"]["record"]["authority"],"observe");

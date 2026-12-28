@@ -266,8 +266,9 @@ impl Snapshot {
     fn publish(&self,tx:&Transaction<'_>)->Result<(),Error>{
         if self.stopped{tx.execute("INSERT INTO stops VALUES (?)",[serde_json::to_string(&self.run)?])?;}
         let scopes:&[Scope]=match self.run.workflow.as_str(){
-            // The legacy review item already covers CI failures.
-            "pr" => &[Scope::Currency, Scope::Review, Scope::Landing],
+            // Only the CI scope reports check failures on a normal PR.
+            // Standalone review, unlike PR review, reads its own CI evidence.
+            "pr" => &[Scope::Currency, Scope::Ci, Scope::Review, Scope::Landing],
             "review-cycle"=>&[Scope::Review],
             _=>&[Scope::Epic],
         };
