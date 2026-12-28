@@ -8,7 +8,7 @@ use std::{io::ErrorKind, path::Path, time::Duration};
 #[derive(Clone, Copy)]
 pub struct Store<'a> {
     directory: &'a Path,
-    agent: &'a Agent,
+    pub(super) agent: &'a Agent,
 }
 
 impl<'a> Store<'a> {
@@ -173,7 +173,7 @@ impl<'a> Store<'a> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
         let mut db = self.open_for_operation(create, read_only)?;
-        let shared = run.is_pr() && self.attach_updates(&db, read_only)?;
+        let shared = (run.is_pr() || create) && self.attach_updates(&db, read_only)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
         let tx = db.transaction_with_behavior(if read_only {
             TransactionBehavior::Deferred
@@ -181,12 +181,7 @@ impl<'a> Store<'a> {
             TransactionBehavior::Immediate
         })?;
         if create {
-            tx.execute_batch(
-                "CREATE TABLE IF NOT EXISTS obligations (
-                run TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
-                PRIMARY KEY(run, responsibility));
-                CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);",
-            )?;
+            initialize(&tx)?;
         }
         let key = serde_json::to_string(run)?;
         let scope = serde_json::to_string(&responsibility)?;
@@ -221,6 +216,7 @@ impl<'a> Store<'a> {
             record
         } else if let Operation::Register(authority, plan, workflows) = operation {
             check_registration(&tx, run, &key, stopped)?;
+            migration::check_registration(&tx, run)?;
             let mut record = Record::new(authority, plan);
             ministration::invalidate(&tx, run, responsibility, &mut record, true)?;
             record.required_workflows = workflows;
@@ -361,6 +357,16 @@ impl Record {
 }
 
 mod epic;
+
+pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS obligations (
+        run TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
+        PRIMARY KEY(run, responsibility));
+        CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);",
+    )?;
+    Ok(())
+}
 
 // A review inside a PR belongs to that run. A different live run must not
 // independently observe or deliver for the same owner and subject.

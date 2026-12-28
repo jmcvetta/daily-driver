@@ -162,6 +162,9 @@ def exercise(server, base):
         finally:
             rpc.close()
 
+    if sys.argv[1:] == ["--migration"]:
+        from probe_rmb_migration import proof
+        return proof(base, env, extension, server, Rpc)
     if sys.argv[1:] == ["--notice"]:
         from probe_rmb_notice import isolation
         return isolation(base, env, extension, server, Rpc)

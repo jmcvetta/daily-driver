@@ -32,6 +32,7 @@ struct Envelope {
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Operation {
+    Migration { migration: Box<rmb::obligations::migration::Migration> },
     Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
     Legacy { legacy_pr: String },
     LegacyEpic { legacy_epic: String },
@@ -213,12 +214,13 @@ fn dispatch() -> Result<Value, Error> {
         return Err(Error::Invalid);
     }
     let directory = state_directory()?;
-    let large_ok = matches!(envelope.operation, Operation::Examine { .. } | Operation::Native { native: Some(_), .. });
+    let large_ok = matches!(envelope.operation, Operation::Examine { .. } | Operation::Migration { .. } | Operation::Native { native: Some(_), .. });
     if !large_ok && input.len() as u64 > MAX_OBLIGATION_REQUEST {
         return Err(Error::Invalid);
     }
     let store = Store::new(&directory, &envelope.agent)?;
     match envelope.operation {
+        Operation::Migration { migration } => Ok(json!({"version":1,"migration":migration.apply(&store)})),
         Operation::Examine { key, request } => {
             Run::parse(&key)?;
             examine_reply(request, &directory)
