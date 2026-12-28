@@ -285,22 +285,109 @@ def current_install_is_matching(target: Path, stamp_path: Path, fingerprint: str
     return stamp.get("binary_sha256") == sha256_file(target)
 
 
-def atomic_write(path: Path, data: bytes, mode: int) -> None:
-    """Atomically replace one file inside its destination directory."""
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+def remove_staged(path: Path | None) -> None:
+    """Remove one staged temporary file if it has not been moved into place."""
+    if path is None:
+        return
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def stage_file(directory: Path, name: str, data: bytes, mode: int) -> Path:
+    """Write one finished file privately inside its destination directory."""
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{name}.", dir=str(directory))
+    path = Path(temporary)
     try:
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
+        os.chmod(path, mode)
+        return path
     except BaseException:
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
+        remove_staged(path)
         raise
+
+
+def restore_stamp(stamp_path: Path, prior_stamp: bytes | None) -> None:
+    """Restore the previous stamp, or remove the new one when none existed."""
+    if prior_stamp is None:
+        stamp_path.unlink(missing_ok=True)
+        return
+    temporary = stage_file(stamp_path.parent, stamp_path.name, prior_stamp, 0o600)
+    try:
+        os.replace(temporary, stamp_path)
+    except BaseException:
+        remove_staged(temporary)
+        raise
+
+
+def commit_managed_install(
+    target: Path,
+    stamp_path: Path,
+    binary_data: bytes,
+    stamp_data: bytes,
+) -> None:
+    """Replace the executable and its stamp without losing the prior binary.
+
+    The stamp is written before the executable so a stamp-write failure leaves
+    the target untouched. If executable replacement then fails, the prior
+    stamp is restored (or a new stamp removed) so a later run cannot see a
+    false stamp hit against the preserved binary.
+    """
+    if stamp_path.is_symlink():
+        raise SetupError(f"install stamp path must not be a symlink: {stamp_path}")
+    binary_temp: Path | None = None
+    stamp_temp: Path | None = None
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        stamp_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            prior_stamp = stamp_path.read_bytes() if stamp_path.is_file() else None
+            binary_temp = stage_file(target.parent, target.name, binary_data, 0o755)
+        except OSError as error:
+            raise SetupError(
+                f"could not stage the managed executable: {error}; existing rmb was not replaced"
+            ) from None
+        try:
+            stamp_temp = stage_file(stamp_path.parent, stamp_path.name, stamp_data, 0o600)
+        except OSError as error:
+            raise SetupError(
+                f"could not write the install stamp: {error}; existing rmb was not replaced"
+            ) from None
+        try:
+            try:
+                os.replace(stamp_temp, stamp_path)
+            except OSError as error:
+                raise SetupError(
+                    f"could not write the install stamp: {error}; existing rmb was not replaced"
+                ) from None
+            stamp_temp = None
+            try:
+                os.replace(binary_temp, target)
+            except OSError as error:
+                try:
+                    restore_stamp(stamp_path, prior_stamp)
+                except OSError as rollback_error:
+                    try:
+                        stamp_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    raise SetupError(
+                        f"could not replace the managed executable: {error}; prior rmb was preserved "
+                        f"but the install stamp could not be restored ({rollback_error}); "
+                        f"remove {stamp_path} before rerunning"
+                    ) from None
+                raise SetupError(
+                    f"could not replace the managed executable: {error}; prior rmb was preserved"
+                ) from None
+            binary_temp = None
+        finally:
+            remove_staged(stamp_temp)
+    finally:
+        remove_staged(binary_temp)
 
 
 def build_and_install(
@@ -343,14 +430,13 @@ def build_and_install(
         binary_digest = hashlib.sha256(data).hexdigest()
         if (target.exists() or target.is_symlink()) and (target.is_symlink() or not target.is_file()):
             raise SetupError(f"managed rmb path is not a regular file: {target}")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write(target, data, 0o755)
         stamp = {
             "version": 1,
             "source_sha256": fingerprint,
             "binary_sha256": binary_digest,
         }
-        atomic_write(stamp_path, (json.dumps(stamp, sort_keys=True) + "\n").encode("utf-8"), 0o600)
+        stamp_data = (json.dumps(stamp, sort_keys=True) + "\n").encode("utf-8")
+        commit_managed_install(target, stamp_path, data, stamp_data)
 
 
 def require_prerequisites() -> tuple[str, str | None, Path | None]:

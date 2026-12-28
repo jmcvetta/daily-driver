@@ -12,6 +12,7 @@ ordering.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -391,6 +392,92 @@ def test_failed_build_and_smoke_preserve_prior_binary(base: Path) -> None:
             fail(f"failed {case} did not attempt one isolated build")
 
 
+def load_setup_module():
+    """Load the shipped setup entry point for filesystem fault injection."""
+    specification = importlib.util.spec_from_file_location("setup_omp_daily_driver", SETUP)
+    module = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(module)
+    return module
+
+
+def test_stamp_failure_and_replacement_rollback(base: Path) -> None:
+    """Preserve the prior binary and avoid false stamp hits on install errors."""
+    stamp_case = base / "stamp-write"
+    stamp_case.mkdir()
+    rev = make_plugin(stamp_case, "rev", "revision")
+    home = stamp_case / "home"
+    (home / ".cargo/bin").mkdir(parents=True)
+    target = home / ".cargo/bin/rmb"
+    executable(target, "#!/bin/sh\nexit 0\n")
+    before = target.read_bytes()
+    stamp_directory = home / ".cargo/.rmb-install.json"
+    stamp_directory.mkdir()
+    env = environment(stamp_case, home, make_bin(stamp_case), rev)
+    result = run_setup(env, "install")
+    if result.returncode == 0:
+        fail("stamp write failure reported success")
+    if "could not write the install stamp" not in result.stderr or "existing rmb was not replaced" not in result.stderr:
+        fail(f"stamp write failure diagnostic incomplete: {result.stderr.strip()}")
+    if target.read_bytes() != before:
+        fail("stamp write failure replaced the prior binary")
+    if not stamp_directory.is_dir():
+        fail("stamp write failure modified the unexpected stamp path")
+    if list((home / ".cargo").glob(".rmb-install.json.*")) or list((home / ".cargo/bin").glob(".rmb.*")):
+        fail("stamp write failure left staged files behind")
+
+    module = load_setup_module()
+    for name, prior_stamp, failing_destination, expected_error in (
+        ("stamp", b'{"version":1,"source_sha256":"old","binary_sha256":"old"}\n',
+         "stamp", "could not write the install stamp"),
+        ("binary", b'{"version":1,"source_sha256":"old","binary_sha256":"old"}\n',
+         "binary", "could not replace the managed executable"),
+        ("fresh", None, "binary", "could not replace the managed executable"),
+    ):
+        case = base / f"replace-{name}"
+        case.mkdir()
+        binary = case / "rmb"
+        stamp = case / ".rmb-install.json"
+        binary.write_bytes(b"prior-binary")
+        if prior_stamp is not None:
+            stamp.write_bytes(prior_stamp)
+        old_stamp = stamp.read_bytes() if prior_stamp is not None else None
+        new_stamp = b'{"version":1,"source_sha256":"new","binary_sha256":"new"}\n'
+        real_replace = module.os.replace
+
+        def failing_replace(source, destination):
+            destination = Path(destination)
+            if (failing_destination == "stamp" and destination == stamp) or (
+                failing_destination == "binary" and destination == binary
+            ):
+                raise OSError("fixture replacement failure")
+            return real_replace(source, destination)
+
+        module.os.replace = failing_replace
+        try:
+            module.commit_managed_install(binary, stamp, b"new-binary", new_stamp)
+        except module.SetupError as error:
+            message = str(error)
+        else:
+            fail(f"injected {name} replacement failure reported success")
+        finally:
+            module.os.replace = real_replace
+        if expected_error not in message or "prior rmb" not in message and "existing rmb was not replaced" not in message:
+            fail(f"injected {name} failure diagnostic incomplete: {message}")
+        if binary.read_bytes() != b"prior-binary":
+            fail(f"injected {name} failure lost the prior binary")
+        if failing_destination == "stamp":
+            if stamp.read_bytes() != old_stamp:
+                fail("stamp replacement failure changed the prior stamp")
+        elif prior_stamp is not None:
+            if stamp.read_bytes() != old_stamp:
+                fail("failed binary replacement did not restore the prior stamp")
+        elif stamp.exists():
+            fail("failed binary replacement left a false stamp hit")
+        expected_files = {"rmb"} | ({".rmb-install.json"} if prior_stamp is not None else set())
+        if {path.name for path in case.iterdir()} != expected_files:
+            fail(f"injected {name} failure left staged files behind: {sorted(path.name for path in case.iterdir())}")
+
+
 def test_override_isolation(base: Path) -> None:
     """Verify an override is used untouched and invalid overrides never fall back."""
     case_base = base / "valid"
@@ -566,6 +653,7 @@ def main() -> None:
             test_fresh_repeat_and_upgrade,
             test_missing_cargo_preserves_prior_binary,
             test_failed_build_and_smoke_preserve_prior_binary,
+            test_stamp_failure_and_replacement_rollback,
             test_override_isolation,
             test_marketplace_and_plugin_failures,
             test_make_target,
