@@ -8,7 +8,6 @@ decision; this script supplies disposable scenarios and verifies observations.
 import json
 import os
 import re
-import runpy
 import select
 import shutil
 import sqlite3
@@ -22,9 +21,9 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import probe_rmb_pr
+from probe_rpc import Rpc
 
 ROOT = Path(__file__).resolve().parents[1]
-Rpc = runpy.run_path(str(ROOT / "scripts/probe-pr-inbox.py"))["Rpc"]
 
 RUN_UUID = "fa6a4974-da61-44b9-95e3-7a50f93198ac"
 PR_RUN_UUID = "11111111-2222-4333-8444-555555555555"
