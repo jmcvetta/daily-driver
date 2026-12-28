@@ -184,6 +184,10 @@ impl Store<'_> {
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS updates.active (
             repository TEXT NOT NULL, subject INTEGER NOT NULL, PRIMARY KEY(repository, subject));
+            CREATE TABLE IF NOT EXISTS updates.registrations (subject TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS updates.handoffs (
+            subject TEXT PRIMARY KEY, owner TEXT NOT NULL, receipt TEXT NOT NULL,
+            snapshot TEXT NOT NULL, imported INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS updates.verified (
             repository TEXT NOT NULL, subject INTEGER NOT NULL, generation INTEGER NOT NULL,
             head TEXT NOT NULL, PRIMARY KEY(repository, subject))")?;
