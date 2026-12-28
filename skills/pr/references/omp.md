@@ -14,10 +14,11 @@ not a fallback for a missing executable, denied read or lost session.
 Live PR responsibilities
 ------------------------
 
-Use the installed `rmb` (`cargo install --locked --path rmb` or an absolute
-`DAILY_DRIVER_RMB`), with the GitHub API token in `RMB_GITHUB_TOKEN`,
-`GH_TOKEN` or `GITHUB_TOKEN`. For an enterprise host set `RMB_GITHUB_ENDPOINT`
-to the matching API root. Do not put credentials in the request.
+Use the installed `rmb` provisioned by the documented Omp setup entry point,
+or an absolute `DAILY_DRIVER_RMB` override, with the GitHub API token in
+`RMB_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`. For an enterprise host
+set `RMB_GITHUB_ENDPOINT` to the matching API root. Do not put credentials in
+the request.
 
 Register one run `pr:<host>/<owner>/<repo>#<number>:run:<uuid>` with
 `daily_driver_watch`. Use one new UUID for this work, not per session,

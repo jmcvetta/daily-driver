@@ -473,9 +473,11 @@ optional `delaySeconds`, `state`, `receipt`, `wait`, `items`, and `finish`.
 
 The separate `rmb` action uses an explicit `:run:<uuid>` key and a JSON
 `request` string, for example
-`{"responsibility":"ci","command":{"op":"inspect"}}`. Install the executable
-with `cargo install --locked --path rmb` at `~/.cargo/bin/rmb` or set
-`DAILY_DRIVER_RMB` to its absolute path. `extensions/rmb.mjs` binds each
+`{"responsibility":"ci","command":{"op":"inspect"}}`. The Omp setup entry
+point in [Bootstrapping a repository](bootstrapping-a-repository.md#omp)
+installs and upgrades the matching executable at `~/.cargo/bin/rmb`; an
+absolute `DAILY_DRIVER_RMB` override is verified and left untouched.
+`extensions/rmb.mjs` binds each
 version 1 request to the native role, agent, parent and original journal
 entries. A native fork retains that lineage; an unrelated session with the
 same display name does not. Session IDs only guard the live call.

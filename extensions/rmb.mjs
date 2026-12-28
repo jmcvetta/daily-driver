@@ -54,7 +54,7 @@ function spawnRmb(executable, input, timeout, signal) {
 		}, (error, stdout) => {
 			signal?.removeEventListener("abort", cancel);
 			if (signal?.aborted) reject(new Error("Omp agent changed or cancelled rmb request"));
-			else if (error) reject(new Error(error.code === "ENOENT" ? "Install rmb with cargo install --locked --path rmb" : "rmb process failed"));
+			else if (error) reject(new Error(error.code === "ENOENT" ? "Install rmb or upgrade it with the documented Daily Driver Omp setup entry point" : "rmb process failed"));
 			else resolve(stdout);
 		});
 		// Terminate a blocked child synchronously on navigation. Wait
