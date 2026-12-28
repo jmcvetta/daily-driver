@@ -97,6 +97,7 @@ check-omp-guard-differential:
   - 'extensions/watch-continuation.mjs'
 check-omp-cache-clean:
   - 'scripts/check-omp-cache-clean.py'
+  - 'scripts/setup-omp-daily-driver.py'
 check-git-sync:
   - 'scripts/check-git-sync.py'
   - '.config/wt.toml'
