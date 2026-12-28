@@ -21,9 +21,14 @@ migration, cloud configuration and compatibility limits are in
 Supported and tested: the required eval arms and live runtime checks run here.
 
 ```sh
-omp plugin marketplace add jmcvetta/daily-driver
-omp plugin install daily-driver@daily-driver
+curl -fsSL https://raw.githubusercontent.com/jmcvetta/daily-driver/master/scripts/setup-omp-daily-driver.py \
+  | python3 - install
 ```
+
+This installs the plugin and builds its matching `rmb` executable at
+`~/.cargo/bin/rmb`. Rerun the same command with `upgrade` to refresh the
+plugin and executable. See [Repository setup](docs/bootstrapping-a-repository.md#omp)
+for prerequisites, override behavior and recovery.
 
 ### Claude Code
 

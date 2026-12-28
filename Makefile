@@ -111,12 +111,12 @@ wt_sync_all:
 	done; \
 	exit "$$failed"
 
-# omp-update-daily-driver: refresh this repository's installed Omp plugin
-# without deleting Omp's shared plugin state. Updating the marketplace replaces
-# its cached clone; upgrading force-reinstalls the plugin's cached bytes.
+# omp-update-daily-driver: refresh this repository's installed Omp plugin and
+# its matching rmb executable without deleting Omp's shared plugin state or
+# obligation records. Updating the marketplace replaces its cached clone;
+# upgrading force-reinstalls the plugin's cached bytes.
 omp-update-daily-driver:
-	omp plugin marketplace update daily-driver
-	omp plugin upgrade daily-driver@daily-driver
+	python3 scripts/setup-omp-daily-driver.py upgrade
 # Switch OCR between the Vercel AI Gateway and the saved ChatGPT subscription.
 # Usage:
 #   make ocr-set-vercel-model MODEL=deepseek/deepseek-v4.1-flash-1017
