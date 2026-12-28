@@ -18,12 +18,42 @@ environment where you use that harness:
 
 ### Omp
 
+Install the plugin and its matching `rmb` executable with the single setup
+entry point. It wraps the documented marketplace commands and installs the
+executable at `~/.cargo/bin/rmb`:
+
 ```sh
-omp plugin marketplace add jmcvetta/daily-driver
-omp plugin install daily-driver@daily-driver
+curl -fsSL https://raw.githubusercontent.com/jmcvetta/daily-driver/master/scripts/setup-omp-daily-driver.py \
+  | python3 - install
 ```
 
-Run `omp plugin list` to confirm installation.
+Rerun it with `upgrade` to refresh the marketplace, plugin cache and matching
+executable, or run `make omp-update-daily-driver` from a checkout:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jmcvetta/daily-driver/master/scripts/setup-omp-daily-driver.py \
+  | python3 - upgrade
+```
+
+Prerequisites are `omp`, `python3` and a Rust toolchain providing `cargo` for
+the installed plugin revision's `rust-toolchain.toml`. The script resolves the
+installed revision with `omp plugin list --json`, then runs
+`cargo install --locked --path <installed-revision>/rmb` into private staging.
+It replaces `~/.cargo/bin/rmb` only after the staged binary answers a local
+version 1 register/inspect exchange. Changed plugin sources trigger a rebuild even when
+the crate version is unchanged; an unchanged repeat reuses the matching
+binary.
+
+An absolute `DAILY_DRIVER_RMB` override is verified with the same exchange and
+left untouched, including `~/.cargo/bin/rmb`. A relative, missing, non-runnable
+or incompatible override fails with a diagnostic and never falls back to the
+managed executable. Unset the variable to return to the managed binary.
+
+Missing prerequisites or marketplace, build and smoke-test failures exit
+non-zero. A prior managed executable and all obligation state under
+`$XDG_STATE_HOME/daily-driver/rmb` remain intact; rerun the entry point after
+fixing the reported prerequisite or build error. Run `omp plugin list` to
+confirm plugin installation.
 
 ### Claude Code
 
