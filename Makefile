@@ -252,7 +252,8 @@ check-title-gate:
 # daily-driver.js with a fake ExtensionAPI and assert the `ask` deny, the
 # primary-worktree mutation guard, the four tools, and package wiring.
 # Credential-free like the other script legs, so it runs on a laptop and CI.
-# Node ships with the harness; no package install is involved.
+# Node ships with the harness; no package install is involved. The release
+# transport check also needs the OpenSSL CLI to create an ephemeral test key.
 check-omp-extension:
 	node scripts/check-omp-extension.mjs
 	node scripts/test-rmb-conflict.mjs

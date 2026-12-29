@@ -370,6 +370,30 @@ def test_concurrent_fresh_install(base: Path) -> None:
     if {path.name for path in base.iterdir()} != {"rmb", "stamp"}:
         fail("fresh setup left staging files behind")
 
+    second = base / "second"
+    second.mkdir()
+    binary = second / "rmb"
+    stamp = second / "stamp"
+    stamp.write_bytes(b"prior-stamp")
+
+    def racing_stamp_and_binary(source, destination):
+        winner_stamp = second / "winner-stamp"
+        winner_stamp.write_bytes(b"winner-stamp")
+        os.replace(winner_stamp, stamp)
+        binary.write_bytes(winner)
+        binary.chmod(0o755)
+        return real_link(source, destination)
+
+    module.os.link = racing_stamp_and_binary
+    try:
+        installed = module.commit_managed_install(binary, stamp, b"candidate", b"new-stamp", replace=False)
+    finally:
+        module.os.link = real_link
+    if installed or binary.read_bytes() != winner or stamp.read_bytes() != b"winner-stamp":
+        fail("fresh setup changed a concurrent winner's stamp or executable")
+    if {path.name for path in second.iterdir()} != {"rmb", "stamp"}:
+        fail("concurrent setup left staging files behind")
+
 
 def test_override_isolation(base: Path) -> None:
     """Verify an override is used untouched and invalid overrides never fall back."""

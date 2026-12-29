@@ -20,6 +20,7 @@ under `$XDG_STATE_HOME/daily-driver/rmb` is never modified here.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -295,6 +296,26 @@ def commit_managed_install(
     stamp_data: bytes,
     replace: bool = True,
 ) -> bool:
+    """Serialize setup publications in the managed stamp directory."""
+    try:
+        stamp_path.parent.mkdir(parents=True, exist_ok=True)
+        directory = os.open(stamp_path.parent, os.O_RDONLY)
+    except OSError as error:
+        raise SetupError(f"could not access the managed executable directory: {error}") from None
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        return _commit_managed_install_locked(target, stamp_path, binary_data, stamp_data, replace)
+    finally:
+        os.close(directory)
+
+
+def _commit_managed_install_locked(
+    target: Path,
+    stamp_path: Path,
+    binary_data: bytes,
+    stamp_data: bytes,
+    replace: bool,
+) -> bool:
     """Replace the executable and its stamp without losing the prior binary.
 
     The stamp is written before the executable so a stamp-write failure leaves
@@ -324,6 +345,7 @@ def commit_managed_install(
             ) from None
         try:
             try:
+                stamp_identity = stamp_temp.stat()
                 os.replace(stamp_temp, stamp_path)
             except OSError as error:
                 raise SetupError(
@@ -337,10 +359,17 @@ def commit_managed_install(
                     os.link(binary_temp, target)
             except OSError as error:
                 try:
-                    restore_stamp(stamp_path, prior_stamp)
+                    try:
+                        current = stamp_path.lstat()
+                    except FileNotFoundError:
+                        current = None
+                    if current is not None and (current.st_dev, current.st_ino) == (stamp_identity.st_dev, stamp_identity.st_ino):
+                        restore_stamp(stamp_path, prior_stamp)
                 except OSError as rollback_error:
                     try:
-                        stamp_path.unlink(missing_ok=True)
+                        current = stamp_path.lstat()
+                        if (current.st_dev, current.st_ino) == (stamp_identity.st_dev, stamp_identity.st_ino):
+                            stamp_path.unlink()
                     except OSError:
                         pass
                     raise SetupError(

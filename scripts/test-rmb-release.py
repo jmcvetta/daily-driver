@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -57,6 +58,19 @@ class ReleaseTests(unittest.TestCase):
                 rmb_release._fetch("https://github.com/fixture", 100)
         with patch.object(rmb_release.subprocess, "run", side_effect=subprocess.TimeoutExpired("fixture", 1)):
             with self.assertRaisesRegex(rmb_release.ReleaseError, "timed out"):
+                rmb_release.fetch("https://github.com/fixture", 100)
+
+    def test_child_failure_reason_is_preserved_without_untrusted_stderr(self):
+        for message in ("release redirected to an insecure endpoint",
+                        "release asset is oversized or truncated",
+                        "release asset unavailable (HTTP 404)"):
+            result = subprocess.CompletedProcess([], 1, b"", (message + "\n").encode())
+            with self.subTest(message=message), patch.object(rmb_release.subprocess, "run", return_value=result):
+                with self.assertRaisesRegex(rmb_release.ReleaseError, re.escape(message)):
+                    rmb_release.fetch("https://github.com/fixture", 100)
+        result = subprocess.CompletedProcess([], 1, b"", b"untrusted diagnostic")
+        with patch.object(rmb_release.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(rmb_release.ReleaseError, "^release download failed$"):
                 rmb_release.fetch("https://github.com/fixture", 100)
 
     def test_header_wait_is_bounded_by_child_deadline(self):

@@ -75,8 +75,12 @@ def _fetch(url: str, limit: int) -> bytes:
             return data
     except ReleaseError:
         raise
-    except (OSError, ValueError, urllib.error.URLError) as error:
-        raise ReleaseError(f'release download failed ({type(error).__name__})') from None
+    except urllib.error.HTTPError as error:
+        raise ReleaseError(f'release asset unavailable (HTTP {error.code})') from None
+    except TimeoutError:
+        raise ReleaseError('release download timed out') from None
+    except (OSError, ValueError, urllib.error.URLError):
+        raise ReleaseError('release download failed (network or TLS error)') from None
 
 
 def fetch(url: str, limit: int) -> bytes:
@@ -93,6 +97,16 @@ def fetch(url: str, limit: int) -> bytes:
     except OSError:
         raise ReleaseError("release download could not start") from None
     if result.returncode:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        known = {
+            "release redirected to an insecure endpoint",
+            "release asset exceeds the size limit",
+            "release asset is oversized or truncated",
+            "release download timed out",
+            "release download failed (network or TLS error)",
+        }
+        if detail in known or re.fullmatch(r"release asset unavailable \(HTTP [1-5][0-9]{2}\)", detail):
+            raise ReleaseError(detail)
         raise ReleaseError("release download failed")
     return result.stdout
 
@@ -143,7 +157,10 @@ def main() -> int:
         try:
             sys.stdout.buffer.write(_fetch(sys.argv[2], int(sys.argv[3])))
             return 0
-        except (ReleaseError, ValueError, OSError):
+        except ReleaseError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        except (ValueError, OSError):
             return 1
     if len(sys.argv) != 3:
         return 2

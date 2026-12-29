@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Exercise the release HTTPS reader against a disposable local endpoint."""
+"""Exercise the release HTTPS reader on loopback with an ephemeral certificate.
+
+This test requires the OpenSSL command-line tool to create a disposable key and
+certificate. The key is created in an owner-only temporary directory.
+"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import ssl
@@ -53,8 +57,7 @@ class Transport(unittest.TestCase):
         root = Path(cls.temp.name)
         key, cert = root / 'key.pem', root / 'cert.pem'
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-                        '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
-                        '-keyout', str(key), '-out', str(cert)],
+                        '-subj', '/CN=localhost', '-keyout', str(key), '-out', str(cert)],
                        capture_output=True, check=True)
         cls.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         cls.server.requests = []
