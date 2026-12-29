@@ -98,6 +98,11 @@ impl EpicSnapshot {
         super::uncovered_children(&self.coverage, self.workers.capacity)
     }
 
+    /// Reports whether any child's verdict lacks only native worker capacity.
+    pub fn capacity_gap(&self) -> bool {
+        self.coverage.iter().any(|child| child.capacity_gap(self.workers.capacity))
+    }
+
     /// Durable `completion` value for the epic obligation record.
     pub fn completion(&self) -> Option<crate::obligations::Completion> {
         self.coordinated_outcome.then_some(crate::obligations::Completion::Coordinated)

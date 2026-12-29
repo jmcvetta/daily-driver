@@ -155,8 +155,10 @@ run; preserve the exact run key when resuming.
 Rust owns coverage and notification policy. During each Considerance, `rmb`
 reads current GitHub membership, parents, blocker states, issue outcomes and
 closing PRs in bounded batches with per-child failure isolation. It requests
-verified native Omp job state and numeric `availableSlots`; JavaScript only
-gathers owner-checked native facts, forwards them, performs native
+verified native Omp job state and either exact numeric `availableSlots` or,
+when absent, boolean `atCapacity`. The boolean establishes free or full
+capacity without providing a worker-status count. JavaScript only gathers
+owner-checked native facts, forwards them, performs native
 delivery/admission/cancellation, and arms the single native timer at the
 earliest deadline returned by Rust. JavaScript has no obligation store,
 coverage rule, retry budget or scheduler.
