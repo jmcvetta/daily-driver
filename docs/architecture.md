@@ -33,6 +33,28 @@ exact behavior.
   release, and evaluation are separate evidence paths. A tool receipt, completed
   write, or passed local check does not by itself establish a later gate.
 
+### Remembrancer release assets
+
+A plugin release's exact `v<version>` tag identifies the source revision for
+four raw executables: `rmb-x86_64-unknown-linux-musl`,
+`rmb-aarch64-unknown-linux-musl`, `rmb-x86_64-apple-darwin`, and
+`rmb-aarch64-apple-darwin`. Each has a matching `.sha256` asset containing
+the lowercase SHA-256 digest, two spaces, the executable basename, and a
+newline. For example, download both files and run `sha256sum -c` on Linux or
+`shasum -a 256 -c` on macOS from their directory.
+
+The release-created workflow builds and runs an isolated protocol smoke on
+each native architecture without release credentials. A separate writer checks
+the complete set and verifies the bytes on the exact release after upload.
+Pull requests changing the build or publication inputs run the same target
+builds and smoke checks with read-only permissions and no release writes.
+Missing or mismatched assets mean publication failed; do not substitute a moving
+tag or compile as a recovery. Inspect the failed release workflow and rerun
+its failed jobs on the same run. Existing identical assets are retained; a
+different existing asset stops publication rather than replacing it. If a
+rebuild differs, investigate the mismatch and retain the original release
+assets; do not delete or overwrite them to force a retry.
+
 Support is asymmetric: Omp has required evaluation arms and live runtime checks;
 Claude Code, Codex, and Antigravity are best effort. See
 [Runtime integration and compatibility](harness-integration.md#support-levels).
@@ -259,10 +281,11 @@ Important boundaries:
 ## Remembrancer scheduling
 
  The Omp adapter forwards native identity, lifecycle events, and the single
- earliest timer to Rust. It does not activate the legacy supervisor or journal
- watch. Unrelated reminders retain their separate one-shot timers. The legacy
- supervisor modules remain only for standalone consumers and their tests; they
- are not loaded by the normal plugin.
+ earliest timer to Rust. It does not activate legacy supervisors or journal
+ watches. Unrelated reminders retain their separate one-shot timers. Retired
+ watcher and inbox programs are not loaded or started by the plugin. Remembrancer
+ handles migrated legacy records directly in Rust; recovery does not require
+ running a retired program.
 
 ### Legacy Remembrancer handoff
 

@@ -12,7 +12,7 @@ SHELL := /bin/bash
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
 	check-rust-quality check-rmb rmb-debug \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
-	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
+	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-conflict \
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
 	check-evals-judge-runtime \
 	evals-install evals-setup-claude evals-setup-omp evals-plan evals-judge-preflight evals-judge-calibrate \
@@ -142,7 +142,7 @@ check-plugin-validity: check-plugin check-skills check-agents \
 
 check-runtime: check-constitution check-ask-in-chat check-title-gate check-omp-extension check-model-class-roles \
 	check-omp-guard-differential check-omp-cache-clean check-git-sync \
-	check-worktrunk-install check-scripts check-pr-keep-current check-evals-judge-runtime
+	check-worktrunk-install check-scripts check-pr-conflict check-evals-judge-runtime
 
 # Exercise the shell-integrated alias in isolated Git repositories only.
 check-git-sync:
@@ -268,6 +268,7 @@ check-rust-quality:
 check-rmb: check-rust-quality
 	cargo test --locked --manifest-path rmb/Cargo.toml
 	node scripts/test-rmb-cutover.mjs
+	python3 scripts/test-publish-rmb.py
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs
@@ -324,16 +325,9 @@ check-evals-judge-runtime:
 check-ci-select:
 	node scripts/test-ci-select.mjs
 
-# Exercise the real Omp keep-current loop against an offline GitHub client.
-check-pr-keep-current:
-	python3 scripts/test-pr-keep-current.py
+# Exercise the active conflict publisher against disposable Git repositories.
+check-pr-conflict:
 	python3 scripts/test-pr-conflict-git.py
-	python3 scripts/test-pr-supervisor.py
-	python3 scripts/test-watch-embark-observer.py
-	python3 scripts/test-pr-inbox.py
-	python3 scripts/test-pr-active-supervisor.py
-	node scripts/test-pr-supervisor-tools.mjs
-	node scripts/test-pr-recovery.mjs
 
 # Build the actual scheduler for disposable Omp integration sessions.
 rmb-debug:

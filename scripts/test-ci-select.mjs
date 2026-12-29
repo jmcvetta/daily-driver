@@ -18,7 +18,7 @@ const filterText = yaml.dump(filters)
 
 assert.deepEqual(selectChecks(['scripts/ci-select.mjs']), ['check-ci-select'])
 assert.deepEqual(selectChecks(['scripts/test-ci-select.mjs']), ['check-ci-select'])
-assert.deepEqual(selectChecks(['scripts/test-pr-recovery.mjs']), ['check-pr-keep-current'])
+assert.deepEqual(selectChecks(['scripts/test-pr-conflict-git.py']), ['check-pr-conflict'])
 assert.deepEqual(selectChecks([]), [])
 assert.deepEqual(selectChecks(['.github/workflows/ci.yml']), ['check-zizmor'])
 assert.throws(() => selectChecks([`bad\0path`]), /NUL-free/)
@@ -70,7 +70,7 @@ const aggregate = new Set([
   'check-manifests', 'check-claude-dependency', 'check-constitution', 'check-ask-in-chat',
   'check-title-gate', 'check-omp-extension', 'check-model-class-roles', 'check-omp-guard-differential',
   'check-omp-cache-clean', 'check-git-sync', 'check-worktrunk-install', 'check-scripts',
-  'check-pr-keep-current', 'check-labels', 'check-model-telemetry',
+  'check-pr-conflict', 'check-labels', 'check-model-telemetry',
 ])
 assert.deepEqual(changedMakeTargets(makefile,
   makefile.replace('check: check-release-paths', 'check: check-release-paths check-ci-select')),
@@ -119,6 +119,6 @@ assert.deepEqual(plan({
   beforeFilterMap: yaml.dump(filters),
   afterFilterMap: yaml.dump(filters),
 }), ['check-ci-select'])
-assert.deepEqual(plan({paths: ['scripts/test-pr-recovery.mjs']}), ['check-pr-keep-current'])
+assert.deepEqual(plan({paths: ['scripts/test-pr-conflict-git.py']}), ['check-pr-conflict'])
 
 console.log('CI selector tests passed')
