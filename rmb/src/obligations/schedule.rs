@@ -234,7 +234,9 @@ impl Store<'_> {
         let shared = self.attach_updates(&db, true)?;
         let mut query = db.prepare("SELECT run, responsibility, record FROM obligations
             WHERE NOT EXISTS (SELECT 1 FROM stops WHERE
-              json_extract(stops.run,'$.run')=json_extract(obligations.run,'$.run'))
+              json_extract(stops.run,'$.run')=json_extract(obligations.run,'$.run')
+              AND json_extract(stops.run,'$.workflow')=json_extract(obligations.run,'$.workflow')
+              AND json_extract(stops.run,'$.repository')=json_extract(obligations.run,'$.repository'))
             AND json_extract(record,'$.discharged') IS NULL ORDER BY run,responsibility")?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {

@@ -198,7 +198,7 @@ impl Snapshot {
             Err(Error::File(e)) if readonly && e.kind()==std::io::ErrorKind::NotFound=>{result["status"]=json!("source");return Ok(result)},
             other=>other?,
         };
-        let attached=store.attach_updates(&db,readonly)?;
+        let attached=store.attach_run_updates(&mut db,&self.run,readonly)?;
         let tx=db.transaction_with_behavior(if readonly{TransactionBehavior::Deferred}else{TransactionBehavior::Immediate})?;
         if !attached || !tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE name='handoffs')",[],|r|r.get::<_,bool>(0))? {
             result["status"]=json!("source");return Ok(result)
@@ -223,8 +223,18 @@ impl Snapshot {
             Phase::Activate { .. } if self.recovery().is_none() => "imported",
             _ => "prepared",
         });
+        self.index_published_epic(&tx, store.agent, phase)?;
         tx.commit()?;
         Ok(result)
+    }
+
+    fn index_published_epic(&self, tx: &Transaction<'_>, agent: &Agent, phase: &Phase) -> Result<(), Error> {
+        let published = matches!(phase, Phase::ImportStopped { .. })
+            || (matches!(phase, Phase::Activate { .. }) && self.recovery().is_none());
+        if published && !self.stopped {
+            store::lineage::check_epic_slot(tx, &self.run, Scope::Epic)?;
+        }
+        store::lineage::sync_epic_index(tx, &self.run, agent, Scope::Epic, false, self.stopped, published)
     }
 
     fn check_refresh(&self,prior:&str)->Result<(),Error>{

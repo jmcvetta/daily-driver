@@ -92,12 +92,7 @@ impl Store<'_> {
         let mut db = self.open(true, false)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         initialize(&tx)?;
-        let group_stopped: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?)",
-            [child_run.run.to_string()],
-            |row| row.get(0),
-        )?;
-        if group_stopped {
+        if lineage::group_stopped(&tx, child_run)? {
             return Err(Error::Ended);
         }
         let key = serde_json::to_string(child_run)?;
