@@ -165,6 +165,9 @@ check-omp-plugin:
   - 'skills/*/SKILL.md'
 check-omp-embark-title-live:
   - 'scripts/check-omp-embark-title-live.py'
+  - 'rmb/**'
+  - 'Makefile'
+  - 'extensions/rmb.mjs'
   - 'extensions/rmb-runtime.mjs'
   - 'extensions/daily-driver.js'
   - 'skills/embark/**'
@@ -173,6 +176,10 @@ check-omp-embark-title-live:
   - 'evals/coder-eval-omp/src/coder_eval_omp/tools.py'
 check-omp-routing-live:
   - 'scripts/check-omp-routing-live.py'
+  - 'rmb/**'
+  - 'Makefile'
+  - 'extensions/rmb.mjs'
+  - 'extensions/rmb-runtime.mjs'
   # The routing suite imports its Omp fixture from the title/watch suite.
   - 'scripts/check-omp-embark-title-live.py'
   - 'extensions/daily-driver.js'

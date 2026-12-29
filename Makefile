@@ -10,7 +10,7 @@ SHELL := /bin/bash
 .PHONY: __git_sync_run wt_sync_all check-git-sync omp-update-daily-driver check check-plugin check-skills check-agents check-scripts \
 	check-manifests check-release-paths check-constitution check-ask-in-chat check-title-gate \
 	check-omp-extension check-omp-guard-differential check-omp-plugin check-model-class-roles check-antigravity-install \
-	check-rust-quality check-rmb \
+	check-rust-quality check-rmb rmb-debug \
 	check-omp-cache-clean check-omp-embark-title-live check-omp-routing-live \
 	check-worktrunk-install check-labels check-infra check-plugin-validity check-runtime check-pr-keep-current \
 	check-issue-infra check-model-telemetry model-telemetry check-checkov check-zizmor check-ci-select \
@@ -334,14 +334,18 @@ check-pr-keep-current:
 	node scripts/test-pr-supervisor-tools.mjs
 	node scripts/test-pr-recovery.mjs
 
+# Build the actual scheduler for disposable Omp integration sessions.
+rmb-debug:
+	cargo build --locked --manifest-path rmb/Cargo.toml
+
 # Exercise the live Omp title barrier with a local provider.
 # The title barrier needs native issue:// access rather than the eval guard.
-check-omp-embark-title-live:
-	python3 scripts/check-omp-embark-title-live.py
+check-omp-embark-title-live: rmb-debug
+	DAILY_DRIVER_RMB="$(CURDIR)/rmb/target/debug/rmb" python3 scripts/check-omp-embark-title-live.py
 
 # Exercise live undertaking routing with a local provider.
-check-omp-routing-live:
-	python3 scripts/check-omp-routing-live.py
+check-omp-routing-live: rmb-debug
+	DAILY_DRIVER_RMB="$(CURDIR)/rmb/target/debug/rmb" python3 scripts/check-omp-routing-live.py
 
 
 
