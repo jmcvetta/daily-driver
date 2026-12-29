@@ -343,7 +343,7 @@ pub fn gather_snapshot(
     let coverage = children.iter().map(|child| {
         let open_blockers = if child.open { blockers_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
         let open_prs = if child.open { prs_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
-        let worker_unknown = !workers.complete || !child.labels_complete
+        let worker_unknown = !child.labels_complete
             || bound_job_unknown(input.bindings.get(&child.number), &workers, &ambiguous);
         ChildCoverage {
             number: child.number, open: child.open, blockers: open_blockers,
@@ -377,7 +377,7 @@ fn ambiguous_bindings(bindings: &WorkerBindings) -> BTreeSet<String> {
 
 fn bound_job_unknown(bound: Option<&String>, workers: &WorkerInventory, ambiguous: &BTreeSet<String>) -> bool {
     let Some(bound) = bound.map(String::as_str) else { return false };
-    if ambiguous.contains(bound) {
+    if !workers.complete || ambiguous.contains(bound) {
         return true;
     }
     let matching: Vec<&super::WorkerJob> = workers.jobs.iter().filter(|job| job.id == bound).collect();

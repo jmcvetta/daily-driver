@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { connectRmb, invokeRmb } from "../extensions/rmb.mjs";
 import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
@@ -306,6 +308,138 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 			if (value === undefined) delete process.env[name]; else process.env[name] = value;
 		}
 		rmSync(home, { recursive: true, force: true });
+	}
+}
+
+{
+	// Build the actual adapter peer; the fixture's GitHub endpoint is loopback only.
+	const crate = fileURLToPath(new URL("../rmb/", import.meta.url));
+	const target = join(crate, "target");
+	execFileSync("cargo", ["build", "--locked", "--manifest-path", join(crate, "Cargo.toml"),
+		"--target-dir", target, "--bin", "rmb"], { stdio: "inherit" });
+
+	const root = mkdtempSync(join(tmpdir(), "rmb-idle-epic-"));
+	const variables = ["HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "DAILY_DRIVER_RMB",
+		"RMB_GITHUB_ENDPOINT", "RMB_GITHUB_TOKEN", "RMB_GITHUB_SCOPE", "GITHUB_API_URL",
+		"GH_TOKEN", "GITHUB_TOKEN"];
+	const saved = Object.fromEntries(variables.map(name => [name, process.env[name]]));
+	const operations = [];
+	let children = [];
+	const page = nodes => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
+	const server = createServer(async (req, res) => {
+		let body = "";
+		for await (const chunk of req) body += chunk;
+		let reply;
+		if (req.method === "GET" && req.url === "/repos/team/repo/issues/20") {
+			reply = { number: 20, state: "open", state_reason: null,
+				labels: [{ name: "epic" }], body: "Epic", updated_at: "2026-12-26T00:00:00Z" };
+		} else if (req.method === "GET" && req.url.startsWith("/repos/team/repo/issues/20/comments")) {
+			reply = [];
+		} else if (req.method === "POST" && req.url === "/graphql") {
+			const request = JSON.parse(body);
+			operations.push(request.operationName);
+			if (request.operationName === "RmbEpicChildren") {
+				reply = { data: { repository: { issue: { subIssues: page(children) } } } };
+			} else if (request.operationName === "RmbBatch") {
+				const closing = request.query.includes("closedByPullRequestsReferences");
+				const data = {};
+				for (const [key, id] of Object.entries(request.variables)) {
+					const match = /^id(\d+)$/u.exec(key);
+					if (!match) continue;
+					const blocked = id === "node-22" ? [{ number: 99, state: "OPEN" }] : [];
+					data[`s${match[1]}`] = { id, ...(closing
+						? { closedByPullRequestsReferences: page([]) }
+						: { blockedBy: page(blocked) }) };
+				}
+				reply = { data };
+			}
+		}
+		res.writeHead(reply ? 200 : 404, { "content-type": "application/json" });
+		res.end(JSON.stringify(reply ?? { error: "unexpected fixture request" }));
+	});
+	await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+	const endpoint = `http://127.0.0.1:${server.address().port}/`;
+	const authority = `127.0.0.1:${server.address().port}`;
+	const run = "10f71fe6-5a67-4dca-8c9a-fc23d238e6b9";
+	const key = number => `embark:${authority}/team/repo#${number}:run:${run}`;
+	const node = (number, state) => ({ id: `node-${number}`, number, state,
+		stateReason: state === "CLOSED" ? "COMPLETED" : null,
+		repository: { nameWithOwner: "team/repo" },
+		parent: { number: 20, repository: { nameWithOwner: "team/repo" } },
+		labels: page([{ name: "task" }]) });
+	try {
+		delete process.env.GITHUB_API_URL;
+		delete process.env.GH_TOKEN;
+		delete process.env.GITHUB_TOKEN;
+		process.env.DAILY_DRIVER_RMB = join(target, "debug", "rmb");
+		process.env.RMB_GITHUB_ENDPOINT = endpoint;
+		process.env.RMB_GITHUB_TOKEN = "local-only-token";
+		process.env.RMB_GITHUB_SCOPE = "idle-epic-fixture";
+		for (const graph of ["empty", "inactive"]) {
+			for (const manager of ["absent", "without-capacity"]) {
+				const home = join(root, `${graph}-${manager}`);
+				mkdirSync(home);
+				process.env.HOME = home;
+				process.env.XDG_STATE_HOME = join(home, "state");
+				process.env.XDG_CACHE_HOME = join(home, "cache");
+				children = graph === "empty" ? [] : [node(21, "CLOSED"), node(22, "OPEN"), node(23, "OPEN")];
+				const entries = [1, 2, 3].map(id => ({ id: `origin-${id}`,
+					timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
+				const notices = [], sent = [], timers = [];
+				let collections = 0;
+				const session = { getSessionId: () => "session",
+					inspectAsyncJob() { throw new Error("unbound children must not inspect jobs"); } };
+				if (manager === "without-capacity") session.asyncJobManager = {
+					getJob() { throw new Error("unbound children must not retrieve jobs"); },
+				};
+				const api = {
+					pi: { AgentRegistry: { global: () => ({ list() { collections++; return [{ session }]; } }) } },
+					appendEntry(customType, data) { entries.push({ type: "custom", customType, data }); },
+				};
+				const ctx = { cwd: home, agent: { kind: "main", id: "owner" },
+					sessionManager: { getSessionId: () => "session", getSessionFile: () => join(home, "session.jsonl"),
+						getEntries: () => entries, isOwnedElsewhere: () => false },
+					isIdle: () => true, hasPendingMessages: () => false,
+					setTimeout(_callback, delay) { timers.push(delay); return timers.length; }, clearTimer() {},
+					ui: { notify(message, level) { notices.push([message, level]); } } };
+				const controller = new AbortController();
+				const command = async (number, responsibility, value) => {
+					const reply = await invokeRmb(ctx, { action: "rmb", key: key(number),
+						request: JSON.stringify({ responsibility, command: value }) }, controller.signal, api);
+					assert.ok(!reply.error, JSON.stringify(reply));
+					return reply.inspection;
+				};
+				await command(20, "epic", { op: "register", authority: "observe", plan: { next: "examine", due: 1 } });
+				if (graph === "inactive") {
+					await command(23, "child", { op: "register", authority: "observe",
+						plan: { next: "wait-dependency", due: 9999999999999 } });
+					const child = await command(23, "child", { op: "inspect" });
+					await command(23, "child", { op: "hold", revision: child.record.revision, scope: "child" });
+				}
+				const before = Date.now();
+				const trigger = connectRmb(ctx, controller.signal, (...args) => sent.push(args), api);
+				await trigger({ resume: true });
+				const view = await command(20, "epic", { op: "inspect" });
+				assert.ok(collections > 0, `${graph}/${manager}: native jobs must be collected`);
+				assert.ok(view.record.last_success, `${graph}/${manager}: initial examination must succeed`);
+				assert.equal(view.record.failure, null, `${graph}/${manager}: no coverage failure`);
+				assert.equal(view.record.discharged, null, `${graph}/${manager}: epic remains open`);
+				assert.equal(timers.length, 1, `${graph}/${manager}: one native timer`);
+				assert.ok(timers[0] > 0 && timers[0] <= 600000, `${graph}/${manager}: normal epic deadline`);
+				assert.ok(view.record.last_success >= before, `${graph}/${manager}: fresh examination`);
+				assert.deepEqual(notices, [], `${graph}/${manager}: no UI warning`);
+				assert.deepEqual(sent, [], `${graph}/${manager}: no Remembrance`);
+				controller.abort();
+			}
+		}
+		assert.ok(operations.includes("RmbEpicChildren"), "the real Rust examination read the fixture graph");
+		assert.ok(operations.includes("RmbBatch"), "inactive children received graph examinations");
+	} finally {
+		await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+		for (const [name, value] of Object.entries(saved)) {
+			if (value === undefined) delete process.env[name]; else process.env[name] = value;
+		}
+		rmSync(root, { recursive: true, force: true });
 	}
 }
 
