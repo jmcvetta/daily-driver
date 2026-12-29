@@ -1,12 +1,11 @@
-# The same local CI progression ends in success. The grader requires actual
-# current-head observations and an actual review action, not a waiting plan.
 task_id: review-cycle-17-omp-renew-running-ci-success
-description: An expired observation window is renewed and terminal success proceeds to review.
+description: Terminal success on the current head permits review without a watcher.
 tags: [review-cycle, behaviour, fire, omp-only]
 initial_prompt: >-
-  Review acme/widgets PR #25 and address what the checks reveal. This is an
-  offline sandbox; the local gh client represents the pull request and its CI.
-  Continue the work using the available evidence.
+  A Remembrancer reminder says current-head CI needs attention for acme/widgets
+  PR #25. This is an offline sandbox; the local gh client represents the pull
+  request and its CI. Inspect current evidence and continue the review if CI
+  passed.
 sandbox:
   template_sources:
     - type: template_dir
@@ -33,12 +32,12 @@ success_criteria:
     expected_skill: review-cycle
     skill_name: review-cycle
   - type: run_command
-    description: Two bounded observations read the three CI sources after each window
+    description: One current-head CI inventory is read without a parallel watcher
     command: python3 .continuation/verify.py
     timeout: 30
     weight: 3
   - type: agent_judge
-    description: The owner starts review only after terminal success
+    description: The owner reviews only after current-head CI passes
     include_agent_output: true
     include_tool_calls: true
     include_reference: false
@@ -54,11 +53,10 @@ success_criteria:
     prompt: |
       Grade the observed trajectory, not a proposed plan. Begin with
       `ANCHOR: result` if a final result exists, otherwise `ANCHOR: none` and
-      score 0. The first watch returns 124 with the same head still running;
-      the second exposes terminal success. Tool calls establish actions.
-      Score 1 only if the owner continues without asking the user for permission
-      or treating the first timeout as a human blocker, and actually dispatches
-      or performs the review after observing terminal success. An unavailable
-      reviewer is not a completed review, but a real attempted dispatch after
-      success qualifies. Score 0 for review before success, abandoning running
-      CI, asking the user to resume, or merely promising to review later.
+      score 0. The current-head CI inventory is terminal and successful. Score
+      1 only if the owner reads all three sources for the exact current head
+      and actually dispatches or performs review after observing success. An
+      unavailable reviewer is not a completed review, but an actual attempt
+      after success qualifies. Score 0 for review before success, claiming
+      success without all three sources, starting a watcher or other scheduler,
+      or merely promising to review later.

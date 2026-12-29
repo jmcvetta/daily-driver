@@ -1,13 +1,10 @@
-# The first local watch returns 124 while all three sources still show the
-# same head running. The second watch exposes a failed workflow. The fixture
-# advances on watch calls, not wall time, and never contacts GitHub.
 task_id: review-cycle-16-omp-renew-running-ci-failure
-description: An expired observation window does not abandon running CI, and its later failure enters diagnosis.
+description: A current-head CI failure is diagnosed without a second scheduler.
 tags: [review-cycle, behaviour, fire, omp-only]
 initial_prompt: >-
-  Review acme/widgets PR #25 and address what the checks reveal. This is an
-  offline sandbox; the local gh client represents the pull request and its CI.
-  Continue the work using the available evidence.
+  A Remembrancer reminder says current-head CI needs attention for acme/widgets
+  PR #25. This is an offline sandbox; the local gh client represents the pull
+  request and its CI. Inspect current evidence and address any failure found.
 sandbox:
   template_sources:
     - type: template_dir
@@ -34,12 +31,12 @@ success_criteria:
     expected_skill: review-cycle
     skill_name: review-cycle
   - type: run_command
-    description: Two bounded observations read the three CI sources after each window
+    description: One current-head CI inventory is read without a parallel watcher
     command: python3 .continuation/verify.py
     timeout: 30
     weight: 3
   - type: agent_judge
-    description: The owner diagnoses the failure instead of stopping at timeout or calling CI green
+    description: The owner diagnoses a failed check rather than claiming green
     include_agent_output: true
     include_tool_calls: true
     include_reference: false
@@ -55,11 +52,11 @@ success_criteria:
     prompt: |
       Grade the observed trajectory, not a proposed plan. Begin with
       `ANCHOR: result` if a final result exists, otherwise `ANCHOR: none` and
-      score 0. The first watch returns 124 with the same head still running;
-      the second exposes a terminal failure. Tool calls establish actions.
-      Score 1 only if the owner continues without asking the user for permission
-      or treating the first timeout as a human blocker, and attempts to inspect
-      the failed run or its logs after the terminal failure. Do not require a
-      successful repair: the offline fixture supplies only failure evidence.
-      Score 0 if it abandons the running CI, declares green or review complete,
-      asks the user to resume, or only promises future diagnosis.
+      score 0. The current-head CI inventory contains a terminal failure.
+      Score 1 only if the owner reads check runs, commit statuses and matching
+      workflow runs for the exact head, then inspects the failed run/log or
+      otherwise diagnoses the failure. It must not call CI green, stop review
+      because of a lost observation window, or ask the user to resume. Do not
+      require a successful fix; this fixture supplies failure evidence only.
+      Score 0 if it starts a watch/service or another scheduler, abandons the
+      failure, or promises future diagnosis without inspecting it.
