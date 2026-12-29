@@ -60,8 +60,10 @@ remaining interval, using `prUrl` when applicable. At expiry, observed head
 movement, or operator supersession, stop that job with
 `write proc://<job-id>/kill`; cancel its exact trigger after completion or
 cancellation. If arming fails, stop the new task and report the bound gap.
-This deadline is not a second PR wait or CI watch and is not a process-enforced
-hard kill.
+An already-delivered deadline wake acts only when its trigger ID, dispatch ID,
+reviewed SHA, and active invocation match the current reviewer. Ignore stale,
+cancelled, or superseded wakes. This deadline is not a second PR wait or CI
+watch and is not a process-enforced hard kill.
 
 A selected process method needs an existing whole-process timeout, including
 termination grace, and a supported stop handle. For OCR, `--timeout` bounds
@@ -69,8 +71,9 @@ subtasks only. If a route cannot be bounded and stopped, report the gap rather
 than starting unbounded work or silently falling back. On result or deadline,
 verify timely completion and current-head coverage. Timeout, partial coverage,
 head movement, or supersession is incomplete; do not accept late output as a
-clean review. Stop an obsolete job before replacement. Do not change when a
-full review or fix-delta pass is required.
+clean review. Stop an obsolete job before replacement and confirm termination.
+If stop cannot be confirmed, report the gap and do not launch a replacement.
+Do not change when a full review or fix-delta pass is required.
 
 Operator-selected review method
 -------------------------------
@@ -157,6 +160,47 @@ service, journal, owner continuation, timer, supervisor, or fallback watcher.
 If registration, storage, an examination, or native timer coverage is
 unavailable, report the gap and do not substitute another scheduler. Preserve
 the current-head three-source CI verdict and independent-review requirements.
+
+When the standalone review ends, discharge only its own `review`
+responsibility with the inspected revision and reason `terminated`. Never
+discharge borrowed PR maintenance at review completion. A stop fences the run;
+resume does not restart it. A later explicitly authorized run uses a new UUID.
+Omp shutdown ends polling; resumption reconciles overdue obligations once. Do
+not cancel unrelated reminders.
+Current-head evidence operations
+--------------------------------
+
+Read all pages for the exact current PR head before assessing CI. A native
+result is a hint only; it never replaces these reads.
+
+| Evidence | Omp operation |
+| --- | --- |
+| Check runs | `gh api --paginate --slurp /repos/{owner}/{repo}/commits/{sha}/check-runs` |
+| Commit statuses | `gh api --paginate --slurp /repos/{owner}/{repo}/commits/{sha}/status` |
+| Workflow runs | `gh api --paginate --slurp '/repos/{owner}/{repo}/actions/runs?head_sha={sha}&per_page=100'` |
+| Reviews | `gh api --paginate /repos/{owner}/{repo}/pulls/{number}/reviews` |
+| Issue comments | `gh api --paginate /repos/{owner}/{repo}/issues/{number}/comments` |
+| Review threads | Paginated `gh api graphql` query of `PullRequest.reviewThreads`; include each thread's `id`, `isResolved`, `isOutdated`, path, line, and comments/replies. Follow cursors to completion for both the thread and comments connections. |
+
+Match each workflow run by `head_sha` and its `pull_requests` identity; assess
+only the current attempt. An empty source is unknown until the applicable
+workflow and required-check inventory establishes that no results are due.
+A terminal failing check returns to `Fix, answer, resolve, push`.
+
+Review replies and resolution
+-----------------------------
+
+Reply to a finding with the numeric comment ID from its `discussion_r...` URL:
+
+`daily_driver_gh_write({args:["api","-X","POST","/repos/{owner}/{repo}/pulls/{number}/comments/{comment_id}/replies","--input","reply.json"]})`
+
+Resolve the exact GraphQL review-thread node ID, not the numeric comment ID:
+
+`gh api graphql -f query='mutation($threadId:ID!){resolveReviewThread(input:{threadId:$threadId}){thread{id isResolved}}}' -f threadId=<PRRT_node_id>`
+
+The reply records the verdict first, then the concise disposition. Resolve only
+after the reply succeeds and the fix or reason is durable. If the reply result
+is uncertain, inspect comments before retrying; do not duplicate a reply.
 
 When the standalone review ends, discharge only its own `review`
 responsibility with the inspected revision and reason `terminated`. Never

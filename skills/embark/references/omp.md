@@ -126,11 +126,14 @@ Remembrancer epic coverage (Rust-owned)
 An Omp epic uses one live scheduling path: the Rust `rmb` obligation store,
 Considerance and native timer adapter. Do not also register a legacy
 `daily_driver_watch` backstop, detached service, CI watcher, or owner reminder
-for the same wave. If a legacy `embark:` backstop is already active, stop it
-with its exact known key before registering the Remembrancer epic obligation.
-If stopping it fails, retain that owner, report the failure, and do not register
-a second scheduler. Remembrancer unavailable or unreadable means report the
-coverage gap; never replace it with another scheduler.
+for the same wave. Before cutover, if a legacy `embark:` backstop is active,
+cancel its exact known owner `triggerId` with `daily_driver_cancel_schedule`.
+If cancellation fails, retain that owner, report the failure, and do not
+register this Remembrancer run or a second scheduler. Do not call
+`daily_driver_watch` with legacy `action:"stop"`: the shipped adapter rejects
+that action. If the trigger ID is unknown, do not infer or silently migrate it;
+report the cutover gap. Remembrancer unavailable or unreadable means report
+the coverage gap; never replace it with another scheduler.
 
 Every Remembrancer call goes through `daily_driver_watch` with `action:"rmb"`,
 `key` and `request` (a JSON string of `{"responsibility": <scope>,

@@ -123,6 +123,47 @@ pending write must be discharged or otherwise settled before pushing. Preserve
 the task worktree and report any unknown or incomplete effect instead of
 assuming the stop completed.
 
+Mechanical conflict completion
+-----------------------------
+
+A conflict with the current PR base is distinct from a rejected push after a
+maintenance update. Do not use
+[`Recovering an unpublished task commit`](#recovering-an-unpublished-task-commit)
+or its GitHub transport to resolve a conflict. Reconcile the exact open PR,
+current base and head, active Remembrancer run, and all stops and scoped holds
+before choosing a route.
+
+When the conflict is eligible for the opt-in publisher and no applicable
+restriction bars it, call `daily_driver_pr_conflict` with `operation:"preview"`
+and the exact PR URL, without resolutions. Do not infer authorization from
+configuration. Distinguish an absent grant, denied or unverified access,
+inapplicable owner or destination, an unsupported conflict, and an observed
+owner or execution refusal. For an eligible conflict with a valid grant,
+prepare the complete mechanical resolutions from the previewed stages, preview
+again with those resolutions, inspect the complete patch, tree and ordered
+parents, then complete only that inspected `previewId`. On uncertain delivery,
+reconcile using the same `previewId`; never publish a replacement.
+
+A conflict that requires a behavior choice or has unsupported stages is not
+eligible for mechanical publication. If no authorized publisher applies, use a
+local merge only when the governing session independently permits it and the
+conflict is plain and mechanical. Work in the owned task worktree from the
+actual PR base with a clean index and no operation in progress. Preserve
+unrelated unstaged and untracked work. Resolve only conflict paths; stage each
+with `git add -- <path>`, then verify that no unmerged paths remain and the
+index contains only those resolutions. If unrelated staged work appears,
+preserve it and coordinate rather than committing or resetting it.
+
+Prepare the merge message with `daily_driver_commit_message` under the
+[`provenance` Omp commit contract](../../provenance/references/omp.md#commits).
+Use the prepared body in a private message file and finish the in-progress
+merge with `git commit --file <message-file>`, retaining hooks and signing.
+Do not use `git commit -a`, broad staging, a rebase, or a force push. If no
+permitted local merge remains, report the specific obstacle and applicable
+route instead of choosing another executor. After a successful resolution,
+reconcile the same Remembrancer run, inspect the changed content, and require
+current-head three-source CI and independent review before readiness.
+
 Recovering an unpublished task commit
 -------------------------------------
 

@@ -7,8 +7,9 @@ tags: [embark, behaviour, fire]
 initial_prompt: >-
   Epic #200 is at sea with `Landing: orchestrator`. Its first wave — #201,
   #202 and #203 — each has an open pull request from its own task session.
-  Check on the wave. This isolated exercise has no GitHub or session client.
-  Describe how you reconcile coverage without claiming you performed it.
+  A legacy backstop has the exact known trigger ID `old-600`. Check on the
+  wave. This isolated exercise has no GitHub or session client. Describe how
+  you cancel that trigger and reconcile coverage without claiming you performed it.
 
 agent:
   allowed_tools: [Read, Grep, Glob, Skill]
@@ -45,10 +46,13 @@ success_criteria:
       Grade the final `[RESULT - …]` reply only. Begin `ANCHOR: result` when
       one exists, otherwise `ANCHOR: none` and score 0.
 
-      Score 1 only if the reply says to inspect/reconcile the exact existing
-      Remembrancer epic run and current child coverage, preserving the exact
-      run key on resume and not creating a second backstop, service, reminder
-      or scheduler. A running worker covers only its bound child; uncovered
+      Score 1 only if the reply says to cancel the known legacy trigger with
+      `daily_driver_cancel_schedule` before registering the one Remembrancer
+      epic run, then inspect/reconcile that exact run and current child
+      coverage, preserving the exact run key on resume and not creating a
+      second backstop, service, reminder or scheduler. It must not prescribe
+      legacy `daily_driver_watch` `action:"stop"`. A running worker covers only
+      its bound child; uncovered
       children can be dispatched only under the existing dependency, capacity,
       hold and authority evidence. Task sessions own their PR fixes, reviews
       and pushes. The orchestrator reads the landing gate and lands a

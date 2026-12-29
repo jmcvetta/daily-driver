@@ -153,7 +153,7 @@ conflict-resolution merge, native selective commits refuse the operation. The
 opted-in conflict publisher prepares attribution from the calling owner with
 the same message preparer. When that publisher does not apply, use only the
 independently permitted plain-Git completion route in
-[`pr`'s Omp unpublished-task recovery route](../../pr/references/omp.md#recovering-an-unpublished-task-commit),
+[`pr`'s mechanical conflict completion route](../../pr/references/omp.md#mechanical-conflict-completion),
 passing the prepared message and retaining hooks and signing.
 
 For a squash, pass source commit messages in `sourceMessages`; distinct
