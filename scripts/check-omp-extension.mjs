@@ -45,7 +45,7 @@ import {
 import { tmpdir } from "node:os";
 import { MODEL_CLASS_ROLE_DEFAULTS, MODEL_CLASS_ROLE_TAGS, installModelClassDefaults } from "../extensions/role-default-helper.mjs";
 import { getModelInstructions } from "../extensions/model-instructions.mjs";
-import installPrSupervisionInbox from "../extensions/pr-supervision-inbox.mjs";
+
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import registerUndertakingRoutingChecks from "./undertaking-routing-cases.mjs";
@@ -445,25 +445,6 @@ check("model-family fragments load only on matching use and stay cached", async 
 		rmSync(root, { recursive: true, force: true });
 	}
 });
-check("disabled inbox startup does not load SQL statements or register callbacks", async () => {
-	const root = mkdtempSync(join(tmpdir(), "pr-inbox-disabled-"));
-	try {
-		const extensionDirectory = join(root, "extensions");
-		mkdirSync(extensionDirectory);
-		writeFileSync(join(extensionDirectory, "pr-supervision-inbox.mjs"),
-			readFileSync(join(ROOT, "extensions", "pr-supervision-inbox.mjs"), "utf8"));
-		writeFileSync(join(extensionDirectory, "pr-supervisor-tools.mjs"),
-			"export function installPrSupervisorTools() { throw new Error('inbox tools should not initialize'); }\n");
-		const { default: installFixtureInbox } = await import(pathToFileURL(join(extensionDirectory, "pr-supervision-inbox.mjs")).href);
-		let registrations = 0;
-		const pi = { on() { registrations++; }, registerTool() { registrations++; } };
-		assert.equal(installFixtureInbox(pi, { databasePath: "" }), undefined);
-		assert.equal(registrations, 0);
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
-});
-
 
 
 check("Omp appends model-family instructions from each event's active model", async () => {
@@ -4082,25 +4063,20 @@ check("unreadable guidance identifies feature usability and protected targets", 
 	assert.match(UNREADABLE_COMMAND_BLOCK_REASON, /eval/iu);
 });
 
-// Without the event shape, a direct parser check can pass while the service
-// hook still refuses the documented command before it runs.
-for (const command of [
-	"bash scripts/pr-keep-current.sh 511",
-	"printf 'keep-current-started\\n'; exec bash scripts/pr-keep-current.sh 511",
-]) {
-	checkGuard(
-		`the keep-current service accepts ${command}`,
-		false,
-		"bash",
-		{
-			command,
-			cwd: worktrees.task,
-			name: "keep-current-511",
-			ready: { log: "keep-current-started" },
-		},
-		worktrees.primary,
-	);
-}
+// Keep coverage for service metadata without naming a retired watcher.
+const serviceCommand = "printf 'service-started\\n'";
+checkGuard(
+	"a generic service command is accepted",
+	false,
+	"bash",
+	{
+		command: serviceCommand,
+		cwd: worktrees.task,
+		name: "task-service",
+		ready: { log: "service-started" },
+	},
+	worktrees.primary,
+);
 
 // Service metadata must not exempt a wrapped command string that targets the
 // primary checkout from the same guard that accepts the script invocation.
@@ -4109,10 +4085,10 @@ checkGuard(
 	true,
 	"bash",
 	{
-		command: `printf 'keep-current-started\\n'; exec bash -c 'git -C "${worktrees.primary}" switch master'`,
+		command: `printf 'service-started\\n'; exec bash -c 'git -C "${worktrees.primary}" switch master'`,
 		cwd: worktrees.task,
-		name: "keep-current-511",
-		ready: { log: "keep-current-started" },
+		name: "task-service",
+			ready: { log: "service-started" },
 	},
 	worktrees.primary,
 );
@@ -4123,7 +4099,7 @@ checkGuard(
  */
 check("unreadable refusals identify the mode without copying secrets", () => {
 	for (const [command, cause] of [
-		["bash --unclassified-secret scripts/pr-keep-current.sh 511", /unclassified option/iu],
+		["bash --unclassified-secret scripts/provision-disposable.sh status", /unclassified option/iu],
 		["bash -c \"$PRIVATE_COMMAND\"", /-c needs a literal command string/iu],
 		["env bash -", /commands from stdin/iu],
 		["bash <<< 'private-command-secret'", /redirected input/iu],
@@ -4135,8 +4111,8 @@ check("unreadable refusals identify the mode without copying secrets", () => {
 			{
 				command,
 				cwd: worktrees.primary,
-				name: "keep-current-511",
-				ready: { log: "keep-current-started" },
+				name: "task-service",
+			ready: { log: "service-started" },
 				env: { PRIVATE_KEY: "private-environment-secret" },
 			},
 			worktrees.primary,
@@ -4208,8 +4184,8 @@ for (const [name, command, blocked] of [
 // expose nested shells, but printed words and option values remain data.
 for (const [name, command] of [
 	[
-		"the documented keep-current launch",
-		"printf 'keep-current-started\\n'; exec bash scripts/pr-keep-current.sh 686",
+		"a task service launch",
+		"printf 'service-started\\n'",
 	],
 	["a wrapped script file with an argument", "timeout 5 bash scripts/provision-disposable.sh status"],
 	["a wrapped literal command string that moves nothing", "exec bash -c 'true'"],

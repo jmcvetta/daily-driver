@@ -4,12 +4,9 @@
 session running in Oh My Pi. Claude Code's routes are in
 [`claude.md`](claude.md), Codex's in [`codex.md`](codex.md).
 
-For every pull request and borrowed review, Remembrancer (`rmb`) is the only
-scheduling, recovery and shutdown route. Do not start a supervisor, detached
-service, legacy journal, timer, or owner continuation alongside it. A missing
-executable, unreadable store, failed examination, or unavailable native timer
-is a coverage gap: report it and do not create a replacement scheduler.
-Existing unrelated reminders remain unaffected.
+Omp pull-request responsibilities use the live Remembrancer route below.
+Its registration, evidence and control state live in Rust; no standalone
+supervisor, inbox or detached watcher is part of the route.
 
 Live PR responsibilities
 ------------------------
@@ -50,8 +47,8 @@ Inspect `record.ministration` before acting on a failure. Never repeat an
 unresolved request or retry because the UI was unavailable. A borrowed
 review uses this run's `review`, not a standalone registration. Do not
 start a detached updater, CI service, journal continuation, PR reminder
-or other watcher for this work. Do not transfer a legacy or managed PR.
-If coverage is unavailable, report the gap and restore the same route.
+or other watcher for this work. If coverage is unavailable, report the gap
+and restore the same route.
 
 On return or a Remembrance, inspect each responsibility with the same
 request shape and `command:{op:"inspect"}`. `record.last_pr` describes
@@ -101,8 +98,8 @@ procedure here.
   <path>] })`. If both are stale, one body-bearing wrapper call may carry
   both `--title` and `--body-file`. Keep any necessary PR label update separate.
 
-Base currency checkpoint
-========================
+Base currency and branch updates
+================================
 
 Use the registered `currency` responsibility to inspect and reconcile base
 currency. Rust may perform only an explicitly authorized clean branch update,
@@ -264,15 +261,18 @@ pushing; if the comparison or PR state is uncertain, stop rather than push.
 A clean merge alone does not prove that the PR content is unchanged. Then push
 normally. If the remote moves again, fetch and reassess fresh evidence and
 repeat the comparison and draft check before another push; bound the attempt
-and report repeated movement rather than looping. Reuse the existing
-maintenance owner and watch, and apply `review-cycle` and current-head CI to
-the actual result.
+and report repeated movement rather than looping. Continue the same Remembrancer run, and apply `review-cycle` and current-head
+CI to the actual result.
 
-Remembrancer timers stop on session shutdown. On resume, inspect the same run
-and reconcile overdue work once from current evidence. A failed registration,
-inspection or native timer is a coverage gap; report it and do not create a
-replacement scheduler.
+Runtime timers stop with the Omp session. On resume, Remembrancer reconciles
+overdue obligations once. If it cannot read its store or current evidence,
+report the coverage gap; do not start another scheduler or detached watcher.
 
-For an undertaking, continue its review, ready gate, and milestone through
-[`undertake`'s route](../../undertake/references/omp.md). A direct PR has no
-undertaking claim or first readiness report to publish.
+A merged or closed PR is terminal. Stop the exact Remembrancer run on explicit
+user instruction; a stopped run does not restart. A later fresh run requires a
+new explicitly authorized invocation. Completion of implementation is not
+terminal PR cleanup.
+
+Before marking an undertaking ready, continue its review, gate and milestone
+through [`undertake`'s route](../../undertake/references/omp.md). A direct PR
+has no undertaking claim or first-readiness report to publish.

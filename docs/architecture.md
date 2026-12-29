@@ -259,10 +259,11 @@ Important boundaries:
 ## Remembrancer scheduling
 
  The Omp adapter forwards native identity, lifecycle events, and the single
- earliest timer to Rust. It does not activate the legacy supervisor or journal
- watch. Unrelated reminders retain their separate one-shot timers. The legacy
- supervisor modules remain only for standalone consumers and their tests; they
- are not loaded by the normal plugin.
+ earliest timer to Rust. It does not activate legacy supervisors or journal
+ watches. Unrelated reminders retain their separate one-shot timers. Retired
+ watcher and inbox programs are not loaded or started by the plugin. Remembrancer
+ handles migrated legacy records directly in Rust; recovery does not require
+ running a retired program.
 
 ### Legacy Remembrancer handoff
 

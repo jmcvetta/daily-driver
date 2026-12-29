@@ -821,6 +821,8 @@ the base into the actual local Git head before CI is read for the new head.
 For Omp workflow waits, the Remembrancer route is the only scheduler. An
 unavailable store or timer is a reported coverage gap, not permission to start
 the old keep-current process or another watcher.
+Standalone watcher-loop tests were retired with the watcher program; active
+conflict behavior remains covered by the PR conflict and Remembrancer checks.
 One collision is asserted from the other side. `pr/02-open-a-pr.yaml` carries an
 `undertake` distractor, because "get it to a pull request" is in `undertake`'s
 register too and the only thing separating them is that the prompt has no issue
