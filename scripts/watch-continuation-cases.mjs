@@ -877,7 +877,10 @@ print('{"version":1,"inspection":{}}')
 				const blockedOutcome = blocked.then(result => rejected(result, /changed|cancelled/));
 				blockedOutcome.catch(() => {});
 				for await (const change of changes) if (change.filename === "waiting") break;
-				if (event === "session_switch") s.setSessionId("replacement");
+				if (event === "session_switch") {
+					s.setSessionId("replacement");
+					s.ctx.sessionManager.getSessionFile = () => undefined;
+				}
 				await s.fire(event);
 				await blockedOutcome;
 				db.exec("COMMIT");
