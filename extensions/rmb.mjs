@@ -423,7 +423,7 @@ export async function invokeRmb(ctx, params, signal, api, availability = createR
 			}
 			const executable = await readyRmb(ctx, signal, availability);
 			const reply = await exchange(ctx, { key: params.key, request }, signal, executable, 5000, MAX_REQUEST, availability);
-			if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+			if (!(reply.inspection || reply.error || Array.isArray(reply.epic_runs))) throw new Error("Invalid rmb protocol response");
 			return reply;
 		} finally {
 			finish?.();

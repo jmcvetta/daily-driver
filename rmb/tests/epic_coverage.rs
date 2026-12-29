@@ -1510,11 +1510,17 @@ fn stdio_snapshot_cache_separates_distinct_run_bindings() {
     let ep = gh.root.as_str();
     let bound_key = epic_key(ep, EPIC).replace(UUID_S, "00000000-0000-4000-8000-000000000001");
     let unbound_key = epic_key(ep, EPIC).replace(UUID_S, "11111111-1111-4111-8111-111111111111");
-    for key in [&bound_key, &unbound_key] {
-        tool(dir.path(), ep, key, "epic", json!({
-            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
-        }));
-    }
+    let first = tool(dir.path(), ep, &bound_key, "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    assert!(first["error"].is_null(), "{first}");
+    // Older versions could persist both runs. Seed that state without bypassing
+    // the production registration fence for new runs.
+    let db = rusqlite::Connection::open(dir.path().join(format!("daily-driver/rmb/main-{}.sqlite", "cd".repeat(32)))).unwrap();
+    db.execute("INSERT INTO obligations(run,responsibility,record) SELECT ?1,responsibility,record FROM obligations WHERE run=?2",
+        [serde_json::to_string(&Run::parse(&unbound_key).unwrap()).unwrap(),
+         serde_json::to_string(&Run::parse(&bound_key).unwrap()).unwrap()]).unwrap();
+    drop(db);
     for (subject, job_id) in [(A, "job-1"), (C, "job-c")] {
         let child_key = bound_key.replace(&format!("#{EPIC}:"), &format!("#{subject}:"));
         tool(dir.path(), ep, &child_key, "child", json!({

@@ -51,6 +51,16 @@ request. Stop does not wait for observation or approval. It fences the epic and
 child coverage; it does not clear holds, restart work, or authorize a fresh
 registration. A later new run requires explicit authorization and a new UUID.
 
+When this session does not hold the run key (for example a replacement session
+standing down an epic whose orchestrator exited), discover it with
+`daily_driver_watch({action:"rmb",key:"embark:<host>/<owner>/<repo>#<number>",request:JSON.stringify({responsibility:"epic",command:{op:"find"}})})`.
+Then `inspect` each returned exact `key` and `stop` it with its
+`record.revision`. `inspect` and `stop` reach the owning store, so a stopped run
+stays stopped even if the prior session resumes. If more than one lineage
+contains the same exact key, stop each copy from its own lineage rather than
+guessing which one to control. Do not search transcripts or the filesystem
+for run keys.
+
 After requesting the Remembrancer stop, whether or not it succeeds, inspect
 the existing handoff and recorded service state for any exact known legacy
 `embark:` trigger or persistent CI service left from before the cutover.

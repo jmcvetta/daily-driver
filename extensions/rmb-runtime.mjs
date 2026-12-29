@@ -303,7 +303,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	pi.registerTool({
 		name: "daily_driver_watch",
 		label: "Remembrancer obligations",
-		description: "Forward an rmb obligation request. Use migration-status to inspect legacy cutover; legacy watch actions are retired.",
+		description: "Forward an rmb obligation request. Use migration-status to inspect legacy cutover; legacy watch actions are retired. Epic runs: command op find with key embark:<host>/<owner>/<repo>#<number> lists run keys and revisions across sessions; inspect, stop and adopt (op adopt with revision) accept an exact prior-session epic run key.",
 		parameters: z.object({ action: z.string(), key: z.string(), request: z.string().optional() }),
 		execute: async (_id, params, signal, _update, ctx) => {
 			try {
