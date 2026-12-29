@@ -163,25 +163,46 @@ def exercise(server, base, managed_install=False):
     if managed_install:
         env = {
             "PATH": os.environ["PATH"], "HOME": str(home),
-            "CARGO_HOME": str(home / ".cargo"),
             "XDG_STATE_HOME": str(home / "state"), "XDG_CACHE_HOME": str(home / "cache"),
             "XDG_CONFIG_HOME": str(home / "config"), "XDG_DATA_HOME": str(home / "data"),
-            "CARGO_BUILD_JOBS": os.environ.get("CARGO_BUILD_JOBS", "1"),
         }
-        for key in ("RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "TMPDIR", "LANG", "TERM"):
-            if key in os.environ:
-                env[key] = os.environ[key]
-        # Seed only crate downloads and index metadata from the host cache; every write
-        # during installation stays inside the disposable CARGO_HOME and HOME.
-        host_cargo = Path(os.environ.get("CARGO_HOME") or str(Path(os.environ.get("HOME", "/tmp")) / ".cargo"))
-        for sub in ("cache", "index"):
-            src = host_cargo / "registry" / sub
-            if src.is_dir():
-                shutil.copytree(src, Path(env["CARGO_HOME"]) / "registry" / sub, dirs_exist_ok=True)
         subprocess.run(["omp", "plugin", "link", "."], cwd=ROOT, env=env, check=True, timeout=60)
-        cargo = base / "sandbox/.cargo"
-        cargo.mkdir(parents=True, exist_ok=True)
-        (cargo / "config.toml").write_text('this is not a valid Cargo configuration\n', encoding="utf-8")
+        fixture_bin = base / "fixture-bin"
+        fixture_bin.mkdir()
+        cargo_log = base / "forbidden-cargo.log"
+        for executable_name in ("cargo", "rustc"):
+            blocker = fixture_bin / executable_name
+            blocker.write_text(f"#!/bin/sh\necho called >> {json.dumps(str(cargo_log))}\nexit 99\n")
+            blocker.chmod(0o755)
+        requests = base / "release-requests"
+        prebuilt = ROOT / "rmb/target/debug/rmb"
+        assert prebuilt.is_file(), "build the test binary before running this proof"
+        python = fixture_bin / "python3"
+        python.write_text(f'''#!{sys.executable}
+import hashlib, json, os, runpy, sys
+from pathlib import Path
+if len(sys.argv) != 4 or not sys.argv[1].endswith("/scripts/rmb_release.py"):
+    os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
+helper, plugin, target = sys.argv[1:]
+module = runpy.run_path(helper)
+binary = Path({str(prebuilt)!r}).read_bytes()
+version, native_target = module["release_identity"](Path(plugin))
+asset = "rmb-" + native_target
+base = "https://github.com/jmcvetta/daily-driver/releases/download/v" + version + "/" + asset
+def download(url, limit):
+    with open({str(requests)!r}, "a") as log:
+        log.write(url + "\\n")
+    if url == base + ".sha256":
+        return (hashlib.sha256(binary).hexdigest() + "  " + asset + "\\n").encode()
+    if url == base:
+        return binary
+    raise AssertionError(url)
+module["acquire"].__defaults__ = (download,)
+sys.argv = [helper, plugin, target]
+sys.exit(module["main"]())
+''')
+        python.chmod(0o755)
+        env["PATH"] = f"{fixture_bin}:{env['PATH']}"
     else:
         env["DAILY_DRIVER_RMB"] = str(ROOT / "rmb/target/debug/rmb")
 
@@ -202,7 +223,7 @@ def exercise(server, base, managed_install=False):
                 for frame in rpc.seen:
                     if frame.get("method") == "notify":
                         encoded = json.dumps(frame)
-                        assert "Remembrancer unavailable" not in encoded and "Remembrancer:" not in encoded, frame
+                        assert "Remembrancer unavailable" not in encoded and "Remembrancer:" not in encoded, (frame, server.results)
             return state
         finally:
             rpc.close()
@@ -236,20 +257,17 @@ def exercise(server, base, managed_install=False):
         assert executable.is_file() and os.access(executable, os.X_OK)
         original = executable.stat()
 
-        # Block Cargo for subsequent loads: neither reload nor override may invoke it.
-        no_cargo_dir = base / "no-cargo-bin"
-        no_cargo_dir.mkdir()
-        cargo_log = base / "forbidden-cargo.log"
-        blocking_cargo = no_cargo_dir / "cargo"
-        blocking_cargo.write_text(f"#!/bin/sh\necho called >> {json.dumps(str(cargo_log))}\nexit 99\n", encoding="utf-8")
-        blocking_cargo.chmod(0o755)
-        env["PATH"] = f"{no_cargo_dir}:{env['PATH']}"
+        release_requests = requests.read_text().splitlines()
+        assert len(release_requests) == 2, release_requests
+        assert release_requests[0] == release_requests[1] + ".sha256", release_requests
+        assert not cargo_log.exists(), "installation must not invoke a Rust toolchain"
 
         print("Checking managed reload without reinstall.", flush=True)
         prove_registration(timeout=90)
         current = executable.stat()
         assert os.path.samestat(original, current) and current.st_mtime_ns == original.st_mtime_ns
         assert not cargo_log.exists(), "reload must not invoke cargo when managed rmb exists"
+        assert requests.read_text().splitlines() == release_requests
 
         print("Checking explicit override bypasses installation.", flush=True)
         override = home / "explicit-rmb"
@@ -258,6 +276,7 @@ def exercise(server, base, managed_install=False):
         prove_registration(timeout=90)
         assert not executable.exists() and override.stat().st_ino == original.st_ino
         assert not cargo_log.exists(), "override must not invoke cargo"
+        assert requests.read_text().splitlines() == release_requests
         print("Real register/inspect passed after installation, on reload and with an override.")
         return
 

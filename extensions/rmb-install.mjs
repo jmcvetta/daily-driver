@@ -1,13 +1,14 @@
 import { execFile } from "node:child_process";
-import { access, link, lstat, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { access, lstat, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { promisify } from "node:util";
-import { dirname, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const run = promisify(execFile);
-const crate = fileURLToPath(new URL("../rmb", import.meta.url));
+const plugin = fileURLToPath(new URL("..", import.meta.url));
+const installer = fileURLToPath(new URL("../scripts/rmb_release.py", import.meta.url));
 const CANCELLED = "Omp agent changed or cancelled rmb request";
 
 /** Marks a load-time availability failure, distinct from post-start rmb runtime errors. */
@@ -43,63 +44,27 @@ async function inspectEntry(path, label) {
 	return "executable";
 }
 
-async function install(path, env, homePath, runCargo) {
-	const binDir = dirname(path);
-	let stage;
+async function install(path, env, homePath, runInstaller) {
 	try {
-		await mkdir(binDir, { recursive: true }).catch(error => {
-			throw new Error(`could not create the managed rmb directory (${error.code ?? "error"}); check permissions and reload Omp`);
+		await runInstaller("python3", [installer, plugin, path], {
+			cwd: plugin,
+			env: { HOME: homePath, PATH: env.PATH, LANG: env.LANG || "C", PYTHONNOUSERSITE: "1" },
+			maxBuffer: 1024 * 1024,
 		});
-		stage = await mkdtemp(join(binDir, ".daily-driver-rmb-")).catch(error => {
-			throw new Error(`could not create a private rmb staging directory (${error.code ?? "error"}); check permissions and reload Omp`);
-		});
-		const targetDir = join(env.XDG_CACHE_HOME || join(homePath, ".cache"), "daily-driver", "rmb-target");
-		await mkdir(targetDir, { recursive: true, mode: 0o700 }).catch(error => {
-			throw new Error(`could not create the private rmb build cache (${error.code ?? "error"}); check permissions and reload Omp`);
-		});
-		const candidate = join(stage, "bin", "rmb");
-		try {
-			await runCargo("cargo", ["install", "--locked", "--path", crate, "--root", stage], {
-				cwd: crate,
-				env: { ...env, HOME: homePath, CARGO_TARGET_DIR: targetDir },
-				maxBuffer: 4 * 1024 * 1024,
-			});
-		} catch (error) {
-			if (error?.code === "ENOENT" && String(error?.syscall ?? "").startsWith("spawn")) {
-				throw new Error("Cargo is unavailable; install Rust and Cargo, then reload Omp");
-			}
-			const detail = typeof error?.code === "number" ? ` (exit ${error.code})` : error?.code === "EACCES" ? " (Cargo is not executable)" : "";
-			throw new Error(`Cargo could not build Remembrancer${detail}; check the Rust toolchain and reload Omp`);
-		}
-		try {
-			if (await inspectEntry(candidate, "staged rmb") !== "executable") throw new Error("not executable");
-		} catch {
-			throw new Error("Cargo did not produce an executable rmb; check the Rust toolchain and reload Omp");
-		}
-		try {
-			await link(candidate, path);
-		} catch (error) {
-			if (error.code !== "EEXIST") {
-				throw new Error(`could not publish rmb at the managed path (${error.code ?? "error"}); check permissions and reload Omp`);
-			}
-			try {
-				if (await inspectEntry(path, "the managed rmb path") === "executable") return path;
-			} catch (winnerError) {
-				throw new Error(`${winnerError.message}; fix or remove that entry and reload Omp`);
-			}
-			throw new Error("a concurrent rmb publication disappeared before validation; reload Omp to try again");
-		}
+		if (await inspectEntry(path, "the managed rmb path") !== "executable") throw new Error("missing executable");
 		return path;
-	} finally {
-		if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
+	} catch (error) {
+		const message = typeof error.stderr === "string" ? error.stderr.trim() : "";
+		throw new Error(message && !message.includes("\n") && message.length < 300
+			? message : "verified release installation failed; check release availability and reload Omp");
 	}
 }
 
-async function resolve(path, managed, env, homePath, runCargo) {
+async function resolve(path, managed, env, homePath, runInstaller) {
 	try {
 		if (await inspectEntry(path, managed ? "the managed rmb path" : "DAILY_DRIVER_RMB") === "executable") return path;
 		if (!managed) throw new Error("DAILY_DRIVER_RMB does not name an executable");
-		return await install(path, env, homePath, runCargo);
+		return await install(path, env, homePath, runInstaller);
 	} catch (error) {
 		throw new RmbAvailabilityError(`Remembrancer unavailable: ${error.message}`);
 	}
@@ -109,7 +74,7 @@ async function resolve(path, managed, env, homePath, runCargo) {
  * Create one load-scoped shared availability result, cancellation-aware waiters
  * and a warn-once reporter. Session context is supplied only when reporting.
  */
-export function createRmbAvailability({ path, env = process.env, home = () => homedir(), runCargo = run, managed } = {}) {
+export function createRmbAvailability({ path, env = process.env, home = () => homedir(), runInstaller = run, managed } = {}) {
 	let result;
 	let warningSent = false;
 	let selected;
@@ -130,7 +95,7 @@ export function createRmbAvailability({ path, env = process.env, home = () => ho
 		if (!result) {
 			const choice = location();
 			result = isAbsolute(choice.path)
-				? resolve(choice.path, choice.managed, env, choice.home, runCargo)
+				? resolve(choice.path, choice.managed, env, choice.home, runInstaller)
 				: Promise.reject(new RmbAvailabilityError("Remembrancer unavailable: selected rmb path (DAILY_DRIVER_RMB) must be an absolute executable path"));
 			// The shared result outlives cancelled waiters and lifecycle shutdowns.
 			result.catch(() => {});

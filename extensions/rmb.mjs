@@ -152,6 +152,25 @@ function nativeJobBundle(api, ctx, jobIds) {
 // This native routing marker carries no obligation, subject or decision. Write
 // before registration: a lost response must not reopen the legacy route.
 const ROUTE = "daily-driver:rmb-route";
+const registrations = new WeakMap();
+
+function beginRegistration(ctx) {
+	const manager = ctx.sessionManager;
+	let pending = registrations.get(manager);
+	if (!pending) {
+		pending = new Set();
+		registrations.set(manager, pending);
+	}
+	let finish;
+	const done = new Promise(resolve => { finish = resolve; });
+	pending.add(done);
+	return () => { pending.delete(done); finish(); };
+}
+
+async function waitForRegistrations(ctx) {
+	const pending = registrations.get(ctx.sessionManager);
+	while (pending?.size) await Promise.all([...pending]);
+}
 function usesRmb(ctx) {
 	const manager = ctx.sessionManager;
 	const entries = manager?.getEntriesView?.() ?? manager?.getEntries?.();
@@ -294,12 +313,17 @@ export async function inspectLegacyRmb(ctx, api, entries, signal, {
 export async function registerOwnedRmb(ctx, api, ownerRegister, signal, availability = createRmbAvailability()) {
 	const agent = binding(ctx);
 	const session = ctx.sessionManager.getSessionId();
-	signal?.throwIfAborted();
-	if (!usesRmb(ctx)) await api.appendEntry(ROUTE, { version: 1 });
-	if (signal?.aborted || ctx.sessionManager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) {
-		throw new Error("Native Omp route changed during registration");
+	const finish = beginRegistration(ctx);
+	try {
+		signal?.throwIfAborted();
+		if (!usesRmb(ctx)) await api.appendEntry(ROUTE, { version: 1 });
+		if (signal?.aborted || ctx.sessionManager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) {
+			throw new Error("Native Omp route changed during registration");
+		}
+		return await invokeRmbNative(ctx, { owner_register: ownerRegister }, signal, availability);
+	} finally {
+		finish();
 	}
-	return invokeRmbNative(ctx, { owner_register: ownerRegister }, signal, availability);
 }
 
 /** Forward an adapter-owned native operation with the current authenticated binding. */
@@ -319,16 +343,21 @@ export async function invokeRmb(ctx, params, signal, api, availability = createR
 	catch { throw new Error("Invalid rmb request JSON"); }
 	const isExamine = request !== null && typeof request === "object" && !Array.isArray(request) && Object.hasOwn(request, "examine");
 	if (!isExamine) {
-		if (request?.command?.op === "register" && !usesRmb(ctx)) {
-			const agent = binding(ctx);
-			signal?.throwIfAborted();
-			await api.appendEntry(ROUTE, { version: 1 });
-			if (binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) throw new Error("Missing native rmb route");
+		const finish = request?.command?.op === "register" ? beginRegistration(ctx) : undefined;
+		try {
+			if (finish && !usesRmb(ctx)) {
+				const agent = binding(ctx);
+				signal?.throwIfAborted();
+				await api.appendEntry(ROUTE, { version: 1 });
+				if (binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) throw new Error("Missing native rmb route");
+			}
+			const executable = await readyRmb(ctx, signal, availability);
+			const reply = await exchange(ctx, { key: params.key, request }, signal, executable, 5000, MAX_REQUEST, availability);
+			if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
+			return reply;
+		} finally {
+			finish?.();
 		}
-		const executable = await readyRmb(ctx, signal, availability);
-		const reply = await exchange(ctx, { key: params.key, request }, signal, executable, 5000, MAX_REQUEST, availability);
-		if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
-		return reply;
 	}
 	const executable = await readyRmb(ctx, signal, availability);
 	// Caller-supplied native facts are discarded; only adapter-gathered facts are forwarded.
@@ -524,6 +553,8 @@ export function connectRmb(ctx, signal, send, api, availability = createRmbAvail
 				const triggers = pending.shift();
 				try {
 					executable ??= await readyRmb(ctx, signal, availability);
+					await waitForRegistrations(ctx);
+					if (signal.aborted) return;
 					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable, availability);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
 					let reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000, MAX_EXAMINE_REQUEST, availability);

@@ -35,37 +35,30 @@ curl -fsSL https://raw.githubusercontent.com/jmcvetta/daily-driver/master/script
   | python3 - upgrade
 ```
 
-Prerequisites are `omp`, `python3` and a Rust toolchain providing `cargo` for
-the installed plugin revision's `rust-toolchain.toml`. The script resolves the
-installed revision with `omp plugin list --json`, then runs
-`cargo install --locked --path <installed-revision>/rmb` into private staging.
-It replaces `~/.cargo/bin/rmb` only after the staged binary answers a local
-version 1 register/inspect exchange. Changed plugin sources trigger a rebuild even when
-the crate version is unchanged; an unchanged repeat reuses the matching
-binary.
+Prerequisites are `omp`, `python3` and HTTPS access to GitHub Releases. The
+script resolves the installed plugin version with `omp plugin list --json`,
+then downloads the matching target executable and SHA-256 metadata from that
+exact release. It installs `~/.cargo/bin/rmb` only after digest verification
+and an isolated version 1 register/inspect exchange. An explicit upgrade may
+replace the managed binary; install preserves an existing working binary.
 
 An absolute `DAILY_DRIVER_RMB` override is verified with the same exchange and
 left untouched, including `~/.cargo/bin/rmb`. A relative, missing, non-runnable
 or incompatible override fails with a diagnostic and never falls back to the
 managed executable. Unset the variable to return to the managed binary.
 
-At Omp load, the extension also checks the managed executable before it reads a
-session journal. Only when the managed path is absent, the extension builds the
-packaged crate from its own directory (ignoring any consumer project's Cargo
-configuration) into private staging with a private Cargo target cache and
-publishes a runnable executable without replacing a concurrent winner. A broken
-symlink, non-regular file or non-executable file at the managed path is left
-untouched and reported rather than overwritten. This is a recovery path, not an
-upgrade path: it does not replace a working executable, touch an explicit override
-or install Rust/Cargo. A failure produces one warning for that plugin load and
-disables Remembrancer for the load without starting another scheduler; fix the
-reported toolchain or path issue and reload Omp to try again. The setup command
-remains the supported install and upgrade path.
+At Omp load, the extension checks for the managed executable without blocking
+startup. If it is absent, the extension downloads and verifies the matching
+release in private staging and publishes it without replacing a concurrent
+winner. A broken symlink, non-regular file or non-executable file is reported,
+not overwritten. This recovery does not upgrade a working executable or touch
+an explicit override. A failure produces one warning and disables Remembrancer
+for that load without starting another scheduler; fix the reported release or
+path issue and reload Omp to retry.
 
-Missing prerequisites or marketplace, build and smoke-test failures exit
-non-zero. A prior managed executable and all obligation state under
-`$XDG_STATE_HOME/daily-driver/rmb` remain intact; rerun the entry point after
-fixing the reported prerequisite or build error. Run `omp plugin list` to
+Missing prerequisites or marketplace, download, verification and smoke-test
+failures exit non-zero. A prior managed executable and all obligation state under
+`$XDG_STATE_HOME/daily-driver/rmb` remain intact. Run `omp plugin list` to
 confirm plugin installation.
 
 ### Claude Code

@@ -4,7 +4,7 @@ import { realpath } from "node:fs/promises";
 import { promisify } from "node:util";
 import { collectRmbServices, connectRmb, installIntonation, invokeRmb, invokeRmbNative, inspectLegacyRmb, registerOwnedRmb } from "./rmb.mjs";
 import { pullRequestIdentity } from "./pr-identity.mjs";
-import { createRmbAvailability } from "./rmb-install.mjs";
+import { createRmbAvailability, RmbAvailabilityError } from "./rmb-install.mjs";
 
 const LEGACY_CONFIGURATION = ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"];
 const LEGACY_ENTRY = "daily-driver-watch";
@@ -45,6 +45,7 @@ async function readPrHead(host, repository, number, cwd, signal) {
 export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	const z = pi.zod;
 	const availability = dependencies.availability ?? createRmbAvailability();
+	availability.ensureAvailable().catch(() => {});
 	const operations = {
 		collectRmbServices, readPrHead, ...dependencies,
 		connectRmb: dependencies.connectRmb ?? ((...args) => connectRmb(...args, availability)),
@@ -65,6 +66,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	let coverage;
 	let lastDiagnostic;
 	let disconnected = false;
+	let resumePromise;
 	const send = installIntonation(pi, () => lifetime.signal, () => trigger?.(), availability);
 
 	function reset(closed = false) {
@@ -74,6 +76,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		current = undefined;
 		session = undefined;
 		trigger = undefined;
+		resumePromise = undefined;
 		pendingHints = [];
 		coverage = undefined;
 		lastDiagnostic = undefined;
@@ -89,11 +92,13 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		if (disconnected) return false;
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (!id || !ctx.sessionManager?.getSessionFile?.()) return false;
-		const entries = ctx.sessionManager.getEntriesView?.() ?? ctx.sessionManager.getEntries?.();
-		if (!Array.isArray(entries) || entries.length < 3) return false;
 		if (session !== id) { reset(); session = id; }
 		const signal = lifetime.signal;
 		current = ctx;
+		await availability.waitForAvailability(signal);
+		if (signal.aborted || ctx.sessionManager.getSessionId() !== id) return false;
+		const entries = ctx.sessionManager.getEntriesView?.() ?? ctx.sessionManager.getEntries?.();
+		if (!Array.isArray(entries) || entries.length < 3) return false;
 		const configured = LEGACY_CONFIGURATION.filter(name => process.env[name]);
 		if (!coverage) {
 			const legacy = entries.filter(entry => entry.type === "custom" && entry.customType === LEGACY_ENTRY);
@@ -118,16 +123,25 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		return true;
 	}
 
-	async function resume(ctx) {
+	function resume(ctx) {
+		if (resumePromise) return resumePromise;
 		const id = ctx.sessionManager?.getSessionId?.();
-		try {
-			if (!await establish(ctx)) return;
-			const hints = pendingHints;
-			pendingHints = [];
-			trigger({ resume: true, hints });
-		} catch (error) {
-			if (!disconnected && id === session && ctx.sessionManager?.getSessionId?.() === id) diagnostic(ctx, error.message);
-		}
+		const pending = (async () => {
+			try {
+				if (!await establish(ctx)) return;
+				const hints = pendingHints;
+				pendingHints = [];
+				trigger({ resume: true, hints });
+			} catch (error) {
+				if (!disconnected && id === session && ctx.sessionManager?.getSessionId?.() === id) {
+					if (error instanceof RmbAvailabilityError) availability.reportUnavailable(ctx, error);
+					else diagnostic(ctx, error.message);
+				}
+			}
+		})();
+		resumePromise = pending;
+		pending.finally(() => { if (resumePromise === pending) resumePromise = undefined; });
+		return pending;
 	}
 
 	async function native(ctx, operation, signal) {
@@ -320,11 +334,11 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	});
 
 	for (const event of ["session_start", "session_switch", "session_branch", "session_tree", "session_compact", "session_clear"]) {
-		pi.on(event, (_event, ctx) => { reset(); return resume(ctx); });
+		pi.on(event, (_event, ctx) => { reset(); void resume(ctx); });
 	}
 	pi.on("session_shutdown", () => reset(true));
 	pi.on("message_end", (_event, ctx) => {
-		if (!trigger && ctx.sessionManager?.getSessionId?.() === session) return resume(ctx);
+		if (!trigger && ctx.sessionManager?.getSessionId?.() === session) void resume(ctx);
 	});
 	pi.on("agent_end", (event, ctx) => {
 		if (!event.willContinue && !trigger && ctx.sessionManager?.getSessionId?.() === session) {

@@ -22,6 +22,11 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		isIdle: () => true, hasPendingMessages: () => false,
 		ui: { notify(message) { notices.push(message); } }, setTimeout() { throw new Error("unexpected timer"); }, clearTimer() {} };
 	const deps = {
+		availability: {
+			ensureAvailable: async () => "/fixture/rmb",
+			waitForAvailability: async () => "/fixture/rmb",
+			reportUnavailable() {},
+		},
 		async readPrHead() { return head; },
 		async invokeRmbNative(_ctx, operation) {
 			if (operation.owner_issue_generation) return { generation: generation(operation.owner_issue_generation.issue) };
@@ -46,6 +51,7 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	const fire = async (name, event = {}) => {
 		let result;
 		for (const fn of handlers.get(name) ?? []) result = await fn(event, ctx) ?? result;
+		await new Promise(resolve => setImmediate(resolve));
 		return result;
 	};
 	const call = () => tools.get("daily_driver_watch").execute("inspect", { action: "rmb", key: "fixture",

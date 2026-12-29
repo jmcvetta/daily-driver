@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Check the Omp setup entry point and local plugin refresh target in isolation.
 
-No real Omp state, network, Cargo build or obligation store is touched. A fake
-Omp CLI records marketplace commands and reports a disposable installed plugin
-revision; a fake Cargo builds a disposable rmb that speaks the version 1
-register/inspect exchange. The tests cover fresh install, repeat, upgrade
-across two revisions with the same crate version, unavailable Cargo, failed
-build, failed smoke exchange, explicit override isolation and Makefile refresh
-ordering.
+No real Omp state, network, build or obligation store is touched. A fake Omp
+CLI and controlled release assets exercise fresh install, repeat, upgrade,
+release failures, smoke checks, overrides, rollback and Makefile refresh.
 """
 
 from __future__ import annotations
@@ -66,44 +62,6 @@ print(f"unexpected omp command: {args}", file=sys.stderr)
 raise SystemExit(24)
 """
 
-FAKE_CARGO = """#!@@PYTHON@@
-import json
-import os
-import sys
-from pathlib import Path
-
-RMB_TEMPLATE = @@RMB_TEMPLATE@@
-PYTHON = @@PYTHON_VALUE@@
-
-args = sys.argv[1:]
-with open(os.environ["CARGO_CALL_LOG"], "a", encoding="utf-8") as stream:
-    json.dump({"args": args, "cwd": os.getcwd(), "target_dir": os.environ.get("CARGO_TARGET_DIR")}, stream)
-    stream.write("\\n")
-
-failure = os.environ.get("FAKE_CARGO_EXIT")
-if failure:
-    print("fixture cargo build failure", file=sys.stderr)
-    raise SystemExit(int(failure))
-
-def option(name):
-    if name not in args:
-        print(f"missing {name}", file=sys.stderr)
-        raise SystemExit(2)
-    return args[args.index(name) + 1]
-
-crate = Path(option("--path"))
-root = Path(option("--root"))
-marker = (crate / "src" / "main.rs").read_text(encoding="utf-8")
-mode = os.environ.get("FAKE_RMB_BAD", "good")
-binary = root / "bin" / "rmb"
-binary.parent.mkdir(parents=True, exist_ok=True)
-script = (RMB_TEMPLATE.replace("__TEMPLATE_PYTHON__", PYTHON)
-          .replace("__MARKER__", repr(marker))
-          .replace("__MODE__", repr(mode)))
-binary.write_text(script, encoding="utf-8")
-binary.chmod(0o755)
-"""
-
 FAKE_RMB = """#!__TEMPLATE_PYTHON__
 import json
 import sys
@@ -158,39 +116,43 @@ def make_rmb_text(marker: str = "fixture", mode: str = "good") -> str:
 
 
 def make_bin(base: Path, *, cargo: bool = True) -> Path:
-    """Create a fake executable directory with Omp and optional Cargo."""
+    """Create an isolated executable directory and reject any build attempt."""
     bin_dir = base / "bin"
     bin_dir.mkdir()
     executable(bin_dir / "omp", FAKE_OMP.replace("@@PYTHON@@", sys.executable))
-    if cargo:
-        content = (
-            FAKE_CARGO.replace("@@PYTHON@@", sys.executable)
-            .replace("@@RMB_TEMPLATE@@", repr(FAKE_RMB))
-            .replace("@@PYTHON_VALUE@@", repr(sys.executable))
-        )
-        executable(bin_dir / "cargo", content)
+    for tool in ("cargo", "rustc"):
+        executable(bin_dir / tool, f"#!{sys.executable}\nraise SystemExit('forbidden build')\n")
     (bin_dir / "python3").symlink_to(sys.executable)
     return bin_dir
 
 
 def make_plugin(base: Path, name: str, marker: str) -> Path:
-    """Create one synthetic installed plugin revision with the same crate version."""
+    """Create an installed plugin with controlled versioned release assets."""
     plugin = base / name
-    (plugin / "rmb" / "src").mkdir(parents=True)
-    (plugin / "rmb" / "Cargo.toml").write_text(
-        '[package]\nname = "rmb"\nversion = "0.1.0"\nedition = "2024"\n',
-        encoding="utf-8",
-    )
-    (plugin / "rmb" / "Cargo.lock").write_text("version = 3\n", encoding="utf-8")
-    (plugin / "rmb" / "src" / "main.rs").write_text(marker, encoding="utf-8")
-    (plugin / "rust-toolchain.toml").write_text(
-        '[toolchain]\nchannel = "1.101.0"\n',
-        encoding="utf-8",
-    )
-    (plugin / "package.json").write_text(
-        '{"name": "daily-driver", "version": "0.108.1"}\n',
-        encoding="utf-8",
-    )
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / "scripts").mkdir()
+    version = "1.0.2" if marker == "source-revision-two" else "1.0.1"
+    (plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"version": version}))
+    helper = f'''import hashlib, os, runpy
+from pathlib import Path
+module = runpy.run_path({str(ROOT / "scripts/rmb_release.py")!r})
+ReleaseError = module["ReleaseError"]
+release_identity = module["release_identity"]
+def acquire(plugin):
+    binary = {FAKE_RMB!r}.replace("__TEMPLATE_PYTHON__", {sys.executable!r}).replace("__MARKER__", {marker!r}.__repr__()).replace("__MODE__", repr(os.environ.get("FAKE_RMB_BAD", "good"))).encode()
+    def download(url, limit):
+        with open(os.environ["RELEASE_CALL_LOG"], "a") as stream:
+            stream.write(url + "\\n")
+        if os.environ.get("FAKE_RELEASE_FAIL"):
+            raise ReleaseError("fixture release unavailable")
+        if url.endswith(".sha256"):
+            name = url.rsplit("/", 1)[-1][:-7]
+            digest = "0" * 64 if os.environ.get("FAKE_RELEASE_CORRUPT") else hashlib.sha256(binary).hexdigest()
+            return (digest + "  " + name + "\\n").encode()
+        return binary
+    return module["acquire"](plugin, download)
+'''
+    (plugin / "scripts/rmb_release.py").write_text(helper)
     return plugin
 
 
@@ -218,6 +180,7 @@ def environment(base: Path, home: Path, bin_dir: Path, plugin: Path, **extra: st
         "XDG_STATE_HOME": str(base / "user-state"),
         "OMP_CALL_LOG": str(base / "omp-calls.jsonl"),
         "CARGO_CALL_LOG": str(base / "cargo-calls.jsonl"),
+        "RELEASE_CALL_LOG": str(base / "release-calls.txt"),
         "OMP_STATE": str(base / "installed-path.txt"),
         "OMP_INSTALL_PATH": str(plugin),
     }
@@ -239,134 +202,47 @@ def run_setup(env: dict[str, str], action: str) -> subprocess.CompletedProcess[s
 
 
 def test_fresh_repeat_and_upgrade(base: Path) -> None:
-    """Exercise fresh install, repeat and upgrade across two same-version revisions."""
+    """Fresh setup, idempotent repeat, and upgrade preserve obligations."""
     rev1 = make_plugin(base, "rev1", "source-revision-one")
     rev2 = make_plugin(base, "rev2", "source-revision-two")
-    assert rev1.joinpath("rmb/Cargo.toml").read_text() == rev2.joinpath("rmb/Cargo.toml").read_text()
     home = base / "home"
     home.mkdir()
-    bin_dir = make_bin(base)
-    env = environment(base, home, bin_dir, rev1)
-    omp_log = Path(env["OMP_CALL_LOG"])
-    cargo_log = Path(env["CARGO_CALL_LOG"])
+    env = environment(base, home, make_bin(base), rev1)
     target = home / ".cargo/bin/rmb"
     stamp = home / ".cargo/.rmb-install.json"
-
+    release_log = Path(env["RELEASE_CALL_LOG"])
     result = run_setup(env, "install")
-    if result.returncode != 0:
+    if result.returncode:
         fail(f"fresh install failed: {result.stderr.strip()}")
-    calls = read_calls(omp_log)
-    expected = [
-        ["plugin", "list", "--json"],
-        ["plugin", "marketplace", "add", "jmcvetta/daily-driver"],
-        ["plugin", "install", "daily-driver@daily-driver"],
-        ["plugin", "list", "--json"],
-    ]
-    if calls != expected:
-        fail(f"fresh install Omp calls {calls!r} != {expected!r}")
-    cargo_calls = read_cargo_calls(cargo_log)
-    if len(cargo_calls) != 1:
-        fail(f"fresh install Cargo calls {cargo_calls!r} != one build")
-    args = cargo_calls[0]["args"]
-    if args[:4] != ["install", "--locked", "--path", str(rev1 / "rmb")]:
-        fail(f"fresh install did not build installed revision: {args!r}")
-    if "--root" not in args:
-        fail(f"fresh install did not use a private root: {args!r}")
-    if cargo_calls[0]["cwd"] != str(rev1):
-        fail(f"cargo cwd left the installed revision: {cargo_calls[0]!r}")
-    target_dir = cargo_calls[0]["target_dir"]
-    if not target_dir or str(rev1) in target_dir:
-        fail(f"cargo target directory was not private staging: {target_dir!r}")
-    if Path(target_dir).stat().st_mode & 0o077:
-        fail(f"cargo target directory is not owner-only: {target_dir!r}")
-    if not target.is_file() or not os.access(target, os.X_OK) or "source-revision-one" not in target.read_text():
-        fail("fresh install did not replace the managed executable")
-    if not stamp.is_file():
-        fail("fresh install did not record its source fingerprint")
-    if (rev1 / "rmb/target").exists() or (rev1 / "target").exists():
-        fail("cargo wrote build output into the installed plugin revision")
-
-    state_sentinel = Path(env["XDG_STATE_HOME"]) / "daily-driver/rmb/main-fixture.sqlite"
-    state_sentinel.parent.mkdir(parents=True)
-    state_sentinel.write_bytes(b"existing obligations must survive\n")
-    binary_before = target.read_bytes()
-
-    omp_log.unlink(missing_ok=True)
-    cargo_log.unlink(missing_ok=True)
-    result = run_setup(env, "install")
-    if result.returncode != 0:
-        fail(f"repeat install failed: {result.stderr.strip()}")
-    calls = read_calls(omp_log)
-    expected = [
-        ["plugin", "list", "--json"],
-        ["plugin", "marketplace", "update", "daily-driver"],
-        ["plugin", "upgrade", "daily-driver@daily-driver"],
-        ["plugin", "list", "--json"],
-    ]
-    if calls != expected:
-        fail(f"repeat install Omp calls {calls!r} != {expected!r}")
-    if read_cargo_calls(cargo_log):
-        fail("repeat install rebuilt unchanged sources")
-    if target.read_bytes() != binary_before:
-        fail("repeat install rewrote the managed executable")
-    if state_sentinel.read_bytes() != b"existing obligations must survive\n":
-        fail("repeat install changed obligation state")
-
-    env["OMP_INSTALL_PATH"] = str(rev2)
-    omp_log.unlink(missing_ok=True)
-    cargo_log.unlink(missing_ok=True)
-    result = run_setup(env, "upgrade")
-    if result.returncode != 0:
-        fail(f"upgrade across revisions failed: {result.stderr.strip()}")
-    calls = read_calls(omp_log)
-    expected = [
-        ["plugin", "marketplace", "update", "daily-driver"],
-        ["plugin", "upgrade", "daily-driver@daily-driver"],
-        ["plugin", "list", "--json"],
-    ]
-    if calls != expected:
-        fail(f"upgrade Omp calls {calls!r} != {expected!r}")
-    cargo_calls = read_cargo_calls(cargo_log)
-    if len(cargo_calls) != 1 or cargo_calls[0]["args"][3] != str(rev2 / "rmb"):
-        fail(f"upgrade did not rebuild changed sources at the same crate version: {cargo_calls!r}")
-    if "source-revision-two" not in target.read_text():
-        fail("upgrade did not replace the managed executable with the new revision")
-    if state_sentinel.read_bytes() != b"existing obligations must survive\n":
-        fail("upgrade changed obligation state")
-    if (rev2 / "rmb/target").exists() or (rev2 / "target").exists():
-        fail("upgrade wrote build output into the installed plugin revision")
-
-
-def test_missing_cargo_preserves_prior_binary(base: Path) -> None:
-    """Report unavailable Cargo before touching the plugin or prior binary."""
-    rev = make_plugin(base, "rev", "revision")
-    home = base / "home"
-    (home / ".cargo/bin").mkdir(parents=True)
-    target = home / ".cargo/bin/rmb"
-    executable(target, "#!/bin/sh\nexit 0\n")
+    if "source-revision-one" not in target.read_text() or not stamp.is_file():
+        fail("fresh install did not publish the matching executable and stamp")
+    initial_requests = release_log.read_text().splitlines()
+    if len(initial_requests) != 2 or any("/v1.0.1/" not in url for url in initial_requests):
+        fail(f"fresh install requested the wrong release: {initial_requests!r}")
+    sentinel = Path(env["XDG_STATE_HOME"]) / "daily-driver/rmb/main-fixture.sqlite"
+    sentinel.parent.mkdir(parents=True)
+    sentinel.write_bytes(b"existing obligations")
     before = target.read_bytes()
-    bin_dir = make_bin(base, cargo=False)
-    env = environment(base, home, bin_dir, rev)
-
     result = run_setup(env, "install")
-    if result.returncode == 0:
-        fail("unavailable Cargo reported success")
-    if "cargo is not on PATH" not in result.stderr:
-        fail(f"unavailable Cargo diagnostic missing: {result.stderr.strip()}")
-    if read_calls(Path(env["OMP_CALL_LOG"])):
-        fail("unavailable Cargo ran marketplace commands first")
-    if read_cargo_calls(Path(env["CARGO_CALL_LOG"])):
-        fail("unavailable Cargo still invoked a build")
-    if target.read_bytes() != before:
-        fail("unavailable Cargo replaced the prior binary")
+    if result.returncode or target.read_bytes() != before or release_log.read_text().splitlines() != initial_requests:
+        fail("repeat install did not preserve the working executable")
+    env["OMP_INSTALL_PATH"] = str(rev2)
+    result = run_setup(env, "upgrade")
+    if result.returncode:
+        fail(f"upgrade failed: {result.stderr.strip()}")
+    requests = release_log.read_text().splitlines()
+    if len(requests) != 4 or any("/v1.0.2/" not in url for url in requests[2:]):
+        fail(f"upgrade requested the wrong release: {requests!r}")
+    if "source-revision-two" not in target.read_text() or sentinel.read_bytes() != b"existing obligations":
+        fail("upgrade lost the binary or obligation state")
 
 
-def test_failed_build_and_smoke_preserve_prior_binary(base: Path) -> None:
-    """A failed build or incompatible staged binary leaves the prior executable."""
-    rev = make_plugin(base, "rev", "revision")
-    for case, extra, message in (
-        ("build", {"FAKE_CARGO_EXIT": "23"}, "cargo install failed"),
-        ("smoke", {"FAKE_RMB_BAD": "version2"}, "incompatible protocol response"),
+def test_release_failures_preserve_prior_binary(base: Path) -> None:
+    """Unavailable, corrupt and incompatible releases leave the old binary."""
+    for case, extra in (
+        ("unavailable", {"FAKE_RELEASE_FAIL": "1"}),
+        ("digest", {"FAKE_RELEASE_CORRUPT": "1"}),
+        ("smoke", {"FAKE_RMB_BAD": "version2"}),
     ):
         case_base = base / case
         case_base.mkdir()
@@ -374,22 +250,14 @@ def test_failed_build_and_smoke_preserve_prior_binary(base: Path) -> None:
         home = case_base / "home"
         (home / ".cargo/bin").mkdir(parents=True)
         target = home / ".cargo/bin/rmb"
-        executable(target, "#!/bin/sh\nexit 0\n")
+        executable(target, make_rmb_text("prior"))
         before = target.read_bytes()
-        bin_dir = make_bin(case_base)
-        env = environment(case_base, home, bin_dir, rev, **extra)
-
-        result = run_setup(env, "install")
-        if result.returncode == 0:
-            fail(f"failed {case} reported success")
-        if message not in result.stderr or "existing rmb was not replaced" not in result.stderr:
-            fail(f"failed {case} diagnostic incomplete: {result.stderr.strip()}")
-        if target.read_bytes() != before:
-            fail(f"failed {case} lost the prior binary")
+        env = environment(case_base, home, make_bin(case_base), rev, **extra)
+        result = run_setup(env, "upgrade")
+        if result.returncode == 0 or target.read_bytes() != before:
+            fail(f"{case} failure did not preserve the prior binary: {result.stderr.strip()}")
         if (home / ".cargo/.rmb-install.json").exists():
-            fail(f"failed {case} recorded a successful install")
-        if len(read_cargo_calls(Path(env["CARGO_CALL_LOG"]))) != 1:
-            fail(f"failed {case} did not attempt one isolated build")
+            fail(f"{case} failure recorded a successful install")
 
 
 def load_setup_module():
@@ -413,7 +281,7 @@ def test_stamp_failure_and_replacement_rollback(base: Path) -> None:
     stamp_directory = home / ".cargo/.rmb-install.json"
     stamp_directory.mkdir()
     env = environment(stamp_case, home, make_bin(stamp_case), rev)
-    result = run_setup(env, "install")
+    result = run_setup(env, "upgrade")
     if result.returncode == 0:
         fail("stamp write failure reported success")
     if "could not write the install stamp" not in result.stderr or "existing rmb was not replaced" not in result.stderr:
@@ -578,8 +446,8 @@ def test_marketplace_and_plugin_failures(base: Path) -> None:
     env["OMP_STATE"] = str(case_base / "broken-path.txt")
     Path(env["OMP_STATE"]).write_text(str(broken), encoding="utf-8")
     result = run_setup(env, "upgrade")
-    if result.returncode == 0 or "no locked rmb crate" not in result.stderr:
-        fail(f"missing locked rmb crate was not reported as incompatible: {result.stderr.strip()}")
+    if result.returncode == 0 or "no release acquisition helper" not in result.stderr:
+        fail(f"missing release helper was not reported as incompatible: {result.stderr.strip()}")
     if target.read_bytes() != before:
         fail("incompatible plugin revision changed the prior binary")
 
@@ -613,8 +481,8 @@ def test_make_target(base: Path) -> None:
     calls = read_calls(Path(env["OMP_CALL_LOG"]))
     if calls != expected:
         fail(f"target calls {calls!r} != {expected!r}")
-    if len(read_cargo_calls(Path(env["CARGO_CALL_LOG"]))) != 1:
-        fail("target did not build the matching rmb")
+    if len(Path(env["RELEASE_CALL_LOG"]).read_text().splitlines()) != 2:
+        fail("target did not download the matching release")
     if not (home / ".cargo/bin/rmb").is_file():
         fail("target did not install the managed executable")
 
@@ -651,8 +519,7 @@ def main() -> None:
         base = Path(temporary)
         tests = (
             test_fresh_repeat_and_upgrade,
-            test_missing_cargo_preserves_prior_binary,
-            test_failed_build_and_smoke_preserve_prior_binary,
+            test_release_failures_preserve_prior_binary,
             test_stamp_failure_and_replacement_rollback,
             test_override_isolation,
             test_marketplace_and_plugin_failures,
@@ -664,7 +531,7 @@ def main() -> None:
             test(case)
     print(
         "check-omp-cache-clean: setup installs, repeats and upgrades matching rmb "
-        "sources, preserves prior binaries and overrides, and refreshes in order"
+        "releases, preserves prior binaries and overrides, and refreshes in order"
     )
 
 
