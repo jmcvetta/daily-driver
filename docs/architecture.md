@@ -20,15 +20,15 @@ exact behavior.
 - **Thin shared-hook delivery, deep Omp integration.** Claude Code and Codex use
   Python hooks. Antigravity converts the Claude plugin and uses the compatible
   hook route. Omp loads the constitution directly and installs a JavaScript
-  extension with tools, guards, routing, notifications, watches, and optional PR
-  supervision.
+  extension with tools, guards, routing, notifications, and the Remembrancer
+  scheduler adapter.
 - **Local execution, external control plane.** Agents modify dedicated local Git
   worktrees. GitHub owns issues, pull requests, reviews, checks, releases, and
   repository policy. Model providers belong to the hosting harness, not Daily
   Driver.
 - **No implicit deployment or persistent service.** Installation is per harness
-  environment. Optional PR supervision requires explicit owner-only SQLite
-  configuration and external process lifecycle management.
+  environment. Remembrancer keeps private state but runs only during a live Omp
+  session.
 - **Evidence at transition points.** Implementation, review, CI, readiness,
   release, and evaluation are separate evidence paths. A tool receipt, completed
   write, or passed local check does not by itself establish a later gate.
@@ -94,7 +94,7 @@ flowchart TB
     Shared["Shared instruction package<br/>Markdown: constitution, skills, routes, agents"]
     Omp["Omp runtime adapter<br/>JavaScript modules"]
     Hooks["Shared hook adapter<br/>Python processes and hooks.json"]
-    Supervision["Optional PR supervision<br/>Python controllers and owner-only SQLite"]
+    Rmb["Remembrancer<br/>Rust executable and owner-only SQLite"]
     Delivery["Validation and release automation<br/>Make, scripts, and workflows"]
     Evals["Evaluation package<br/>Cases, experiments, adapters, judges, records"]
   end
@@ -106,10 +106,9 @@ flowchart TB
   Omp -->|"Uses session APIs; guards and augments tools"| Harness
   Omp -->|"Executes Git and gh operations"| Git
   Omp -->|"Reads and writes remote workflow state"| GitHub
-  Omp -->|"Delegates configured supervision operations"| Supervision
-  Supervision -->|"Reads fresh PR, review, and CI evidence"| GitHub
-  Supervision -->|"Binds owner sessions and task worktrees"| Harness
-  Supervision -->|"Verifies registered task branches"| Git
+  Omp -->|"Forwards native events and obligation requests"| Rmb
+  Rmb -->|"Examines and maintains authorized obligations"| GitHub
+  Rmb -->|"Returns deadlines and delivery tickets"| Omp
   Maintainer -->|"Runs local checks and evaluations"| Delivery
   Actions -->|"Runs selected checks and release workflows"| Delivery
   Delivery -->|"Updates versions and tags through release workflows"| GitHub
@@ -125,9 +124,9 @@ flowchart TB
 | Container | Source | Runtime role |
 | --- | --- | --- |
 | Shared instruction package | [`rules/`](../rules/), [`skills/`](../skills/), [`agents/`](../agents/) | Standing rules, task workflows, progressive-disclosure references, and model-tier role contracts (also embedded as prompt contracts by Antigravity subagents). |
-| Omp runtime adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/) | In-process Omp tools, lifecycle handlers, guards, routing, attribution, model-family prompt selection, mechanical conflict publication, notifications, watches, and supervision integration. |
+| Omp runtime adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/rmb-runtime.mjs`](../extensions/rmb-runtime.mjs), [`extensions/rmb.mjs`](../extensions/rmb.mjs) | In-process Omp tools, lifecycle handlers, guards, routing, attribution, notifications, and native Remembrancer integration. |
 | Shared hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) | Short-lived Python hook processes for Claude Code and Codex; Antigravity uses the converted compatible route. |
-| Optional PR supervision | [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py), [`scripts/pr-inbox.py`](../scripts/pr-inbox.py), [`scripts/pr-inbox-host.py`](../scripts/pr-inbox-host.py), [`extensions/pr-supervision-inbox.mjs`](../extensions/pr-supervision-inbox.mjs), [`scripts/pr-conflict-publisher.py`](../scripts/pr-conflict-publisher.py) | Explicitly configured observation, fenced owner delivery, persistence, hold/stop, transfer, recovery, and opted-in mechanical conflict publication. |
+| Remembrancer | [`rmb/`](../rmb/) | Durable obligation state, scheduling, examination, controls, and authorized PR maintenance in a bounded Rust process. |
 
 ### Contributor and delivery containers
 
@@ -190,8 +189,8 @@ limits are in [Runtime integration](harness-integration.md#runtime-integration).
 
 `extensions/daily-driver.js` is the composition root. Imported modules separate
 major policies; session and repository authority remain with Omp, Git, and
-GitHub. The `Watches` and `Obs` nodes implement the structured owner
-continuation described under [Watches and continuation](#watches-and-continuation).
+GitHub. Remembrancer is the sole Omp scheduler for PR, review, and epic
+obligations.
 
 ```mermaid
 flowchart TB
@@ -202,17 +201,12 @@ flowchart TB
   Writes["github-write.mjs<br/>Attributed body-bearing gh writes"]
   Commits["commit-message.mjs<br/>Commit attribution text"]
   Notify["notification-policy.mjs<br/>Explicit notification policy and deduplication"]
-  Watches["watch-continuation.mjs<br/>Typed watches and bounded continuation state"]
-  PRTools["pr-supervisor-tools.mjs<br/>Managed supervision operation and transfer"]
-  Active["pr-active-supervisor.py<br/>Managed supervision backend"]
-  Inbox["pr-supervision-inbox.mjs<br/>Durable fenced owner delivery"]
+  Adapter["rmb-runtime.mjs and rmb.mjs<br/>Native lifecycle, identity and timer adapter"]
   Conflict["pr-conflict-tools.mjs<br/>Mechanical conflict preview and publication"]
   Publisher["pr-conflict-publisher.py<br/>Opt-in conflict publication backend"]
-  Obs["watch-observation.mjs and Python observers<br/>Read-only PR, epic, and service snapshots"]
   ModelInstructions["model-instructions.mjs<br/>Model-family prompt selection"]
   Local["Git, gh, Omp process inventory"]
   GitHub["GitHub APIs"]
-  Store["Owner-only SQLite supervision store"]
 
   Pi -->|"Loads extension and emits lifecycle events"| Entry
   Entry --> Routing
@@ -220,8 +214,8 @@ flowchart TB
   Entry --> Writes
   Entry --> Commits
   Entry --> Notify
-  Entry --> Watches
-  Watches -->|"rmb action: native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
+  Entry --> Adapter
+  Adapter -->|"Native agent and versioned JSON over stdio"| Rmb["rmb<br/>Bounded Rust process"]
   Rmb -->|"Fenced delivery tickets"| Pi
   Rmb --> Obligations["Private SQLite per obligee"]
   Rmb --> Client["Rust GitHub client"]
@@ -231,26 +225,16 @@ flowchart TB
   Client --> Projections["Private REST projections per OS user"]
   Rmb -->|"earliest actionable deadline"| Timer["One native session timer"]
   Timer -->|"expiry while connected"| Rmb
-  Entry --> PRTools
-  Entry --> Inbox
   Entry --> Conflict
   Entry --> ModelInstructions
   Routing -->|"Reads configured roles and session state"| Pi
   Entry -->|"Classifies tool calls and repository mutations"| Local
   Writes -->|"Adds provenance; executes without a shell"| Local
   Local -->|"Performs authorized remote write"| GitHub
-  PRTools -->|"Validates owner, worktree, actors, and evidence"| Pi
-  PRTools -->|"Runs active supervisor operations"| Active
-  Active -->|"Persists fenced supervision state"| Store
-  Inbox -->|"Binds persisted owner and admitted generation"| Pi
-  Inbox -->|"Stores deliveries and receipts"| Store
   Conflict -->|"Formats attributed commit message"| Commits
   Conflict -->|"Spawns preview or complete"| Publisher
-  Publisher -->|"Reads and writes authority update state when configured"| Store
+  Conflict -->|"Reserves and rechecks mutation authority"| Rmb
   Publisher -->|"Drafts ready PR, verifies refs, and pushes commit"| Local
-  Watches -->|"Schedules or resumes bounded observations"| Pi
-  Watches --> Obs
-  Obs -->|"Reads PR and epic evidence via Python snapshots"| GitHub
 ```
 
 Important boundaries:
@@ -258,7 +242,7 @@ Important boundaries:
 - The primary-checkout mutation guard is targeted accident protection, **not an
   OS sandbox**. Arbitrary programs and eval kernels are not filesystem-contained.
 - `daily_driver_gh_write` attributes a completed body-bearing write. A successful
-  write followed by failed supervision registration is reported as two distinct
+  write followed by failed obligation registration is reported as two distinct
   outcomes; the write is not repeated.
 - `daily_driver_commit_message` prepares text only. It does not stage, commit,
   push, merge, or change configuration.
@@ -266,105 +250,36 @@ Important boundaries:
   resolutions for the verified PR owner. It returns a ready PR to draft before
   pushing, stops on conflicts that need a behavior choice, and records publisher
   admission state under `~/.local/state` outside Git. It does not grant authority,
-  mark ready, or land a PR. Supervision control checks apply when
-  `DAILY_DRIVER_PR_SUPERVISOR` is configured.
-- Reminders are process-local and disappear at session shutdown. Optional durable
-  supervision uses SQLite and explicit recovery instead.
-- Structured watch continuations reconcile unfinished items against an
-  observation receipt before ordinary retirement. A coalesced owner wake
-  requests reconciliation without granting authority or starting another
-  supervisor; explicit stops remain immediate.
+  mark ready, or land a PR. Rust fences the publisher against concurrent updates.
+- Unrelated reminders are process-local and disappear at session shutdown.
+  Remembrancer's obligations persist without a background daemon.
 - Operator model, provider, effort, cancellation, and approval choices remain
   authoritative over routing defaults.
 
-## C4 level 3: PR supervision components
+## Remembrancer scheduling
 
-Supervision is opt-in. `DAILY_DRIVER_PR_SUPERVISOR` enables the managed operation;
-`DAILY_DRIVER_PR_INBOX` selects the owner-only SQLite database for the inbox
-extension. The inbox extension requires `user_version = 2` and shares the
-managed store's authority and delivery tables, as shown below.
-`scripts/pr-inbox.py` defines those shared inbox tables and eligibility rules.
-The repository does not install or enable a continuously running service.
-
-```mermaid
-flowchart LR
-  Owner["Recorded Omp owner session"]
-  Tool["daily_driver_pr_supervise<br/>Single public operation"]
-  Active["pr-active-supervisor.py<br/>Registration, reconciliation, obligations"]
-  Ledger[("SQLite store v2<br/>Authorities, obligations, owners, deliveries, fences")]
-  Inbox["pr-supervision-inbox.mjs<br/>Admission, delivery, receipt, drain"]
-  Host["pr-inbox-host.py<br/>Exclusive cold-recovery pass"]
-  GitHub["GitHub PR, base, checks, reviews"]
-  Session["Persisted Omp session and native branch"]
-  ServiceManager["External service manager<br/>Optional restart ownership"]
-
-  Owner -->|"reconcile, inspect, hold, release, stop, rebind"| Tool
-  Tool --> Active
-  Active <-->|"Short transactions; fenced revisions"| Ledger
-  Active -->|"Bracketed fresh reads"| GitHub
-  Ledger -->|"One eligible admitted generation"| Inbox
-  Inbox -->|"Delivers owner work; records native evidence"| Session
-  Inbox <-->|"Receipts, owner metadata, running state"| Ledger
-  Host -->|"Lease check and bounded cold resume"| Session
-  Host <-->|"Exclusive recovery and retries"| Ledger
-  ServiceManager -->|"Owns controller restart policy"| Active
-  ServiceManager -->|"Owns host restart policy"| Host
-```
-
-In managed mode the active controller also runs bounded delivery-host passes
-in-process (`DeliveryHost`); a separately started `pr-inbox-host.py` is useful
-when an external service manager owns cold recovery.
-
-The shadow observer in `scripts/pr-supervisor.py` is a separate consumer mode:
-it records normalized evidence and proposals in its own ledger without
-activating an owner, and uses read-only GitHub API calls. Its `watch-observe`
-subcommand is ledger-free: it prints one PR watch snapshot without opening a
-ledger and is what Omp watch observations invoke. A receipt proves transport,
-not task completion. Stop and terminal fences take precedence over later
-delivery. Network reads occur outside database transactions.
-
-## Watches and continuation
-
-"The watch" in agent output is not one service or one file. It is the shared
-colloquial name for the machinery that keeps an agent responsible for open work
-while external state — CI, base branches, reviews, subagents — changes. It grew
-in layers: bounded watcher Bash services (#245, #510), detached currency
-services, session-journaled structured watches with coalesced hidden wakes
-(#1065, #1067), and opt-in SQLite active supervision (#1038). Skills call
-different layers "the watch", so agents use the same phrase when starting,
-reusing, checkpointing, or stopping different mechanisms.
-
-### What agents call "the watch"
-
-| Name in chatter | Implementation | Job | Timer and wake owner | State and lifetime |
-| --- | --- | --- | --- | --- |
-| Currency watch, detached watch, `keep-current` | Omp service `keep-current-<number>` running `scripts/pr-keep-current.sh` in `detached` mode | Every 120 s by default (`KEEP_CURRENT_INTERVAL`), checks bracketed live-base ancestry and requests a server-side expected-head update-branch merge while stale. Never judges CI, reviews, or readiness, never rebases, and never force-pushes. | Shell loop owns its own ticks; no agent turn per tick | Pending expected-head requests live in Git common directory `daily-driver-pr-currency/` (or the supervisor store when configured) so restarts do not replay requests. Exit 0 = merged/closed, 2 = 30 consecutive failed reads, 3 = conflict for owner, 4 = unsafe state or fence, 5 = superseded plugin installation. Survives client exit but cannot reopen a terminated agent. |
-| Bounded CI watch | Named Omp Bash service (`ci-<pr>-<short-sha>-<window>`) running `timeout ... gh pr checks --watch`, plus `gh run watch` for nonterminal runs | Observes CI inside a renewable window (15-minute default deadline). An exit — even 0, or 124 on window timeout — is a wake, never a green-CI verdict. | GNU `timeout` bounds the command; native service result, `wait`, or owner continuation wakes the agent | Named service in `persist` mode (never `detached` on this route). Verdict always re-reads check runs, commit statuses, and workflow runs for the exact head SHA. |
-| Structured owner watch, backstop, owner continuation | `daily_driver_watch` tool registered by `watch-continuation.mjs` with `watch-observation.mjs` | Tracks open obligations and typed waits for a `pr`, `review-cycle`, or `embark` key and requires reconciliation before an owner pauses or finishes. Observes and nudges; never does the substantive work itself. | One coalesced Omp-managed timer per session plus hidden agent-attributed wake messages (`triggerTurn: true`) | Records appended to Omp session journal (`daily-driver-watch` custom entries). Timers stop at shutdown; same-session resume restores journaled deadlines, but nothing polls across shutdown. |
-| Active supervision delivery | `daily_driver_pr_supervise`, `pr-active-supervisor.py`, inbox/host, SQLite store v2 | Fenced durable owner work, retries, hold/stop, handoff, and cold recovery. | External supervisor process (`run`) on a 120 s reconciliation loop and Omp inbox delivery | Durable owner-only SQLite outside Git. When PR coverage is `managed-active`, it replaces the currency watch, structured `pr:` fallback, owner reminder, and independent CI watcher; `daily_driver_watch` checks supervisor ownership via `watchOwnership` before acting as fallback. |
-
-Related machinery that is not itself a structured watch: `daily_driver_schedule`
-reminders (one-shot `ctx.setTimeout` triggers delivering user-attributed custom
-messages, cleared at shutdown) and native Omp async jobs or services
-(`proc://<id>`, `wait`, auto-delivered results). Embark's "watch the wave" is a
-procedure combining subagent job monitoring, bounded CI watches on child PRs,
-and one `daily_driver_watch` `embark:` backstop (`delaySeconds: 600` default
-route, `wave` quiet condition) to catch dropped events or stalled workers.
+ The Omp adapter forwards native identity, lifecycle events, and the single
+ earliest timer to Rust. It does not activate the legacy supervisor or journal
+ watch. Unrelated reminders retain their separate one-shot timers. The legacy
+ supervisor modules remain only for standalone consumers and their tests; they
+ are not loaded by the normal plugin.
 
 ### Legacy Remembrancer handoff
 
-The native migration interface is separate from registration. It does not run
-at startup or accept tool arguments. Omp supplies the original verified binding,
-journal history, Git common directory and any configured supervisor database.
-Rust inspects the sources without changing them. Preparation reserves the
-subject in private SQLite without scheduling work. Keep the receipt: after a
-restart, inspect the reservation and compare revisions before continuing.
+The native migration interface is separate from registration. Omp supplies the
+original verified binding, journal history, Git common directory and any
+configured supervisor database. Rust inspects the sources and reserves the
+subject in private SQLite without scheduling work. A reservation remains
+inspectable when retirement evidence is incomplete. A fenced subject cannot
+start a competing run; unrelated subjects remain eligible.
 
 Activation requires the exclusive native lease, durable retirement of legacy
 actors, drained services, an empty queue and positive proof of turn termination.
-An idle session alone proves none of these. A changed snapshot needs a fresh
-comparison with the reserved receipt. Stops remain terminal. Uncertain requests,
-unknown controls and delivery attempts without a corresponding Remembrance
+An idle session alone proves none of these. A separately verified control stop
+can be imported as inert stopped state without asserting a lease. A changed
+snapshot needs a fresh comparison with the reserved receipt. Stops remain
+terminal. Uncertain requests, unknown controls and delivery attempts without a
+corresponding Remembrance
 require reconciliation, not a new registration. Do not repeat an expected-head
 write or clear a spent budget to recover coverage. Publication commits the
 reservation, responsibilities and stop or request fences together. The normal
@@ -389,11 +304,13 @@ installation. An unavailable result is reported once per load from a live contex
 disables Remembrancer for that load without a fallback scheduler, and a later
 plugin load can try again.
 
-New PR and standalone review work uses `daily_driver_watch` action `rmb`.
-Existing legacy and supervised work stays on its original route. Rust
-refuses a competing run for the same PR and checks for existing native
-journal watches and tagged PR reminders. Do not register both routes.
-The legacy observations and CI services above do not run for this work.
+PR, standalone review and epic work uses `daily_driver_watch` action `rmb`.
+Legacy watch actions, supervisor activation and PR-tagged reminders are
+retired. Incomplete migration or an obsolete supervisor configuration is a
+visible coverage gap, not permission to start another scheduler. Omp can
+already have dequeued an old agent-attributed wake before this adapter sees it:
+the adapter removes its text from model context but cannot retract that turn.
+Real user input, including identical text, remains in context.
 
 One Rust pass shares GitHub reads, not decisions. The PR owner has separate
 currency, CI, review and landing records. A standalone review checks CI
@@ -456,10 +373,8 @@ malformed unrelated rows stay isolated from complete siblings. Closed or
 removed child rows are retired (`discharged`) on verified membership and
 excluded from selection and timers. Epic completion and discharge require
 verified non-empty coordinated outcome evidence (including an explicit
-completed epic `state_reason`), never an empty child list. Once Remembrancer
-owns an epic, legacy `embark:` watch registration, observation, checkpoint,
-disposition and legacy timers are fenced; legacy retirement runs only on
-ownership-changing RMB registration, never on read-only inspection.
+completed epic `state_reason`), never an empty child list. Legacy `embark:`
+watch actions and timers are not installed.
 
 Omp forwards a session resume, a native result or the expiry of one managed
 timer to `rmb`. A successful change to an obligation also refreshes the timer.
@@ -500,14 +415,10 @@ Considerance waits at least 5, 10, 20 or 40 seconds respectively before a
 retry. Five attempts exhaust the budget. A stop prevents new sends but
 retains the outcome of a turn already in progress.
 
-### Structured owner continuation (`daily_driver_watch`)
+### Obligation interface (`daily_driver_watch`)
 
 `daily_driver_watch` is a Daily Driver extension tool, not a separate native Omp
-watch API. It accepts seven journal actions: `register`, `get`, `checkpoint`, `observe`,
-`disposition`, `stop`, and `recover`. Its parameters are `action`, `key`, and
-optional `delaySeconds`, `state`, `receipt`, `wait`, `items`, and `finish`.
-
-The separate `rmb` action uses an explicit `:run:<uuid>` key and a JSON
+watch API. Its `rmb` action uses an explicit `:run:<uuid>` key and a JSON
 `request` string, for example
 `{"responsibility":"ci","command":{"op":"inspect"}}`. The Omp setup entry
 point in [Bootstrapping a repository](bootstrapping-a-repository.md#omp)
@@ -558,119 +469,10 @@ projections, keyed by request and access context. Each page needs its own
 GitHub validation. GraphQL answers stay in memory. Removing the cache costs
 fresh reads, not obligations or pending updates.
 
-Keys have the form `<workflow>:<host>/<owner>/<repo>#<number>` (lowercase host and
-repository, optional `:run:<uuid>`) with `workflow` one of `pr`, `review-cycle`,
-or `embark`. Item IDs depend on workflow:
-
-- `pr`: `currency`, `review`, and `landing`.
-- Standalone `review-cycle`: `review`. A review inside a PR owner borrows the
-  existing `pr:` key instead of opening a second watch.
-- `embark`: `epic` plus one item per open child issue.
-
-`state` holds workflow identity, `nextAction`, `authorityRefs`, user `holds`,
-`workers`, `services`, and named `observations`. New `register` calls default
-omitted collections to empty arrays; a replacement `checkpoint` must supply the
-complete snapshot. Saving state or checkpointing it proves neither coverage nor
-new authority.
-
-The watch extension keeps a session-local read index in memory. Proven appends
-advance it from new rows; a changed or uncertain ancestry is replayed from the
-journal. Stop tombstones and revision high-water marks apply across the session,
-but the current registration for each key follows the active branch. The
-journal remains the only persisted watch state.
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant Agent as Owner agent
-  participant Tool as daily_driver_watch
-  participant J as Session journal and one timer
-  participant Obs as watch-observation.mjs
-  participant Ext as Python probes and GitHub
-
-  Agent->>Tool: register key state and delaySeconds (1 to 86400)
-  Tool->>J: Append daily-driver-watch entry and arm timer
-  Note over Tool,J: One hidden watch-context summary is injected per model call while active watches exist
-
-  alt Ordinary reconciliation before pause or finish
-    Agent->>Tool: observe key
-    Tool->>Obs: Collect bounded read-only snapshot
-    Obs->>Ext: PR snapshot or epic graph plus services and jobs
-    Obs-->>Tool: Snapshot and exact open item IDs
-    Tool-->>Agent: Snapshot and single-use receipt
-    Agent->>Tool: disposition with receipt and every item
-    Tool->>J: Persist dispositions and optional quiet baseline
-  end
-
-  alt Timer check with unchanged eligible quiet wait
-    Tool->>Obs: Fresh observation for regular quiet check
-    Obs-->>Tool: Unchanged observation
-    Tool->>J: Advance deadline without waking agent or posting chat
-    Note over Tool,J: CI waits stay 120 s and embark wave stays 600 s while other PR waits double to a 1800 s cap
-  else Owner turn ends with uncovered or undispositioned items
-    Tool->>Agent: One coalesced hidden wake with triggerTurn
-    Note over Agent,Tool: Reconciliation request only and one unchanged gap gets at most one extra prompt wake
-  end
-
-  alt Explicit stop or terminal disposition
-    Agent->>Tool: stop key or disposition with terminal finish
-    Tool->>J: Persist stopped state so stale wakes and callbacks are fenced
-  end
-```
-
-Key mechanics and limits:
-
-- **Journal and hidden context.** Records are revisioned `daily-driver-watch`
-  custom entries in the session journal. On each model call, a `context` hook
-  strips earlier `daily-driver.watch-context` and `daily-driver.watch-wake`
-  messages from the outgoing messages and appends one fresh hidden
-  (`display: false`) summary containing `{watches, dueKeys, reconcile}` whenever
-  active records or stale wakes exist. That JSON block is model input context,
-  not a chat post. Receipts and the active timer handle stay in process memory.
-- **Dispositions.** Each item returned by `observe` must appear exactly once
-  with one kind: `job` (matching live `jobId` and `job-result` event), `queued`
-  (`watch` event, future deadline, `evidence`, `resume`), `wait` (an event from
-  `ci`, `review`, `human`, `feedback`, `merge`, `wave`, `dependency`, `capacity`,
-  `hold`, `deadline`, or `external`, plus `evidence` and `resume` and applicable
-  deadline/job ID), `complete` (`evidence`), `handoff` or `transfer` (`evidence`
-  and `resume`), or `uncovered`/`unknown` (a reconciliation gap, never
-  permission to start a competing writer). A terminal `finish`
-  (`complete`, `handoff`, or `transfer`) requires terminal coverage for every
-  item.
-- **Quiet waits and backoff.** A fully covered disposition may attach a typed
-  `wait` (`ci`, `review`, `human`, `feedback`, `merge`, or embark-only `wave`)
-  with UTC millisecond deadlines; `ci` requires at least one deadline. Quiet
-  eligibility requires an open PR with current currency, CI `in_flight` or
-  `success` with no failures, all recorded services `running`/`ready`, and
-  unexpired deadlines. On a verified unchanged quiet timer check, the next
-  delay stays 120 s for CI waits and 600 s for embark waves and doubles (capped
-  at 1,800 s) for other PR/review waits. Any change or action resets the delay.
-- **Wake priority and coalescing.** If the owner is busy or has pending native or
-  user input, due records are marked pending and retried. Otherwise due
-  registrations are combined into one hidden `pi.sendMessage` wake with
-  `triggerTurn: true`. An unchanged reconciliation gap fingerprint gets at
-  most one extra prompt wake until evidence changes. Stale wake registrations
-  for stopped records are labeled stopped and authorize nothing.
-- **Bounded observation.** `watch-observation.mjs` calls
-  `pr-supervisor.py watch-observe` (30 s budget, ledger-free), invokes
-  `watch-embark-observer.py` for epics (bounded to 64 direct children, 96
-  GraphQL requests, and a 30 s graph budget), checks named services with
-  `omp ps list --json` matched by worktree and session owner, and reads tracked
-  jobs via `ctx.getAsyncJobSnapshot()`. The epic observer reads first pages in
-  batches of up to four children between two reads of root membership. It
-  paginates each child connection independently. Up to three tracked PR reads
-  run at once, and a failure stops new reads and drains those already running.
-  Child invocations time out at 120 s and cap output at 2,000,000 characters.
-  Incomplete or changed evidence returns an error instead of becoming a
-  passing observation.
-- **Stop and narrow recovery.** `stop(key)` is an immediate control stop
-  (`stopCause: control`) and fences delayed callbacks. Ordinary terminal
-  disposition records `stopCause: disposition`. `recover(key)` takes only a
-  prior `pr:` key and works only for the same session's owned PR continuation
-  whose journal proves internal retirement by trusted runtime code
-  (`retirePr`, `stopCause: internal-retirement`), reusing an active incarnation
-  or opening a `:run:<uuid>` one. Control stops, ordinary terminal finishes,
-  and damaged evidence are never recovered through `recover`.
+Keys have the form `<workflow>:<host>/<owner>/<repo>#<number>:run:<uuid>`,
+with `workflow` one of `pr`, `review-cycle`, or `embark`. Inspection and
+revision-checked changes stay in Rust; neither an Omp journal entry nor a
+native callback is an independent scheduler.
 
 ## Workflow components
 
@@ -859,7 +661,7 @@ A direct `review-cycle` run has no issue claim or first-readiness report; an
 undertaking requires its existing first-readiness report before the ready write
 and reuses that report on a later draft round. Human-action blockers, unresolved
 findings, stale or missing current-head review evidence, and pending or failed
-required checks are not readiness. Supervision may retain an obligation while
+required checks are not readiness. Remembrancer may retain an obligation while
 the workflow waits; waiting is not completion.
 
 ## Dynamic view: validation and evaluation
@@ -931,11 +733,10 @@ permission requirements.
 | Source and task changes | Git repositories and registered worktrees | Durable task execution state; the primary checkout stays unchanged. |
 | Issues, PRs, reviews, checks | GitHub | Authoritative remote workflow and readiness evidence. |
 | Session identity and transcript | Harness session manager and journal | Owner binding, native evidence references, routing, and recovery. |
-| Structured owner watch records | Omp session journal (`daily-driver-watch` custom entries) plus one in-process timer | Records, holds, dispositions, and quiet baselines are journaled and rebuild on same-session resume. One-use receipts and the timer handle are process-local; timers stop at shutdown and nothing polls across shutdown. |
-| Detached currency watch state | Git common directory `daily-driver-pr-currency/` (or supervisor store) | Retained expected-head update requests prevent duplicate server merges across service restarts. Local to one clone unless the supervisor store is used. |
+| Remembrancer obligations | Owner-only SQLite outside Git | Obligations, controls, evidence and pending effects survive shutdown; processing and its one native timer do not. |
+| Legacy currency state | Git common directory `daily-driver-pr-currency/` | Retained expected-head requests are migration evidence and cannot be replayed. |
 | Reminders | Omp process | Live-session wake-ups only; cleared at shutdown. |
 | Title-gate record | Hook scratchpad or temporary directory | Small per-session gate state for the supported Claude cloud route. |
-| PR supervision | Owner-only SQLite database outside Git | Optional durable authority, evidence, obligation, delivery, and fencing state. |
 | Evaluation runs | Ignored local run directories | Temporary attempts and raw runner output. |
 | Evaluation evidence | [`evals/provenance/`](../evals/provenance/) | Committed records used to render auditable results. |
 | Repository policy | [`infra/github/`](../infra/github/) and committed OpenTofu state | Manually applied GitHub settings and merge policy; no secrets. |
@@ -953,7 +754,7 @@ permission requirements.
   and protected instructions use owner-only files and existing authorized access.
 - **Worktree guards are not containment.** Harness permissions, operator
   authority, and task isolation remain necessary.
-- **Optional supervision fails closed on ambiguity.** Holds, stops, stale
+- **Remembrancer fails closed on ambiguity.** Holds, stops, stale
   generations, moved heads, incomplete actor inventories, and unverified owner
   bindings do not authorize work.
 - **Harness parity is not assumed.** Shared workflow intent does not erase missing
@@ -970,8 +771,7 @@ permission requirements.
 | Review and readiness | [`skills/review-cycle/SKILL.md`](../skills/review-cycle/SKILL.md), [`skills/review-cycle/references/readiness.md`](../skills/review-cycle/references/readiness.md), [`skills/undertake/references/readiness-gate.md`](../skills/undertake/references/readiness-gate.md) |
 | Omp adapter | [`extensions/daily-driver.js`](../extensions/daily-driver.js), [`extensions/`](../extensions/), [`extensions/pr-conflict-tools.mjs`](../extensions/pr-conflict-tools.mjs), [`scripts/pr-conflict-publisher.py`](../scripts/pr-conflict-publisher.py) |
 | Hook adapter | [`hooks/hooks.json`](../hooks/hooks.json), [`hooks/`](../hooks/) |
-| PR supervision | [PR supervision](pr-supervision.md), [`scripts/pr-active-supervisor.py`](../scripts/pr-active-supervisor.py), [`scripts/pr-inbox.py`](../scripts/pr-inbox.py), [`scripts/pr-inbox-host.py`](../scripts/pr-inbox-host.py) |
-| Watches and continuation | [`extensions/watch-continuation.mjs`](../extensions/watch-continuation.mjs), [`extensions/watch-observation.mjs`](../extensions/watch-observation.mjs), [`scripts/pr-keep-current.sh`](../scripts/pr-keep-current.sh), [`scripts/watch-embark-observer.py`](../scripts/watch-embark-observer.py), [PR Omp route](../skills/pr/references/omp.md), [Watch the wave](../skills/embark/references/watch-the-wave.md) |
+| Remembrancer | [`docs/specs/rmb.md`](specs/rmb.md), [`rmb/`](../rmb/), [`extensions/rmb-runtime.mjs`](../extensions/rmb-runtime.mjs), [`extensions/rmb.mjs`](../extensions/rmb.mjs) |
 | Validation | [`Makefile`](../Makefile), [Quality controls](quality-controls.md), [Testing standards](testing-standards.md) |
 | Evaluation | [`evals/README.md`](../evals/README.md), [`evals/ARCHIVE.md`](../evals/ARCHIVE.md) |
 | CI and release | [`.github/workflows/`](../.github/workflows/), [`release-please-config.json`](../release-please-config.json) |

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { dirname, resolve, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serviceInventory } from "./omp-service-inventory.mjs";
+import { pullRequestIdentity } from "./pr-identity.mjs";
 
 const script = resolve(dirname(fileURLToPath(import.meta.url)), "../scripts/pr-active-supervisor.py");
 const OPERATIONS = ["reconcile", "inspect", "hold", "release", "stop", "rebind"];
@@ -10,14 +11,6 @@ const MUTATING = new Set(["hold", "release", "stop", "rebind"]);
 // A supervision or receipt result restates the PR; it never establishes progress.
 const NON_EVIDENCE_TOOLS = new Set(["daily_driver_pr_supervise", "daily_driver_pr_inbox_receipt"]);
 
-/** Parse an exact GitHub PR URL into its normalized identity without contacting GitHub. */
-export function pullRequestIdentity(url) {
-	const match = typeof url === "string" && /^https:\/\/([A-Za-z0-9.-]+)\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)\/?$/.exec(url.trim());
-	if (!match) throw new Error("Supervision requires an exact GitHub PR URL");
-	const [, host, repository, numberText] = match;
-	return {host, repository, number: Number(numberText),
-		identity: `${host.toLowerCase()}/${repository.toLowerCase()}/${Number(numberText)}`};
-}
 
 /** Install the one PR supervision operation and return the runtime's internal hooks. */
 export function installPrSupervisorTools(pi, { takeTimers, restoreTimers, prTimers, inspectWatches,

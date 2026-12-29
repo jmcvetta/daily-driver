@@ -29,6 +29,23 @@ fn source(home: &Path) -> Value {
         "ownerIssue":33,"holds":[],"workers":[],"services":[],"observations":[],"nextAction":"read", "authorityRefs":[]}}]})
 }
 
+fn stopped_source(home: &Path) -> Value {
+    let mut s = source(home);
+    s["journal"][0]["lifecycle"] = json!("stopped");
+    s["journal"][0]["stopCause"] = json!("control");
+    let worktree = home.join("task-worktree");
+    s["journal"][0]["state"]["worktree"] = json!(worktree);
+    s["journal"][0]["state"]["services"] = json!(["worker-a"]);
+    let dir = home.join("daily-driver-pr-currency");
+    fs::create_dir(&dir).unwrap();
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+    let digest: String = Sha256::digest(ID.as_bytes()).iter().map(|b|format!("{b:02x}")).collect();
+    let path = dir.join(format!("pending-{digest}.json"));
+    fs::write(&path, json!({"version":1,"identity":ID,"pending_head":"c".repeat(40)}).to_string()).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    s
+}
+
 fn migrate(home: &Path, source: &Value, phase: Value) -> Value {
     call(home,json!({"migration":{"source":source,"phase":phase}}))
 }
@@ -302,4 +319,30 @@ fn child_and_explicit_run_survive_upgrade(){
     let child=call(home,json!({"key":key.replace("#19","#20"),"request":{"responsibility":"child","command":{"op":"inspect"}}}));
     assert_eq!(child["inspection"]["record"]["worker_job"],"child-20");
     assert_eq!(child["inspection"]["record"]["epic"],19);
+}
+#[test]
+fn stopped_import_requires_control_stop_empty_queue_and_confirmed_terminal_services() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path();
+    let s = stopped_source(home);
+    let receipt = prepare(home, &s);
+    let worktree = home.join("task-worktree");
+    let services = json!([{"name":"worker-a","cwd":worktree,"owner":"native-id","state":"stopped"}]);
+    let imported = migrate(home, &s, json!({"import-stopped":{"receipt":receipt,"services":services,"queue":"empty"}}));
+    assert_eq!(imported["migration"]["status"], "stopped", "{imported}");
+    assert_eq!(imported["migration"]["expected_head"], "c".repeat(40));
+    let currency = inspect(home, "currency");
+    assert_eq!(currency["inspection"]["stopped"], true);
+    assert_eq!(currency["inspection"]["record"]["ministration"]["outcome"], "unknown");
+
+    for (queue, state) in [("unknown", "stopped"), ("empty", "running")] {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let s = stopped_source(home);
+        let receipt = prepare(home, &s);
+        let worktree = home.join("task-worktree");
+        let services = json!([{"name":"worker-a","cwd":worktree,"owner":"native-id","state":state}]);
+        let rejected = migrate(home, &s, json!({"import-stopped":{"receipt":receipt,"services":services,"queue":queue}}));
+        assert_ne!(rejected["migration"]["status"], "stopped", "{rejected}");
+    }
 }

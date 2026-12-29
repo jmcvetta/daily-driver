@@ -152,8 +152,7 @@ fn known_required_workflow_survives_duplicate_registration_and_other_green_resul
     let registered = f.call(json!({"key":f.key,"request":request}));
     assert_eq!(registered["inspection"]["record"]["required_workflows"],json!(["required suite"]));
     f.register("ci");
-    assert_eq!(f.call(json!({"legacy_pr":identity}))["allow"],false);
-    assert_eq!(f.call(json!({"legacy_pr":format!("{identity}0")}))["allow"],true);
+    assert!(f.call(json!({"legacy_pr":identity}))["error"].is_string());
     let other = f.call(json!({"key":f.key.replace("pr:", "review-cycle:"),
         "request":{"responsibility":"review","command":request["command"]}}));
     assert!(other["error"].is_string());
@@ -171,7 +170,7 @@ fn lost_storage_is_not_evidence_of_a_legacy_only_route() {
     let f = Fixture::new();
     f.register("ci");
     let identity = f.key.trim_start_matches("pr:").split(":run:").next().unwrap().replace('#',"/");
-    assert_eq!(f.call(json!({"legacy_pr":identity}))["allow"],false);
+    assert!(f.call(json!({"legacy_pr":identity}))["error"].is_string());
     std::fs::remove_dir_all(f.server.state.path().join("daily-driver/rmb")).unwrap();
     for request in [json!({"legacy_pr":identity}),json!({"triggers":[{"resume":true}],"routed":true})] {
         let result = f.call(request);

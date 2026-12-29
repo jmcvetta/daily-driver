@@ -469,7 +469,7 @@ export default function(pi) {
   settings.overrideModelRoles({routine:"embark-title-probe/embark-title-probe-model"});
  });
 }''', encoding="utf-8")
-            env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "TERM") if key in os.environ}
+            env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "TERM", "DAILY_DRIVER_RMB") if key in os.environ}
             env.update(HOME=str(home))
             fake_rmb = home / ".cargo" / "bin" / "rmb"
             fake_rmb.parent.mkdir(parents=True, exist_ok=True)

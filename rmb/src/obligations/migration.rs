@@ -10,6 +10,10 @@ use sources::Managed;
 use std::path::PathBuf;
 mod journal;
 mod sources;
+/// Reads the legacy PR pending state while retaining its lock guard for the caller's transaction.
+pub(super) fn legacy_pr_pending(common:&std::path::Path, identity:&str) -> Result<(Option<String>, Option<std::fs::File>), Error> {
+    sources::pending(common, identity)
+}
 
 #[derive(Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -28,6 +32,17 @@ enum Phase {
     Prepare,
     Refresh{receipt:String},
     Activate{receipt:String,legacy:String,services:String,turn:String,queue:String,lease:String},
+    #[serde(rename="import-stopped")]
+    ImportStopped{receipt:String,services:Vec<StoppedService>,queue:String},
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoppedService {
+    name:Option<String>,
+    cwd:Option<PathBuf>,
+    owner:Option<String>,
+    state:Option<String>,
 }
 
 /// One verified Omp registration history and its associated legacy stores.
@@ -37,6 +52,7 @@ pub struct Migration {source:Source,phase:Phase}
 
 #[derive(Serialize)]
 struct Snapshot {
+    session:String,
     run:Run, watch:Watch, managed:Option<Managed>, expected_head:Option<String>,
     stopped:bool,due:u64,revision:u64,
 }
@@ -91,46 +107,43 @@ impl Migration {
             .filter(|_| run.is_pr())
             .map(|path| sources::supervisor(path, &id, s)).transpose()?;
         let (managed,_db)=supervisor.unzip();
-        let snapshot=Snapshot::combine(run,watch,managed,pending)?;
+        let snapshot=Snapshot::combine(s.session.clone(),run,watch,managed,pending)?;
         let receipt=digest(&(s,&snapshot))?;
         snapshot.transfer(store,&self.phase,&receipt)
     }
 }
 
 struct Reservation {
-    owner:String, receipt:String, imported:bool, snapshot:String,
+    owner:String, receipt:String, imported:bool, snapshot:String, stopped_import:bool,
 }
 
 impl Reservation {
-    // Recovery is deliberately independent of the availability of the retired
-    // program or source files. Never expose a competing lineage's snapshot.
     fn inspect(store: &Store<'_>, run: &Run) -> Result<Value, Error> {
         let db = store.open(false, true)?;
-        if !store.attach_updates(&db, true)? {
-            return Err(Error::Missing);
-        }
+        if !store.attach_updates(&db, true)? { return Err(Error::Missing); }
         let row = Self::read(&db, &identity(run))?.ok_or(Error::Missing)?;
-        if row.owner != serde_json::to_string(store.agent)? {
-            return Err(Error::Fenced);
-        }
+        if row.owner != serde_json::to_string(store.agent)? { return Err(Error::Fenced); }
         let mut result: Value = serde_json::from_str(&row.snapshot)?;
-        if result["run"] != json!(run) {
-            return Err(Error::Missing);
-        }
+        if result["run"] != json!(run) { return Err(Error::Missing); }
         result["receipt"] = json!(row.receipt);
-        result["status"] = json!(if row.imported { "imported" } else { "prepared" });
+        result["status"] = json!(if row.imported { if row.stopped_import { "stopped" } else { "imported" } } else { "prepared" });
         Ok(result)
     }
 
     fn read(tx:&rusqlite::Connection,subject:&str)->Result<Option<Self>,Error>{
-        Ok(tx.query_row("SELECT owner,receipt,imported,snapshot FROM updates.handoffs WHERE subject=?",[subject],
-            |r|Ok(Self{owner:r.get(0)?,receipt:r.get(1)?,imported:r.get(2)?,snapshot:r.get(3)?})).optional()?)
+        let row: Option<(String,String,bool,String)> = tx.query_row(
+            "SELECT owner,receipt,imported,snapshot FROM updates.handoffs WHERE subject=?",[subject],
+            |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).optional()?;
+        row.map(|(owner,receipt,imported,snapshot)| {
+            let stopped_import = serde_json::from_str::<Value>(&snapshot).map(|value| value["stopped_import"] == true).unwrap_or(false);
+            Ok(Self { owner, receipt, imported, snapshot, stopped_import })
+        }).transpose()
     }
 
     fn reconcile(&self,request:&Snapshot,phase:&Phase,owner:&str,receipt:&str,result:&mut Value)->Result<bool,Error>{
         if self.owner!=owner{return Err(Error::Fenced)}
         if self.receipt==receipt {
-            if self.imported{result["status"]=json!("imported");}
+            if self.imported { result["status"]=json!(if self.stopped_import { "stopped" } else { "imported" }); }
             return Ok(self.imported)
         }
         if matches!(phase,Phase::Inspect) {
@@ -146,7 +159,7 @@ impl Reservation {
 }
 
 impl Snapshot {
-    fn combine(run:Run,watch:Watch,managed:Option<Managed>,pending:Option<String>)->Result<Self,Error>{
+    fn combine(session:String,run:Run,watch:Watch,managed:Option<Managed>,pending:Option<String>)->Result<Self,Error>{
         if managed.is_some() && run.workflow!="pr" {return Err(Error::Invalid)}
         let active=managed.as_ref().filter(|m|m.active);
         if watch.registration.is_none() && active.is_none(){return Err(Error::Fenced)}
@@ -157,7 +170,7 @@ impl Snapshot {
         if pending.is_some() && remote.is_some(){return Err(Error::Fenced)}
         let expected_head=pending.or(remote);
         if expected_head.is_some() && run.workflow!="pr" {return Err(Error::Fenced)}
-        Ok(Self{run,watch,managed,expected_head,stopped,due,revision})
+        Ok(Self{session,run,watch,managed,expected_head,stopped,due,revision})
     }
 
     fn recovery(&self)->Option<&'static str>{
@@ -179,7 +192,7 @@ impl Snapshot {
     fn transfer(&self,store:&Store<'_>,phase:&Phase,receipt:&str)->Result<Value,Error>{
         let mut result=json!(self);
         result["receipt"]=json!(receipt);
-        result["recovery"]=json!(self.recovery());
+        result["recovery"]=json!(match phase { Phase::ImportStopped{services,queue,..} => self.stopped_import_recovery(services, queue), _ => self.recovery(), });
         let readonly=matches!(phase,Phase::Inspect);
         let mut db=match store.open(!readonly,readonly){
             Err(Error::File(e)) if readonly && e.kind()==std::io::ErrorKind::NotFound=>{result["status"]=json!("source");return Ok(result)},
@@ -199,8 +212,17 @@ impl Snapshot {
         result["status"]=json!(if prior.is_some(){"prepared"}else{"source"});
         if readonly{return Ok(result)}
         store::initialize(&tx)?;
+        if let Phase::ImportStopped{receipt:expected,..}=phase && result["recovery"].is_string() {
+            if prior.is_none() || expected!=receipt { return Err(Error::Stale); }
+            self.check_destination(&tx,&subject)?;
+            return Ok(result);
+        }
         self.reserve(&tx,phase,&subject,&owner,receipt,prior.is_some())?;
-        result["status"]=json!(if matches!(phase,Phase::Activate{..}) && self.recovery().is_none(){"imported"}else{"prepared"});
+        result["status"]=json!(match phase {
+            Phase::ImportStopped { .. } => "stopped",
+            Phase::Activate { .. } if self.recovery().is_none() => "imported",
+            _ => "prepared",
+        });
         tx.commit()?;
         Ok(result)
     }
@@ -230,19 +252,92 @@ impl Snapshot {
         Ok(())
     }
 
+    fn stopped_import_recovery(&self, services:&[StoppedService], queue:&str)->Option<&'static str>{
+        if !self.stopped || self.watch.stop_cause.as_deref()!=Some("control") {
+            return Some("Stop this lineage with an explicit control action, then refresh the migration snapshot.");
+        }
+        if queue!="empty" {
+            return Some("Drain or account for the legacy queue; import-stopped requires an explicitly empty queue.");
+        }
+        if self.watch.has_delivery_history() {
+            return Some("Reconcile delivery history and prove no delivery is ambiguous before importing the stopped lineage.");
+        }
+        let Some(cwd)=self.watch.worktree.as_ref() else {
+            return Some("Confirm the stopped service inventory and worktree before importing the stopped lineage.");
+        };
+        let mut observed=BTreeSet::new();
+        for service in services {
+            let Some(service_cwd)=service.cwd.as_ref() else {
+                return Some("Confirm every service's worktree, owner, name and terminal state before importing.");
+            };
+            if service_cwd != cwd { continue; }
+            let (Some(name),Some(owner),Some(state))=(&service.name,&service.owner,&service.state) else {
+                return Some("Confirm every service's worktree, owner, name and terminal state before importing.");
+            };
+            if owner != &self.session || !matches!(state.as_str(),"stopped"|"exited"|"failed"|"cancelled")
+                || !self.watch.services.contains(name) || !observed.insert(name.clone()) {
+                return Some("Confirm every lineage service is uniquely identified, owned by this session, and terminal.");
+            }
+        }
+        if observed != self.watch.services {
+            return Some("Confirm every lineage service is uniquely identified, owned by this session, and terminal.");
+        }
+        None
+    }
+
+    fn validate_stopped_import(&self, services:&[StoppedService], queue:&str)->Result<(),Error>{
+        if !self.stopped || self.watch.stop_cause.as_deref()!=Some("control") || queue!="empty" || self.watch.has_delivery_history() {
+            return Err(Error::Fenced);
+        }
+        let cwd=self.watch.worktree.as_ref().ok_or(Error::Fenced)?;
+        let mut observed=BTreeSet::new();
+        for service in services {
+            let Some(service_cwd)=service.cwd.as_ref() else { return Err(Error::Fenced) };
+            if service_cwd != cwd { continue; }
+            let (Some(name),Some(owner),Some(state))=(&service.name,&service.owner,&service.state) else { return Err(Error::Fenced) };
+            if owner != &self.session || !matches!(state.as_str(),"stopped"|"exited"|"failed"|"cancelled")
+                || !self.watch.services.contains(name) || !observed.insert(name.clone()) {
+                return Err(Error::Fenced);
+            }
+        }
+        if observed != self.watch.services { return Err(Error::Busy); }
+        Ok(())
+    }
+
     fn reserve(&self,tx:&Transaction<'_>,phase:&Phase,subject:&str,owner:&str,receipt:&str,exists:bool)->Result<(),Error>{
         self.check_destination(tx,subject)?;
-        if let Phase::Activate{receipt:expected,legacy,services,turn,queue,lease}=phase{
-            if !exists || expected!=receipt{return Err(Error::Stale)}
-            if legacy!="retired" || services!="drained" || turn!="ended" || queue!="empty" || lease!="exclusive"{return Err(Error::Busy)}
-            if self.recovery().is_some(){return Ok(())}
-            self.publish(tx)?;
-            tx.execute("UPDATE updates.handoffs SET imported=1 WHERE subject=?",[subject])?;
+        if let Phase::ImportStopped{receipt:expected,services,queue}=phase {
+            if !exists || expected!=receipt { return Err(Error::Stale); }
+            return self.publish_stopped(tx, subject, owner, receipt, services, queue);
+        }
+        if matches!(phase, Phase::Activate{..}) {
+            self.activate(tx, phase, subject, receipt, exists)?;
         }else{
             if !exists && !matches!(phase,Phase::Prepare){return Err(Error::Stale)}
             tx.execute("INSERT INTO updates.handoffs VALUES (?,?,?,?,0) ON CONFLICT(subject) DO UPDATE SET receipt=excluded.receipt,snapshot=excluded.snapshot",
                 params![subject,owner,receipt,self.saved_snapshot()?])?;
         }
+        Ok(())
+    }
+
+    fn activate(&self, tx:&Transaction<'_>, phase:&Phase, subject:&str, receipt:&str, exists:bool)->Result<(),Error>{
+        let Phase::Activate{receipt:expected,legacy,services,turn,queue,lease}=phase else { return Err(Error::Invalid); };
+        if !exists || expected!=receipt{return Err(Error::Stale)}
+        if legacy!="retired" || services!="drained" || turn!="ended" || queue!="empty" || lease!="exclusive"{return Err(Error::Busy)}
+        if self.recovery().is_some(){return Ok(())}
+        self.publish(tx)?;
+        tx.execute("UPDATE updates.handoffs SET imported=1 WHERE subject=?",[subject])?;
+        Ok(())
+    }
+
+    fn publish_stopped(&self, tx:&Transaction<'_>, subject:&str, owner:&str, receipt:&str, services:&[StoppedService], queue:&str)->Result<(),Error>{
+        self.validate_stopped_import(services, queue)?;
+        self.publish(tx)?;
+        let mut snapshot=json!(self);
+        snapshot["recovery"]=json!(self.recovery());
+        snapshot["stopped_import"]=json!(true);
+        tx.execute("UPDATE updates.handoffs SET imported=1,snapshot=? WHERE subject=? AND owner=? AND receipt=?",
+            params![serde_json::to_string(&snapshot)?,subject,owner,receipt])?;
         Ok(())
     }
 
@@ -305,4 +400,33 @@ pub(super) fn check_registration(tx:&Transaction<'_>,run:&Run)->Result<(),Error>
     // proof that no other lineage has already claimed this subject.
     tx.execute("INSERT OR IGNORE INTO updates.registrations VALUES (?)",[subject])?;
     Ok(())
+}
+/// Refuses new native admissions while a migration reservation owns the same subject.
+pub(super) fn check_admission(tx:&Transaction<'_>,run:&Run)->Result<(),Error>{
+    let subject=identity(run);
+    let reserved:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.handoffs WHERE subject=? AND imported=0)",[subject],|r|r.get(0))?;
+    if reserved {return Err(Error::Fenced)}
+    Ok(())
+}
+#[cfg(test)]
+mod admission_tests {
+    use super::*;
+
+    #[test]
+    fn unimported_handoff_fences_only_its_exact_subject() {
+        let mut db=rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("ATTACH DATABASE ':memory:' AS updates;
+            CREATE TABLE updates.handoffs(subject TEXT PRIMARY KEY, imported INTEGER NOT NULL);
+            INSERT INTO updates.handoffs VALUES ('pr:github.com/owner/repo/42',0);").unwrap();
+        db.execute("INSERT INTO updates.handoffs VALUES ('epic:github.com/owner/repo/42',0)",[]).unwrap();
+        let tx=db.transaction().unwrap();
+        let matching_pr=Run::parse("pr:github.com/owner/repo#42:run:af31fa13-b172-4296-b327-006147783936").unwrap();
+        let matching_epic=Run::parse("embark:github.com/owner/repo#42:run:af31fa13-b172-4296-b327-006147783936").unwrap();
+        let different_repo=Run::parse("pr:github.com/other/repo#42:run:af31fa13-b172-4296-b327-006147783936").unwrap();
+        let different_subject=Run::parse("pr:github.com/owner/repo#43:run:af31fa13-b172-4296-b327-006147783936").unwrap();
+        assert!(matches!(check_admission(&tx,&matching_pr),Err(Error::Fenced)));
+        assert!(matches!(check_admission(&tx,&matching_epic),Err(Error::Fenced)));
+        assert!(check_admission(&tx,&different_repo).is_ok());
+        assert!(check_admission(&tx,&different_subject).is_ok());
+    }
 }

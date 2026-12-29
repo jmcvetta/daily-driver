@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Deserialize)]
 #[serde(rename_all="camelCase")]
@@ -14,6 +14,7 @@ struct Entry {
 #[serde(rename_all="camelCase")]
 struct State {
     workflow:String,host:String,repository:String,number:u64,owner_issue:Option<u64>,
+    #[serde(default)] worktree:Option<PathBuf>,
     workers:Vec<Worker>,holds:BTreeSet<Scope>,authority_refs:Vec<String>,services:Vec<String>,next_action:String,
 }
 
@@ -26,6 +27,7 @@ pub(super) struct Watch {
     pub registration:Option<Uuid>, pub revision:u64,pub stopped:bool,pub due:Option<u64>,
     pub owner_issue:Option<u64>,pub holds:BTreeSet<Scope>,pub workers:BTreeMap<u64,String>,
     pub pending:bool,pub last_delivery:Option<u64>,pub failed:bool,
+    pub stop_cause:Option<String>,pub worktree:Option<PathBuf>,pub services:BTreeSet<String>,
 }
 
 impl Watch {
@@ -49,13 +51,14 @@ impl Watch {
             let entry = parse_entry(raw)?;
             if entry.session_id!=source.session || Some(entry.registration_id)!=watch.registration {return Err(Error::Fenced)}
             watch.last_delivery = watch.last_delivery.max(entry.last_delivery_time);
-            if entry.lifecycle=="stopped"{watch.stopped=true;}
+            if entry.lifecycle=="stopped"{watch.stopped=true;watch.stop_cause=entry.stop_cause;}
             else if entry.revision>=watch.revision{return Err(Error::Fenced)}
         }
         Ok(watch)
     }
 
     fn apply(&mut self,entry:Entry)->Result<(),Error>{
+        self.stop_cause=entry.stop_cause.clone();
         match entry.lifecycle.as_str(){
             "stopped"=>self.stopped=true,
             "active" if !self.stopped && entry.stop_cause.is_none()=>(),
@@ -65,8 +68,6 @@ impl Watch {
         if !matches!(entry.delay_seconds,Some(1..=86400)) {return Err(Error::Invalid)}
         self.due=Some(entry.deadline.ok_or(Error::Invalid)?);
         self.pending=entry.pending.ok_or(Error::Invalid)?;
-        // A checkpoint can clear pending without proving the previous matter
-        // was resolved. Do not restore attempts after a branch rewind either.
         self.last_delivery = self.last_delivery.max(entry.last_delivery_time);
         self.failed=entry.last_delivery_error.is_some();
         self.state(entry.state.ok_or(Error::Invalid)?,&entry.key)
@@ -78,6 +79,12 @@ impl Watch {
             || state.next_action.trim().is_empty() || state.authority_refs.iter().chain(&state.services).any(|s|s.trim().is_empty()) {return Err(Error::Invalid)}
         self.holds=state.holds;
         self.owner_issue=state.owner_issue;
+        self.worktree=state.worktree;
+        if let Some(path)=&self.worktree {
+            if !path.is_absolute() || path.to_string_lossy().chars().any(char::is_control) {return Err(Error::Invalid)}
+        }
+        self.services=state.services.iter().cloned().collect();
+        if self.services.len()!=state.services.len() {return Err(Error::Invalid)}
         if state.workflow!="embark" && self.holds.contains(&Scope::Child){return Err(Error::Invalid)}
         self.workers.clear();
         for worker in state.workers {

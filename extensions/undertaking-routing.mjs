@@ -150,16 +150,20 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 		ctx.ui?.notify?.(`Undertaking request rejected: ${reason}. Use /undertaking status; cancel with /undertaking cancel <issue>.`, "warning");
 	}
 
-	function cancellable(ctx, owner) {
+	async function cancellable(ctx, owner) {
 		return (!owner.cancelled || !owner.cancellationSaved) &&
-			(!owner.completed || owner.cancelPending || hasOwnerPr(ctx, owner.issue));
+			(!owner.completed || owner.cancelPending || await hasOwnerPr(ctx, owner.issue));
 	}
 
-	function inspect(ctx) {
+	async function inspect(ctx) {
 		const state = current(ctx);
 		const saved = savedEntry(ctx)?.data;
 		let authenticationRoute = "unreported";
 		try { authenticationRoute = source(ctx, ctx.models?.current?.()?.provider).split(":")[0]; } catch { /* Report missing observation. */ }
+		const owners = [];
+		for (const owner of history(ctx.sessionManager.getSessionId()).values()) {
+			if (await cancellable(ctx, owner)) owners.push(owner.issue);
+		}
 		return {
 			issue: state?.issue ?? null,
 			requiredClass: state?.modelClass ?? null,
@@ -172,9 +176,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 			state: state?.status ?? (selecting.has(ctx.sessionManager.getSessionId()) ? "selecting" : saved?.lifecycle === "cancelled" ? "cancelled" : "none"),
 			lastRejection: rejections.get(ctx.sessionManager.getSessionId()) ?? state?.reason ?? null,
 			cancelOwner: state ? String(state.issue ?? "invalid") : null,
-			owners: [...history(ctx.sessionManager.getSessionId()).values()]
-				.filter(owner => cancellable(ctx, owner))
-				.map(owner => owner.issue),
+			owners,
 		};
 	}
 
@@ -183,7 +185,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 		handler: async (args, ctx) => {
 			const parts = args.trim().split(/\s+/u);
 			if (parts.length === 1 && parts[0] === "status") {
-				ctx.ui.notify(JSON.stringify(inspect(ctx), null, 2), "info");
+				ctx.ui.notify(JSON.stringify(await inspect(ctx), null, 2), "info");
 				return;
 			}
 			if (parts.length !== 2 || parts[0] !== "cancel") {
@@ -191,8 +193,13 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 				return;
 			}
 			const sessionId = ctx.sessionManager.getSessionId();
-			const state = [...history(sessionId).values()].find(owner =>
-				String(owner.issue ?? "invalid") === parts[1] && cancellable(ctx, owner));
+			let state;
+			for (const owner of history(sessionId).values()) {
+				if (String(owner.issue ?? "invalid") === parts[1] && await cancellable(ctx, owner)) {
+					state = owner;
+					break;
+				}
+			}
 			if (!state) {
 				if (selecting.has(ctx.sessionManager.getSessionId())) {
 					ctx.ui.notify("Cancellation refused: route selection is in progress and ownership is not yet established. Use /undertaking status after selection stops.", "warning");
@@ -247,7 +254,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 					publish(ctx, state);
 				}
 				ctx.ui.notify(state.completed
-					? "PR obligation cancelled; implementation completion remains recorded."
+					? "Owned obligations cancelled; implementation completion remains recorded."
 					: "Undertaking cancelled, not completed. Transcript, worktree, and unfinished state are unchanged. A new undertaking requires a fresh initial selection.", "info");
 			} catch (error) {
 				reportRejection(ctx, state, error);
@@ -578,9 +585,9 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 	return {
 		describe,
 		/** Verify the session still owns an uncancelled task or its open PR. */
-		ownsIssue(ctx, issue) {
+		async ownsIssue(ctx, issue) {
 			const owner = history(ctx.sessionManager.getSessionId()).get(issue);
-			return Boolean(owner && cancellable(ctx, owner) && !owner.cancelling &&
+			return Boolean(owner && await cancellable(ctx, owner) && !owner.cancelling &&
 				!owner.cancelPending && !owner.cancelled && !owner.retired);
 		},
 	};

@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use uuid::Uuid;
 
 mod store;
+/// Binds owner routing metadata to PR currency runs and applies scoped owner controls.
+pub mod owner;
 /// Reserves and imports verified legacy work under a native retirement fence.
 pub mod migration;
 mod ministration;
@@ -134,7 +136,7 @@ pub enum Authority {
 }
 
 /// A change of plan never replaces controls, evidence or retry history.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Plan {
     /// Accepted action or wait condition.
@@ -144,7 +146,7 @@ pub struct Plan {
 }
 
 /// Names an action or wait without accepting executable commands.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Step {
     Examine,
