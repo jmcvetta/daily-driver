@@ -18,7 +18,7 @@ import time
 class Rpc:
     """Control only an owned isolated RPC subprocess with bounded frame reads."""
 
-    def __init__(self, base, env, extensions, extra_args=(), tools="read"):
+    def __init__(self, base, env, extensions, extra_args=(), tools="read", timeout=30):
         self.errors = (base / "seed.stderr").open("w+")
         argv = [shutil.which("omp"), "--mode", "rpc", "--no-extensions",
                 "--no-skills", "--no-rules", "--no-context-files", "--no-title", "--tools", tools,
@@ -29,6 +29,7 @@ class Rpc:
         self.process = subprocess.Popen(argv, cwd=base / "sandbox", env=env, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=self.errors, text=True, bufsize=1)
         self.frames = queue.Queue()
+        self.timeout = timeout
 
         def collect():
             for line in self.process.stdout:
@@ -51,7 +52,7 @@ class Rpc:
 
     def until(self, predicate):
         """Fail on actual extension errors or a bounded observation deadline."""
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + self.timeout
         seen = []
         while time.monotonic() < deadline:
             try:

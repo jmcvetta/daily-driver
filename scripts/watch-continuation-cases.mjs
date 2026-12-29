@@ -658,8 +658,11 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			`else { if (body.request?.command?.op === "register") writeFileSync(${JSON.stringify(flagFile)}, "1"); process.stdout.write(JSON.stringify({ version: 1, inspection: { coverage: "current" }, refresh: false })); }`,
 		].join("\n"), { mode: 0o755 });
 		chmodSync(fakeRmb, 0o755);
-		const priorRmb = process.env.DAILY_DRIVER_RMB;
-		process.env.DAILY_DRIVER_RMB = fakeRmb;
+		const rmbAvailability = {
+			ensureAvailable: async () => fakeRmb,
+			waitForAvailability: async signal => { signal?.throwIfAborted(); return fakeRmb; },
+			reportUnavailable() {},
+		};
 		const rmbKey = "embark:fixture.example/team/repo#20:run:11111111-2222-4333-8444-555555555555";
 		const legacyKey = "embark:fixture.example/team/repo#20";
 		const epicState = {
@@ -670,7 +673,7 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			{ id: "e1", timestamp: 1, type: "message" },
 			{ id: "e2", timestamp: 2, type: "custom", customType: "daily-driver:rmb-route", data: { version: 1 } },
 			{ id: "e3", timestamp: 3, type: "message" },
-		] });
+		], rmbAvailability });
 		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
 		try {
 			await s.start();
@@ -687,8 +690,6 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 			assert.equal((await s.record(legacyKey)).lifecycle, "stopped", "ownership-changing register retires legacy record");
 			assert.equal(s.timers.size, 0, "legacy timer removed on RMB register");
 		} finally {
-			if (priorRmb === undefined) delete process.env.DAILY_DRIVER_RMB;
-			else process.env.DAILY_DRIVER_RMB = priorRmb;
 			await s.close();
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -713,7 +714,11 @@ export default function registerWatchContinuationChecks(check, { makeSession, fa
 				if (data.observation.event === "admission") throw new Error("journal unavailable");
 				entries.push(data);
 			},
-		}, () => controller.signal, () => refreshes++);
+		}, () => controller.signal, () => refreshes++, {
+			ensureAvailable: async () => "/fixture/rmb",
+			waitForAvailability: async signal => { signal?.throwIfAborted(); return "/fixture/rmb"; },
+			reportUnavailable() {},
+		});
 		send(controller.signal, "first", "Reminder");
 		await handlers.message_start({ message }, ctx);
 		assert.deepEqual(diagnostics, ["Remembrancer: journal unavailable"]);
@@ -765,19 +770,15 @@ with sqlite3.connect(root / "state.sqlite") as db:
     db.execute("INSERT INTO changes VALUES (1)")
 print('{"version":1,"inspection":{}}')
 `, { mode: 0o700 });
-				const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })) });
+				const availability = {
+					ensureAvailable: async () => executable,
+					waitForAvailability: async signal => { signal?.throwIfAborted(); return executable; },
+					reportUnavailable() {},
+				};
+				const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability });
 				s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
-				// The checks run concurrently. Bind only the synchronous spawn.
-				const previous = process.env.DAILY_DRIVER_RMB;
-				let blocked;
-				try {
-					process.env.DAILY_DRIVER_RMB = executable;
-					blocked = s.call({ action: "rmb", key: PR_RUN,
-						request: '{"responsibility":"ci","command":{"op":"stop","revision":1}}' });
-				} finally {
-					if (previous === undefined) delete process.env.DAILY_DRIVER_RMB;
-					else process.env.DAILY_DRIVER_RMB = previous;
-				}
+				const blocked = s.call({ action: "rmb", key: PR_RUN,
+					request: '{"responsibility":"ci","command":{"op":"stop","revision":1}}' });
 				for await (const change of changes) if (change.filename === "waiting") break;
 				if (event === "session_switch") s.setSessionId("replacement");
 				await s.fire(event);

@@ -166,7 +166,8 @@ export async function allowLegacyEpic(ctx, identity, signal, availability = defa
  * Not a tool action or a startup hook. The host must retain the fence through
  * this call and provide the original binding, not the requesting agent's claim.
  */
-export async function migrateRmb(ctx, api, snapshot, signal) {
+export async function migrateRmb(ctx, api, snapshot, signal, availability = defaultAvailability) {
+	const executable = await readyRmb(ctx, signal, availability);
 	const manager = ctx.sessionManager;
 	const session = manager.getSessionId();
 	const agent = binding(ctx);
@@ -193,7 +194,7 @@ export async function migrateRmb(ctx, api, snapshot, signal) {
 		native_id: ctx.agent.id, parent: ctx.agent.parentId,
 		supervisor: process.env.DAILY_DRIVER_PR_SUPERVISOR || null,
 	};
-	return exchange(ctx, { migration: { source, phase } }, signal, executablePath(), 5000, MAX_EXAMINE_REQUEST);
+	return exchange(ctx, { migration: { source, phase } }, signal, executable, 5000, MAX_EXAMINE_REQUEST, availability);
 }
 
 /** Forward one bounded request, returning only to the originating live Omp agent. */
@@ -285,7 +286,7 @@ export function installIntonation(pi, lifetime, refresh, availability = defaultA
 		// finishes. Custom entries never become conversation messages.
 		const pending = Promise.all([events, journal(ticket, observation)]).then(async () => {
 			if (signal.aborted) return;
-			const reply = await exchange(ctx, { ticket, observation }, signal);
+			const reply = await exchange(ctx, { ticket, observation }, signal, undefined, 5000, MAX_REQUEST, availability);
 			if (reply.error) throw new Error(reply.error);
 			if (observation.event !== "admission" && !signal.aborted) await refresh();
 		}).catch(error => {
@@ -434,7 +435,7 @@ export function connectRmb(ctx, signal, send, api, availability = defaultAvailab
 						if (signal.aborted) return;
 						const display = await displayOperatorNotice(ctx, text);
 						// A lost UI report has no delivery or scheduling consequence.
-						await exchange(ctx, { run, request, revision, display }, signal, executable).catch(() => {});
+						await exchange(ctx, { run, request, revision, display }, signal, executable, 5000, MAX_REQUEST, availability).catch(() => {});
 					}
 					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
 					for (const ticket of reply.tickets ?? []) {

@@ -64,6 +64,7 @@ SCENARIOS = {
                            "tasks": [{"agent": "proof", "name": "ChildProof", "task": "RMB_CHILD",
                                       "solutionSpace": "Use only extension tools in this test."}]}),
                  ("wait", {"i": "Waiting for disposable child"})],
+    "RMB_INSTALL": [TITLE, REGISTER, INSPECT],
     "RMB_CHILD": [TITLE, INSPECT, REGISTER, INSPECT],
     "RMB_RESUME": [TITLE, INSPECT],
     "RMB_FORK": [TITLE, REGISTER, INSPECT],
@@ -130,7 +131,7 @@ class Provider(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
-def exercise(server, base):
+def exercise(server, base, managed_install=False):
     home = base / "home"
     profile = home / ".omp/agent"
     (profile / "agents").mkdir(parents=True)
@@ -149,11 +150,18 @@ def exercise(server, base):
         contextWindow: 131072
         maxTokens: 1024
 """)
-    env = {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / "state"),
-           "DAILY_DRIVER_RMB": str(ROOT / "rmb/target/debug/rmb")}
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / "state")}
+    for key in ("CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS"):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    if not managed_install:
+        env["DAILY_DRIVER_RMB"] = str(ROOT / "rmb/target/debug/rmb")
 
+    fixture_ext = base / "native-job-fixture.mjs"
+    fixture_ext.write_text(FIXTURE_JS)
     def session(phase, args=()):
-        rpc = Rpc(base, env, extensions=[extension, str(fixture_ext)], extra_args=args, tools="read,task,wait,bash,rmb_fixture_job")
+        rpc = Rpc(base, env, extensions=[extension, str(fixture_ext)], extra_args=args,
+                  tools="read,task,wait,bash,rmb_fixture_job", timeout=900 if managed_install else 30)
         try:
             rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
@@ -161,6 +169,22 @@ def exercise(server, base):
             return rpc.until(lambda f: f.get("id") == phase and f.get("type") == "response")["data"]["sessionFile"]
         finally:
             rpc.close()
+
+    if managed_install:
+        session("RMB_INSTALL")
+        executable = home / ".cargo" / "bin" / "rmb"
+        assert executable.is_file() and os.access(executable, os.X_OK), f"{executable}\n{(base / 'seed.stderr').read_text()}"
+        for call in ("RMB_INSTALL-1", "RMB_INSTALL-2"):
+            value = server.results.get(call)
+            assert value, (call, server.counts, server.results)
+            if isinstance(value, list):
+                value = value[0]["text"]
+            response = json.loads(value)
+            assert "inspection" in response, (call, response)
+            if call.endswith("-2"):
+                assert response["inspection"]["record"]["plan"]["next"] == "wait-ci", response
+        print("Disposable installed-plugin recovery built managed rmb and completed real register/inspect.")
+        return
 
     if sys.argv[1:] == ["--migration"]:
         from probe_rmb_migration import proof
@@ -178,8 +202,6 @@ def exercise(server, base):
         (home / "state").mkdir()
         return intonation(base, env, extension, server)
 
-    fixture_ext = base / "native-job-fixture.mjs"
-    fixture_ext.write_text(FIXTURE_JS)
     original = session("RMB_MAIN")
     # Seed a crash snapshot in the disposable store only. The public tool cannot
     # submit evidence. Rust integration tests exercise the actual transitions.
@@ -492,11 +514,14 @@ os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
 
 
 if __name__ == "__main__":
+    managed_install = sys.argv[1:] == ["--managed-install"]
+    if sys.argv[1:] and not managed_install:
+        raise SystemExit("usage: probe-rmb.py [--managed-install]")
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
         server.results, server.counts, server.deliveries = {}, {}, []
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory(prefix="rmb-proof-") as directory:
-                exercise(server, Path(directory))
+                exercise(server, Path(directory), managed_install)
         finally:
             server.shutdown()

@@ -220,6 +220,11 @@ error:
             }}}))
             env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "LC_ALL", "TERM") if key in os.environ}
             env["HOME"] = str(home)
+            fake_rmb = home / ".cargo" / "bin" / "rmb"
+            fake_rmb.parent.mkdir(parents=True)
+            fake_rmb.write_text("#!/bin/sh\nexit 0\n")
+            fake_rmb.chmod(0o700)
+            env["DAILY_DRIVER_RMB"] = str(fake_rmb)
             for key in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
                 env[key] = str(home / key.lower())
             linked = subprocess.run([omp, "plugin", "link", str(ROOT)], cwd=task, env=env, capture_output=True, text=True, timeout=60)
