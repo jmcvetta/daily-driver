@@ -79,6 +79,8 @@ check-omp-extension:
   - 'scripts/check-omp-extension.mjs'
   - 'scripts/test-rmb-conflict.mjs'
   - 'scripts/test-rmb-runtime.mjs'
+  - 'scripts/rmb_release.py'
+  - 'scripts/test-rmb-release.py'
   - '.claude-plugin/plugin.json'
   - '.codex-plugin/plugin.json'
   - 'extensions/daily-driver.js'

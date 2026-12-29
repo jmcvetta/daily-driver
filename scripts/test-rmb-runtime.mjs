@@ -375,21 +375,23 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 		process.env.RMB_GITHUB_ENDPOINT = endpoint;
 		process.env.RMB_GITHUB_TOKEN = "local-only-token";
 		process.env.RMB_GITHUB_SCOPE = "idle-epic-fixture";
-		for (const graph of ["empty", "inactive"]) {
-			for (const manager of ["absent", "without-capacity"]) {
+		for (const graph of ["empty", "inactive", "runnable"]) {
+			for (const manager of graph === "runnable" ? ["free", "full"] : ["absent", "without-capacity"]) {
 				const home = join(root, `${graph}-${manager}`);
 				mkdirSync(home);
 				process.env.HOME = home;
 				process.env.XDG_STATE_HOME = join(home, "state");
 				process.env.XDG_CACHE_HOME = join(home, "cache");
-				children = graph === "empty" ? [] : [node(21, "CLOSED"), node(22, "OPEN"), node(23, "OPEN")];
+				children = graph === "empty" ? [] : graph === "runnable" ? [node(23, "OPEN")]
+					: [node(21, "CLOSED"), node(22, "OPEN"), node(23, "OPEN")];
 				const entries = [1, 2, 3].map(id => ({ id: `origin-${id}`,
 					timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
 				const notices = [], sent = [], timers = [];
 				let collections = 0;
 				const session = { getSessionId: () => "session",
 					inspectAsyncJob() { throw new Error("unbound children must not inspect jobs"); } };
-				if (manager === "without-capacity") session.asyncJobManager = {
+				if (manager !== "absent") session.asyncJobManager = {
+					...(manager === "free" || manager === "full" ? { atCapacity: manager === "full" } : {}),
 					getJob() { throw new Error("unbound children must not retrieve jobs"); },
 				};
 				const api = {
@@ -428,7 +430,12 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 				assert.ok(timers[0] > 0 && timers[0] <= 600000, `${graph}/${manager}: normal epic deadline`);
 				assert.ok(view.record.last_success >= before, `${graph}/${manager}: fresh examination`);
 				assert.deepEqual(notices, [], `${graph}/${manager}: no UI warning`);
-				assert.deepEqual(sent, [], `${graph}/${manager}: no Remembrance`);
+				if (manager === "free") {
+					assert.equal(sent.length, 1, "boolean free delivers one Remembrance");
+					assert.match(JSON.stringify(sent), /#23/u);
+				} else {
+					assert.deepEqual(sent, [], `${graph}/${manager}: no Remembrance`);
+				}
 				controller.abort();
 			}
 		}

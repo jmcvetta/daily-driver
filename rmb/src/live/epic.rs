@@ -1,7 +1,7 @@
 use super::Live;
 use rmb::epic::{
-    BatchLimits, ChildCoverage, ChildVerdict, EpicSnapshot, SnapshotInputs, coverage_remembrance,
-    failure_for_gap, gather_snapshot,
+    BatchLimits, ChildCoverage, ChildVerdict, EpicSnapshot, SnapshotInputs, WorkerCapacity,
+    coverage_remembrance, failure_for_gap, gather_snapshot,
 };
 use rmb::github::Gap;
 use rmb::obligations::{Attention, DeliveryState, Event, Failure, Inspection, Run, Scope};
@@ -17,15 +17,12 @@ fn incomplete() -> Examination {
     }
 }
 
-fn needs_capacity(coverage: &ChildCoverage, capacity: Option<u64>) -> bool {
-    capacity.is_none() && coverage.verdict(Some(0)) == ChildVerdict::CapacityFull
-}
-
-fn child_event(coverage: &ChildCoverage, capacity: Option<u64>) -> Event {
-    if coverage.verdict(capacity) == ChildVerdict::Unknown {
+fn child_event(coverage: &ChildCoverage, capacity: WorkerCapacity) -> Event {
+    let verdict = coverage.verdict(capacity);
+    if verdict == ChildVerdict::Unknown {
         return Event::Failed(Failure::Incomplete);
     }
-    let attention = coverage.needs_coordinator(capacity).then_some(Attention::Stalled);
+    let attention = (verdict == ChildVerdict::RunnableUnassigned).then_some(Attention::Stalled);
     Event::Examined { blockers: coverage.record_blockers(), attention, completion: None }
 }
 
@@ -47,9 +44,9 @@ impl Live<'_> {
         let Some(snapshot) = self.epic_cache.get(&key) else { return false };
         if work.responsibility == Scope::Child {
             snapshot.child(work.run.subject().1)
-                .is_some_and(|child| needs_capacity(child, snapshot.workers.capacity))
+                .is_some_and(|child| child.capacity_gap(snapshot.workers.capacity))
         } else {
-            snapshot.coverage.iter().any(|child| needs_capacity(child, snapshot.workers.capacity))
+            snapshot.capacity_gap()
         }
     }
 
@@ -105,7 +102,7 @@ impl Live<'_> {
             }
         };
         self.sync_children(work.run, &snapshot, now_ms());
-        if snapshot.coverage.iter().any(|child| needs_capacity(child, snapshot.workers.capacity)) {
+        if snapshot.capacity_gap() {
             return incomplete();
         }
         if let Some(store) = &self.store {

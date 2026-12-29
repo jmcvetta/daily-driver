@@ -36,12 +36,11 @@ exact behavior.
 ### Remembrancer release assets
 
 A plugin release's exact `v<version>` tag identifies the source revision for
-four raw executables: `rmb-x86_64-unknown-linux-musl`,
-`rmb-aarch64-unknown-linux-musl`, `rmb-x86_64-apple-darwin`, and
-`rmb-aarch64-apple-darwin`. Each has a matching `.sha256` asset containing
-the lowercase SHA-256 digest, two spaces, the executable basename, and a
-newline. For example, download both files and run `sha256sum -c` on Linux or
-`shasum -a 256 -c` on macOS from their directory.
+two Linux executables: `rmb-x86_64-unknown-linux-musl` and
+`rmb-aarch64-unknown-linux-musl`. Each has a matching `.sha256` asset
+containing the lowercase SHA-256 digest, two spaces, the executable basename,
+and a newline. Download the executable and checksum into the same directory
+and verify with `sha256sum -c`.
 
 The release-created workflow builds and runs an isolated protocol smoke on
 each native architecture without release credentials. A separate writer checks
@@ -379,7 +378,7 @@ identity. Native job facts for trigger Considerances use the same two-pass
 `native_sources` continuation (`routed` storage check runs on every pass).
 Rust binds worker jobs to children (`assign`), matches only exact native job
 IDs, and requires complete open blockers, complete closing PRs and labels,
-known non-ambiguous worker state and free native `availableSlots` capacity
+known non-ambiguous worker state and confirmed free native capacity
 and unheld scopes before Intoning the coordinator, formatting one Remembrance
 naming the uncovered child numbers. Notice identity is tracked per child
 on the epic record and committed only after `BeginDelivery` admission:
@@ -495,8 +494,10 @@ status and service status. Each subject returns typed facts with revision
 coverage or distinguishes a failed read from insufficient evidence without
 advancing last success. When native inventories are needed, Rust returns
 `native_sources` first; the adapter collects owner-checked native job rows
-(plus native numeric `availableSlots` only when Omp exposes it) and raw
-`omp ps list --json` facts and forwards them on a second pass. JavaScript
+(plus an exact native `availableSlots` count or, when absent, boolean
+`atCapacity` evidence) and raw `omp ps list --json` facts and forwards them on
+a second pass. A boolean supports epic free/full decisions but never supplies an
+exact worker-status count. JavaScript
 neither selects variants nor classifies evidence. Epic graph evidence retains
 historical closing PRs separately from current pull request resolution.
 

@@ -34,10 +34,9 @@ def release_identity(plugin: Path) -> tuple[str, str]:
         raise ReleaseError('installed plugin version is invalid')
     machine = platform.machine().lower()
     arch = {'x86_64': 'x86_64', 'amd64': 'x86_64', 'aarch64': 'aarch64', 'arm64': 'aarch64'}.get(machine)
-    system = {'Linux': 'unknown-linux-musl', 'Darwin': 'apple-darwin'}.get(platform.system())
-    if not arch or not system:
-        raise ReleaseError('this operating system or architecture has no supported release')
-    return version, f'{arch}-{system}'
+    if not arch or platform.system() != 'Linux':
+        raise ReleaseError('prebuilt Remembrancer requires Linux on x86-64 or ARM64')
+    return version, f'{arch}-unknown-linux-musl'
 
 
 class SecureRedirect(urllib.request.HTTPRedirectHandler):

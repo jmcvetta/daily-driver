@@ -24,24 +24,12 @@ _worktrunk_install_release() {
 		case "${os}/${arch}" in
 		Linux/x86_64) target=x86_64-unknown-linux-musl ;;
 		Linux/aarch64 | Linux/arm64) target=aarch64-unknown-linux-musl ;;
-		Darwin/x86_64) target=x86_64-apple-darwin ;;
-		Darwin/arm64 | Darwin/aarch64) target=aarch64-apple-darwin ;;
 		*) fail "no prebuilt release archive for ${os} ${arch}" ;;
 		esac
 
-		# GNU tar calls the xz binary; macOS tar reads .tar.xz itself.
-		tools="curl tar"
-		[ "${os}" != Linux ] || tools="${tools} xz"
-		for tool in ${tools}; do
+		for tool in curl tar xz sha256sum; do
 			command -v "${tool}" >/dev/null 2>&1 || fail "${tool} is required to install the release archive"
 		done
-		if command -v sha256sum >/dev/null 2>&1; then
-			verify() { sha256sum -c "$1"; }
-		elif command -v shasum >/dev/null 2>&1; then
-			verify() { shasum -a 256 -c "$1"; }
-		else
-			fail "sha256sum or shasum is required to verify the release archive"
-		fi
 
 		archive="worktrunk-${target}.tar.xz"
 		base_url="https://github.com/max-sixty/worktrunk/releases/download/v${WORKTRUNK_VERSION}"
@@ -51,7 +39,7 @@ _worktrunk_install_release() {
 		cd "${temp}" || fail "cannot enter the temporary directory"
 		curl -fsSL --connect-timeout 20 --retry 3 --retry-delay 2 -o "${archive}" "${base_url}/${archive}" || fail "downloading ${base_url}/${archive} failed"
 		curl -fsSL --connect-timeout 20 --retry 3 --retry-delay 2 -o "${archive}.sha256" "${base_url}/${archive}.sha256" || fail "downloading ${base_url}/${archive}.sha256 failed"
-		check_output="$(verify "${archive}.sha256" 2>&1)" || fail "checksum mismatch for ${archive} (${check_output//$'\n'/; })"
+		check_output="$(sha256sum -c "${archive}.sha256" 2>&1)" || fail "checksum mismatch for ${archive} (${check_output//$'\n'/; })"
 		tar -xJf "${archive}" || fail "extracting ${archive} failed"
 
 		src="${temp}/worktrunk-${target}"
