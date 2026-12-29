@@ -5,9 +5,14 @@ review. Apply `execution-policy.md` to delegation. For a settled slice, brief
 the worker on required behavior, acceptance, design, owned files, non-goals,
 authorization, test scenarios and named checks, single-writer ownership, the
 owner's integration responsibility, and the requested changes, verification
-and unresolved exceptions. The worker returns on a requirements contradiction,
-unsettled design, authorization boundary or failure outside scope. The worker's
-implementation is not independent review.
+and unresolved exceptions. Point the brief to
+[`execution-policy.md`](execution-policy.md)'s expensive-failure rule rather
+than restating it. The worker returns on a requirements contradiction,
+unsettled design, authorization boundary or failure outside scope. The
+worker's implementation is not independent review.
+
+For an expensive verification failure, follow
+[`execution-policy.md`](execution-policy.md)'s expensive-failure rule.
 
 Preserve the original scope, constraints, authorization and specification
 binding through resume, delegation and base updates. Route missing, ambiguous or

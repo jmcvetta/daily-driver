@@ -12,7 +12,27 @@ authorization control, integration, and acceptance with the owner. Use one
 substantial worker by default; parallelize only genuinely independent slices
 with disjoint files. Do not delegate isolated commands, tiny edits, or
 individual findings. The `Implement` and `Fix, answer, resolve, push` stages
-carry the complete brief, worker boundary, and review rules.
+carry the complete brief, worker boundary, and review rules. Point the worker
+brief to the retry rule below for an expensive failed check rather than
+restating it.
+
+**Expensive failures.** After an expensive verification failure, isolate the
+failing stage before repeating unrelated setup and checks. Do not repeat a long
+run merely to confirm the reported failure. Use the observed failure to
+identify the smallest meaningful check: exercise the same failing code or real
+integration independently where possible. A browser-driver error can be
+diagnosed through its startup and log access without rebuilding an unchanged
+application. Reuse compatible, verified nonsecret inputs when permitted, while
+respecting clean-state, identity and isolation requirements. When a focused
+route is missing, expose it if practical and within scope. Run the necessary
+broader check instead when the failure depends on the full interaction, inputs
+changed, or a narrower check would not answer the question; state why. Keep
+focused diagnostic results distinct from completion evidence. A narrower check
+does not waive mandatory clean runs, exact-revision verification, CI or honest
+reporting of failed or unrun checks: a failure that depends on installation
+order still runs the affected order from a clean environment, and the final
+proof still runs in full. Do not invent a prerequisite, stop work, require a
+new test framework or add an approval step.
 
 **Errors and unfinished stops.** Diagnose errors, repair within scope, revise
 the plan, and continue permitted work. A failed command or approach alone is

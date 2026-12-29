@@ -7,7 +7,8 @@ description: >-
   `review-cycle`'s. An invocation without an issue opens one; ordinary coding
   requests without an issue or invocation do not start it, and reading or
   discussing an issue is not an assignment. Also read its execution policy
-  before delegation or an unfinished stop; a policy-only read starts no issue.
+  before delegation, retrying an expensive failed check, or an unfinished stop;
+  a policy-only read starts no issue.
 ---
 
 # Undertake
@@ -29,8 +30,9 @@ Read each shared reference at the step named below before taking its action.
 
 ## Execution policy outside the issue sequence
 
-Read [`execution-policy.md`](references/execution-policy.md) before delegation
-or an unfinished stop, including in work without an issue.
+Read [`execution-policy.md`](references/execution-policy.md) before delegation,
+an unfinished stop, or repeating an expensive failed check, including in work
+without an issue.
 
 ## Open the issue
 
