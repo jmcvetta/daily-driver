@@ -145,12 +145,39 @@ run; preserve the exact run key when resuming.
 | Purpose | Key | Request JSON |
 | --- | --- | --- |
 | Register epic coverage | Epic key | `{"responsibility":"epic","command":{"op":"register","authority":"observe","plan":{"next":"examine","due":<now-ms>}}}` |
+| Find active epic runs across sessions | Epic subject key `embark:<host>/<owner>/<repo>#<number>` (no `:run:`) | `{"responsibility":"epic","command":{"op":"find"}}` |
+| Adopt a prior session's active run | Exact epic run key from `find` | `{"responsibility":"epic","command":{"op":"adopt","revision":<revision>}}` |
 | Bind native worker job to child `N` | Child key (`#<N>:run:<same-run-uuid>`) | `{"responsibility":"child","command":{"op":"assign","revision":<child-revision>,"job_id":"<native job id>"}}` |
 | Read-only inspection | Epic or child key | `{"responsibility":"epic" or "child","command":{"op":"inspect"}}` |
 | Hold one scope | Epic or child key | `{"responsibility":<scope>,"command":{"op":"hold","revision":<rev>,"scope":"child" or "epic" or "delivery"}}` |
 | Release one scope | Epic or child key | `{"responsibility":<scope>,"command":{"op":"release","revision":<rev>,"scope":<scope>}}` |
 | Stop the run | Epic key | `{"responsibility":"epic","command":{"op":"stop","revision":<rev>}}` |
 | Discharge after evidence | Epic key | `{"responsibility":"epic","command":{"op":"discharge","revision":<rev>,"reason":"coordinated"}}` |
+
+Cross-session epic recovery rules:
+
+- Before registering a new epic run UUID or resuming an epic in a fresh Omp
+  session, call `find` with the epic subject key. Its `epic_runs` lists active
+  local coverage and provides each exact `key` and `revision`. `find` makes no
+  GitHub calls and schedules nothing. To look up a known stopped or discharged
+  run, use its exact key. Do not search transcripts or the filesystem.
+- To continue an existing wave after the prior orchestrator exited, `inspect`
+  the exact key. If `current_lineage` was false, `adopt` using the inspected
+  `record.revision` instead of registering another run. Adoption keeps the
+  run key, deadlines, holds and retry budgets, advances the revisions, and
+  refreshes the replacement session's timer. Treat inherited worker IDs as
+  unknown until reconciled from native or durable lifecycle evidence; a
+  missing local job does not authorize a replacement. If adoption reports
+  busy, reconcile the prior run; do not treat uncertainty as a stop.
+- With duplicate active runs left by an older version, reconcile their
+  ownership and stop the superseded runs before adopting the surviving one.
+  For a deliberately new, authorized run, stop all superseded coverage first.
+  Use `inspect` and epic `stop` with each exact key and current revision.
+  If legacy stores report the same key in multiple lineages, do not choose
+  one by guesswork: control each copy from its own lineage. Other controls
+  require local ownership. Registration refuses a reused UUID in the same
+  repository or another active run for the same epic. A stop or discharge
+  cannot be undone by adoption.
 
 Rust owns coverage and notification policy. During each Considerance, `rmb`
 reads current GitHub membership, parents, blocker states, issue outcomes and

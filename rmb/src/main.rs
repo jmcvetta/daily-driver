@@ -223,6 +223,50 @@ fn check_registration(run: &Run, request: &Request) -> Result<(), Error> {
     Ok(())
 }
 
+fn epic_tool_reply(store: &Store<'_>, directory: &Path, key: &str, request: Request) -> Result<Value, Error> {
+    let scope = request.responsibility;
+    if !request.required_workflows.is_empty() || !matches!(scope, Scope::Epic | Scope::Child) {
+        return Err(Error::Invalid);
+    }
+    if matches!(request.command, Command::Find {}) {
+        return epic_find_reply(store, key, scope);
+    }
+    let run = Run::parse(key)?;
+    if !run.is_epic() { return Err(Error::Invalid); }
+    match request.command {
+        Command::Adopt { revision } if scope == Scope::Epic => {
+            let inspection = store.adopt_epic(&run, revision, now_ms()?)?;
+            Ok(json!({"version":1, "inspection":inspection, "refresh":true}))
+        }
+        Command::Adopt { .. } => Err(Error::Invalid),
+        Command::Register { .. } => {
+            if scope == Scope::Child { store.owner_epic_allows_child(&run)?; }
+            tool_reply(store, &run, request)
+        }
+        _ => {
+            let Some(owner) = store.epic_run_owner(&run)? else { return tool_reply(store, &run, request) };
+            if !matches!(request.command, Command::Inspect {}) &&
+                !(scope == Scope::Epic && matches!(request.command, Command::Stop { .. }))
+            {
+                return Err(Error::Fenced);
+            }
+            let target = Store::new(directory, &owner)?;
+            let inspection = target.execute(&run, scope, request.command, now_ms()?)?;
+            Ok(json!({"version":1,"inspection":inspection,"refresh":false}))
+        }
+    }
+}
+
+fn epic_find_reply(store: &Store<'_>, key: &str, scope: Scope) -> Result<Value, Error> {
+    if scope != Scope::Epic { return Err(Error::Invalid); }
+    let (run, exact) = match Run::parse(key) {
+        Ok(run) => (run, true),
+        Err(_) => (Run::parse(&format!("{key}:run:00000000-0000-0000-0000-000000000000"))?, false),
+    };
+    let runs = store.find_epic_runs(&run, exact)?;
+    Ok(json!({"version":1, "epic_runs": runs, "refresh": false}))
+}
+
 fn tool_reply(store: &Store<'_>, run: &Run, request: Request) -> Result<Value, Error> {
     check_registration(run, &request)?;
     let refresh = !matches!(request.command, Command::Inspect {});
@@ -318,6 +362,9 @@ fn dispatch() -> Result<Value, Error> {
             examine_reply(request, &directory)
         }
         Operation::Tool { key, request } => {
+            if key.starts_with("embark:") || matches!(&request.command, Command::Find {} | Command::Adopt { .. }) {
+                return epic_tool_reply(&store, &directory, &key, request);
+            }
             let run = Run::parse(&key)?;
             if request.responsibility == Scope::Child && matches!(request.command, Command::Register { .. }) {
                 store.owner_epic_allows_child(&run)?;
