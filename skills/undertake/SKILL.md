@@ -78,10 +78,7 @@ identity and readiness are established and before implementation.
 
 Read [`implement.md`](references/implement.md) before implementation,
 delegation, evaluation, deployment provisioning, or completing answer-only
-research. After an expensive verification failure, isolate the failed stage
-under [`execution-policy.md`](references/execution-policy.md)'s
-expensive-failure rule before repeating unrelated setup and checks. Attribute
-contributions through `provenance`.
+research. Attribute contributions through `provenance`.
 
 ## Open the draft
 
