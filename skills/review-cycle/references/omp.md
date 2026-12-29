@@ -146,9 +146,11 @@ never register a second obligation for borrowed review work. A standalone
 review registers one `review` responsibility under
 `review-cycle:<host>/<owner>/<repo>#<pr>:run:<uuid>` with authority `observe`
 and plan `{next:"wait-review",due:Date.now()}`.
-Preserve the exact run key when resuming. Inspect current-head CI and feedback
-on wakes; a native result is a hint, not evidence of success or permission to
-act.
+Preserve the exact run key when resuming. On a wake, inspect the same run's
+`review` responsibility and, for a PR owner, its existing `ci` responsibility
+with `command:{op:"inspect"}` and their current revisions. Then inspect
+current-head CI and feedback; a native result is a hint, not evidence of
+success or permission to act.
 
 Remembrancer is the only scheduler for PR and review waits. Do not start a CI
 service, journal, owner continuation, timer, supervisor, or fallback watcher.
