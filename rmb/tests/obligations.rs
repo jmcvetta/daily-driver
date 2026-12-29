@@ -438,6 +438,71 @@ fn protocol_rejects_asserted_identity_and_untrusted_evidence_before_storage() {
 }
 
 #[test]
+fn unclassified_io_guidance_does_not_claim_storage_failure() {
+    let error = Error::File(std::io::Error::other("private sentinel"));
+    let guidance = error.guidance().unwrap();
+    assert!(guidance.contains("I/O operation"));
+    assert!(!guidance.contains("storage"));
+    assert!(!guidance.contains("private sentinel"));
+}
+
+#[test]
+fn registration_diagnostics_are_private_and_retryable() {
+    use serde_json::json;
+    use std::{io::Write, process::{Command as Process, Stdio}};
+
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("daily-driver/rmb");
+    fs::create_dir_all(&root).unwrap();
+    fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+    let db = root.join(format!("main-{}.sqlite", owner().lineage));
+    fs::write(&db, "").unwrap();
+    fs::set_permissions(&db, fs::Permissions::from_mode(0o644)).unwrap();
+    let request = json!({"responsibility":"ci","command":{
+        "op":"register","authority":"observe","plan":{"next":"wait-ci","due":100}
+    }});
+    let invoke = |key: &str, request: &serde_json::Value| {
+        let mut child = Process::new(env!("CARGO_BIN_EXE_rmb"))
+            .env_clear().env("XDG_STATE_HOME", dir.path())
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let input = json!({"version":1,"agent":owner(),"key":key,"request":request});
+        child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success());
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let refused = invoke(KEY, &request);
+    assert_eq!(refused["error"], "Private obligation storage unavailable");
+    assert!(refused["guidance"].as_str().unwrap().contains("database file check was denied"));
+    assert!(refused.get("inspection").is_none());
+    let diagnostic = refused.to_string();
+    assert!(!diagnostic.contains(dir.path().to_str().unwrap()));
+    assert!(!diagnostic.contains(&owner().lineage));
+    assert!(!diagnostic.contains(KEY));
+
+    fs::set_permissions(&db, fs::Permissions::from_mode(0o600)).unwrap();
+    let registered = invoke(KEY, &request);
+    assert!(registered.get("inspection").is_some(), "{registered}");
+    let sidecar = db.with_extension("sqlite-wal");
+    fs::write(&sidecar, "").unwrap();
+    fs::set_permissions(&sidecar, fs::Permissions::from_mode(0o600)).unwrap();
+    let storage_fence = invoke(KEY, &request);
+    assert_eq!(storage_fence["error"], "Control, authority or evidence prevents this transition");
+    assert!(storage_fence["guidance"].as_str().unwrap().contains("database sidecar"));
+    assert!(storage_fence.get("inspection").is_none());
+    assert!(!storage_fence.to_string().contains(dir.path().to_str().unwrap()));
+    fs::remove_file(sidecar).unwrap();
+    let other = KEY.replace("af31fa13-b172-4296-b327-006147783936", "bf31fa13-b172-4296-b327-006147783936");
+    let fenced = invoke(&other, &request);
+    assert_eq!(fenced["error"], "Control, authority or evidence prevents this transition");
+    assert!(fenced["guidance"].as_str().unwrap().contains("controls, authority and required evidence"));
+    assert!(fenced.get("inspection").is_none());
+    assert!(!fenced.to_string().contains(&owner().lineage));
+    let again = invoke(KEY, &request);
+    assert_eq!(registered["inspection"]["record"]["revision"], again["inspection"]["record"]["revision"]);
+}
+
+#[test]
 fn private_database_rejects_unsafe_paths_and_sidecars() {
     let dir = tempdir().unwrap();
     let agent = owner();

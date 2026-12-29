@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { inspectLegacyRmb, invokeRmb } from "../extensions/rmb.mjs";
+import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "rmb-cutover-"));
 const executable = process.env.DAILY_DRIVER_RMB ?? resolve("rmb/target/debug/rmb");
@@ -67,6 +69,41 @@ try {
 	const other = await register(active.ctx, active.api, active.signal,
 		"pr:fixture.example/team/repo#43:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b7");
 	assert.ok(other.inspection, "an independent PR remains eligible");
+
+	// Exercise the actual Omp tool, native adapter and Rust process against
+	// isolated state. The first refusal is injected by changing a fixture file.
+	const tools = new Map();
+	const schema = { optional() { return this; }, describe() { return this; } };
+	const pi = { zod: { object: () => schema, string: () => schema }, registerTool(tool) { tools.set(tool.name, tool); },
+		on() {}, events: { on() {} }, appendEntry: active.api.appendEntry, sendMessage() {} };
+	const availability = { ensureAvailable: async () => executable, waitForAvailability: async () => executable, reportUnavailable() {} };
+	installRmbRuntime(pi, () => ({ describe: () => ({}) }), () => null, {
+		availability, inspectLegacyRmb: async () => ({ ready: true }),
+		collectRmbServices: async () => [], connectRmb: () => async () => {},
+	});
+	const origin = active.ctx.sessionManager.getEntries().slice(0, 3).map(entry => [entry.id, entry.timestamp]);
+	const lineage = createHash("sha256").update(JSON.stringify(["main", active.ctx.agent.id, null, origin])).digest("hex");
+	const database = join(process.env.XDG_STATE_HOME, "daily-driver", "rmb", `main-${lineage}.sqlite`);
+	const watch = tools.get("daily_driver_watch");
+	const callWatch = run => watch.execute("register", { action: "rmb", key: run,
+		request: JSON.stringify({ responsibility: "ci", command: { op: "register", authority: "observe",
+			plan: { next: "wait-ci", due: 2000000000000 } } }) }, undefined, undefined, active.ctx);
+	const fresh = "pr:fixture.example/team/repo#44:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b7";
+	chmodSync(database, 0o644);
+	const fileDenied = await callWatch(fresh);
+	assert.equal(fileDenied.isError, true);
+	assert.match(fileDenied.details.error, /database file check was denied/u);
+	for (const secret of [root, lineage, fresh]) assert.ok(!JSON.stringify(fileDenied).includes(secret));
+	chmodSync(database, 0o600);
+	const fenced = await callWatch(`${key}:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b8`);
+	assert.equal(fenced.isError, true);
+	assert.match(fenced.details.error, /controls, authority and required evidence/u);
+	for (const secret of [root, lineage, key]) assert.ok(!JSON.stringify(fenced).includes(secret));
+	const retried = await callWatch(fresh);
+	assert.equal(retried.isError, undefined);
+	assert.ok(retried.details.inspection);
+	const repeated = await callWatch(fresh);
+	assert.equal(repeated.details.inspection.record.revision, retried.details.inspection.record.revision);
 
 	const pending = await scenario("pending", { pending: true });
 	assert.equal(pending.result.ready, true);
