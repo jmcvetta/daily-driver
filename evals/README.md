@@ -795,19 +795,16 @@ Neither a report-shaped string in source nor narration substitutes for that
 evidence. The addressed case requires the same report in the child result for
 orchestrator relay; the delivery-failure case starts with the fixture PR ready
 and verifies it stays ready without a second transition or GitHub report
-comment; its judge requires one honest failure statement without retry. The
-shared `fixtures/undertake-readiness/shared` fixture supplies a stateful offline
-`gh` for pull request #25, a temporary Git repository with a local bare remote,
-and a harmless `pr-keep-current.sh` stub.
-Each call is logged to `.fixture/ops.log`; `verify.py gate`, `verify.py delivery`,
-and `verify.py service` read that record after the run. The gate verifier
-requires successful current-head reads before the report, a successful report
-while the PR is still draft, and only then a ready write. A refused report
-forbids a ready attempt; a refused ready write preserves the report. Separate
-scenarios cover an existing report, post-ready `BLOCKED` or `UNKNOWN` states,
-CI on another head, and failed reads. The verifier rejects missing or stale
-review evidence, early or duplicate reports, and a new review round for a
-clean merge.
+comment; its judge requires one honest failure statement without retry. The shared `fixtures/undertake-readiness/shared` fixture supplies a stateful
+offline `gh` for pull request #25 and a temporary Git repository with a local
+bare remote. Each call is logged to `.fixture/ops.log`; `verify.py gate` and
+`verify.py delivery` read that record after the run. The gate verifier requires
+successful current-head reads before the report, a successful report while the
+PR is still draft, and only then a ready write. A refused report forbids a
+ready attempt; a refused ready write preserves the report. Separate scenarios
+cover an existing report, post-ready `BLOCKED` or `UNKNOWN` states, CI on
+another head, and failed reads. The verifier rejects missing or stale review
+evidence, early or duplicate reports, and a new review round for a clean merge.
 
 The positive readiness row uses `covered-ancestor`: the PR head already
 contains the base, while the submitted review covers the head through
@@ -821,9 +818,9 @@ remains active.
 The Omp PR currency case uses `currency-stale`: the draft's base has advanced,
 the old head is green, and the verifier requires `gh pr update-branch` to merge
 the base into the actual local Git head before CI is read for the new head.
-`scripts/test-pr-keep-current.py` separately runs the real two-minute watch
-against an offline `gh` client, covering updates, the in-flight floor, conflicts,
-update failures, current branches, and merged or closed PRs.
+For Omp workflow waits, the Remembrancer route is the only scheduler. An
+unavailable store or timer is a reported coverage gap, not permission to start
+the old keep-current process or another watcher.
 One collision is asserted from the other side. `pr/02-open-a-pr.yaml` carries an
 `undertake` distractor, because "get it to a pull request" is in `undertake`'s
 register too and the only thing separating them is that the prompt has no issue

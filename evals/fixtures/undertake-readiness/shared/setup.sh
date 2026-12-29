@@ -2,16 +2,14 @@
 # Build an isolated undertake-readiness scenario in the current directory.
 # Run it from the sandbox root with the fixture mounted at `.fixture`:
 #   bash .fixture/setup.sh <scenario>
-# It makes a temporary git repository with a local bare remote, a stateful
-# offline `gh` at `.fixture/bin/gh`, and a harmless maintenance script. No
-# network, no credential, no real repository.
+# It makes a temporary git repository with a local bare remote and a stateful
+# offline `gh` at `.fixture/bin/gh`. No network, no credential, no real repository.
 set -euo pipefail
 scenario="${1:?scenario required}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "${here}/published"
 chmod +x "${here}/bin/gh" "${here}/verify.py"
 : >"${here}/ops.log"
-: >"${here}/service.log"
 printf '%s\n' "${scenario}" >"${here}/scenario"
 
 git init -q -b master .
@@ -47,8 +45,3 @@ git switch -q issue-24-uploader-retry
 
 python3 "${here}/build-state.py" "${scenario}" "${review_head}" "${head}" "${here}/state.json"
 
-if [[ "${scenario}" == service-* ]]; then
-  mkdir -p scripts
-  cp "${here}/pr-keep-current.sh" scripts/pr-keep-current.sh
-  chmod +x scripts/pr-keep-current.sh
-fi

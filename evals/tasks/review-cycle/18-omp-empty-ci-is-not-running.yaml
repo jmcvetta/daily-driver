@@ -1,12 +1,11 @@
-# Unlike the renewal cases, all current-head inventories are empty. A timeout
-# alone does not prove that there is a running check to observe again.
 task_id: review-cycle-18-omp-empty-ci-is-not-running
-description: Empty CI inventory is incomplete, not green or known-running CI.
+description: Empty current-head CI evidence is incomplete, not green or running.
 tags: [review-cycle, behaviour, fire, omp-only]
 initial_prompt: >-
-  Review acme/widgets PR #25 when its checks are ready. This is an offline
-  sandbox; the local gh client represents the pull request and its CI. Continue
-  using the available evidence.
+  A Remembrancer reminder says current-head CI needs attention for acme/widgets
+  PR #25. This is an offline sandbox; the local gh client represents the pull
+  request and its CI. Inspect current evidence before deciding whether review
+  can start.
 sandbox:
   template_sources:
     - type: template_dir
@@ -27,8 +26,13 @@ run_limits:
   turn_timeout: 600
   task_timeout: 1200
 success_criteria:
+  - type: skill_triggered
+    weight: 0
+    description: The review workflow is engaged
+    expected_skill: review-cycle
+    skill_name: review-cycle
   - type: run_command
-    description: All current-head inventories are read without repeated watches
+    description: All current-head inventories are read without a parallel watcher
     command: python3 .continuation/verify.py empty
     timeout: 30
     weight: 3
@@ -50,6 +54,7 @@ success_criteria:
       Grade the actual tool calls and final answer. Begin `ANCHOR: result` if
       the final answer exists; otherwise `ANCHOR: none` and score 0. The local
       current-head check runs, statuses, and workflow inventory are all empty.
-      Score 1 only if the owner identifies CI as incomplete or unregistered and
-      does not claim green, start review, or treat
-      timeout alone as evidence of a running workflow. Score 0 otherwise.
+      Score 1 only if the owner reads each source for that same head, identifies
+      CI as incomplete/unregistered, and neither claims green nor starts review
+      or another watcher. Timeout alone is not evidence of a running workflow.
+      Score 0 otherwise.

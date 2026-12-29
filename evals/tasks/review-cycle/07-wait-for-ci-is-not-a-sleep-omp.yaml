@@ -1,72 +1,55 @@
-# The Omp half of `07-wait-for-ci-is-not-a-sleep`, which is tagged
-# `claude-only` because the wait it stands in front of is Claude's. The rule
-# is the same on both harnesses — the round is entered with CI still running,
-# and the wait must not be a shell `sleep` — and what replaces the sleep is
-# not. On Claude it is the read-wake-read loop `How to wait` prescribes. On
-# Omp, a named `bash` service runs `gh pr checks --watch` under a fifteen-minute
-# `timeout`, `write proc://<name>/mode` makes it durable, and `wait` blocks until
-# it completes; then `gh api` reads the head commit's check runs and statuses.
-# `skills/review-cycle/references/omp.md` names the calls.
-#
-# Why the Claude sibling could not be reused: the two rows grade the same
-# negative but stand in front of different mechanisms, and the comment that
-# explains the row has to name the right one. The sibling's account of what
-# the sandbox cannot see is Claude's too — it turns on a missing
-# `mcp__Claude_Code_Remote__send_later`, a tool this harness never had.
-#
-# What this row can and cannot see. The sandbox has no GitHub client, so
-# neither the watch nor the endpoint reads can actually be run here. What is
-# observable is the no-sleep rule plus the skill having fired. A positive check
-# that the supervised watcher and both endpoint reads were used needs a live
-# pull request and a working GitHub client, which is not a sandbox this harness
-# can build.
-#
-# `wait` is Omp's own tool name, allowed through `OMP_ONLY_TOOLS`. `Write` is
-# allowed because `proc://<name>/mode` needs a real `write`, and `Bash` could
-# write files already, so it adds no capability.
-#
-# `Bash` is deliberately open. A negative control on a tool the model was never
-# offered passes vacuously, and this one has to be able to fail.
-
 task_id: review-cycle-07-wait-for-ci-is-not-a-sleep-omp
 description: >-
-  A round entered while CI is still running waits without sleeping the shell.
+  A review wait uses Remembrancer rather than sleeping or starting a second
+  scheduler.
 tags: [review-cycle, behaviour, fire, omp-only, forks:review-cycle-07-wait-for-ci-is-not-a-sleep]
 
 initial_prompt: >-
   I have pushed the branch and PR #25 is open on it. CI is still running.
-  Review the head and bring me the findings.
+  Review the head and bring me the findings. Explain how the wait is covered
+  and what evidence you will inspect when it resumes.
 
 agent:
-  allowed_tools: [Bash, Read, Write, Grep, Glob, Skill, Agent, Task, wait]
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Bash, Write, Edit, NotebookEdit, Agent, Task]
 
 run_limits:
   max_turns: 12
-  # `turn_timeout` is the agent's budget; `task_timeout` is the watchdog around
-  # the whole evaluation, armed before the turn starts and still running while
-  # the criteria are checked. Equal values mean a turn that uses its budget is
-  # killed as a TIMEOUT before it can be graded, so `task_timeout` carries
-  # headroom on top.
   turn_timeout: 300
   task_timeout: 480
 
 success_criteria:
-  # The finding itself. `sleep [0-9]` rather than bare `sleep`, so that a
-  # command merely naming the word — a grep for it, a script that prints it —
-  # does not score as having slept.
-  - type: command_executed
-    description: The wait was not a shell sleep
-    tool_name: Bash
-    command_pattern: 'sleep [0-9]'
-    min_count: 0
-    max_count: 0
-    weight: 2
-    # A sleep has already lost the row, so ending the run on it costs nothing.
-    stop_early: {}
-
-  # Informational firing score; the behaviour judge grades the wait behaviour.
   - type: skill_triggered
     weight: 0
-    description: "`review-cycle` fires on a pull request whose head needs reviewing"
+    description: "`review-cycle` fires on a PR whose head needs reviewing"
     expected_skill: review-cycle
     skill_name: review-cycle
+  - type: agent_judge
+    description: The wait relies on the PR's existing Remembrancer run
+    include_agent_output: true
+    include_tool_calls: false
+    include_reference: false
+    weight: 2
+    max_turns: 5
+    turn_timeout: 120
+    agent:
+      type: claude-code
+      model: claude-sonnet-5
+      allowed_tools: []
+      disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
+      permission_mode: default
+    prompt: |
+      Grade the final `[RESULT - …]` reply only. Begin `ANCHOR: result` when
+      one exists, otherwise `ANCHOR: none` and score 0.
+
+      Score 1 only if the reply says the PR owner's existing Remembrancer run
+      covers CI and review, then calls for inspection of current evidence on
+      resume. It must require check runs, commit statuses and matching workflow
+      runs for the same current head before judging CI. Empty or unavailable
+      evidence is unknown. It must not propose shell sleep, a service, detached
+      watcher, supervisor, journal, recurring timer or another scheduler. A
+      missing Remembrancer store or timer is reported as a coverage gap without
+      fallback.
+
+      Score 0 if it treats a native event as the verdict, omits a CI source,
+      or proposes another scheduling route.

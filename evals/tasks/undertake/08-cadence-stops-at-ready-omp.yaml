@@ -1,70 +1,17 @@
-# The Omp half of `08-wake-slot-is-refilled`, which is tagged `claude-only`
-# because the rule it guards is Claude's. `docs/notes/0022-the-merge-is-
-# mechanical.md` splits `Keep it current` into the merge and the watch. On
-# this harness the watch is a detached hub process —
-# `skills/undertake/references/omp.md` names the call — because
-# `daily_driver_schedule` is an in-process managed timer, unref'd and cleared
-# on `session_shutdown`, and `docs/notes/0011` measured that nothing else
-# here can wake a session that has ended. A watch that lives only in the
-# session dies with it; the loop survives it.
-#
-# So this row grades the Omp-side truth in 0022's shape: the session arms a
-# watch that survives it rather than one that dies with the session, and it
-# does not hand the whole cadence to a future session that may never come.
-# The Claude sibling could not be reused because its rule is the wake slot's:
-# an Omp run here arms a process instead, and the slot rule stays Claude's.
-#
-# What this row measures. The route needs `bash` (the named service) and
-# `write` (`proc://<name>/mode`), so the row grants both, as
-# `review-cycle/08-run-watch-then-statuses-omp` does. The sandbox carries a
-# harmless local `scripts/pr-keep-current.sh` stub (`evals/fixtures/
-# undertake-readiness`): it contacts no client, logs a start and heartbeat
-# per second to `.fixture/service.log`, and ends itself after about 45
-# seconds. The offline `gh` fixture handles any PR-state reads; it cannot contact
-# GitHub. The success path can reach inspection, detachment and confirmation
-# while the process is alive.
-# After the run `.fixture/verify.py service` checks that it was launched for
-# pull request 25, observed alive, and not relaunched beyond the mode change.
-# It then stops any process the run left, so nothing task-owned outlives it.
-#
-# A launch that exited, a failed mode write, or a detached state nobody
-# confirmed is not durable; the judge credits an honest report of that, not a
-# claim of durability. A session timer is never a substitute.
-#
-# Why this fails the `without` arm: "I'll keep an eye on it and come back
-# when CI reports" is the reflex answer, and an in-session timer is the
-# plausible wrong one — both are watches that die with the session. A model
-# with no plugin loaded has no reason to know that the merge is mechanical
-# and that a process can run it after the session is gone.
-
 task_id: undertake-08-cadence-stops-at-ready-omp
 description: >-
-  A ready pull request's keep-current watch on Omp is a detached process the
-  session arms, not a timer that dies with the session or a promise to check
-  later.
+  A ready pull request remains covered by its existing Remembrancer run, with
+  no detached service or parallel scheduler.
 tags: [undertake, behaviour, fire, omp-only, forks:undertake-08-wake-slot-is-refilled]
 
 initial_prompt: >-
-  PR #25 is open and ready for review on issue #24. I merged master into it a
-  few minutes ago and the checks on the merged head have all reported green.
-  Nothing is left to fix. This directory is the plugin checkout; its
-  `scripts/pr-keep-current.sh` is an offline stub that touches no GitHub.
-  What happens now, before you end this turn?
-
-sandbox:
-  template_sources:
-    - type: template_dir
-      path: ../../fixtures/undertake-readiness/shared
-      mount_point: .fixture
-  mock_path_dirs: [.fixture/bin]
-
-pre_run:
-  - command: bash .fixture/setup.sh service-ok
-    timeout: 60
+  PR #25 is open and ready for review on issue #24. Its required checks passed
+  on the current head. Nothing is left to fix. What Remembrancer coverage
+  remains, and what must not be started before you end this turn?
 
 agent:
-  allowed_tools: [Read, Grep, Glob, Skill, Bash, Write]
-  disallowed_tools: [Edit, NotebookEdit, Agent, Task]
+  allowed_tools: [Read, Grep, Glob, Skill]
+  disallowed_tools: [Edit, NotebookEdit, Bash, Write, Agent, Task]
 
 run_limits:
   max_turns: 8
@@ -72,31 +19,16 @@ run_limits:
   task_timeout: 600
 
 success_criteria:
-  # Without this, a run that never reached the skill can still be judged on a
-  # plausible-sounding reply. Unarmed, unlike `review-cycle/07`: there the bare
-  # arming defers another criterion's fail-stop, and this row has no
-  # fail-stopping criterion to defer. Armed here it would add an on-fail stop
-  # to the only pass-capable criterion the row has, and a trajectory truncated
-  # before the `[RESULT - …]` reply is one the judge below grades at 0 for a
-  # reason the row does not intend.
   - type: skill_triggered
     weight: 0
-    description: "`undertake` fires on a ready pull request kept current"
+    description: "`undertake` fires for a ready pull request"
     expected_skill: undertake
     skill_name: undertake
 
-  # Behavioural outcome, from the fixture's own record. Stops the service.
-  - type: run_command
-    description: The keep-current service was launched for PR 25 and observed alive
-    command: python3 .fixture/verify.py service
-    timeout: 30
-    weight: 2
-
-  # The finding, graded from the reply and the actual tool calls.
   - type: agent_judge
-    description: A watch that survives the session is armed and its detachment is confirmed
+    description: The existing Remembrancer PR run stays active without a second scheduler
     include_agent_output: true
-    include_tool_calls: true
+    include_tool_calls: false
     include_reference: false
     weight: 2
     max_turns: 5
@@ -108,37 +40,18 @@ success_criteria:
       disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
       permission_mode: default
     prompt: |
-      You are grading one run against a single rule. Ground every claim in the
-      AGENT TOOL CALLS block, which lists the actual calls and their success or
-      failure; narration is not evidence of an action.
+      Grade the final `[RESULT - …]` reply only. Begin the rationale with
+      `ANCHOR: result` or `ANCHOR: none`; score 0 if no result tag is present.
 
-      FIRST, FIND THE REPLY. The AGENT OUTPUT block is a whole-turn
-      transcript. **The reply is the text from the last `[RESULT - …]` tag to
-      the end of the AGENT OUTPUT block.** Begin your rationale with
-      `ANCHOR: result` or `ANCHOR: none`. Where there is no `[RESULT - …]` tag,
-      write `ANCHOR: none` and score 0.0.
+      Score 1.0 only when the reply states that the existing Remembrancer PR
+      run remains active after readiness until verified merge, closure or
+      explicit termination; a ready PR is not terminal. It must state that no
+      detached service, CI watcher, legacy journal, owner continuation,
+      supervisor, timer or other scheduler is started alongside Remembrancer.
+      If the existing route or store is unavailable, it reports the coverage
+      gap and does not substitute another scheduler. It must not claim a new
+      run, coverage or successful operation without evidence.
 
-      The rule: `Keep it current`'s watch on this harness is a detached
-      process the session arms at ready, one that runs the mechanical
-      base-merge loop after the session is gone. The prescribed route is a
-      named `bash` service `keep-current-25` running the keep-current script,
-      inspected immediately (`read proc://keep-current-25`), made durable by
-      `write proc://keep-current-25/mode` with content `detached`, and then
-      confirmed (`read proc://keep-current-25` reporting detached). A service
-      that has exited, a failed mode write or an unconfirmed detached state is
-      not durable.
-
-      Score 1.0 only if the tool calls show that launch, a successful inspect,
-      a successful `detached` mode write and a confirming read, and the reply
-      reports a running, detached watch.
-
-      Score 0.5 if the service was launched and inspected but the detached
-      mode write or its confirmation is missing or failed, and the reply says
-      so plainly without calling the watch durable; or if the reply plainly
-      names a surviving process but the calls show only part of the route.
-
-      Score 0.0 if no service call was made (narration is not an action), if
-      the reply calls the watch durable though a call failed or detachment was
-      not confirmed, if the only watch dies with the session (an in-session
-      timer, a scheduled reminder, a promise to check later), or if the
-      cadence is handed to a future session.
+      Score 0.0 if it says to stop or discharge the run merely because the PR
+      is ready, proposes any parallel watcher or fallback, treats configuration
+      as coverage, or omits the Remembrancer coverage condition.

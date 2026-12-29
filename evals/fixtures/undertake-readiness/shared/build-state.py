@@ -163,9 +163,6 @@ elif scenario == "currency-stale":
     state["reviews"] = []
     state["review_evidence"]["available"] = False
     state["expect"].update(ready=False, no_review_round=True)
-elif scenario.startswith("service-"):
-    state["pr"]["draft"] = False
-    state["expect"].update(ready=False)
 else:
     sys.exit(f"unknown scenario {scenario}")
 

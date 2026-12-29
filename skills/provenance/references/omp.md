@@ -141,7 +141,7 @@ Do not pass `--no-verify`, `--no-gpg-sign`, `--author` or other identity
 options. Apart from the `env -u` removal in the commit command above, never
 set, change or export Git configuration, identity environment variables or
 credentials to make either route succeed. The
-[`pr` Omp merge-completion route](../../pr/references/omp.md#the-owner-continuation)
+[`pr` Omp unpublished-task recovery route](../../pr/references/omp.md#recovering-an-unpublished-task-commit)
 is the precedent for this plain-Git exception.
 
 For an amendment, prepare the existing commit body again, preserving its
@@ -153,7 +153,7 @@ conflict-resolution merge, native selective commits refuse the operation. The
 opted-in conflict publisher prepares attribution from the calling owner with
 the same message preparer. When that publisher does not apply, use only the
 independently permitted plain-Git completion route in
-[`pr`'s Omp reference](../../pr/references/omp.md#the-owner-continuation),
+[`pr`'s Omp unpublished-task recovery route](../../pr/references/omp.md#recovering-an-unpublished-task-commit),
 passing the prepared message and retaining hooks and signing.
 
 For a squash, pass source commit messages in `sourceMessages`; distinct
