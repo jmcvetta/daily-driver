@@ -91,6 +91,13 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.111.0](https://github.com/jmcvetta/daily-driver/compare/v0.110.0...v0.111.0) (2026-12-29)
+
+
+### Features
+
+* **undertake:** isolate expensive failing stages ([#1606](https://github.com/jmcvetta/daily-driver/issues/1606)) ([e8ac695](https://github.com/jmcvetta/daily-driver/commit/e8ac69550cd823618d58c6c25efeea31408c9c34))
+
 ## [0.110.0](https://github.com/jmcvetta/daily-driver/compare/v0.109.0...v0.110.0) (2026-12-29)
 
 
