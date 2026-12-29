@@ -135,12 +135,18 @@ export default pi => pi.on('agent_end', event => {{
 }});
 ''')
     reader = os.open(done, os.O_RDWR | os.O_NONBLOCK)
+    timer_ready = base / 'timer-ready'
+    os.mkfifo(timer_ready)
+    timer_reader = os.open(timer_ready, os.O_RDWR | os.O_NONBLOCK)
     trace = base / 'native.jsonl'
     instrument = base / 'watch-native.mjs'
     instrument.write_text(f'''import dailyDriver from {json.dumps(str(extension))};
-import {{ appendFileSync }} from 'node:fs';
+import {{ appendFileSync, writeFileSync as requireTimerReadyFile }} from 'node:fs';
 export default pi => {{
     const timers = new Set();
+    function requireTimerReady() {{
+        requireTimerReadyFile({json.dumps(str(timer_ready))}, 't');
+    }}
     function track(event, extra) {{
         appendFileSync({json.dumps(str(trace))}, JSON.stringify({{ event, extra, timers:timers.size }})+'\\n');
     }}
@@ -150,7 +156,9 @@ export default pi => {{
                 const id = target.setTimeout((...args) => {{
                     timers.delete(id); track('expiry'); return fn(...args);
                 }}, ms);
-                timers.add(id); track('timer', ms); return id;
+                timers.add(id); track('timer', ms);
+                requireTimerReady();
+                return id;
             }};
             if (name === 'clearTimer') return id => {{
                 timers.delete(id); track('cancel'); return target.clearTimer(id);
@@ -289,6 +297,7 @@ export default pi => {{
                                 events, reader, state, key, source)
         finally:
             os.close(reader)
+            os.close(timer_reader)
 
     db = None
 
@@ -339,12 +348,16 @@ export default pi => {{
                   '1 new admission and provider delivery; resolved review quiet')
             # A separate overdue resume for the same failure must not redeliver.
             before = miss_deadlines(deadlines, before_exit)
+            if select.select([timer_reader], [], [], 0)[0]:
+                os.read(timer_reader, 4096)
             rpc = start('--session', resumed)
             try:
                 session(rpc)
+                assert select.select([timer_reader], [], [], 15)[0], "resumed scheduler did not arm a deadline"
+                os.read(timer_reader, 4096)
             finally:
                 rpc.close()
-            assert sum('/check-runs' in path for _, path in source.calls[before[1]:]) == 2
+            assert sum('/check-runs' in path for _, path in source.calls[before[1]:]) == 2, source.calls[before[1]:]
             assert provider.counts == before[2] and len(provider.deliveries) == delivered + 1
             assert not any(e['event'] == 'admission' for e in events()[before[3]:])
             assert records()[42, 'ci']['delivery']['attempts'] == 1
@@ -441,3 +454,4 @@ export default pi => pi.on('session_start', (_, ctx) => {{
         if db is not None:
             db.close()
         os.close(reader)
+        os.close(timer_reader)

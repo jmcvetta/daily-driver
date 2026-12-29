@@ -236,7 +236,7 @@ def verify_rmb(executable: Path) -> None:
 
 def current_install_is_matching(target: Path, stamp_path: Path, fingerprint: str) -> bool:
     """Return whether the managed binary and its recorded source are current."""
-    if target.is_symlink() or not target.is_file():
+    if target.is_symlink() or not target.is_file() or not os.access(target, os.X_OK):
         return False
     try:
         stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
@@ -372,7 +372,11 @@ def download_and_install(
         data, _, _ = release["acquire"](install_path)
     except release["ReleaseError"] as error:
         raise SetupError(f"{error}; existing rmb was not replaced") from None
-    with tempfile.TemporaryDirectory(prefix="rmb-release-") as temporary:
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise SetupError(f"could not create the managed executable directory: {error}") from None
+    with tempfile.TemporaryDirectory(prefix=".rmb-release-", dir=target.parent) as temporary:
         staged = Path(temporary) / "rmb"
         staged.write_bytes(data)
         staged.chmod(0o700)
@@ -410,6 +414,8 @@ def require_prerequisites() -> tuple[str, Path | None]:
         target = home / MANAGED_EXECUTABLE
         if (target.exists() or target.is_symlink()) and (target.is_symlink() or not target.is_file()):
             errors.append(f"managed rmb path is not a regular file: {target}")
+        elif target.exists() and not os.access(target, os.X_OK):
+            errors.append(f"managed rmb path is not executable: {target}")
     if errors:
         raise SetupError("\n".join(errors))
     assert omp is not None

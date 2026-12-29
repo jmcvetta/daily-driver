@@ -7,7 +7,7 @@ import { connectRmb, invokeRmb } from "../extensions/rmb.mjs";
 import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
 const schema = { optional() { return this; }, describe() { return this; } };
-function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation } = {}) {
+function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation, availability } = {}) {
 	const handlers = new Map(), tools = new Map(), connections = [], notices = [], nativeEvents = new Map(), registrations = [];
 	let session = "first";
 	const entries = [1, 2, 3].map(id => ({ id: String(id), timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
@@ -22,7 +22,7 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		isIdle: () => true, hasPendingMessages: () => false,
 		ui: { notify(message) { notices.push(message); } }, setTimeout() { throw new Error("unexpected timer"); }, clearTimer() {} };
 	const deps = {
-		availability: {
+		availability: availability ?? {
 			ensureAvailable: async () => "/fixture/rmb",
 			waitForAvailability: async () => "/fixture/rmb",
 			reportUnavailable() {},
@@ -89,6 +89,57 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	assert.equal(f.connections[1].events.length, 1, "an old session hint cannot wake the new session");
 	await f.nativeEvents.get("daily-driver:rmb-result")({ sessionId: "second", hints: [{ key: "current" }] });
 	assert.deepEqual(f.connections[1].events.at(-1), { hints: [{ key: "current" }] });
+}
+
+{
+	let release;
+	const shared = new Promise(resolve => { release = resolve; });
+	let attempts = 0;
+	const availability = {
+		ensureAvailable() { attempts++; return shared; },
+		waitForAvailability(signal) {
+			return Promise.race([
+				shared,
+				new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true })),
+			]);
+		},
+		reportUnavailable() {},
+	};
+	const f = fixture({ availability });
+	await f.fire("session_start");
+	assert.equal(attempts, 1, "load starts one shared availability check");
+	assert.equal(f.connections.length, 0, "startup does not await acquisition");
+	f.switchSession("second");
+	await f.fire("session_switch");
+	await f.fire("session_compact");
+	await f.fire("message_end");
+	release("/fixture/rmb");
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(f.connections.length, 1, "stale waiters cannot create duplicate connections");
+	assert.equal(f.connections[0].events.length, 1, "the current session resumes once");
+	assert.deepEqual(f.notices, [], "cancelled stale waiters do not warn");
+	await f.fire("session_shutdown");
+	assert.equal(f.connections[0].signal.aborted, true);
+}
+
+{
+	let release;
+	const shared = new Promise(resolve => { release = resolve; });
+	const availability = {
+		ensureAvailable: () => shared,
+		waitForAvailability: signal => Promise.race([
+			shared,
+			new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true })),
+		]),
+		reportUnavailable() {},
+	};
+	const f = fixture({ availability });
+	await f.fire("session_start");
+	await f.fire("session_shutdown");
+	release("/fixture/rmb");
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(f.connections.length, 0, "shutdown cancels the waiter without reconnecting");
+	assert.deepEqual(f.notices, []);
 }
 
 {

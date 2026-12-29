@@ -53,6 +53,9 @@ try {
 	failed.reportUnavailable(ctx, failure);
 	failed.reportUnavailable(ctx, failure);
 	assert.equal(notices.length, 1);
+	const recovered = createRmbAvailability({ path: join(root, "recovered"), home: () => root, env: {},
+		runInstaller: async (_command, args) => writeFileSync(args.at(-1), "recovered", { mode: 0o755 }) });
+	assert.equal(await recovered.ensureAvailable(), join(root, "recovered"), "a later load can retry");
 } finally {
 	rmSync(root, { recursive: true, force: true });
 }

@@ -92,7 +92,10 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		if (disconnected) return false;
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (!id || !ctx.sessionManager?.getSessionFile?.()) return false;
-		if (session !== id) { reset(); session = id; }
+		if (session !== id) {
+			if (session !== undefined) reset();
+			session = id;
+		}
 		const signal = lifetime.signal;
 		current = ctx;
 		await availability.waitForAvailability(signal);
@@ -126,6 +129,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	function resume(ctx) {
 		if (resumePromise) return resumePromise;
 		const id = ctx.sessionManager?.getSessionId?.();
+		const active = lifetime.signal;
 		const pending = (async () => {
 			try {
 				if (!await establish(ctx)) return;
@@ -133,7 +137,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 				pendingHints = [];
 				trigger({ resume: true, hints });
 			} catch (error) {
-				if (!disconnected && id === session && ctx.sessionManager?.getSessionId?.() === id) {
+				if (!active.aborted && !disconnected && id === session && ctx.sessionManager?.getSessionId?.() === id) {
 					if (error instanceof RmbAvailabilityError) availability.reportUnavailable(ctx, error);
 					else diagnostic(ctx, error.message);
 				}

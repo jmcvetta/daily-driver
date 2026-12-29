@@ -61,7 +61,7 @@ def fetch(url: str, limit: int) -> bytes:
             while True:
                 if time.monotonic() >= deadline:
                     raise ReleaseError('release download timed out')
-                chunk = response.read(min(65536, limit + 1 - size))
+                chunk = response.read1(min(65536, limit + 1 - size))
                 if not chunk:
                     break
                 size += len(chunk)

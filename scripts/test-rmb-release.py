@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise exact release selection and verification without network access."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -35,6 +36,37 @@ class ReleaseTests(unittest.TestCase):
                     rmb_release.acquire(plugin, lambda url, limit: b'not a canonical digest')
                 with self.assertRaises(rmb_release.ReleaseError):
                     rmb_release.acquire(plugin, lambda url, limit: download(url, limit) if url.endswith('.sha256') else b'corrupt')
+
+    def test_truncated_or_offline_download_fails_closed(self):
+        class Response(io.BytesIO):
+            headers = {"Content-Length": "8"}
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                self.close()
+
+        class Opener:
+            def open(self, *_args, **_kwargs):
+                return Response(b"short")
+
+        with patch.object(rmb_release.urllib.request, "build_opener", return_value=Opener()):
+            with self.assertRaisesRegex(rmb_release.ReleaseError, "truncated"):
+                rmb_release.fetch("https://github.com/fixture", 100)
+        with patch.object(rmb_release.urllib.request, "build_opener", side_effect=TimeoutError):
+            with self.assertRaisesRegex(rmb_release.ReleaseError, "download failed"):
+                rmb_release.fetch("https://github.com/fixture", 100)
+
+    def test_failed_integrity_never_stages_or_executes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plugin = Path(directory)
+            (plugin / ".claude-plugin").mkdir()
+            (plugin / ".claude-plugin/plugin.json").write_text('{"version":"1.2.3"}')
+            target = plugin / "home/.cargo/bin/rmb"
+            with patch.object(rmb_release, "acquire", side_effect=rmb_release.ReleaseError("bad digest")):
+                with self.assertRaises(rmb_release.ReleaseError):
+                    rmb_release.install_missing(plugin, target)
+            self.assertFalse(target.exists())
+            self.assertFalse(target.parent.exists())
 
     def test_missing_version_and_unsupported_host_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:
