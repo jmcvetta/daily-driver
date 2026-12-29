@@ -4,6 +4,7 @@ use rmb::examination::*;
 use rmb::obligations::Event;
 use serde_json::{Value, json};
 use support::exam::*;
+use support::gh::FakeGh;
 
 fn worker_query(jobs: &[&str]) -> SubjectQuery {
     SubjectQuery::WorkerStatus(WorkerStatusQuery {
@@ -229,6 +230,103 @@ fn incomplete_service_inventory_and_ambiguous_units_are_insufficient() {
     let out2 = examine(&client, &ExamineRequest { subjects: vec![service_query(&["dup"])] }, &ambiguous, 2).unwrap();
     assert_eq!(out2[0].outcome, EvidenceOutcome::InsufficientEvidence);
     assert!(matches!(out2[0].insufficient, Some(InsufficientReason::AmbiguousService { .. })));
+}
+
+fn explicit_request(subjects: Value, native: Option<Value>) -> Value {
+    let mut request = json!({"examine": {"subjects": subjects}});
+    if let Some(native) = native {
+        request["native"] = native;
+    }
+    json!({
+        "key": "pr:github.com/acme/widgets#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac",
+        "request": request,
+    })
+}
+
+fn delegated_ci_fixture(fake: &FakeGh) {
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/actions/runs?head_sha={H1}&per_page=100"),
+        &json!({"total_count": 1, "workflow_runs": [run_row(7, 10, "test", 1, "completed", json!("success"), H1)]}),
+    );
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/commits/{H1}/check-runs?per_page=100"),
+        &json!({"total_count": 1, "check_runs": [check_row(1, "test", "completed", json!("success"), H1)]}),
+    );
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/commits/{H1}/status?per_page=100"),
+        &json!({"sha": H1, "total_count": 0, "statuses": []}),
+    );
+}
+
+fn native_jobs_bundle() -> Value {
+    json!({
+        "jobs": job_bundle(
+            vec![json!({"id": "w1", "found": true, "status": "running", "startTime": 100, "agentId": "Child-1"})],
+            Some(2),
+        )
+    })
+}
+
+#[test]
+fn delegated_explicit_examination_coexists_with_native_and_never_probes_native_only() {
+    let fake = FakeGh::new();
+    delegated_ci_fixture(&fake);
+    let native = native_jobs_bundle();
+    let body = explicit_request(
+        json!([
+            {"variant": "worker-status", "jobs": ["w1"], "revision": 1},
+            {"variant": "ci-status", "repository": REPO, "head_sha": H1, "required_workflows": [], "revision": 1}
+        ]),
+        Some(native.clone()),
+    );
+    let reply = fake.call(body);
+    assert!(reply["error"].is_null(), "{reply}");
+    let evidence = reply["evidence"].as_array().unwrap();
+    assert_eq!(evidence.len(), 2);
+    assert_eq!(evidence[0]["outcome"], "complete");
+    assert_eq!(evidence[0]["facts"]["variant"], "worker-status");
+    assert_eq!(evidence[1]["outcome"], "complete");
+    assert_eq!(evidence[1]["facts"]["variant"], "ci-status");
+    assert_eq!(evidence[1]["facts"]["assessment"], "passing");
+    let requests = fake.requests();
+    assert!(!requests.is_empty());
+    assert!(requests.iter().all(|r| r.method == "GET" && r.host == "github.com" && r.token_env.is_empty()));
+    assert!(requests.iter().any(|r| r.endpoint.contains(&format!("commits/{H1}/check-runs"))));
+
+    fake.clear_requests();
+    let native_only = explicit_request(
+        json!([{"variant": "worker-status", "jobs": ["w1"], "revision": 1}]),
+        Some(native),
+    );
+    let reply = fake.call(native_only);
+    assert!(reply["error"].is_null(), "{reply}");
+    assert_eq!(reply["evidence"][0]["outcome"], "complete");
+    assert!(fake.requests().is_empty(), "native-only examination never probes or invokes the broker");
+}
+
+#[test]
+fn absent_delegated_access_denies_only_github_subject_and_keeps_native_facts() {
+    let fake = FakeGh::new();
+    let empty = tempfile::tempdir().unwrap();
+    let body = explicit_request(
+        json!([
+            {"variant": "worker-status", "jobs": ["w1"], "revision": 1},
+            {"variant": "ci-status", "repository": REPO, "head_sha": H1, "required_workflows": [], "revision": 1}
+        ]),
+        Some(native_jobs_bundle()),
+    );
+    let reply = fake.call_env(body, &[("PATH", empty.path().to_str().unwrap())]);
+    assert!(reply["error"].is_null(), "{reply}");
+    let evidence = reply["evidence"].as_array().unwrap();
+    assert_eq!(evidence[0]["outcome"], "complete");
+    assert_eq!(evidence[0]["facts"]["variant"], "worker-status");
+    assert_eq!(evidence[1]["outcome"], "failed-read");
+    assert_eq!(evidence[1]["failure"], json!({"kind": "denied"}));
+    assert!(evidence[1]["facts"].is_null());
+    assert!(fake.requests().is_empty());
 }
 
 #[test]

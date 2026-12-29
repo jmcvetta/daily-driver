@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -9,7 +9,12 @@ import { RmbAvailabilityError, createRmbAvailability } from "./rmb-install.mjs"
 
 const MAX_REQUEST = 65536;
 const MAX_EXAMINE_REQUEST = 512 * 1024;
+const MAX_RMB_OUTPUT = 8 * 1024 * 1024;
 const execFileAsync = promisify(execFile);
+const POSIX = process.platform !== "win32";
+const RMB_CANCELLED = "Omp agent changed or cancelled rmb request";
+const RMB_MISSING = "Install rmb or upgrade it with the documented Daily Driver Omp setup entry point";
+const RMB_FAILED = "rmb process failed";
 
 // Omp gives unrelated main agents the same id. A native fork preserves the
 // original journal entries, not the session id. Use metadata only: no text,
@@ -41,7 +46,8 @@ function childEnv() {
 	for (const name of names) if (process.env[name] !== undefined) extra[name] = process.env[name];
 	return {
 		HOME: homedir(), PATH: process.env.PATH, XDG_STATE_HOME: process.env.XDG_STATE_HOME,
-		XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, RMB_OMP_PID: String(process.pid), ...extra,
+		XDG_CACHE_HOME: process.env.XDG_CACHE_HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+		GH_CONFIG_DIR: process.env.GH_CONFIG_DIR, RMB_OMP_PID: String(process.pid), ...extra,
 	};
 }
 
@@ -59,23 +65,87 @@ function reportExchangeFailure(availability, ctx, error) {
 	else ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
 }
 
+// Kill the exchange's whole process group so a blocked native or broker
+// child cannot outlive navigation, timeout or a completed exchange.
+function killRmbGroup(pid) {
+	if (!pid) return;
+	if (POSIX) {
+		try {
+			process.kill(-pid, "SIGKILL");
+			return;
+		} catch (error) {
+			if (error?.code === "ESRCH") return;
+		}
+	}
+	try { process.kill(pid, "SIGKILL"); } catch { /* Already exited. */ }
+}
+
 function spawnRmb(executable, input, timeout, signal) {
 	return new Promise((resolve, reject) => {
-		const child = execFile(executable, [], {
-			timeout, killSignal: "SIGKILL", maxBuffer: 8 * 1024 * 1024,
-			env: childEnv(),
-		}, (error, stdout) => {
+		if (signal?.aborted) {
+			reject(new Error(RMB_CANCELLED));
+			return;
+		}
+		let child;
+		try {
+			child = spawn(executable, [], {
+				// POSIX starts rmb as the leader of its own process group so
+				// abort and timeout can terminate the broker and its children.
+				detached: POSIX, env: childEnv(), stdio: ["pipe", "pipe", "ignore"],
+			});
+		} catch {
+			reject(new Error(RMB_FAILED));
+			return;
+		}
+		const chunks = [];
+		let bytes = 0, settled = false, overflow = false, timedOut = false, timer;
+		const cancel = () => killRmbGroup(child.pid);
+		const finish = error => {
+			if (settled) return;
+			settled = true;
+			if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
 			signal?.removeEventListener("abort", cancel);
-			if (signal?.aborted) reject(new Error("Omp agent changed or cancelled rmb request"));
-			else if (error) reject(new Error(error.code === "ENOENT" ? "Install rmb or upgrade it with the documented Daily Driver Omp setup entry point" : "rmb process failed"));
-			else resolve(stdout);
-		});
-		// Terminate a blocked child synchronously on navigation. Wait
-		// for process exit, not just an AbortError from the host.
-		const cancel = () => child.kill("SIGKILL");
+			killRmbGroup(child.pid);
+			if (error) reject(error);
+			else resolve(Buffer.concat(chunks).toString("utf8"));
+		};
 		signal?.addEventListener("abort", cancel, { once: true });
+		if (signal?.aborted) cancel();
+		if (Number.isFinite(timeout) && timeout > 0) {
+			timer = setTimeout(() => {
+				timedOut = true;
+				killRmbGroup(child.pid);
+			}, timeout);
+		}
+		child.stdout.on("data", chunk => {
+			if (settled || overflow) return;
+			bytes += chunk.length;
+			if (bytes > MAX_RMB_OUTPUT) {
+				overflow = true;
+				killRmbGroup(child.pid);
+				return;
+			}
+			chunks.push(chunk);
+		});
+		child.stdout.on("error", cancel);
 		child.stdin.on("error", cancel);
 		child.stdin.end(input);
+		child.on("exit", () => {
+			if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+			// A completed exchange leaves no descendant in its process group.
+			killRmbGroup(child.pid);
+		});
+		child.on("error", error => {
+			if (signal?.aborted) finish(new Error(RMB_CANCELLED));
+			else if (error?.code === "ENOENT") finish(new Error(RMB_MISSING));
+			else finish(new Error(RMB_FAILED));
+		});
+		child.on("close", (code, exitSignal) => {
+			if (settled) return;
+			if (signal?.aborted) return finish(new Error(RMB_CANCELLED));
+			if (overflow || timedOut || code !== 0 || exitSignal) return finish(new Error(RMB_FAILED));
+			finish();
+		});
 	});
 }
 

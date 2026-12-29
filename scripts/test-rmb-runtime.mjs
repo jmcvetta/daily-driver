@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,38 @@ import { connectRmb, invokeRmb } from "../extensions/rmb.mjs";
 import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
 const schema = { optional() { return this; }, describe() { return this; } };
+const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;
+function processAlive(pid) {
+	if (!Number.isInteger(pid) || pid <= 0) return false;
+	try { process.kill(pid, 0); } catch (error) { return error.code === "EPERM"; }
+	try {
+		const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+		const end = stat.lastIndexOf(")");
+		const state = stat.slice(end + 2, end + 3);
+		return state !== "Z" && state !== "X";
+	} catch (error) {
+		return error.code !== "ENOENT";
+	}
+}
+async function waitForDeath(pids, label, timeout = 5000) {
+	const deadline = Date.now() + timeout;
+	while (Date.now() < deadline) {
+		if (pids.every(pid => !processAlive(pid))) return;
+		await sleep(20);
+	}
+	assert.fail(`${label}: surviving fixture process IDs ${pids.filter(processAlive).join(", ")}`);
+}
+async function waitForJson(path, timeout = 10000) {
+	const deadline = Date.now() + timeout;
+	while (Date.now() < deadline) {
+		if (existsSync(path)) {
+			try { return JSON.parse(readFileSync(path, "utf8")); } catch { /* Partial write; retry. */ }
+		}
+		await sleep(20);
+	}
+	assert.fail(`Fixture did not write ${path}`);
+}
 function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation, availability } = {}) {
 	const handlers = new Map(), tools = new Map(), connections = [], notices = [], nativeEvents = new Map(), registrations = [];
 	let session = "first";
@@ -294,6 +326,95 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 }
 
 {
+	// Adapter exchange process groups clean up on completion, abort and timeout
+	// without exposing child output.
+	const root = mkdtempSync(join(tmpdir(), "rmb-exchange-group-"));
+	const home = join(root, "home");
+	mkdirSync(home);
+	const node = process.execPath;
+	const fakeRmb = join(root, "fake-rmb.mjs");
+	const executable = join(root, "rmb");
+	writeFileSync(fakeRmb, String.raw`import { readFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const mode = readFileSync(join(process.env.HOME, "mode"), "utf8").trim();
+if (mode === "leak") {
+  process.stderr.write("SENSITIVE_FIXTURE_SECRET\n");
+  process.stdout.write("SENSITIVE_FIXTURE_SECRET\n");
+  process.exit(3);
+}
+const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000000)"], {
+  stdio: ["ignore", "inherit", "inherit"], env: { HOME: process.env.HOME },
+});
+writeFileSync(join(process.env.HOME, "pids-" + mode + ".json"), JSON.stringify({ rmb: process.pid, child: child.pid }));
+if (mode === "child") {
+  process.stdout.write(JSON.stringify({ version: 1, inspection: { stopped: false } }));
+  process.exit(0);
+}
+setInterval(() => {}, 1000000);
+`);
+	writeFileSync(executable, `#!/bin/sh\nexec ${shellQuote(node)} ${shellQuote(fakeRmb)} "$@"\n`, { mode: 0o755 });
+	const variables = ["HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "DAILY_DRIVER_RMB",
+		"RMB_GITHUB_ENDPOINT", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN", "RMB_GITHUB_TOKEN"];
+	const saved = Object.fromEntries(variables.map(name => [name, process.env[name]]));
+	try {
+		process.env.HOME = home;
+		process.env.XDG_STATE_HOME = join(home, "state");
+		process.env.XDG_CACHE_HOME = join(home, "cache");
+		process.env.DAILY_DRIVER_RMB = executable;
+		for (const name of ["RMB_GITHUB_ENDPOINT", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN", "RMB_GITHUB_TOKEN"]) {
+			delete process.env[name];
+		}
+		const entries = [1, 2, 3].map(id => ({ id: `origin-${id}`,
+			timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
+		const ctx = { cwd: home, agent: { kind: "main", id: "owner" },
+			sessionManager: { getSessionId: () => "session", getSessionFile: () => join(home, "session.jsonl"),
+				getEntries: () => entries, isOwnedElsewhere: () => false } };
+		const params = { action: "rmb",
+			key: "pr:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9",
+			request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) };
+
+		writeFileSync(join(home, "mode"), "leak");
+		await assert.rejects(invokeRmb(ctx, params, undefined, {}), error => {
+			assert.equal(error.message, "rmb process failed");
+			assert.ok(!error.message.includes("SENSITIVE_FIXTURE_SECRET"), "process output never reaches the error");
+			return true;
+		});
+
+		writeFileSync(join(home, "mode"), "child");
+		const before = Date.now();
+		const reply = await invokeRmb(ctx, params, undefined, {});
+		assert.deepEqual(reply, { version: 1, inspection: { stopped: false } });
+		assert.ok(Date.now() - before < 4000, "a completed exchange does not wait for its lingering child");
+		const completed = await waitForJson(join(home, "pids-child.json"));
+		await waitForDeath([completed.rmb, completed.child], "completed exchange");
+
+		writeFileSync(join(home, "mode"), "abort");
+		const controller = new AbortController();
+		const pending = invokeRmb(ctx, params, controller.signal, {});
+		const aborted = await waitForJson(join(home, "pids-abort.json"));
+		const rejected = assert.rejects(pending, /Omp agent changed or cancelled rmb request/u);
+		controller.abort();
+		await rejected;
+		await waitForDeath([aborted.rmb, aborted.child], "aborted exchange");
+
+		writeFileSync(join(home, "mode"), "timeout");
+		const started = Date.now();
+		await assert.rejects(invokeRmb(ctx, params, undefined, {}), /rmb process failed/u);
+		assert.ok(Date.now() - started >= 4500, "timeout uses the exchange deadline");
+		const timedOut = await waitForJson(join(home, "pids-timeout.json"));
+		await waitForDeath([timedOut.rmb, timedOut.child], "timed-out exchange");
+	} finally {
+		for (const [name, value] of Object.entries(saved)) {
+			if (value === undefined) delete process.env[name]; else process.env[name] = value;
+		}
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
+{
 	// Build the actual adapter peer; the fixture's GitHub endpoint is loopback only.
 	const crate = fileURLToPath(new URL("../rmb/", import.meta.url));
 	const target = join(crate, "target");
@@ -418,6 +539,345 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 		assert.ok(operations.includes("RmbBatch"), "inactive children received graph examinations");
 	} finally {
 		await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+		for (const [name, value] of Object.entries(saved)) {
+			if (value === undefined) delete process.env[name]; else process.env[name] = value;
+		}
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
+{
+	// Real Omp adapter to Rust with delegated GitHub CLI reads: isolated HOME,
+	// PATH and state; fixture gh refuses token export and uses no network.
+	const crate = fileURLToPath(new URL("../rmb/", import.meta.url));
+	const target = join(crate, "target");
+	execFileSync("cargo", ["build", "--locked", "--manifest-path", join(crate, "Cargo.toml"),
+		"--target-dir", target, "--bin", "rmb"], { stdio: "inherit" });
+	const binary = join(target, "debug", "rmb");
+	const root = mkdtempSync(join(tmpdir(), "rmb-delegated-"));
+	const bin = join(root, "bin");
+	mkdirSync(bin);
+	const node = process.execPath;
+	const fixtureScript = join(root, "gh-fixture.mjs");
+	const executable = join(bin, "gh");
+	writeFileSync(fixtureScript, String.raw`import { appendFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+
+const home = process.env.HOME;
+function refuse(reason) {
+  if (home) {
+    try { appendFileSync(join(home, ".gh-fixture-log.jsonl"), JSON.stringify({ refused: reason }) + "\n"); } catch {}
+  }
+  process.stderr.write("fixture gh refused this invocation\n");
+  process.exit(4);
+}
+if (!home) refuse("missing-home");
+const tokenNames = ["RMB_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"];
+for (const name of tokenNames) {
+  if (process.env[name] !== undefined) refuse("token-environment");
+}
+const args = process.argv.slice(2);
+if (args.length === 0 || args[0] !== "api") refuse("token-export-or-unsupported-command");
+let hostname = null;
+let method = "GET";
+let include = false;
+let input = null;
+const headers = [];
+const positional = [];
+for (let i = 1; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === "--hostname") hostname = args[++i];
+  else if (arg.indexOf("--hostname=") === 0) hostname = arg.slice("--hostname=".length);
+  else if (arg === "--include" || arg === "-i") include = true;
+  else if (arg === "--method" || arg === "-X") method = args[++i];
+  else if (arg.indexOf("--method=") === 0) method = arg.slice("--method=".length);
+  else if (arg === "--header" || arg === "-H") headers.push(args[++i] || "");
+  else if (arg.indexOf("--header=") === 0) headers.push(arg.slice("--header=".length));
+  else if (arg === "--input") input = args[++i];
+  else if (arg.indexOf("--input=") === 0) input = arg.slice("--input=".length);
+  else if (arg.charAt(0) === "-") refuse("unsupported-option");
+  else positional.push(arg);
+}
+if (hostname !== "github.com") refuse("unsupported-host");
+if (!include) refuse("missing-include");
+const verb = String(method || "").toUpperCase();
+if (verb !== "GET" && verb !== "POST") refuse("unsupported-method");
+const headerNames = [];
+for (const header of headers) {
+  const name = header.split(":", 1)[0].trim().toLowerCase();
+  headerNames.push(name);
+  if (name === "authorization" || name === "proxy-authorization") refuse("credential-header");
+}
+const endpoint = positional[0];
+if (!endpoint) refuse("missing-endpoint");
+const graphql = endpoint.replace(/^\/+/u, "") === "graphql";
+if (graphql && verb !== "POST") refuse("graphql-method");
+if (!graphql && verb === "POST") refuse("post-non-graphql");
+if (graphql && input !== "-") refuse("graphql-input");
+let body = null;
+if (graphql) {
+  let text = "";
+  for await (const chunk of process.stdin) text += chunk;
+  try { body = JSON.parse(text); } catch { refuse("invalid-graphql-json"); }
+  if (!body || typeof body !== "object" || typeof body.query !== "string" || typeof body.operationName !== "string") {
+    refuse("invalid-graphql-body");
+  }
+}
+let mode = "complete";
+try { mode = JSON.parse(readFileSync(join(home, ".gh-fixture.json"), "utf8")).mode; }
+catch { refuse("missing-scenario"); }
+const url = new URL(graphql ? "graphql" : endpoint.replace(/^\/+/u, ""), "https://api.github.com/");
+const pathName = url.pathname.replace(/^\/+/u, "");
+appendFileSync(join(home, ".gh-fixture-log.jsonl"), JSON.stringify({
+  method: verb, endpoint: pathName, hostname: hostname, include: include, headers: headerNames,
+  operationName: body ? body.operationName : null,
+  after: body && body.variables ? body.variables.after : null, mode: mode,
+}) + "\n");
+if (mode === "block") {
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000000)"], {
+    stdio: ["ignore", "inherit", "inherit"], env: { HOME: home, PATH: process.env.PATH || "" },
+  });
+  const pidFile = join(home, ".gh-fixture-block.json");
+  writeFileSync(pidFile + ".tmp", JSON.stringify({ rmb: process.ppid, gh: process.pid, child: child.pid }));
+  renameSync(pidFile + ".tmp", pidFile);
+  setInterval(() => {}, 1000000);
+  await new Promise(() => {});
+}
+function emit(status, reason, reply) {
+  const head = "HTTP/2.0 " + status + " " + reason + "\ncontent-type: application/json\r\n\r\n";
+  process.stdout.write(head + JSON.stringify(reply));
+  process.exit(0);
+}
+function page(nodes, hasNext, cursor) {
+  return { nodes: nodes, pageInfo: { hasNextPage: hasNext === true, endCursor: cursor === undefined ? null : cursor } };
+}
+function child(number) {
+  return {
+    id: "node-" + number, number: number, state: "OPEN", stateReason: null,
+    repository: { nameWithOwner: "team/repo" },
+    parent: { number: 20, repository: { nameWithOwner: "team/repo" } },
+    labels: page([{ name: "task" }], false, null),
+  };
+}
+if (verb === "GET") {
+  if (pathName === "repos/team/repo/issues/20") {
+    emit(200, "OK", { number: 20, state: "open", state_reason: null,
+      labels: [{ name: "epic" }], body: "Epic", updated_at: "2026-12-26T00:00:00Z" });
+  }
+  if (pathName === "repos/team/repo/issues/20/comments") emit(200, "OK", []);
+  emit(404, "Not Found", { message: "unexpected fixture REST endpoint", endpoint: pathName });
+}
+if (verb === "POST" && graphql) {
+  if (body.operationName === "RmbEpicChildren") {
+    const after = body.variables ? body.variables.after : null;
+    if (mode === "membership-failure" && after === "sub-1") {
+      emit(200, "OK", { data: null, errors: [{ message: "fixture membership failed" }] });
+    }
+    if (after === null || after === undefined) {
+      emit(200, "OK", { data: { repository: { issue: { subIssues: page([child(21), child(22)], true, "sub-1") } } } });
+    }
+    if (after === "sub-1") {
+      emit(200, "OK", { data: { repository: { issue: { subIssues: page([child(23)], false, null) } } } });
+    }
+    emit(200, "OK", { errors: [{ message: "unexpected fixture membership cursor" }] });
+  }
+  if (body.operationName === "RmbBatch") {
+    const closing = body.query.indexOf("closedByPullRequestsReferences") >= 0;
+    const variables = body.variables || {};
+    const data = {};
+    for (const key of Object.keys(variables)) {
+      const match = /^id(\d+)$/u.exec(key);
+      if (!match) continue;
+      const id = variables[key];
+      data["s" + match[1]] = closing
+        ? { id: id, closedByPullRequestsReferences: page([], false, null) }
+        : { id: id, blockedBy: page([], false, null) };
+    }
+    emit(200, "OK", { data: data });
+  }
+  emit(200, "OK", { errors: [{ message: "unexpected fixture GraphQL operation" }] });
+}
+emit(404, "Not Found", { message: "unexpected fixture request" });
+`);
+	writeFileSync(executable, `#!/bin/sh\nexec ${shellQuote(node)} ${shellQuote(fixtureScript)} "$@"\n`, { mode: 0o755 });
+	const variables = ["HOME", "PATH", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GH_CONFIG_DIR",
+		"DAILY_DRIVER_RMB", "RMB_GITHUB_ENDPOINT", "RMB_GITHUB_TOKEN", "RMB_GITHUB_SCOPE",
+		"RMB_GITHUB_TIMEOUT_MS", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN"];
+	const saved = Object.fromEntries(variables.map(name => [name, process.env[name]]));
+	const run = "10f71fe6-5a67-4dca-8c9a-fc23d238e6b9";
+	const key = number => `embark:github.com/team/repo#${number}:run:${run}`;
+	const activate = home => {
+		process.env.HOME = home;
+		process.env.PATH = bin;
+		process.env.XDG_STATE_HOME = join(home, "state");
+		process.env.XDG_CACHE_HOME = join(home, "cache");
+		process.env.XDG_CONFIG_HOME = join(home, "config");
+		process.env.GH_CONFIG_DIR = join(home, "gh-config");
+		process.env.DAILY_DRIVER_RMB = binary;
+		for (const name of ["RMB_GITHUB_ENDPOINT", "RMB_GITHUB_TOKEN", "RMB_GITHUB_SCOPE",
+			"RMB_GITHUB_TIMEOUT_MS", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN"]) delete process.env[name];
+	};
+	const makeHome = name => { const home = join(root, name); mkdirSync(home); return home; };
+	const writeMode = (home, mode) => writeFileSync(join(home, ".gh-fixture.json"), JSON.stringify({ mode }));
+	const readLog = home => {
+		const path = join(home, ".gh-fixture-log.jsonl");
+		if (!existsSync(path)) return [];
+		return readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+	};
+	const originEntries = () => [1, 2, 3].map(id => ({ id: `origin-${id}`,
+		timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
+	const jobRow = { id: "job-21", status: "running", startTime: 100, endTime: null,
+		agentId: "worker-21", ownerId: null, type: "task", label: "worker-21", resultText: null, errorText: null };
+	const makeSession = (jobs = new Map(), availableSlots) => {
+		const manager = { getJob(id) { return jobs.get(id); } };
+		if (availableSlots !== undefined) manager.availableSlots = availableSlots;
+		return { getSessionId: () => "session", inspectAsyncJob(id) { return jobs.has(id); },
+			asyncJobManager: manager };
+	};
+	const makeApi = (entries, session) => ({
+		pi: { AgentRegistry: { global: () => ({ list() { return [{ session }]; } }) } },
+		appendEntry(customType, data) { entries.push({ type: "custom", customType, data }); },
+	});
+	const makeCtx = (home, entries, notices, timers) => ({
+		cwd: home, agent: { kind: "main", id: "owner" },
+		sessionManager: { getSessionId: () => "session", getSessionFile: () => join(home, "session.jsonl"),
+			getEntries: () => entries, getBranch: () => entries, isOwnedElsewhere: () => false },
+		isIdle: () => true, hasPendingMessages: () => false,
+		setTimeout(_callback, delay) { timers.push(delay); return timers.length; }, clearTimer() {},
+		ui: { notify(message, level) { notices.push([message, level]); } },
+	});
+	const command = (ctx, api, signal, number, responsibility, value) => invokeRmb(ctx, {
+		action: "rmb", key: key(number), request: JSON.stringify({ responsibility, command: value }),
+	}, signal, api);
+	const registration = { op: "register", authority: "observe", plan: { next: "examine", due: 1 } };
+	try {
+		activate(makeHome("complete"));
+		writeMode(process.env.HOME, "complete");
+		{
+			const home = process.env.HOME;
+			const entries = originEntries(), notices = [], sent = [], timers = [];
+			const session = makeSession(new Map([["job-21", jobRow]]), 2);
+			const api = makeApi(entries, session);
+			const ctx = makeCtx(home, entries, notices, timers);
+			const controller = new AbortController();
+			const registered = await command(ctx, api, controller.signal, 20, "epic", registration);
+			assert.equal(registered.error, undefined, JSON.stringify(registered));
+			const trigger = connectRmb(ctx, controller.signal, (...args) => sent.push(args), api);
+			await trigger({ resume: true });
+			const epic = (await command(ctx, api, controller.signal, 20, "epic", { op: "inspect" })).inspection;
+			assert.ok(epic.record.last_success, "delegated examination succeeds");
+			assert.equal(epic.record.failure, null);
+			assert.equal(epic.record.discharged, null);
+			assert.deepEqual(notices, [], "complete evidence produces no coverage warning");
+			assert.equal(sent.length, 1, "one coordinator Remembrance for runnable unassigned children");
+			assert.equal(timers.length, 1, "one native timer");
+			assert.ok(timers[0] > 0 && timers[0] <= 600000);
+			const child = (await command(ctx, api, controller.signal, 21, "child", { op: "inspect" })).inspection;
+			assert.equal(child.run.run, run, "child inspection stays in the original run");
+			assert.equal(child.run.subject, 21);
+			assert.equal(child.record.epic, 20);
+			assert.ok(child.record.last_success);
+			assert.equal(child.record.failure, null);
+			assert.equal(child.record.worker_job, undefined, "unassigned child has no worker binding");
+			const assigned = (await command(ctx, api, controller.signal, 21, "child", {
+				op: "assign", revision: child.record.revision, job_id: "job-21",
+			})).inspection;
+			assert.equal(assigned.record.worker_job, "job-21", "assignment uses the returned revision");
+			const bound = (await command(ctx, api, controller.signal, 21, "child", { op: "inspect" })).inspection;
+			assert.equal(bound.record.worker_job, "job-21", "child binding persists");
+			const log = readLog(home);
+			assert.ok(log.length > 0 && log.every(entry => !entry.refused), JSON.stringify(log));
+			assert.ok(log.every(entry => entry.hostname === "github.com" && entry.include === true));
+			assert.ok(log.every(entry => entry.method === "GET" ||
+				(entry.method === "POST" && entry.endpoint === "graphql")), JSON.stringify(log));
+			assert.ok(log.every(entry => !entry.headers.includes("authorization")));
+			const membership = log.filter(entry => entry.operationName === "RmbEpicChildren");
+			assert.equal(membership.length, 2, "epic membership paginates");
+			assert.deepEqual(membership.map(entry => entry.after), [null, "sub-1"]);
+			assert.ok(log.filter(entry => entry.operationName === "RmbBatch").length >= 2,
+				"blockers and closing PRs use batched GraphQL");
+			assert.ok(log.some(entry => entry.method === "GET" && entry.endpoint === "repos/team/repo/issues/20"));
+			assert.ok(log.some(entry => entry.method === "GET" && entry.endpoint === "repos/team/repo/issues/20/comments"));
+			controller.abort();
+		}
+
+		activate(makeHome("missing-capacity"));
+		writeMode(process.env.HOME, "complete");
+		{
+			const home = process.env.HOME;
+			const entries = originEntries(), notices = [], sent = [], timers = [];
+			const api = makeApi(entries, makeSession(new Map()));
+			const ctx = makeCtx(home, entries, notices, timers);
+			const controller = new AbortController();
+			assert.equal((await command(ctx, api, controller.signal, 20, "epic", registration)).error, undefined);
+			const trigger = connectRmb(ctx, controller.signal, (...args) => sent.push(args), api);
+			await trigger({ resume: true });
+			const epic = (await command(ctx, api, controller.signal, 20, "epic", { op: "inspect" })).inspection;
+			assert.equal(epic.record.last_success, null, "missing capacity does not advance last success");
+			assert.equal(epic.record.failure[0], "incomplete", "missing capacity retains its incomplete verdict");
+			assert.equal(epic.coverage, "failed");
+			assert.ok(notices.some(([message, level]) =>
+				level === "warning" && /native worker capacity unavailable/u.test(message)), JSON.stringify(notices));
+			assert.deepEqual(sent, [], "unknown capacity never intones dispatch");
+			const child = (await command(ctx, api, controller.signal, 21, "child", { op: "inspect" })).inspection;
+			assert.equal(child.record.last_success, null);
+			assert.equal(child.record.failure[0], "incomplete");
+			assert.ok(readLog(home).some(entry => entry.operationName === "RmbEpicChildren"));
+			controller.abort();
+		}
+
+		activate(makeHome("membership-failure"));
+		writeMode(process.env.HOME, "membership-failure");
+		{
+			const home = process.env.HOME;
+			const entries = originEntries(), notices = [], sent = [], timers = [];
+			const api = makeApi(entries, makeSession(new Map(), 2));
+			const ctx = makeCtx(home, entries, notices, timers);
+			const controller = new AbortController();
+			assert.equal((await command(ctx, api, controller.signal, 20, "epic", registration)).error, undefined);
+			const trigger = connectRmb(ctx, controller.signal, (...args) => sent.push(args), api);
+			await trigger({ resume: true });
+			const epic = (await command(ctx, api, controller.signal, 20, "epic", { op: "inspect" })).inspection;
+			assert.equal(epic.record.last_success, null, "failed membership never advances last success");
+			assert.equal(epic.record.failure[0], "incomplete");
+			assert.ok(notices.some(([message, level]) =>
+				level === "warning" && /examination coverage unavailable/u.test(message)), JSON.stringify(notices));
+			assert.deepEqual(sent, []);
+			const missing = await command(ctx, api, controller.signal, 21, "child", { op: "inspect" });
+			assert.equal(missing.error, "Obligation not found for this agent", "failed membership fabricates no child");
+			const log = readLog(home);
+			const membership = log.filter(entry => entry.operationName === "RmbEpicChildren");
+			assert.equal(membership.length, 2, "partial first page followed by failed second page");
+			assert.deepEqual(membership.map(entry => entry.after), [null, "sub-1"]);
+			assert.equal(log.filter(entry => entry.operationName === "RmbBatch").length, 0,
+				"failed membership gathers no child coverage facts");
+			assert.ok(log.every(entry => !entry.refused), JSON.stringify(log));
+			controller.abort();
+		}
+
+		activate(makeHome("abort"));
+		writeMode(process.env.HOME, "block");
+		{
+			const home = process.env.HOME;
+			const entries = originEntries(), notices = [], timers = [];
+			const api = makeApi(entries, makeSession(new Map(), 2));
+			const ctx = makeCtx(home, entries, notices, timers);
+			const controller = new AbortController();
+			const pending = invokeRmb(ctx, { action: "rmb", key: key(20),
+				request: JSON.stringify({ examine: { subjects: [
+					{ variant: "issue-status", repository: "team/repo", number: 20, revision: 1 },
+				] } }) }, controller.signal, api);
+			const pids = await waitForJson(join(home, ".gh-fixture-block.json"));
+			assert.ok(pids.rmb > 0 && pids.gh > 0 && pids.child > 0, JSON.stringify(pids));
+			const rejected = assert.rejects(pending, /Omp agent changed or cancelled rmb request/u);
+			controller.abort();
+			await rejected;
+			await waitForDeath([pids.rmb, pids.gh, pids.child], "Omp abort");
+			const log = readLog(home);
+			assert.ok(log.length > 0 && log.every(entry => !entry.refused), JSON.stringify(log));
+		}
+	} finally {
 		for (const [name, value] of Object.entries(saved)) {
 			if (value === undefined) delete process.env[name]; else process.env[name] = value;
 		}

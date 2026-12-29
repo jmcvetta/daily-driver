@@ -16,6 +16,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use support::exam::{MockGitHub, MockReply, RequestRecord, REPO};
+use support::gh::FakeGh;
 use uuid::Uuid;
 
 const EPIC: u64 = 20;
@@ -1618,6 +1619,248 @@ fn revision_change_during_pending_batch_discards_only_stale_child_decision() {
     assert!(b_rec.record.last_success.is_some());
     assert_eq!(c_rec.record.worker_job.as_deref(), Some("concurrent-job-C"), "concurrent write preserved");
     assert!(c_rec.record.last_success.is_none(), "stale decision for changed child C discarded, not committed");
+}
+
+const DELEGATED_EPIC_KEY: &str = "embark:github.com/acme/widgets#20:run:fa6a4974-da61-44b9-95e3-7a50f93198ac";
+const DELEGATED_CHILD_A_KEY: &str = "embark:github.com/acme/widgets#21:run:fa6a4974-da61-44b9-95e3-7a50f93198ac";
+const DELEGATED_CHILD_B_KEY: &str = "embark:github.com/acme/widgets#22:run:fa6a4974-da61-44b9-95e3-7a50f93198ac";
+
+fn configure_delegated_epic(fake: &FakeGh) {
+    let first_page = conn_page(&[child_node(A, true, &["task"])], true, "sub-1");
+    let second_page = conn_page(&[child_node(B, true, &["task"])], false, "");
+    fake.graphql(
+        "RmbEpicChildren",
+        &json!({"repository": {"issue": {"subIssues": first_page}}}),
+    );
+    fake.graphql_after(
+        "RmbEpicChildren",
+        "sub-1",
+        &json!({"repository": {"issue": {"subIssues": second_page}}}),
+    );
+    let batch = json!({
+        "s0": {
+            "id": "node-21",
+            "blockedBy": conn_page(&[], false, ""),
+            "closedByPullRequestsReferences": conn_page(&[], false, "")
+        },
+        "s1": {
+            "id": "node-22",
+            "blockedBy": conn_page(&[blocker(A, true)], false, ""),
+            "closedByPullRequestsReferences": conn_page(&[], false, "")
+        }
+    });
+    fake.graphql("RmbBatch", &batch);
+    fake.rest(
+        "GET",
+        "repos/acme/widgets/issues/20",
+        &json!({
+            "number": 20, "state": "open", "state_reason": null, "body": "Epic",
+            "labels": [{"name": "epic"}], "updated_at": "2026-12-26T00:00:00Z"
+        }),
+    );
+    fake.rest("GET", "repos/acme/widgets/issues/20/comments?per_page=100", &json!([]));
+}
+
+fn register_delegated_epic(fake: &FakeGh) -> Value {
+    let reply = fake.call(json!({
+        "key": DELEGATED_EPIC_KEY,
+        "request": {
+            "responsibility": "epic",
+            "command": {"op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1}}
+        }
+    }));
+    assert!(reply["error"].is_null(), "{reply}");
+    reply["inspection"].clone()
+}
+
+fn finish_delegated_epic_ticket(fake: &FakeGh, ticket: &Value) {
+    let dispatch = fake.call(json!({"ticket": ticket, "observation": {"event": "dispatch", "pending": false}}));
+    assert!(dispatch["error"].is_null(), "{dispatch}");
+    for observation in [json!({"event": "admission"}), json!({"event": "terminal", "reason": "stop"})] {
+        let reply = fake.call(json!({"ticket": ticket, "observation": observation}));
+        assert!(reply["error"].is_null(), "{reply}");
+    }
+}
+
+#[test]
+fn stdio_delegated_epic_paginated_membership_child_binding_and_capacity() {
+    let fake = FakeGh::new();
+    configure_delegated_epic(&fake);
+    let registered = register_delegated_epic(&fake);
+    assert!(registered["record"]["last_success"].is_null());
+    assert!(fake.requests().is_empty(), "registration performs no broker probe");
+
+    let empty = jobs_bundle(vec![], Some(2));
+    let handshake = fake.call(json!({"triggers": [{"resume": true}]}));
+    assert!(handshake["error"].is_null(), "{handshake}");
+    assert_eq!(handshake["native_sources"], json!(["jobs"]));
+    assert!(fake.requests().is_empty(), "native handshake performs no GitHub read");
+
+    let first = fake.call(json!({"triggers": [{"resume": true}], "native": {"jobs": empty}}));
+    assert!(first["error"].is_null(), "{first}");
+    let reads = fake.requests();
+    let children_reads: Vec<_> = reads.iter()
+        .filter(|r| r.body["operationName"] == "RmbEpicChildren")
+        .collect();
+    assert_eq!(children_reads.len(), 2, "paginated membership over delegated reads: {first}");
+    assert!(children_reads.iter().all(|r| r.method == "POST"
+        && r.endpoint.trim_start_matches('/') == "graphql"
+        && r.host == "github.com" && r.token_env.is_empty()));
+    assert!(children_reads.iter().any(|r| r.body["variables"]["after"] == "sub-1"));
+    assert!(reads.iter().all(|r| (r.method == "POST" && r.endpoint.trim_start_matches('/') == "graphql")
+        || (r.method == "GET" && r.endpoint.trim_start_matches('/').starts_with("repos/"))));
+    assert!(reads.iter().all(|r| !r.endpoint.contains("update-branch")));
+    assert!(!first["tickets"].as_array().unwrap().is_empty(), "A is runnable with free capacity: {first}");
+    for ticket in first["tickets"].as_array().unwrap() {
+        finish_delegated_epic_ticket(&fake, ticket);
+    }
+
+    let read_count = fake.requests().len();
+    let a_view = fake.call(json!({
+        "key": DELEGATED_CHILD_A_KEY,
+        "request": {"responsibility": "child", "command": {"op": "inspect"}}
+    }));
+    assert!(a_view["error"].is_null(), "{a_view}");
+    assert_eq!(a_view["inspection"]["record"]["epic"], json!(EPIC));
+    assert_eq!(a_view["inspection"]["record"]["blockers"], json!([]));
+    let b_view = fake.call(json!({
+        "key": DELEGATED_CHILD_B_KEY,
+        "request": {"responsibility": "child", "command": {"op": "inspect"}}
+    }));
+    assert!(b_view["error"].is_null(), "{b_view}");
+    assert_eq!(b_view["inspection"]["record"]["blockers"], json!([A]));
+    let revision = a_view["inspection"]["record"]["revision"].as_u64().unwrap();
+    let assigned = fake.call(json!({
+        "key": DELEGATED_CHILD_A_KEY,
+        "request": {"responsibility": "child", "command": {
+            "op": "assign", "revision": revision, "job_id": "job-a"
+        }}
+    }));
+    assert!(assigned["error"].is_null(), "{assigned}");
+    assert_eq!(assigned["inspection"]["record"]["worker_job"], json!("job-a"));
+    assert_eq!(fake.requests().len(), read_count, "inspect and assign perform no broker call");
+
+    let bound_handshake = fake.call(json!({"triggers": [{"resume": true}]}));
+    assert!(bound_handshake["error"].is_null(), "{bound_handshake}");
+    assert_eq!(bound_handshake["native_sources"], json!(["jobs"]));
+    assert!(bound_handshake["worker_job_ids"].as_array()
+        .is_some_and(|ids| ids.contains(&json!("job-a"))), "{bound_handshake}");
+
+    let bundle = jobs_bundle(vec![job_row("job-a", "running", None)], Some(2));
+    let second = fake.call(json!({"triggers": [{"resume": true}], "native": {"jobs": bundle}}));
+    assert!(second["error"].is_null(), "{second}");
+    assert!(second["tickets"].as_array().unwrap().is_empty(), "{second}");
+    let a_after = fake.call(json!({
+        "key": DELEGATED_CHILD_A_KEY,
+        "request": {"responsibility": "child", "command": {"op": "inspect"}}
+    }));
+    let a_record = &a_after["inspection"]["record"];
+    assert_eq!(a_record["worker_job"], json!("job-a"));
+    assert!(a_record["last_success"].is_u64(), "{a_after}");
+    assert!(a_record["failure"].is_null(), "{a_after}");
+    let epic_after = fake.call(json!({
+        "key": DELEGATED_EPIC_KEY,
+        "request": {"responsibility": "epic", "command": {"op": "inspect"}}
+    }));
+    assert!(epic_after["inspection"]["record"]["last_success"].is_u64(), "{epic_after}");
+    assert!(epic_after["inspection"]["record"]["failure"].is_null(), "{epic_after}");
+}
+
+#[test]
+fn stdio_delegated_epic_missing_capacity_and_failed_membership_never_fabricate_children() {
+    let fake = FakeGh::new();
+    configure_delegated_epic(&fake);
+    register_delegated_epic(&fake);
+    let unknown_capacity = jobs_bundle(vec![], None);
+    let handshake = fake.call(json!({"triggers": [{"resume": true}]}));
+    assert_eq!(handshake["native_sources"], json!(["jobs"]));
+    let reply = fake.call(json!({"triggers": [{"resume": true}], "native": {"jobs": unknown_capacity}}));
+    assert!(reply["error"].is_null(), "{reply}");
+    let notice = reply["notice"].as_str().unwrap_or_default();
+    assert!(notice.contains("native worker capacity unavailable"), "{reply}");
+    assert!(!notice.contains("GitHub access"), "{reply}");
+    assert!(reply["tickets"].as_array().unwrap().is_empty(), "{reply}");
+    let epic = fake.call(json!({
+        "key": DELEGATED_EPIC_KEY,
+        "request": {"responsibility": "epic", "command": {"op": "inspect"}}
+    }));
+    assert_eq!(epic["inspection"]["record"]["failure"][0], "incomplete");
+    assert!(epic["inspection"]["record"]["last_success"].is_null());
+    let child = fake.call(json!({
+        "key": DELEGATED_CHILD_A_KEY,
+        "request": {"responsibility": "child", "command": {"op": "inspect"}}
+    }));
+    assert_eq!(child["inspection"]["record"]["failure"][0], "incomplete");
+    assert!(child["inspection"]["record"]["last_success"].is_null());
+
+    let partial = FakeGh::new();
+    let first_page = conn_page(&[child_node(A, true, &["task"])], true, "sub-1");
+    partial.graphql("RmbEpicChildren", &json!({"repository": {"issue": {"subIssues": first_page}}}));
+    partial.graphql_after_body(
+        "RmbEpicChildren",
+        "sub-1",
+        &json!({"data": null, "errors": [{"message": "page denied"}]}),
+    );
+    register_delegated_epic(&partial);
+    let handshake = partial.call(json!({"triggers": [{"resume": true}]}));
+    assert_eq!(handshake["native_sources"], json!(["jobs"]));
+    let reply = partial.call(json!({
+        "triggers": [{"resume": true}],
+        "native": {"jobs": jobs_bundle(vec![], Some(2))}
+    }));
+    assert!(reply["error"].is_null(), "{reply}");
+    assert!(reply["notice"].is_string(), "{reply}");
+    assert!(!reply["notice"].as_str().unwrap_or_default().contains("native worker capacity unavailable"));
+    let epic = partial.call(json!({
+        "key": DELEGATED_EPIC_KEY,
+        "request": {"responsibility": "epic", "command": {"op": "inspect"}}
+    }));
+    assert_eq!(epic["inspection"]["record"]["failure"][0], "incomplete");
+    assert!(epic["inspection"]["record"]["last_success"].is_null());
+    let child = partial.call(json!({
+        "key": DELEGATED_CHILD_A_KEY,
+        "request": {"responsibility": "child", "command": {"op": "inspect"}}
+    }));
+    assert!(child["error"].is_string() && child["inspection"].is_null(), "failed membership never fabricates child rows: {child}");
+}
+
+#[test]
+fn stdio_delegated_epic_without_github_access_is_denied_with_safe_notice() {
+    let fake = FakeGh::new();
+    configure_delegated_epic(&fake);
+    let custom = MockGitHub::new(|_, _| MockReply::ok(json!([])));
+    let envs = [("RMB_GITHUB_ENDPOINT", custom.root.as_str())];
+    let reg = fake.call_env(json!({
+        "key": DELEGATED_EPIC_KEY,
+        "request": {
+            "responsibility": "epic",
+            "command": {"op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1}}
+        }
+    }), &envs);
+    assert!(reg["error"].is_null(), "{reg}");
+    let handshake = fake.call_env(json!({"triggers": [{"resume": true}]}), &envs);
+    assert_eq!(handshake["native_sources"], json!(["jobs"]));
+    let reply = fake.call_env(json!({
+        "triggers": [{"resume": true}],
+        "native": {"jobs": jobs_bundle(vec![], Some(2))}
+    }), &envs);
+    assert!(reply["error"].is_null(), "{reply}");
+    let notice = reply["notice"].as_str().unwrap_or_default();
+    assert!(notice.contains("GitHub access"), "{reply}");
+    assert!(!notice.contains("native worker capacity"), "{reply}");
+    assert!(reply["tickets"].as_array().unwrap().is_empty(), "{reply}");
+    let epic = fake.call_env(json!({
+        "key": DELEGATED_EPIC_KEY,
+        "request": {"responsibility": "epic", "command": {"op": "inspect"}}
+    }), &envs);
+    assert_eq!(epic["inspection"]["record"]["failure"][0], "denied");
+    assert!(epic["inspection"]["record"]["last_success"].is_null());
+    let child = fake.call_env(json!({
+        "key": DELEGATED_CHILD_A_KEY,
+        "request": {"responsibility": "child", "command": {"op": "inspect"}}
+    }), &envs);
+    assert!(child["error"].is_string() && child["inspection"].is_null(), "{child}");
+    assert!(fake.requests().is_empty());
 }
 
 #[test]

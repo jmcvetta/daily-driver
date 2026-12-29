@@ -187,7 +187,7 @@ pub fn failure_for_gap(gap: &crate::github::Gap) -> Failure {
     match gap {
         Gap::Http(401 | 403) => Failure::Denied,
         Gap::Limited(_) | Gap::Http(429) => Failure::RateLimited,
-        Gap::Transport => Failure::Timeout,
+        Gap::Transport | Gap::Http(408) => Failure::Timeout,
         _ => Failure::Incomplete,
     }
 }

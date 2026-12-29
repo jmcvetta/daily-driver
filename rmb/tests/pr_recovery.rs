@@ -5,6 +5,7 @@ mod ministration;
 use serde_json::{Value, json};
 use std::{io::Write, path::Path, process::{Command, Stdio}, sync::{Arc, Mutex}};
 use support::exam::*;
+use support::gh::FakeGh;
 
 #[derive(Default)]
 struct CheckInventory {
@@ -335,6 +336,298 @@ fn shared_ci_rechecks_each_revision_before_admission() {
     assert!(f.inspect("ci")["record"]["last_success"].is_null());
     assert_eq!(f.inspect("landing")["record"]["last_pr"]["ci"],"failing");
     assert_eq!(f.server.source_mutations(),0);
+}
+
+const DELEGATED_KEY: &str = "pr:github.com/acme/widgets#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac";
+
+fn delegated_tool(fake: &FakeGh, key: &str, scope: &str, command: Value) -> Value {
+    let reply = fake.call(json!({"key": key, "request": {"responsibility": scope, "command": command}}));
+    assert!(reply["error"].is_null(), "{reply}");
+    reply["inspection"].clone()
+}
+
+fn delegated_trigger(fake: &FakeGh, key: &str, sequence: u64, scopes: &[&str]) -> Value {
+    let hints: Vec<_> = scopes.iter()
+        .map(|scope| json!({"key": key, "scope": scope, "sequence": sequence}))
+        .collect();
+    let reply = fake.call(json!({"triggers": [{"hints": hints}]}));
+    assert!(reply["error"].is_null(), "{reply}");
+    reply
+}
+
+fn finish_delegated_ticket(fake: &FakeGh, ticket: &Value) -> String {
+    let dispatch = fake.call(json!({"ticket": ticket, "observation": {"event": "dispatch", "pending": false}}));
+    assert!(dispatch["error"].is_null(), "{dispatch}");
+    let text = dispatch["text"].as_str().unwrap_or_default().to_owned();
+    for observation in [json!({"event": "admission"}), json!({"event": "terminal", "reason": "stop"})] {
+        let reply = fake.call(json!({"ticket": ticket, "observation": observation}));
+        assert!(reply["error"].is_null(), "{reply}");
+    }
+    text
+}
+
+fn configure_delegated_pr(fake: &FakeGh, conclusion: &str, review: Option<u64>) {
+    fake.rest(
+        "GET",
+        "repos/acme/widgets/pulls/42",
+        &json!({
+            "number": 42, "state": "open", "draft": false, "mergeable": true, "labels": [],
+            "base": {"ref": "master", "repo": {"full_name": REPO}},
+            "head": {"sha": H1, "ref": "task", "repo": {"full_name": REPO}}
+        }),
+    );
+    fake.rest("GET", "repos/acme/widgets/branches/master", &json!({"commit": {"sha": B1}}));
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/compare/{B1}...{H1}"),
+        &json!({"status": "diverged", "behind_by": 1}),
+    );
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/actions/runs?head_sha={H1}&per_page=100"),
+        &json!({"total_count": 1, "workflow_runs": [run_row(7, 10, "test", 1, "completed", json!(conclusion), H1)]}),
+    );
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/commits/{H1}/check-runs?per_page=100"),
+        &json!({"total_count": 1, "check_runs": [check_row(1, "test", "completed", json!(conclusion), H1)]}),
+    );
+    fake.rest(
+        "GET",
+        &format!("repos/acme/widgets/commits/{H1}/status?per_page=100"),
+        &json!({"sha": H1, "total_count": 0, "statuses": []}),
+    );
+    fake.rest(
+        "GET",
+        "repos/acme/widgets/pulls/42/requested_reviewers?per_page=100",
+        &json!({"users": [], "teams": []}),
+    );
+    let reviews = review.map_or_else(|| json!([]), |id| json!([{
+        "id": id, "user": {"login": "bob"}, "state": "COMMENTED", "body": "review detail",
+        "commit_id": H1, "submitted_at": "2026-12-26T00:00:00Z"
+    }]));
+    fake.rest("GET", "repos/acme/widgets/pulls/42/reviews?per_page=100", &reviews);
+    fake.rest("GET", "repos/acme/widgets/pulls/42/comments?per_page=100", &json!([]));
+    fake.rest("GET", "repos/acme/widgets/issues/42/comments?per_page=100", &json!([]));
+    fake.graphql(
+        "PullReviewThreads",
+        &json!({"repository": {"pullRequest": {"reviewThreads": {
+            "nodes": [], "pageInfo": {"hasNextPage": false, "endCursor": null}
+        }}}}),
+    );
+}
+
+#[test]
+fn delegated_live_pr_reads_behind_no_write_and_failure_preserves_last_success() {
+    let fake = FakeGh::new();
+    configure_delegated_pr(&fake, "success", None);
+    let scopes = ["currency", "ci", "review", "landing"];
+    for scope in scopes {
+        let authority = if scope == "currency" { "clean-branch-update" } else { "observe" };
+        let next = if scope == "currency" { "examine" } else { "wait-review" };
+        let view = delegated_tool(&fake, DELEGATED_KEY, scope, json!({
+            "op": "register", "authority": authority, "plan": {"next": next, "due": 1}
+        }));
+        assert!(view["record"]["last_success"].is_null());
+    }
+    assert!(fake.requests().is_empty(), "registration performs no broker probe");
+    let first = delegated_trigger(&fake, DELEGATED_KEY, 1, &scopes);
+    assert!(first["notice"].as_str().is_some_and(|notice| notice.contains("GitHub CLI access is read-only")), "{first}");
+    let first_tickets = first["tickets"].as_array().unwrap();
+    assert_eq!(first_tickets.len(), 1, "only behind currency needs attention without a write: {first}");
+    let text = finish_delegated_ticket(&fake, &first_tickets[0]);
+    assert!(text.contains("behind"), "{text}");
+
+    let currency = delegated_tool(&fake, DELEGATED_KEY, "currency", json!({"op": "inspect"}));
+    let ci = delegated_tool(&fake, DELEGATED_KEY, "ci", json!({"op": "inspect"}));
+    let review = delegated_tool(&fake, DELEGATED_KEY, "review", json!({"op": "inspect"}));
+    let landing = delegated_tool(&fake, DELEGATED_KEY, "landing", json!({"op": "inspect"}));
+    assert!(currency["record"]["failure"].is_null(), "{currency}");
+    assert!(currency["record"]["last_success"].is_u64(), "{currency}");
+    assert!(currency["record"]["ministration"].is_null(), "read-only access never reserves an update: {currency}");
+    assert_eq!(currency["record"]["last_pr"]["currency"]["includes_base"], false);
+    assert_eq!(currency["record"]["attention"], "behind");
+    assert_eq!(ci["record"]["last_pr"]["ci"], "passing");
+    assert!(ci["record"]["last_success"].is_u64());
+    assert!(review["record"]["last_pr"]["feedback"].is_string());
+    assert_eq!(review["record"]["last_pr"]["unresolved_threads"], 0);
+    assert_eq!(landing["record"]["last_pr"]["ci"], "passing");
+    assert_eq!(landing["record"]["last_pr"]["state"], "open");
+    let requests = fake.requests();
+    assert!(requests.iter().all(|r| r.host == "github.com" && r.token_env.is_empty()));
+    assert!(requests.iter().all(|r| (r.method == "GET" && r.endpoint.trim_start_matches('/').starts_with("repos/"))
+        || (r.method == "POST" && r.endpoint.trim_start_matches('/') == "graphql")));
+    assert!(requests.iter().all(|r| !r.endpoint.contains("update-branch")));
+    assert!(requests.iter().any(|r| r.endpoint.trim_start_matches('/') == "graphql"
+        && r.body["operationName"] == "PullReviewThreads"));
+    let read_count = requests.len();
+    let _ = delegated_tool(&fake, DELEGATED_KEY, "currency", json!({"op": "inspect"}));
+    assert_eq!(fake.requests().len(), read_count, "inspection performs no broker call");
+
+    fake.clear_requests();
+    configure_delegated_pr(&fake, "failure", Some(11));
+    let second = delegated_trigger(&fake, DELEGATED_KEY, 2, &scopes);
+    for ticket in second["tickets"].as_array().unwrap() {
+        finish_delegated_ticket(&fake, ticket);
+    }
+    let ci_after = delegated_tool(&fake, DELEGATED_KEY, "ci", json!({"op": "inspect"}));
+    let review_after = delegated_tool(&fake, DELEGATED_KEY, "review", json!({"op": "inspect"}));
+    let landing_after = delegated_tool(&fake, DELEGATED_KEY, "landing", json!({"op": "inspect"}));
+    assert_eq!(ci_after["record"]["last_pr"]["ci"], "failing");
+    assert_ne!(review_after["record"]["last_pr"]["feedback"], review["record"]["last_pr"]["feedback"]);
+    assert_eq!(landing_after["record"]["last_pr"]["ci"], "failing");
+    assert!(!review_after.to_string().contains("review detail"), "inspection stores only review facts");
+    let fresh = fake.requests();
+    assert!(fresh.iter().any(|r| r.endpoint.contains(&format!("commits/{H1}/check-runs"))));
+    assert!(fresh.iter().any(|r| r.endpoint.trim_start_matches('/') == "graphql"
+        && r.body["operationName"] == "PullReviewThreads"), "fresh GraphQL read uses no CLI cache");
+
+    let before_currency = delegated_tool(&fake, DELEGATED_KEY, "currency", json!({"op": "inspect"}));
+    let before_ci = delegated_tool(&fake, DELEGATED_KEY, "ci", json!({"op": "inspect"}));
+    fake.mode("auth");
+    let failed = delegated_trigger(&fake, DELEGATED_KEY, 3, &scopes);
+    let notice = failed["notice"].as_str().unwrap_or_default();
+    assert!(notice.contains("GitHub access"), "{failed}");
+    assert!(failed["tickets"].as_array().unwrap().is_empty(), "{failed}");
+    for (scope, before) in [("currency", &before_currency), ("ci", &before_ci)] {
+        let after = delegated_tool(&fake, DELEGATED_KEY, scope, json!({"op": "inspect"}));
+        assert_eq!(after["record"]["failure"][0], "denied", "{after}");
+        assert_eq!(after["record"]["last_success"], before["record"]["last_success"], "{after}");
+        assert_eq!(after["record"]["last_pr"], before["record"]["last_pr"], "{after}");
+        assert_eq!(after["coverage"], "failed");
+    }
+
+    fake.mode("ok");
+    let recovered = delegated_trigger(&fake, DELEGATED_KEY, 4, &scopes);
+    assert!(recovered["error"].is_null(), "{recovered}");
+    let recovered_ci = delegated_tool(&fake, DELEGATED_KEY, "ci", json!({"op": "inspect"}));
+    assert!(recovered_ci["record"]["failure"].is_null(), "{recovered_ci}");
+    assert!(recovered_ci["record"]["last_success"].as_u64().unwrap()
+        > before_ci["record"]["last_success"].as_u64().unwrap());
+    assert_eq!(recovered_ci["coverage"], "current");
+}
+
+fn delegated_examine_body() -> Value {
+    json!({
+        "key": DELEGATED_KEY,
+        "request": {"examine": {"subjects": [{
+            "variant": "pr-status", "repository": REPO, "branch": "feature-x", "revision": 1
+        }]}}
+    })
+}
+
+#[test]
+fn direct_token_precedence_and_rejected_token_never_fall_through() {
+    let server = MockGitHub::new(|_, _| MockReply::ok(json!([])));
+    let fake = FakeGh::new();
+    let root = server.root.as_str();
+    for (tokens, expected) in [
+        (vec![("RMB_GITHUB_TOKEN", "rmb-token"), ("GH_TOKEN", "gh-token"), ("GITHUB_TOKEN", "github-token")], "rmb-token"),
+        (vec![("GH_TOKEN", "gh-token"), ("GITHUB_TOKEN", "github-token")], "gh-token"),
+        (vec![("GITHUB_TOKEN", "github-token")], "github-token"),
+    ] {
+        server.clear_log();
+        let mut envs = vec![("RMB_GITHUB_ENDPOINT", root)];
+        envs.extend(tokens);
+        let reply = fake.call_env(delegated_examine_body(), &envs);
+        assert!(reply["error"].is_null(), "{reply}");
+        assert_eq!(reply["evidence"][0]["outcome"], "complete");
+        let requests = server.requests();
+        assert_eq!(requests.len(), 1, "expected one direct loopback read: {requests:?}");
+        assert_eq!(requests[0].authorization, Some(format!("Bearer {expected}")));
+        assert!(fake.requests().is_empty(), "configured tokens never invoke the broker");
+    }
+
+    let denied = MockGitHub::new(|_, _| MockReply::status(401, json!({})));
+    fake.rest("GET", "repos/acme/widgets/pulls", &json!([]));
+    let reply = fake.call_env(
+        delegated_examine_body(),
+        &[("RMB_GITHUB_ENDPOINT", denied.root.as_str()), ("GH_TOKEN", "rejected-token")],
+    );
+    assert!(reply["error"].is_null(), "{reply}");
+    assert_eq!(reply["evidence"][0]["outcome"], "failed-read");
+    assert_eq!(reply["evidence"][0]["failure"], json!({"kind": "denied"}));
+    assert_eq!(denied.requests().len(), 1);
+    assert!(fake.requests().is_empty(), "a rejected configured token never falls through to the broker");
+}
+
+#[test]
+fn custom_endpoint_and_mismatched_host_never_invoke_broker() {
+    let fake = FakeGh::new();
+    configure_delegated_pr(&fake, "success", None);
+    let custom = MockGitHub::new(|_, _| MockReply::ok(json!([])));
+    let register = json!({
+        "key": DELEGATED_KEY,
+        "request": {"responsibility": "currency", "command": {
+            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1}
+        }}
+    });
+    let reg = fake.call_env(register, &[("RMB_GITHUB_ENDPOINT", custom.root.as_str())]);
+    assert!(reg["error"].is_null(), "{reg}");
+    let trigger = json!({
+        "triggers": [{"hints": [{"key": DELEGATED_KEY, "scope": "currency", "sequence": 1}]}]
+    });
+    let reply = fake.call_env(trigger, &[("RMB_GITHUB_ENDPOINT", custom.root.as_str())]);
+    assert!(reply["error"].is_null(), "{reply}");
+    assert!(reply["notice"].as_str().is_some_and(|n| n.contains("GitHub access")), "{reply}");
+    let view = fake.call(json!({
+        "key": DELEGATED_KEY,
+        "request": {"responsibility": "currency", "command": {"op": "inspect"}}
+    }));
+    assert_eq!(view["inspection"]["record"]["failure"][0], "denied");
+    assert!(view["inspection"]["record"]["last_success"].is_null());
+    assert!(fake.requests().is_empty(), "a custom endpoint without tokens never uses the GitHub.com broker");
+
+    let fake = FakeGh::new();
+    configure_delegated_pr(&fake, "success", None);
+    let mismatched_key = "pr:fixture.example/acme/widgets#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac";
+    let reg = fake.call(json!({
+        "key": mismatched_key,
+        "request": {"responsibility": "currency", "command": {
+            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1}
+        }}
+    }));
+    assert!(reg["error"].is_null(), "{reg}");
+    let reply = fake.call(json!({
+        "triggers": [{"hints": [{"key": mismatched_key, "scope": "currency", "sequence": 1}]}]
+    }));
+    assert!(reply["error"].is_null(), "{reply}");
+    assert!(reply["notice"].as_str().is_some_and(|n| n.contains("GitHub access")), "{reply}");
+    let view = fake.call(json!({
+        "key": mismatched_key,
+        "request": {"responsibility": "currency", "command": {"op": "inspect"}}
+    }));
+    assert_eq!(view["inspection"]["record"]["failure"][0], "denied");
+    assert!(view["inspection"]["record"]["last_success"].is_null());
+    assert!(fake.requests().is_empty(), "a mismatched host never routes to GitHub.com broker access");
+}
+
+#[test]
+fn live_pr_without_any_github_access_is_denied_with_safe_notice() {
+    let fake = FakeGh::new();
+    let empty = tempfile::tempdir().unwrap();
+    let envs = [("PATH", empty.path().to_str().unwrap())];
+    let reg = fake.call_env(json!({
+        "key": DELEGATED_KEY,
+        "request": {"responsibility": "currency", "command": {
+            "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1}
+        }}
+    }), &envs);
+    assert!(reg["error"].is_null(), "{reg}");
+    let reply = fake.call_env(json!({
+        "triggers": [{"hints": [{"key": DELEGATED_KEY, "scope": "currency", "sequence": 1}]}]
+    }), &envs);
+    assert!(reply["error"].is_null(), "{reply}");
+    let notice = reply["notice"].as_str().unwrap_or_default();
+    assert!(notice.contains("GitHub access"), "{reply}");
+    assert!(!notice.contains("native worker capacity"), "{reply}");
+    let view = fake.call(json!({
+        "key": DELEGATED_KEY,
+        "request": {"responsibility": "currency", "command": {"op": "inspect"}}
+    }));
+    assert_eq!(view["inspection"]["record"]["failure"][0], "denied");
+    assert!(view["inspection"]["record"]["last_success"].is_null());
+    assert!(fake.requests().is_empty());
 }
 
 #[test]

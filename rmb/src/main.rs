@@ -163,23 +163,28 @@ fn now_ms() -> Result<u64, Error> {
     u64::try_from(millis).map_err(|_| Error::Invalid)
 }
 
+fn first_setting(names: &[&str]) -> Result<Option<String>, ()> {
+    names.iter().find_map(|name| env::var_os(name))
+        .map(|value| value.into_string().map_err(|_| ())).transpose()
+}
+
 fn github_client(directory: &Path) -> Result<Client, ()> {
-    let mut endpoint = env::var("RMB_GITHUB_ENDPOINT")
-        .or_else(|_| env::var("GITHUB_API_URL"))
-        .unwrap_or_else(|_| "https://api.github.com/".to_owned());
+    let mut endpoint = first_setting(&["RMB_GITHUB_ENDPOINT", "GITHUB_API_URL"])?
+        .unwrap_or_else(|| "https://api.github.com/".to_owned());
     if !endpoint.ends_with('/') {
         endpoint.push('/');
     }
-    let token = env::var("RMB_GITHUB_TOKEN")
-        .or_else(|_| env::var("GH_TOKEN"))
-        .or_else(|_| env::var("GITHUB_TOKEN"))
-        .map_err(|_| ())?;
-    let identity: String = Sha256::digest(token.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    let scope = env::var("RMB_GITHUB_SCOPE").unwrap_or_else(|_| "github".to_owned());
-    let access = Access::new(&endpoint, identity, scope, token).map_err(|_| ())?;
+    let access = match first_setting(&["RMB_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"])? {
+        None => Access::delegated(&endpoint),
+        Some(token) => {
+            let identity: String = Sha256::digest(token.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            let scope = env::var("RMB_GITHUB_SCOPE").unwrap_or_else(|_| "github".to_owned());
+            Access::new(&endpoint, identity, scope, token)
+        }
+    }.map_err(|_| ())?;
     let timeout = env::var("RMB_GITHUB_TIMEOUT_MS")
         .ok()
         .and_then(|s| s.parse::<u64>().ok())

@@ -12,10 +12,15 @@ Live PR responsibilities
 ------------------------
 
 Use the installed `rmb` provisioned by the documented Omp setup entry point,
-or an absolute `DAILY_DRIVER_RMB` override, with the GitHub API token in
-`RMB_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`. For an enterprise host
-set `RMB_GITHUB_ENDPOINT` to the matching API root. Do not put credentials in
-the request.
+or an absolute `DAILY_DRIVER_RMB` override. Direct GitHub credentials use
+`RMB_GITHUB_TOKEN`, then `GH_TOKEN`, then `GITHUB_TOKEN`. For an enterprise or
+custom host set `RMB_GITHUB_ENDPOINT` or `GITHUB_API_URL` to the matching API
+root; custom and enterprise roots require a direct token. When all three token
+variables are absent and the root is standard GitHub.com, `rmb` can use the
+host’s `gh api` access read-only. Direct credentials take precedence, and a
+rejected or invalid setting never falls through to another account or the
+broker. Do not extract tokens, copy credentials, add a broker or scheduler, or
+put credentials in the request.
 
 Register one run `pr:<host>/<owner>/<repo>#<number>:run:<uuid>` with
 `daily_driver_watch`. Use one new UUID for this work, not per session,
@@ -43,12 +48,18 @@ In that case use `clean-branch-update` on `currency` alone. Never infer
 authority from a review, a CI check or a landing decision. Use a currency
 hold to suspend updates; a landing hold does not suspend them. Rust verifies
 the expected-head update, then sends an Operator Notice through the UI only.
-Inspect `record.ministration` before acting on a failure. Never repeat an
-unresolved request or retry because the UI was unavailable. A borrowed
-review uses this run's `review`, not a standalone registration. Do not
-start a detached updater, CI service, journal continuation, PR reminder
-or other watcher for this work. If coverage is unavailable, report the gap
-and restore the same route.
+Delegated `gh api` access is read-only and cannot reserve or send an update.
+When a branch is behind and a clean update is authorized, Rust records the
+successful read, reports the read-only limitation and surfaces the branch
+through the existing on-change Remembrance path. An outstanding update still
+verifies and reconciles through reads. Inspect `record.ministration` before acting on a failure. Never
+repeat an unresolved request or retry because the UI was unavailable. A
+borrowed review uses this run's `review`, not a standalone registration. Do
+not start a detached updater, CI service, journal continuation, PR reminder
+or other watcher for this work. If GitHub access is missing or denied, live
+examinations report `denied` with a safe GitHub-specific notice and preserve
+the last success; restore access and the same route. If coverage is
+unavailable, report the gap and do not replace Remembrancer.
 
 On return or a Remembrance, inspect each responsibility with the same
 request shape and `command:{op:"inspect"}`. `record.last_pr` describes
