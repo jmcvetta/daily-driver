@@ -393,8 +393,6 @@ def main():
         print(json.dumps({"refused": str(error)}), flush=True)
     except (OSError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
         print(json.dumps({"refused": "publisher could not verify authority, prepare Git state, or account for delivery"}), flush=True)
-    finally:
-
 
 
 if __name__ == "__main__":
