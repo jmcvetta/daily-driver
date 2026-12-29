@@ -7,6 +7,10 @@ rustup target add "$TARGET"
 cargo build --locked --release --manifest-path rmb/Cargo.toml --target "$TARGET"
 binary="rmb/target/$TARGET/release/rmb"
 file "$binary" | grep -E "$FORMAT"
+# macOS often reaches its temporary directory through the /var symlink.
+# Private storage rejects symlink ancestors, so use the canonical directory.
+TMPDIR="$(python3 -c 'import os,tempfile; print(os.path.realpath(tempfile.gettempdir()))')"
+export TMPDIR
 python3 -c 'import pathlib,runpy,sys; runpy.run_path("scripts/setup-omp-daily-driver.py")["verify_rmb"](pathlib.Path(sys.argv[1]).resolve())' "$binary"
 mkdir -p dist
 cp "$binary" "dist/rmb-$TARGET"
