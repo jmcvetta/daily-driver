@@ -168,14 +168,17 @@ fn first_setting(names: &[&str]) -> Result<Option<String>, ()> {
         .map(|value| value.into_string().map_err(|_| ())).transpose()
 }
 
-fn github_client(directory: &Path) -> Result<Client, ()> {
+fn github_client(directory: &Path, explicit_host: Option<&str>) -> Result<Client, ()> {
     let mut endpoint = first_setting(&["RMB_GITHUB_ENDPOINT", "GITHUB_API_URL"])?
         .unwrap_or_else(|| "https://api.github.com/".to_owned());
     if !endpoint.ends_with('/') {
         endpoint.push('/');
     }
     let access = match first_setting(&["RMB_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"])? {
-        None => Access::delegated(&endpoint),
+        None if explicit_host.is_none_or(|host| matches!(host, "github.com" | "api.github.com")) => {
+            Access::delegated(&endpoint)
+        }
+        None => return Err(()),
         Some(token) => {
             let identity: String = Sha256::digest(token.as_bytes())
                 .iter()
@@ -193,7 +196,7 @@ fn github_client(directory: &Path) -> Result<Client, ()> {
     Ok(Client::new(access, directory, Duration::from_millis(timeout)))
 }
 
-fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, Error> {
+fn examine_reply(envelope: ExamineEnvelope, directory: &Path, run: &Run) -> Result<Value, Error> {
     envelope.examine.validate().map_err(|_| Error::Invalid)?;
     let needed = envelope.examine.native_sources();
     let native = match envelope.native {
@@ -206,7 +209,8 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     };
     let needs_github = envelope.examine.subjects.iter().any(|q| q.variant().needs_github());
     let client = if needs_github {
-        github_client(directory).ok()
+        let (host, _) = run.subject().0.split_once('/').ok_or(Error::Invalid)?;
+        github_client(directory, Some(host)).ok()
     } else {
         None
     };
@@ -318,7 +322,7 @@ fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, rou
             "worker_job_ids": store.bound_worker_jobs()?,
         }));
     }
-    let client = github_client(directory).ok();
+    let client = github_client(directory, None).ok();
     let mut live = Live::new(client.as_ref())
         .with_store(*store)
         .with_native(native.unwrap_or_default());
@@ -362,10 +366,7 @@ fn dispatch() -> Result<Value, Error> {
     let store = Store::new(&directory, &envelope.agent)?;
     match envelope.operation {
         Operation::Migration { migration } => Ok(json!({"version":1,"migration":migration.apply(&store)})),
-        Operation::Examine { key, request } => {
-            Run::parse(&key)?;
-            examine_reply(request, &directory)
-        }
+        Operation::Examine { key, request } => examine_reply(request, &directory, &Run::parse(&key)?),
         Operation::Tool { key, request } => {
             if key.starts_with("embark:") || matches!(&request.command, Command::Find {} | Command::Adopt { .. }) {
                 return epic_tool_reply(&store, &directory, &key, request);

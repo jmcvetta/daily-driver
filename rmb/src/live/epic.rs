@@ -57,9 +57,9 @@ impl Live<'_> {
         let (full_repo, epic_number) = epic_run.subject();
         let (host, repository) = full_repo.split_once('/').ok_or(Gap::Invalid)?;
         let cache_key = serde_json::to_string(epic_run).map_err(|_| Gap::Incomplete)?;
-        let reads = self.reads.as_ref().ok_or(Gap::Http(403))?;
+        let reads = self.reads.as_ref().ok_or(Gap::Denied)?;
         if !reads.serves(host) {
-            return Err(Gap::Http(403));
+            return Err(Gap::Denied);
         }
         if reads.shareable_access() {
             if let Some(cached) = self.epic_cache.get(&cache_key) {

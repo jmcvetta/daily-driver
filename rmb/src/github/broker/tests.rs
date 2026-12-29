@@ -157,9 +157,9 @@ fn broker_denial_incomplete_output_and_timeout_remain_distinct() {
     let dir = TempDir::new().unwrap();
     let client = client(dir.path(), Duration::from_millis(500));
     let reads = client.considerance();
-    assert_eq!(reads.read(&tip()), Err(Gap::Http(401)), "missing CLI");
+    assert_eq!(reads.read(&tip()), Err(Gap::Denied), "missing CLI");
     for (script, gap) in [
-        ("printf 'fixture secret' >&2; exit 4", Gap::Http(401)),
+        ("printf 'fixture secret' >&2; exit 4", Gap::Denied),
         (
             "printf 'HTTP/2.0 403 Forbidden\n\r\n{}'; exit 1",
             Gap::Http(403),
@@ -182,7 +182,7 @@ fn broker_denial_incomplete_output_and_timeout_remain_distinct() {
     }
     fixture(dir.path(), "echo $$ > \"$HOME/pid\"; exec /bin/sleep 30");
     let started = Instant::now();
-    assert_eq!(reads.read(&tip()), Err(Gap::Http(408)));
+    assert_eq!(reads.read(&tip()), Err(Gap::Timeout));
     assert!(started.elapsed() < Duration::from_secs(4));
     let pid = fs::read_to_string(dir.path().join("pid")).unwrap();
     let pid = rustix::process::Pid::from_raw(pid.trim().parse().unwrap()).unwrap();

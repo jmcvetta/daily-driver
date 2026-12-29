@@ -308,6 +308,19 @@ fn delegated_explicit_examination_coexists_with_native_and_never_probes_native_o
 }
 
 #[test]
+fn delegated_explicit_examination_does_not_read_github_com_for_an_enterprise_run() {
+    let fake = FakeGh::new();
+    delegated_ci_fixture(&fake);
+    let mut body = explicit_request(json!([
+        {"variant": "ci-status", "repository": REPO, "head_sha": H1, "required_workflows": [], "revision": 1}
+    ]), None);
+    body["key"] = json!("pr:fixture.example/acme/widgets#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac");
+    let reply = fake.call(body);
+    assert_eq!(reply["evidence"][0]["failure"], json!({"kind": "denied"}), "{reply}");
+    assert!(fake.requests().is_empty());
+}
+
+#[test]
 fn absent_delegated_access_denies_only_github_subject_and_keeps_native_facts() {
     let fake = FakeGh::new();
     let empty = tempfile::tempdir().unwrap();

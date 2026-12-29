@@ -58,7 +58,7 @@ pub(super) fn capture(
 
 fn spawn_error(error: io::Error) -> Gap {
     match error.kind() {
-        io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => Gap::Http(401),
+        io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => Gap::Denied,
         _ => Gap::Transport,
     }
 }
@@ -131,7 +131,7 @@ fn exchange(
 
 fn remaining(deadline: Instant) -> Result<Duration, Gap> {
     let delay = deadline.saturating_duration_since(Instant::now());
-    (!delay.is_zero()).then_some(delay).ok_or(Gap::Http(408))
+    (!delay.is_zero()).then_some(delay).ok_or(Gap::Timeout)
 }
 
 fn wait_pipes(

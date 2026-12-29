@@ -200,7 +200,7 @@ impl Transport {
         let exit = output.status?;
         let frame = match frame {
             Ok(frame) => frame,
-            Err(_) if exit.code() == Some(4) => return Err(Gap::Http(401)),
+            Err(_) if exit.code() == Some(4) => return Err(Gap::Denied),
             Err(_) if output.bytes.is_empty() && !exit.success() => return Err(Gap::Transport),
             Err(gap) => return Err(gap),
         };

@@ -83,6 +83,8 @@ pub enum Request {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gap {
     Invalid,
+    Denied,
+    Timeout,
     Transport,
     Http(u16),
     Incomplete,

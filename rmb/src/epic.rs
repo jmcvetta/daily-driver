@@ -185,9 +185,9 @@ impl ChildCoverage {
 pub fn failure_for_gap(gap: &crate::github::Gap) -> Failure {
     use crate::github::Gap;
     match gap {
-        Gap::Http(401 | 403) => Failure::Denied,
+        Gap::Denied | Gap::Http(401 | 403) => Failure::Denied,
         Gap::Limited(_) | Gap::Http(429) => Failure::RateLimited,
-        Gap::Transport | Gap::Http(408) => Failure::Timeout,
+        Gap::Timeout | Gap::Transport | Gap::Http(408) => Failure::Timeout,
         _ => Failure::Incomplete,
     }
 }
