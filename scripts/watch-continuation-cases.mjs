@@ -72,6 +72,21 @@ assert.deepEqual(inspectIds,["real-job","foreign-job"]);
 const calls=readFileSync(${JSON.stringify(join(root,"rmb-calls.jsonl"))},"utf8").trim().split("\\n").map(JSON.parse);
 assert.equal(calls.length,2);
 assert.equal("native" in calls[0].request,false);
+session.asyncJobManager = {availableSlots() { assert.equal(this, session.asyncJobManager); return 3; },
+  get atCapacity() { throw new Error("numeric evidence must not sample boolean"); }, getJob:id=>jobs[id]};
+assert.equal((await call({examine:{subjects:[{variant:"worker-status"}]}})).evidence[0].jobs.available_slots,3);
+session.asyncJobManager = {atCapacity:false,getJob:id=>jobs[id]};
+assert.equal((await call({examine:{subjects:[{variant:"worker-status"}]}})).evidence[0].jobs.at_capacity,false);
+session.asyncJobManager.atCapacity = true;
+assert.equal((await call({examine:{subjects:[{variant:"worker-status"}]}})).evidence[0].jobs.at_capacity,true);
+session.asyncJobManager.availableSlots = -1;
+assert.deepEqual((await call({examine:{subjects:[{variant:"worker-status"}]}})).evidence[0].jobs.available_slots,null);
+session.asyncJobManager.availableSlots = null;
+session.asyncJobManager.atCapacity = "false";
+assert.equal((await call({examine:{subjects:[{variant:"worker-status"}]}})).evidence[0].jobs.available_slots,null);
+ctx.sessionManager.getSessionId = () => undefined;
+assert.equal((await call({examine:{subjects:[{variant:"worker-status"}]}})).evidence[0].jobs,null);
+ctx.sessionManager.getSessionId = () => "sess-1";
 jobReads=0;
 const bad=await call({examine:{subjects:[{variant:"unknown",command:"touch ${root}/pwned"}]}});
 assert.ok(bad.error);
@@ -117,7 +132,7 @@ const ctx={cwd:${JSON.stringify(root)},agent:{kind:"main",id:"Main"},hasPendingM
   clearTimer:id=>cleared.push(id)};
 const jobStore={"bound-job":{id:"bound-job",status:"running",startTime:10,agentId:"AgentC",label:"AgentC"},
   "foreign-job":{id:"foreign-job",status:"completed",resultText:"FOREIGN_SECRET_NEVER_LEAK"}};
-const session={asyncJobManager:{availableSlots:2,getJob:id=>jobStore[id]},getSessionId:()=>"sess-1",
+const session={asyncJobManager:{atCapacity:false,getJob:id=>jobStore[id]},getSessionId:()=>"sess-1",
   inspectAsyncJob:id=>id==="foreign-job"?undefined:jobStore[id]};
 const api={pi:{AgentRegistry:{global:()=>({list:()=>[{session}]})}}};
 const trigger=connectRmb(ctx,controller.signal,(_s,_t,content)=>delivered.push(content),api);
@@ -134,7 +149,8 @@ const calls=readFileSync(${JSON.stringify(join(root,"calls.jsonl"))},"utf8").tri
 const triggers=calls.filter(c=>c.triggers);
 assert.equal(triggers.length,4,"two passes per trigger drain");
 assert.equal("native" in triggers[0],false,"pass 1 omits native jobs");
-assert.equal(triggers[1].native.jobs.available_slots,2);
+assert.equal(triggers[1].native.jobs.at_capacity,false);
+assert.equal("available_slots" in triggers[1].native.jobs,false);
 assert.equal(triggers[1].native.jobs.manager_jobs[0].label,"AgentC");
 assert.equal("child_issue" in triggers[1].native.jobs.manager_jobs[0],false);
 assert.equal("issue" in triggers[1].native.jobs.manager_jobs[0],false);
