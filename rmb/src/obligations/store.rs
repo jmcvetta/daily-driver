@@ -306,6 +306,11 @@ fn bind_owner(
     key: &str,
     binding: &super::owner::Binding,
 ) -> Result<(), Error> {
+    // Standalone registrations carry no owner binding; an empty row would
+    // make source checks demand a branch that does not exist.
+    if binding.issue.is_none() && binding.worktree.is_none() && binding.branch.is_none() {
+        return Ok(());
+    }
     let value = serde_json::to_string(binding)?;
     let existing: Option<String> = tx.query_row(
         "SELECT binding FROM owner_bindings WHERE run=?", [key], |row| row.get(0),

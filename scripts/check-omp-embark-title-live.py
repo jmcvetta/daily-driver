@@ -15,7 +15,6 @@ import json
 import os
 import queue
 import re
-import select
 import shlex
 import shutil
 import sqlite3
@@ -372,17 +371,21 @@ class OwnerSession:
         storage = root / "sessions"
         storage.mkdir(exist_ok=True)
         # RPC agent_end precedes the extension's terminal revision commit.
-        # A subsequent prompt must read that committed revision, not admission.
-        done = root / "terminal"
-        if not done.exists():
-            os.mkfifo(done)
-        self.terminal = os.open(done, os.O_RDWR | os.O_NONBLOCK)
-        barrier = root / "terminal.mjs"
-        barrier.write_text(f"""import {{writeFileSync}} from "node:fs";
-export default pi => pi.on("agent_end", event => {{
-    if (event.isTerminal !== false && !event.willContinue &&
-        event.messages.at(-1)?.role === "assistant") writeFileSync({json.dumps(str(done))}, "1");
-}});
+        # Count completed extension agent_end callbacks per loop stop (including
+        # pauses awaiting async work) so settle never races revision commits or
+        # inherits leftover bytes from an earlier pause.
+        self.done = root / f"terminal-count-{uuid.uuid4().hex}"
+        self.wire_ends = 0
+        barrier = root / f"terminal-{self.done.name}.mjs"
+        barrier.write_text(f"""import {{renameSync, writeFileSync}} from "node:fs";
+export default pi => {{
+    let count = 0;
+    pi.on("agent_end", event => {{
+        count += 1;
+        writeFileSync({json.dumps(str(self.done))} + ".tmp", String(count));
+        renameSync({json.dumps(str(self.done))} + ".tmp", {json.dumps(str(self.done))});
+    }});
+}};
 """, encoding="utf-8")
         argv = [omp, "--mode", "rpc", "--extension", str(ROOT / "extensions/daily-driver.js"),
                 "--extension", str(barrier), "--session-dir", str(storage),
@@ -413,6 +416,8 @@ export default pi => pi.on("agent_end", event => {{
             if frame is None or frame.get("type") == "extension_error":
                 raise CheckFailed(f"owner session ended unexpectedly: {frame}", self.stderr_path.read_text())
             self.captured.append(frame)
+            if frame.get("type") == "agent_end":
+                self.wire_ends += 1
             if frame.get("type") == "tool_execution_end" and frame.get("isError"):
                 raise CheckFailed(f"owner fixture tool failed: {frame}", self.stderr_path.read_text())
             if predicate(frame):
@@ -428,10 +433,35 @@ export default pi => pi.on("agent_end", event => {{
             raise CheckFailed(f"owner RPC command failed: {response}", self.stderr_path.read_text())
         return response.get("data", {})
 
+    def sync_extensions(self) -> None:
+        """Wait until extension agent_end callbacks cover every observed wire end."""
+        deadline = time.monotonic() + 15
+        last, stable = -1, 0
+        while time.monotonic() < deadline:
+            try:
+                count = int(self.done.read_text(encoding="utf-8").strip())
+            except (FileNotFoundError, ValueError):
+                count = 0
+            if count >= self.wire_ends and count == last:
+                stable += 1
+                if stable >= 3:
+                    return
+            else:
+                stable = 0
+            last = count
+            time.sleep(0.02)
+        raise CheckFailed(f"native terminal handlers did not settle (extensions={count}, wire={self.wire_ends})",
+                          self.stderr_path.read_text())
+
     def settle(self) -> None:
         self.receive(lambda frame: frame.get("type") == "agent_end" and frame.get("isTerminal", True))
-        if not select.select([self.terminal], [], [], 15)[0] or os.read(self.terminal, 1) != b"1":
-            raise CheckFailed("native terminal handlers did not settle", self.stderr_path.read_text())
+        self.sync_extensions()
+
+    def pause(self) -> None:
+        """Settle a loop pause while an outside background job remains running."""
+        self.receive(lambda frame: frame.get("type") == "agent_end" and (
+            frame.get("isTerminal") is False or frame.get("awaitingAsyncWork")))
+        self.sync_extensions()
 
     def quiet(self, seconds: float) -> None:
         try:
@@ -453,7 +483,6 @@ export default pi => pi.on("agent_end", event => {{
             self.process.wait()
         finally:
             self.stderr.close()
-            os.close(self.terminal)
         if self.process.returncode:
             raise CheckFailed(f"owner Omp exited with {self.process.returncode}", self.stderr_path.read_text())
 
@@ -590,7 +619,7 @@ def exercise_owner(omp, trace, env, fixture, source, authority):
         set_owner_plan(fixture, "native-start", [("bash", {
             "command": "python3 maintenance-event.py", "async": True, "timeout": 8})])
         session.send({"id": "native", "type": "prompt", "message": "Start the offline maintenance job."})
-        session.settle()
+        session.pause()
         jobs = [frame for frame in session.captured[start:]
                 if frame.get("type") == "tool_execution_end" and frame.get("toolName") == "bash"]
         if not jobs or jobs[-1]["result"]["details"]["async"]["state"] != "running":

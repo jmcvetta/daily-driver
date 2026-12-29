@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { connectRmb, invokeRmb } from "../extensions/rmb.mjs";
 import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
 const schema = { optional() { return this; }, describe() { return this; } };
@@ -49,13 +50,15 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	};
 	const call = () => tools.get("daily_driver_watch").execute("inspect", { action: "rmb", key: "fixture",
 		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, undefined, undefined, ctx);
+	const status = () => tools.get("daily_driver_watch").execute("status", { action: "migration-status", key: "fixture" },
+		undefined, undefined, ctx);
 	const registerPr = () => runtime.registerPr(ctx, "https://github.com/example/project/pull/42");
 	const register = (workflow = "pr", responsibility = "ci", authority = "observe") => tools.get("daily_driver_watch").execute("register", {
 		action: "rmb", key: `${workflow}:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9`,
 		request: JSON.stringify({ responsibility, command: { op: "register", authority,
 			plan: { next: "wait-ci", due: 2000000000000 } } }),
 	}, undefined, undefined, ctx);
-	return { fire, call, register, registerPr, connections, notices, nativeEvents, registrations, switchSession(value) { session = value; } };
+	return { fire, call, status, register, registerPr, connections, notices, nativeEvents, registrations, switchSession(value) { session = value; } };
 }
 
 {
@@ -156,6 +159,74 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		await assert.rejects(live.registerPr(), /push repository/u);
 		assert.equal(live.registrations.length, 1);
 	} finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
+	const previous = process.env[name];
+	process.env[name] = "/disposable/legacy-supervisor.sqlite";
+	try {
+		const f = fixture();
+		await f.fire("session_start");
+		assert.equal(f.connections.length, 0, "obsolete configuration cannot start a scheduler");
+		assert.match(f.notices.join("\n"), new RegExp(`Obsolete ${name}`, "u"));
+		assert.match(f.notices.join("\n"), /remove the setting and restart Omp/u);
+		assert.match(f.notices.join("\n"), /Do not transfer a live owner/u);
+		assert.equal((await f.call()).isError, true, "obsolete configuration denies obligation requests");
+		const status = await f.status();
+		assert.equal(status.details.ready, false);
+		assert.deepEqual(status.details.configuration, [name]);
+		delete process.env[name];
+		f.switchSession("after-removal");
+		await f.fire("session_switch");
+		assert.equal(f.connections.length, 1, "removing the setting and restarting the session restores Rust coverage");
+		assert.equal((await f.call()).isError, undefined);
+	} finally {
+		if (previous === undefined) delete process.env[name]; else process.env[name] = previous;
+	}
+}
+
+{
+	const home = mkdtempSync(join(tmpdir(), "rmb-missing-binary-"));
+	const variables = ["HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "DAILY_DRIVER_RMB"];
+	const saved = Object.fromEntries(variables.map(name => [name, process.env[name]]));
+	process.env.HOME = home;
+	process.env.XDG_STATE_HOME = join(home, "state");
+	process.env.XDG_CACHE_HOME = join(home, "cache");
+	process.env.DAILY_DRIVER_RMB = join(home, "absent-rmb");
+	try {
+		const entries = [1, 2, 3].map(id => ({ id: `origin-${id}`, timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
+		const timers = [], notices = [], sent = [];
+		const ctx = { cwd: home, agent: { kind: "main", id: "owner" },
+			sessionManager: { getSessionId: () => "session", getSessionFile: () => join(home, "session.jsonl"),
+				getEntries: () => entries, isOwnedElsewhere: () => false },
+			isIdle: () => true, hasPendingMessages: () => false,
+			setTimeout() { timers.push(true); return 1; }, clearTimer() {},
+			ui: { notify(message, level) { notices.push([message, level]); } } };
+		const pi = { appendEntry(type, data) { entries.push({ type: "custom", customType: type, data }); } };
+		const trigger = connectRmb(ctx, new AbortController().signal, (...args) => sent.push(args), pi);
+		await trigger({ resume: true });
+		assert.equal(notices.length, 1);
+		assert.equal(notices[0][1], "error");
+		assert.match(notices[0][0], /Remembrancer unavailable: Install rmb or upgrade it/u);
+		assert.equal(timers.length, 0, "an unavailable binary must not arm a fallback timer");
+		assert.equal(sent.length, 0, "an unavailable binary must not deliver a model wake");
+
+		const key = "pr:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9";
+		const inspect = { action: "rmb", key, request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) };
+		const register = { action: "rmb", key, request: JSON.stringify({ responsibility: "ci", command: {
+			op: "register", authority: "observe", plan: { next: "wait-ci", due: 2000000000000 } } }) };
+		await assert.rejects(invokeRmb(ctx, inspect, undefined, pi), /Install rmb or upgrade it/u);
+		await assert.rejects(invokeRmb(ctx, register, undefined, pi), /Install rmb or upgrade it/u);
+		assert.ok(entries.some(entry => entry.customType === "daily-driver:rmb-route"),
+			"a failed registration still fences the legacy route");
+		assert.equal(existsSync(join(home, "state", "daily-driver", "rmb")), false,
+			"no scheduler process ran against durable state");
+	} finally {
+		for (const [name, value] of Object.entries(saved)) {
+			if (value === undefined) delete process.env[name]; else process.env[name] = value;
+		}
+		rmSync(home, { recursive: true, force: true });
+	}
 }
 
 console.log("Remembrancer lifecycle fences shutdown, navigation and unverified legacy work.");

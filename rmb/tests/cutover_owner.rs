@@ -127,6 +127,30 @@ fn update_admission_requires_the_bound_source_branch() {
 }
 
 #[test]
+fn standalone_registration_admits_updates_without_a_task_binding() {
+    let dir = tempdir().unwrap();
+    let agent = owner();
+    let path = dir.path().join("state");
+    let store = Store::new(&path, &agent).unwrap();
+    let run = Run::parse(KEY).unwrap();
+    let standalone = Binding { issue: None, worktree: None, branch: None };
+    let initial = store.owner_register(&run, &standalone, Registration {
+        responsibility: Scope::Currency, authority: Authority::CleanBranchUpdate, plan: plan(), now: 1,
+        pr_coverage: false, workflows: vec![], legacy_common: None, legacy_services: Some(vec![]), generation: None,
+    }).unwrap();
+    let evidence = serde_json::from_value(serde_json::json!({
+        "state": "open", "draft": false, "head": "a".repeat(40), "source": "feature", "base": "master",
+        "currency": {"base_ref":"master", "base_tip":"b".repeat(40), "head_sha":"a".repeat(40),
+            "includes_base":false, "merge_conflict":false, "behind_by":1},
+        "ci": null, "ci_digest": null, "feedback": null, "unresolved_threads": null, "matter": null
+    })).unwrap();
+    let examined = store.record(&run, Scope::Currency, initial.record.revision,
+        Event::PullRequest(Box::new(evidence), None), 2).unwrap();
+    let request = Uuid::parse_str("af31fa13-b172-4296-b327-006147783938").unwrap();
+    assert!(store.record(&run, Scope::Currency, examined.record.revision, Event::BeginUpdate(request), 3).is_ok());
+}
+
+#[test]
 fn issue_inspection_includes_a_bound_epic() {
     let dir = tempdir().unwrap();
     let agent = owner();
