@@ -2,12 +2,12 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { prepareCommitMessage } from "./commit-message.mjs";
-import { pullRequestIdentity } from "./pr-supervisor-tools.mjs";
+import { pullRequestIdentity } from "./pr-identity.mjs";
 
 const publisher = fileURLToPath(new URL("../scripts/pr-conflict-publisher.py", import.meta.url));
 
 /** Bind the one publisher to the runtime owner and recheck its controls at admission. */
-export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
+export function installPrConflictTool(pi, { ownerFor, fence, run = publish } = {}) {
 	const z = pi.zod;
 	const mutations = new Map();
 	const uncertain = new Map();
@@ -45,15 +45,25 @@ export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
 		}
 		if (Buffer.byteLength(JSON.stringify(request)) > 3 * 1024 * 1024) throw new Error("Conflict request exceeds the safe inspection limit");
 		const record = {owner, stopped:false};
+		record.done = new Promise(resolve => { record.finish = resolve; });
 		mutations.set(identity, record);
+		let reservation, admitted = false, outcome = "no-write", releaseFailure;
 		try {
-			record.done = run(request, async binding => {
+			if (params.operation === "complete") {
+				if (!fence) throw new Error("Rust conflict publication fence is unavailable");
+				reservation = await fence.acquire(ctx, identity, owner, signal);
+				if (start !== lifecycle || signal?.aborted || record.stopped) throw new Error("Publisher stopped before admission");
+			}
+			const response = await run(request, async binding => {
 				if (start !== lifecycle || signal?.aborted || record.stopped || ctx.hasPendingMessages?.()) return false;
 				const current = await ownerFor(ctx, identity, signal);
-				return !signal?.aborted && !record.stopped && !ctx.hasPendingMessages?.() && start === lifecycle &&
-					current != null && Object.entries(owner).every(([key,value]) => current[key] === value && binding[key] === value);
+				if (signal?.aborted || record.stopped || ctx.hasPendingMessages?.() || start !== lifecycle ||
+					current == null || !Object.entries(owner).every(([key,value]) => current[key] === value && binding[key] === value)) return false;
+				if (reservation && !await fence.check(ctx, identity, reservation, signal)) return false;
+				admitted = true;
+				return true;
 			});
-			const response = await record.done;
+			outcome = admitted ? response.result?.status === "published" ? "completed" : "unknown" : "no-write";
 			if (response.unresolved) uncertain.set(identity, owner.issue);
 			if (response.result?.status === "published") uncertain.delete(identity);
 			if (response.refused) throw new Error(response.refused);
@@ -63,7 +73,19 @@ export function installPrConflictTool(pi, { ownerFor, run = publish } = {}) {
 				: JSON.stringify(result);
 			return {content:[{type:"text",text:content}],details:{...result,url:params.url}};
 		} finally {
+			if (admitted && outcome === "no-write") outcome = "unknown";
+			if (outcome === "unknown") uncertain.set(identity, owner.issue);
+			if (reservation) {
+				try {
+					await fence.release(ctx, identity, reservation, outcome);
+				} catch (error) {
+					uncertain.set(identity, owner.issue);
+					releaseFailure = error;
+				}
+			}
 			mutations.delete(identity);
+			record.finish({ unresolved: uncertain.has(identity) || outcome === "unknown" });
+			if (releaseFailure) throw new Error("The publisher fence outcome could not be recorded. The push may have succeeded; inspect it before any retry.", { cause: releaseFailure });
 		}
 	}
 	pi.registerTool({

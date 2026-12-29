@@ -1,0 +1,102 @@
+use rmb::obligations::{
+    Agent, Authority, Command, Error, Event, Plan, Role, Run, Scope, Step, Store,
+    owner::{Binding, ConflictOutcome, LegacyServiceEvidence},
+};
+use tempfile::tempdir;
+use uuid::Uuid;
+
+const KEY: &str = "pr:github.com/owner/repo#42:run:af31fa13-b172-4296-b327-006147783936";
+const OTHER: &str = "pr:github.com/owner/repo#43:run:af31fa13-b172-4296-b327-006147783937";
+const ID: &str = "github.com/owner/repo/42";
+
+fn plan() -> Plan { Plan { next: Step::Examine, due: 200 } }
+fn owner() -> Agent { Agent { role: Role::Main, lineage: "a".repeat(64) } }
+fn binding() -> Binding {
+    Binding { issue: Some(1574), worktree: Some("/workspace/task".into()), branch: Some("issue-1574".into()) }
+}
+fn service(name: &str, state: Option<&str>, repos: Vec<Option<&str>>) -> LegacyServiceEvidence {
+    LegacyServiceEvidence { name: name.into(), state: state.map(str::to_owned),
+        repositories: repos.into_iter().map(|repo| repo.map(str::to_owned)).collect() }
+}
+fn register<'a>(store: &'a Store<'_>, run: &'a Run, scope: Scope, authority: Authority,
+    services: Vec<LegacyServiceEvidence>, all: bool) -> Result<rmb::obligations::Inspection<'a>, Error> {
+    store.owner_register(run, scope, &binding(), authority, plan(), 1, all, Vec::new(), None, Some(services))
+}
+
+#[test]
+fn legacy_actor_evidence_blocks_only_the_matching_pr_and_unknown_identity() {
+    let dir = tempdir().unwrap();
+    let agent = owner();
+    let path = dir.path().join("state");
+    let store = Store::new(&path, &agent).unwrap();
+    let run = Run::parse(KEY).unwrap();
+    let matching = || vec![service("keep-current-42", Some("running"), vec![Some("github.com/owner/repo")])];
+    assert!(matches!(register(&store, &run, Scope::Ci, Authority::Observe, matching(), false), Err(Error::Busy)));
+    let unknown = vec![service("ci-42-abc", Some("running"), vec![None])];
+    assert!(matches!(register(&store, &run, Scope::Ci, Authority::Observe, unknown, false), Err(Error::Fenced)));
+    let unrelated = vec![service("keep-current-42", Some("running"), vec![Some("github.com/other/repo")]),
+        service("keep-current-142", Some("running"), vec![None])];
+    assert!(register(&store, &run, Scope::Ci, Authority::Observe, unrelated, false).is_ok());
+    let other = Run::parse(OTHER).unwrap();
+    assert!(register(&store, &other, Scope::Ci, Authority::Observe, matching(), false).is_ok());
+}
+
+#[test]
+fn ci_only_registration_retains_workflows_and_owner_without_currency() {
+    let dir = tempdir().unwrap();
+    let agent = owner();
+    let path = dir.path().join("state");
+    let store = Store::new(&path, &agent).unwrap();
+    let run = Run::parse(KEY).unwrap();
+    let first = store.owner_register(&run, Scope::Ci, &binding(), Authority::Observe, plan(), 1,
+        false, vec!["required".into()], None, Some(vec![])).unwrap();
+    assert_eq!(first.record.required_workflows, vec!["required"]);
+    assert!(store.owner_issue_inspect(1574).unwrap());
+    let found = store.owner_pr_find(ID).unwrap().unwrap();
+    assert_eq!(found.key, KEY);
+    assert_eq!(found.authority, None);
+    let currency = register(&store, &run, Scope::Currency, Authority::Observe, vec![], false).unwrap();
+    assert_eq!(currency.record.authority, Authority::Observe);
+    assert!(matches!(register(&store, &run, Scope::Currency, Authority::CleanBranchUpdate, vec![], true), Err(Error::Fenced)));
+    assert_eq!(store.execute(&run, Scope::Ci, Command::Inspect {}, 2).unwrap().record.required_workflows, vec!["required"]);
+}
+
+#[test]
+fn conflict_admission_excludes_updates_and_unknown_survives_restart() {
+    let dir = tempdir().unwrap();
+    let agent = owner();
+    let path = dir.path().join("state");
+    let store = Store::new(&path, &agent).unwrap();
+    let run = Run::parse(KEY).unwrap();
+    let initial = register(&store, &run, Scope::Currency, Authority::CleanBranchUpdate, vec![], true).unwrap();
+    let token = store.owner_conflict_acquire(ID, initial.record.revision).unwrap();
+    let attempt = Uuid::parse_str("af31fa13-b172-4296-b327-006147783938").unwrap();
+    assert!(store.record(&run, Scope::Currency, initial.record.revision, Event::BeginUpdate(attempt), 2).is_err());
+    store.owner_conflict_check(ID, token).unwrap();
+    assert!(matches!(store.owner_conflict_release(ID, token, ConflictOutcome::NoWrite), Err(Error::Fenced)));
+    store.owner_conflict_release(ID, token, ConflictOutcome::Unknown).unwrap();
+    let reopened = Store::new(&path, &agent).unwrap();
+    assert_eq!(reopened.owner_conflict_inspect(ID).unwrap().as_deref(), Some("unknown"));
+    assert!(reopened.owner_conflict_acquire(ID, initial.record.revision).is_err());
+    let other = Run::parse(OTHER).unwrap();
+    assert!(register(&reopened, &other, Scope::Currency, Authority::CleanBranchUpdate, vec![], true).is_ok());
+}
+
+#[test]
+fn stop_fences_admission_and_repeated_stop_keeps_revision_stable() {
+    let dir = tempdir().unwrap();
+    let agent = owner();
+    let path = dir.path().join("state");
+    let store = Store::new(&path, &agent).unwrap();
+    let run = Run::parse(KEY).unwrap();
+    let initial = register(&store, &run, Scope::Currency, Authority::CleanBranchUpdate, vec![], true).unwrap();
+    let token = store.owner_conflict_acquire(ID, initial.record.revision).unwrap();
+    assert!(store.owner_issue_stop(1574).unwrap().unresolved);
+    assert!(store.owner_conflict_check(ID, token).is_err());
+    store.owner_conflict_release(ID, token, ConflictOutcome::NoWrite).unwrap();
+    let first = store.execute(&run, Scope::Currency, Command::Inspect {}, 2).unwrap();
+    assert!(!store.owner_issue_stop(1574).unwrap().unresolved);
+    let second = store.execute(&run, Scope::Currency, Command::Inspect {}, 3).unwrap();
+    assert_eq!(first.record.revision, second.record.revision);
+    assert!(second.stopped);
+}

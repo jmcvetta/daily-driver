@@ -255,6 +255,8 @@ check-title-gate:
 # Node ships with the harness; no package install is involved.
 check-omp-extension:
 	node scripts/check-omp-extension.mjs
+	node scripts/test-rmb-conflict.mjs
+	node scripts/test-rmb-runtime.mjs
 
 # Eight Rust complexity and file-length limits (Clippy, rust-code-analysis, Tokei).
 # Runs without a crate once controls land; fails if Rust sources have no Cargo.toml.
@@ -264,6 +266,7 @@ check-rust-quality:
 # Remembrancer validation: quality gates plus locked tests.
 check-rmb: check-rust-quality
 	cargo test --locked --manifest-path rmb/Cargo.toml
+	node scripts/test-rmb-cutover.mjs
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs

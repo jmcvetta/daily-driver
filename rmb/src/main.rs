@@ -33,19 +33,51 @@ struct Envelope {
 #[serde(untagged, deny_unknown_fields)]
 enum Operation {
     Migration { migration: Box<rmb::obligations::migration::Migration> },
-    Tool { key: String, request: Request, #[serde(default)] legacy: Vec<String> },
-    Legacy { legacy_pr: String },
-    LegacyEpic { legacy_epic: String },
-    Native {
-        triggers: Vec<Trigger>,
-        #[serde(default)] routed: bool,
-        #[serde(default)] native: Option<NativePayload>,
-    },
+    Tool { key: String, request: Request },
+    Native { triggers: Vec<Trigger>, #[serde(default)] routed: bool, #[serde(default)] native: Option<NativePayload> },
     Examine { key: String, request: ExamineEnvelope },
     Delivery { ticket: Ticket, observation: Native },
     Context { context: Ticket },
     Display { run: Run, request: uuid::Uuid, revision: u64, display: rmb::obligations::Display },
     Journal { journal: Ticket, observation: Native },
+    OwnerBind { owner_bind: OwnerBind },
+    OwnerRegister { owner_register: OwnerRegister },
+    OwnerConflictAcquire { owner_conflict_acquire: OwnerConflictAcquire },
+    OwnerConflictCheck { owner_conflict_check: OwnerConflictToken },
+    OwnerConflictRelease { owner_conflict_release: OwnerConflictRelease },
+    OwnerConflictInspect { owner_conflict_inspect: OwnerPrInspect },
+    OwnerIssueStop { owner_issue_stop: OwnerIssueStop },
+    OwnerPrInspect { owner_pr_inspect: OwnerPrInspect },
+    OwnerPrFind { owner_pr_find: OwnerPrInspect },
+    OwnerIssueInspect { owner_issue_inspect: OwnerIssueInspect },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerIssueInspect {
+    issue: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerConflictAcquire {
+    identity: String,
+    revision: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerConflictToken {
+    identity: String,
+    token: uuid::Uuid,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerConflictRelease {
+    identity: String,
+    token: uuid::Uuid,
+    outcome: rmb::obligations::owner::ConflictOutcome,
 }
 
 #[derive(Deserialize)]
@@ -63,6 +95,42 @@ struct ExamineEnvelope {
     examine: ExamineRequest,
     #[serde(default)]
     native: Option<NativePayload>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerBind {
+    key: String,
+    issue: Option<u64>,
+    worktree: Option<PathBuf>,
+    branch: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerRegister {
+    key: String,
+    issue: Option<u64>,
+    worktree: Option<PathBuf>,
+    branch: Option<String>,
+    #[serde(default)]
+    pr_coverage: bool,
+    #[serde(default)]
+    legacy_common: Option<PathBuf>,
+    #[serde(default)]
+    legacy_services: Option<Vec<rmb::obligations::owner::LegacyServiceEvidence>>,
+    request: Request,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerIssueStop {
+    issue: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerPrInspect {
+    identity: String,
 }
 
 fn state_directory() -> Result<PathBuf, Error> {
@@ -129,14 +197,9 @@ fn examine_reply(envelope: ExamineEnvelope, directory: &Path) -> Result<Value, E
     Ok(json!({"version": 1, "evidence": evidence}))
 }
 
-fn check_registration(run: &Run, request: &Request, legacy: &[String]) -> Result<(), Error> {
+fn check_registration(run: &Run, request: &Request) -> Result<(), Error> {
     if !matches!(request.command, Command::Register { .. }) || !run.is_pr() {
         return Ok(());
-    }
-    let (repo, number) = run.subject();
-    let identity = format!("{repo}/{number}");
-    if legacy.iter().any(|item| identity.eq_ignore_ascii_case(item)) {
-        return Err(Error::Fenced);
     }
     if run.standalone_review() && request.responsibility != Scope::Review {
         return Err(Error::Invalid);
@@ -147,8 +210,8 @@ fn check_registration(run: &Run, request: &Request, legacy: &[String]) -> Result
     Ok(())
 }
 
-fn tool_reply(store: &Store<'_>, run: &Run, request: Request, legacy: &[String]) -> Result<Value, Error> {
-    check_registration(run, &request, legacy)?;
+fn tool_reply(store: &Store<'_>, run: &Run, request: Request) -> Result<Value, Error> {
+    check_registration(run, &request)?;
     let refresh = !matches!(request.command, Command::Inspect {});
     let scope = request.responsibility;
     let inspection = if request.required_workflows.is_empty() {
@@ -225,15 +288,12 @@ fn dispatch() -> Result<Value, Error> {
             Run::parse(&key)?;
             examine_reply(request, &directory)
         }
-        Operation::Legacy { legacy_pr } => {
-            Ok(json!({"version":1, "allow": !store.covers_pr(&legacy_pr)?}))
-        }
-        Operation::LegacyEpic { legacy_epic } => {
-            Ok(json!({"version":1, "allow": !store.covers_epic(&legacy_epic)?}))
-        }
-        Operation::Tool { key, request, legacy } => {
+        Operation::Tool { key, request } => {
             let run = Run::parse(&key)?;
-            tool_reply(&store, &run, request, &legacy)
+            if request.responsibility == Scope::Child && matches!(request.command, Command::Register { .. }) {
+                store.owner_epic_allows_child(&run)?;
+            }
+            tool_reply(&store, &run, request)
         }
         Operation::Delivery { ticket, observation } => {
             let text = store.native(&ticket, observation, now_ms()?)?;
@@ -253,6 +313,64 @@ fn dispatch() -> Result<Value, Error> {
             Ok(json!({"version":1}))
         }
         Operation::Native { triggers, routed, native } => native_reply(&store, &directory, triggers, routed, native),
+        Operation::OwnerBind { owner_bind } => {
+            let binding = rmb::obligations::owner::Binding {
+                issue: owner_bind.issue,
+                worktree: owner_bind.worktree,
+                branch: owner_bind.branch,
+            };
+            store.owner_bind(&owner_bind.key, &binding)?;
+            Ok(json!({"version":1,"bound":true}))
+        }
+        Operation::OwnerRegister { owner_register } => {
+            let binding = rmb::obligations::owner::Binding {
+                issue: owner_register.issue,
+                worktree: owner_register.worktree,
+                branch: owner_register.branch,
+            };
+            let run = Run::parse(&owner_register.key)?;
+            check_registration(&run, &owner_register.request)?;
+            let workflows = owner_register.request.required_workflows;
+            let responsibility = owner_register.request.responsibility;
+            let Command::Register { authority, plan } = owner_register.request.command else {
+                return Err(Error::Invalid);
+            };
+            let inspection = store.owner_register(&run, responsibility, &binding, authority, plan, now_ms()?, owner_register.pr_coverage, workflows, owner_register.legacy_common, owner_register.legacy_services)?;
+
+            Ok(json!({"version":1,"inspection":inspection,"refresh":true}))
+        }
+        Operation::OwnerIssueStop { owner_issue_stop } => {
+            let result = store.owner_issue_stop(owner_issue_stop.issue)?;
+            Ok(json!({"version":1,"stopped":result.stopped,"unresolved":result.unresolved}))
+        }
+        Operation::OwnerConflictAcquire { owner_conflict_acquire } => {
+            let token = store.owner_conflict_acquire(&owner_conflict_acquire.identity, owner_conflict_acquire.revision)?;
+            Ok(json!({"version":1,"token":token}))
+        }
+        Operation::OwnerConflictCheck { owner_conflict_check } => {
+            store.owner_conflict_check(&owner_conflict_check.identity, owner_conflict_check.token)?;
+            Ok(json!({"version":1,"admitted":true}))
+        }
+        Operation::OwnerConflictRelease { owner_conflict_release } => {
+            store.owner_conflict_release(&owner_conflict_release.identity, owner_conflict_release.token, owner_conflict_release.outcome)?;
+            Ok(json!({"version":1}))
+        }
+        Operation::OwnerConflictInspect { owner_conflict_inspect } => {
+            let outcome = store.owner_conflict_inspect(&owner_conflict_inspect.identity)?;
+            Ok(json!({"version":1,"outcome":outcome}))
+        }
+        Operation::OwnerPrInspect { owner_pr_inspect } => {
+            let owner = store.owner_pr_inspect(&owner_pr_inspect.identity)?;
+            Ok(json!({"version":1,"owner":owner}))
+        }
+        Operation::OwnerPrFind { owner_pr_find } => {
+            let owner = store.owner_pr_find(&owner_pr_find.identity)?;
+            Ok(json!({"version":1,"owner":owner}))
+        }
+        Operation::OwnerIssueInspect { owner_issue_inspect } => {
+            let has_pr = store.owner_issue_inspect(owner_issue_inspect.issue)?;
+            Ok(json!({"version":1,"has_pr":has_pr}))
+        }
     }
 }
 

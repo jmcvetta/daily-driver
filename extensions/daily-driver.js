@@ -52,11 +52,9 @@ import {
 } from "./github-write.mjs";
 import { installNotificationPolicy } from "./notification-policy.mjs";
 import { installUndertakingRouting } from "./undertaking-routing.mjs";
-import installPrSupervisionInbox from "./pr-supervision-inbox.mjs";
-import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-tools.mjs";
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
-import { installWatchContinuations } from "./watch-continuation.mjs";
-import { allowLegacyPr } from "./rmb.mjs";
+import { pullRequestIdentity } from "./pr-identity.mjs";
+import { installRmbRuntime } from "./rmb-runtime.mjs";
 import { getModelInstructions } from "./model-instructions.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -2898,6 +2896,7 @@ export default function dailyDriverExtension(pi, {
 	githubWriteDependencies,
 	notificationDependencies,
 	firstReadinessDependencies = {},
+	rmbDependencies = {},
 } = {}) {
 	const firstReadinessQueues = new Map();
 	const z = pi.zod;
@@ -3149,17 +3148,9 @@ export default function dailyDriverExtension(pi, {
 		return routingSettings.get(ctx.cwd);
 	}
 	const notificationPolicy = installNotificationPolicy(pi, settingsFor, notificationDependencies);
-	const watchContinuations = installWatchContinuations(pi, { supervisor: async record => {
-		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
-		const { host, repository, number } = record.state;
-		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
-	}, drainPr: identity => conflictTool.drain(identity),
-	reminderPrs(ctx) {
-		const session = ctx.sessionManager.getSessionId();
-		return [...TRIGGERS.values()].filter(entry => entry.ctx.sessionManager.getSessionId() === session)
-			.map(entry => entry.params.pr ?? entry.params.identity).filter(Boolean);
-	} });
-	const undertakingRouting = installUndertakingRouting(
+	let undertakingRouting;
+	const rmbRuntime = installRmbRuntime(pi, () => undertakingRouting, ctx => startupState(ctx), rmbDependencies);
+	undertakingRouting = installUndertakingRouting(
 		pi,
 		settingsFor,
 		async (ctx, issue) => {
@@ -3174,11 +3165,12 @@ export default function dailyDriverExtension(pi, {
 			}
 		},
 		async (ctx, issue) => {
-			try { watchContinuations.stopOwner(ctx, issue); }
-			finally { await conflictTool.drainIssue(issue); }
+			await rmbRuntime.native(ctx, { owner_issue_stop: { issue } });
+			await conflictTool.drainIssue(issue);
+			const result = await rmbRuntime.native(ctx, { owner_issue_stop: { issue } });
+			if (result.unresolved) throw new Error("A conflict publication remains unresolved; inspect its retained effect before claiming a drain.");
 		},
-		(ctx, issue) => watchContinuations.hasOwnerPr(ctx, issue),
-		(ctx, issue) => watchContinuations.stopOwnerNonPr(ctx, issue),
+		async (ctx, issue) => (await rmbRuntime.native(ctx, { owner_issue_inspect: { issue } })).has_pr,
 	);
 	pi.on("session_start", async (_event, ctx) => {
 		invalidateStartupState();
@@ -3281,173 +3273,44 @@ export default function dailyDriverExtension(pi, {
 		return true;
 	}
 
-	const legacyRetries = new Map();
-	let legacyLifecycle = 0;
-
-	function cancelLegacyRetry(identity, token) {
-		const entry = legacyRetries.get(identity);
-		if (!entry || token && entry.token !== token) return;
-		entry.ctx.clearTimer(entry.handle);
-		legacyRetries.delete(identity);
-	}
-
-	function dispatchLegacyWake(ctx, delivery) {
-		if (delivery.authorized || delivery.pending) {
-			const identity = delivery.identity;
-			const existing = legacyRetries.get(identity);
-			if (!existing || existing.token !== delivery.token) {
-				cancelLegacyRetry(identity);
-				const lifecycle = legacyLifecycle;
-				const session = ctx.sessionManager.getSessionId();
-				const handle = ctx.setTimeout(async () => {
-					if (legacyRetries.get(identity)?.handle !== handle) return;
-					legacyRetries.delete(identity);
-					if (lifecycle !== legacyLifecycle || ctx.sessionManager.getSessionId() !== session) return;
-					const retry = await prSupervisor.legacyWake(identity,"retry",delivery.token,delivery.epoch);
-					if (lifecycle !== legacyLifecycle || ctx.sessionManager.getSessionId() !== session) return;
-					dispatchLegacyWake(ctx,retry);
-				}, Math.max(1,Math.ceil(delivery.deadline*1000-Date.now())));
-				legacyRetries.set(identity,{ctx,handle,token:delivery.token});
-			}
-		}
-		if (delivery.authorized) {
-			pi.sendUserMessage(`DAILY_DRIVER_PR_LEGACY ${delivery.identity} ${delivery.epoch} ${delivery.token}\n${delivery.context.message}`,
-				{deliverAs:"followUp",attribution:"agent"});
-		} else if (delivery.error) {
-			console.error("daily-driver: legacy PR wake retry limit reached; owner recovery required");
-		}
-	}
-
 	function scheduleReminder(ctx, params) {
 		const triggerId = newTriggerId();
-		const dueAt = Date.now() + params.delaySeconds * 1000;
-		const lifecycle = legacyLifecycle;
-		const handle = ctx.setTimeout(async () => {
+		const handle = ctx.setTimeout(() => {
 			TRIGGERS.delete(triggerId);
-			if (params.identity && prSupervisor) {
-				const session = ctx.sessionManager.getSessionId();
-				const admitted = await prSupervisor.legacyWake(params.identity,"admit",undefined,undefined,
-					{message:params.message,delaySeconds:params.delaySeconds});
-				if (lifecycle === legacyLifecycle && ctx.sessionManager.getSessionId() === session) dispatchLegacyWake(ctx,admitted);
-				return;
-			}
-			pi.sendMessage({customType: REMINDER_CUSTOM_TYPE, content:params.message,
-				display:true, attribution:"user"}, {deliverAs:"followUp",triggerTurn:true});
+			pi.sendMessage({ customType: REMINDER_CUSTOM_TYPE, content: params.message,
+				display: true, attribution: "user" }, { deliverAs: "followUp", triggerTurn: true });
 		}, params.delaySeconds * 1000);
-		TRIGGERS.set(triggerId, {ctx,handle,params,dueAt,message:params.message,delaySeconds:params.delaySeconds,identity:params.identity});
+		TRIGGERS.set(triggerId, { ctx, handle });
 		return triggerId;
 	}
-	const prSupervisor = installPrSupervisorTools(pi, {
-		currentIssue(ctx) {
-			const issue = undertakingRouting.describe(ctx).undertaking?.issue;
-			return undertakingRouting.ownsIssue(ctx, issue) ? issue : null;
-		},
-		authorizesIssue: (ctx, issue) => undertakingRouting.ownsIssue(ctx, issue),
-		inspectWatches: (ctx,identity) => watchContinuations.inspectPr(ctx,identity),
-		prTimers(ctx, identity) {
-			// Tagged reminders are this PR's; an untagged one naming the PR may be.
-			const [host, owner, repository, number] = identity.split("/");
-			const escape = value => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-			// The number ends at a non-digit, so PR #1 does not match #12.
-			const names = new RegExp(`(?:${[identity, `${host}/${owner}/${repository}/pull/${number}`,
-				`${owner}/${repository}#${number}`].map(escape).join("|")})(?![0-9])`, "u");
-			const session = ctx.sessionManager.getSessionId();
-			const tagged = [], possible = [];
-			for (const [id, entry] of TRIGGERS) {
-				if (entry.ctx.sessionManager.getSessionId() !== session) continue;
-				if (entry.params.identity === identity || entry.params.pr === identity) tagged.push(id);
-				else if (!entry.params.identity && names.test(String(entry.message ?? "").toLowerCase())) possible.push(id);
-			}
-			return {tagged, possible};
-		},
-		stopWatches: (ctx,identity) => {
-			cancelLegacyRetry(identity);
-			return watchContinuations.stopPr(ctx,identity);
-		},
-		restoreWatches: (ctx,watches) => watchContinuations.restorePr(ctx,watches),
-		takeTimers(ids, ctx, {cancel = true, identity} = {}) {
-			const entries = ids.map(id => {
-				const entry = TRIGGERS.get(id);
-				if (!entry || entry.ctx.sessionManager.getSessionId() !== ctx.sessionManager.getSessionId()) {
-					throw new Error("A legacy reminder is unknown or queued; drain it before transfer");
-				}
-				if (identity) entry.params.identity = identity;
-				return {id,message:entry.message,delaySeconds:entry.delaySeconds,dueAt:entry.dueAt};
-			});
-			if (cancel) for (const entry of entries) cancelTrigger(entry.id);
-			return entries;
-		},
-		restoreTimers(timers, ctx) {
-			return timers.map(params => {
-				const existing = [...TRIGGERS].find(([,entry]) =>
-					entry.ctx.sessionManager.getSessionId() === ctx.sessionManager.getSessionId() &&
-					entry.params.identity === params.identity && entry.params.message === params.message &&
-					entry.params.dueAt === params.dueAt);
-				return existing?.[0] ?? scheduleReminder(ctx, {...params,
-					delaySeconds:params.dueAt ? Math.max(1,Math.ceil((params.dueAt-Date.now())/1000)) : params.delaySeconds});
-			});
-		},
-	});
-	if (prSupervisor) installPrSupervisionInbox(pi, prSupervisor);
 	const conflictTool = installPrConflictTool(pi, {
 		async ownerFor(ctx, identity, signal) {
-			const session = ctx.sessionManager.getSessionId();
-			if (prSupervisor) return prSupervisor.conflictOwner(identity, ctx, signal);
-			const {active, suspended} = watchContinuations.inspectPr(ctx, identity);
-			if (suspended.length || active.length !== 1) return undefined;
-			const [{state, registrationId}] = active;
-			if (state.holds.length || !undertakingRouting.ownsIssue(ctx, state.ownerIssue)) return undefined;
-			return {session, registrationId, issue:state.ownerIssue, worktree:state.worktree, branch:state.branch};
+			const result = await rmbRuntime.native(ctx, { owner_pr_inspect: { identity } }, signal);
+			const owner = result.owner;
+			if (!owner || owner.stopped || owner.holds.length ||
+				owner.authority !== "clean-branch-update" || !await undertakingRouting.ownsIssue(ctx, owner.issue)) return undefined;
+			const current = await rmbRuntime.taskOwner(ctx, signal);
+			if (current.issue !== owner.issue || current.worktree !== owner.worktree || current.branch !== owner.branch) return undefined;
+			return { session: ctx.sessionManager.getSessionId(), registrationId: owner.key.split(":run:")[1],
+				issue: owner.issue, worktree: owner.worktree, branch: owner.branch, revision: owner.revision };
 		},
-	});
-	let legacyWakeToken;
-	function clearLegacyRetries() {
-		legacyLifecycle++;
-		for (const identity of legacyRetries.keys()) cancelLegacyRetry(identity);
-		legacyWakeToken = undefined;
-	}
-	for (const event of ["session_start","session_switch","session_branch","session_tree"]) {
-		pi.on(event, (_event,ctx) => {
-			clearLegacyRetries();
-			if (!prSupervisor) return;
-			const lifecycle = legacyLifecycle;
-			const session = ctx.sessionManager.getSessionId();
-			return prSupervisor.recoverLegacy(session).then(deliveries => {
-				if (lifecycle !== legacyLifecycle || ctx.sessionManager.getSessionId() !== session) return;
-				for (const delivery of deliveries) dispatchLegacyWake(ctx,{...delivery,pending:true,authorized:false});
-			});
-		});
-	}
-	pi.on("session_shutdown",clearLegacyRetries);
-	pi.on("before_agent_start", (event, ctx) => {
-		const match = event.prompt?.match(/DAILY_DRIVER_PR_LEGACY (\S+) (\d+) (\S+)/);
-		legacyWakeToken = match ? {identity:match[1],epoch:Number(match[2]),token:match[3]} : undefined;
-		if (!legacyWakeToken || !prSupervisor) return;
-		const {identity,token,epoch} = legacyWakeToken;
-		return prSupervisor.legacyWake(identity,"start",token,epoch).then(result => {
-			if (result.authorized) cancelLegacyRetry(identity,token);
-			if (!result.authorized) return ctx.abort();
-		});
+		fence: {
+			async acquire(ctx, identity, owner, signal) {
+				return (await rmbRuntime.native(ctx, { owner_conflict_acquire: { identity, revision: owner.revision } }, signal)).token;
+			},
+			async check(ctx, identity, token, signal) {
+				return (await rmbRuntime.native(ctx, { owner_conflict_check: { identity, token } }, signal)).admitted === true;
+			},
+			async release(ctx, identity, token, outcome) {
+				await rmbRuntime.native(ctx, { owner_conflict_release: { identity, token, outcome } });
+			},
+		},
 	});
 	pi.on("before_agent_start", (event, ctx) => {
 		const instructions = getModelInstructions(ctx.model?.id);
 		if (!instructions || !Array.isArray(event.systemPrompt) || event.systemPrompt.includes(instructions)) return;
 		return {systemPrompt:[...event.systemPrompt,instructions]};
 	});
-	pi.on("tool_call", () => {
-		if (!legacyWakeToken || !prSupervisor) return;
-		const {identity,token,epoch} = legacyWakeToken;
-		return prSupervisor.legacyWake(identity,"check",token,epoch).then(result => {
-			if (!result.authorized) return {block:true,reason:result.reason ?? "Legacy PR wake was stopped or transferred; do no work"};
-		});
-	});
-	pi.on("agent_end", event => {
-		if (event.willContinue || !legacyWakeToken || !prSupervisor) return;
-		const {identity,token,epoch} = legacyWakeToken;
-		legacyWakeToken = undefined;
-		return prSupervisor.legacyWake(identity,"finish",token,epoch);
-	});
-
 	// Extension state is read from the active branch for each event. This keeps
 	// a resumed session recoverable without sharing a process-global target.
 	const pendingIssueReads = new Map();
@@ -3662,15 +3525,16 @@ export default function dailyDriverExtension(pi, {
 				const result = await runGitHubWrite(params.args, params.stdin, ctx, signal, reviewer, params.cwd);
 				let supervisionError;
 				let registration;
-				if (result.code === 0 && prSupervisor) {
+				if (result.code === 0 && params.args[0] === "pr" && ["create", "edit"].includes(params.args[1])) {
+					const url = result.stdout.match(/https:\/\/[^\s]+\/pull\/\d+/u)?.[0];
 					try {
-						const url = await prSupervisor.afterWrite(params.args, result.stdout, ctx, signal);
-						if (url) registration = {url, registered:true};
+						if (!url) throw new Error("PR write returned no exact PR URL");
+						await rmbRuntime.registerPr(ctx, url, signal);
+						registration = { url, registered: true };
 					} catch (error) {
-						// The external write completed; only registration is retried, never the write.
-						registration = {url:error.url, registered:false};
-						supervisionError = `PR write succeeded${error.url ? ` (${error.url})` : ""}, but supervision registration failed. ` +
-							"Retry registration only with daily_driver_pr_supervise and the exact PR URL; do not repeat the write.";
+						registration = { url, registered: false };
+						supervisionError = `PR write succeeded${url ? ` (${url})` : ""}, but Remembrancer registration failed: ${error.message}. ` +
+							"Register the obligation only; do not repeat the write.";
 					}
 				}
 				const content = [];
@@ -3913,12 +3777,7 @@ export default function dailyDriverExtension(pi, {
 		}),
 		execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
 			const {prUrl, ...reminder} = params;
-			if (prUrl !== undefined) {
-				reminder.pr = pullRequestIdentity(prUrl).identity;
-				if (!await allowLegacyPr(ctx, reminder.pr, _signal)) {
-					throw new Error("Remembrancer owns this PR; do not schedule an independent reminder");
-				}
-			}
+			if (prUrl !== undefined) throw new Error("PR reminders are retired; register the obligation with Remembrancer instead.");
 			const triggerId = scheduleReminder(ctx, reminder);
 			return {
 				content: [
