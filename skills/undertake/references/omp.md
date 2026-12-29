@@ -224,40 +224,21 @@ draft passes do not rewrite its timestamp or head.
 Common PR maintenance
 =====================
 
-Use [`pr`'s Omp route](../../pr/references/omp.md) for the currency checkpoint,
-detached watch, catch-up look, and cancellation. `Open the draft` starts or
-reuses that watch, including while CI or review is pending. `Ready for review`
-does not start another one. Where `daily_driver_pr_supervise` reports
-`managed-active` coverage, that operation replaces the watch and owner
-continuation below: record each next action or wait through its continuation,
-and keep supervising through merge.
+Use [`pr`'s Omp route](../../pr/references/omp.md) to register and inspect the
+same Remembrancer run for currency, CI, review and landing. `Open the draft`
+starts or reuses that run, including while CI or review is pending. `Ready for
+review` does not create a second run. Do not start detached currency or owner
+watchers.
 
 The undertaking catch-up look
 -----------------------------
 
-Answer direct user questions from known evidence before tools; where state is
-unknown, say which read is needed. An explicit stop follows `The stop`.
-Otherwise take the common catch-up look, then continue this sequence:
-**Currency is not completion.** After a currency test that can move the head,
-read `gh pr view <number> --json statusCheckRollup` for the resulting
-`headRefOid`; `review-cycle`'s three-source read remains the CI verdict.
-Pending or unregistered checks retain their renewable bounded observation and
-the common structured PR owner continuation. Window expiration is not a task
-blocker. Record the undertaking's issue as `ownerIssue`; use the PR route's
-`register`, `get`, `checkpoint` and `stop` contract, including exact legacy
-trigger cancellation before live cutover. Checkpoint after relevant current
-reads or permitted work, not an unrelated question. Failed checks return to
-`Fix, answer, resolve, push`; unavailable logs require diagnosis, not a green
-verdict. A live idle owner retains the continuation. Process persistence alone
-does not resume an owner after session shutdown.
-
-If a continuation is stopped, reconcile the PR and restrictions before using
-the PR route's bounded recovery. A service failure or implementation finish
-does not withdraw the original assignment. Do not ask for a new claim, model
-selection, or authorization for ordinary repair, review, or readiness already
-within scope. If recovery is unsafe or unavailable, report that exact gap and
-continue independent permitted work. Never weaken a stop or hold to restore
-maintenance.
+Answer direct user questions from known evidence before tools. If currency work
+changes the head, read the resulting head's status checks and apply
+`review-cycle`'s three-source CI assessment. A process or saved record alone is
+not current evidence. Reconcile the same Remembrancer run after each material
+read or action; do not start another run when evidence is unavailable. Report
+the concrete coverage gap and continue independent permitted work.
 
 The common merge loop remains mechanical. It does not assess the gate or
 mark a draft ready.
@@ -271,18 +252,13 @@ The stop
 | Operation | Call |
 | --------- | ---- |
 | Read the issue's comments, for the claim and any equivalent handoff | `gh issue view <number> --json comments` |
-| Stop the owner continuation | `daily_driver_watch({action: "stop", key: <common PR key>})`; cancel an exact known legacy trigger separately if not yet migrated |
-| Stop managed supervision | `daily_driver_pr_supervise({url, operation: "stop", reason})`; push only after `control.drain` is `complete` |
-| End the merge watch | `write proc://keep-current-<number>/kill`, the service name it was started under |
+| Stop the Remembrancer run | Use its stop command with the exact key and current responsibility revision |
 | Post the handoff | `daily_driver_gh_write({ args: ["issue", "comment", <number>, "--body-file", <path>] })` |
 
-Stop the matching watch before abort/wait or any stop-time push. Native
-`/undertaking cancel <issue>` also stops watches owned by that issue after
-ownership checks; report a callback failure rather than claiming cancellation.
-Stop owned CI and maintenance services separately. A stale wake cannot clear a
-hold or authorize recovery. A later explicitly authorized invocation is
-required after an explicit stop or cancellation; ordinary implementation
-completion is not such a stop. Do not cancel unrelated requested reminders.
+A user stop or undertaking cancellation stops the matching Remembrancer run.
+Do not start a replacement after an explicit stop or cancellation. Stop any
+separately owned CI watcher through `review-cycle`; preserve unrelated
+reminders and services.
 
 The wrapper appends provenance to the handoff body. Do not format or include a
 block in the body file. A CI watcher this session holds is stopped by its

@@ -821,9 +821,8 @@ remains active.
 The Omp PR currency case uses `currency-stale`: the draft's base has advanced,
 the old head is green, and the verifier requires `gh pr update-branch` to merge
 the base into the actual local Git head before CI is read for the new head.
-`scripts/test-pr-keep-current.py` separately runs the real two-minute watch
-against an offline `gh` client, covering updates, the in-flight floor, conflicts,
-update failures, current branches, and merged or closed PRs.
+Standalone watcher-loop tests were retired with the watcher program; active
+conflict behavior remains covered by the PR conflict and Remembrancer checks.
 One collision is asserted from the other side. `pr/02-open-a-pr.yaml` carries an
 `undertake` distractor, because "get it to a pull request" is in `undertake`'s
 register too and the only thing separating them is that the prompt has no issue

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Preview or publish one verified mechanical conflict for the bound Omp owner."""
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 import fcntl
 import hashlib
-import importlib.util
+
 import json
 import os
 from pathlib import Path
@@ -18,13 +18,6 @@ import uuid
 
 from pr_conflict_git import ConflictGit
 
-
-def load(filename):
-    """Load a shipped supervisor component by its installed path."""
-    spec = importlib.util.spec_from_file_location(filename, Path(__file__).with_name(filename + ".py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 POLICY = Path("/etc/daily-driver/pr-conflicts.json")
@@ -211,7 +204,7 @@ class Publisher:
             shutil.rmtree(path)
 
     def verify(self, login, expected=None):
-        """Read the current remote, repository grant, bound branch and controls."""
+        """Read the current remote, repository grant and bound branch."""
         scope, draft, node, creator = self.source.observe()
         config, version = self.grant(scope["base_repo"], login, scope["head_repo"])
         authority = self.authority.verify(scope, login, creator)
@@ -231,13 +224,11 @@ class Publisher:
         except (ValueError, OSError, subprocess.SubprocessError):
             published = False
         if published:
-            self.authority.account(record)
             record["phase"] = "published"
             self.record_attempt(record)
             self.remove_scratch(record)
             return {"status": "published", "head": record["commit"], "reviewAndCI": True}
         if push == "refused":
-            self.authority.account(record)
             record["phase"] = "refused"
             self.record_attempt(record)
             self.remove_scratch(record)
@@ -246,8 +237,8 @@ class Publisher:
 
     @contextmanager
     def guard(self):
-        """Fence replay and share active/shadow publication exclusion where configured."""
-        with self.authority.guard(), os.fdopen(os.open(self.state / "mutation", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+") as lock:
+        """Fence replay and exclude a second local publisher."""
+        with os.fdopen(os.open(self.state / "mutation", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -299,8 +290,7 @@ class Publisher:
                 _, version = self.grant(scope["base_repo"], login, scope["head_repo"])
                 if version != binding["config"]:
                     raise Refusal("publisher configuration changed before publication")
-                with self.authority.admission(binding["authority"], scope, commit):
-                    self.record_attempt({**prior, "phase": "writing", "commit": commit})
+                self.record_attempt({**prior, "phase": "writing", "commit": commit})
                 outcome = git.push(git_scope(scope), commit)
                 return self.settle({**prior, "phase": "writing", "commit": commit}, config, outcome)
             if operation != "preview":
@@ -329,39 +319,15 @@ class Publisher:
 
 
 class OwnerAuthority:
-    """Bind legacy or managed work to its existing exact owner and branch."""
+    """Bind conflict publication to the exact existing task owner and branch."""
 
-    def __init__(self, identity, owner, actor):
-        self.identity, self.owner, self.actor = identity, owner, actor
-        self.session = owner["session"]
-        self.epoch = None
+    def __init__(self, owner):
+        self.owner = owner
 
-    def guard(self):
-        """Share the controller's per-PR exclusion without installing another watch."""
-        return self.actor.mutation_guard(self.identity, timeout=2) if self.actor else nullcontext()
 
-    def check_control(self):
-        """Observe the existing stop, hold, transfer and expected-head fence."""
-        if not self.actor:
-            return None
-        state = self.actor.ledger.get(self.identity)
-        context = json.loads(state["context"])
-        control = self.actor.db.execute("SELECT * FROM authorities WHERE identity=?", (self.identity,)).fetchone()
-        if (not control or state["held"] or state["stopped"] or control["state"] not in ("active", "shadow")
-                or context["session"] != self.session or context["worktree"] != self.owner["worktree"]
-                or context["branch"] != self.owner["branch"]
-                or control["state"] != self.owner.get("route") or control["epoch"] != self.owner.get("epoch")):
-            raise Refusal("PR authority was stopped, held, transferred, or has another owner")
-        if control["update_head"] and json.loads(control["update_evidence"] or "{}").get("response") != "conflict":
-            raise Refusal("a server update is unresolved")
-        current = [control["state"], control["epoch"]]
-        if self.epoch is not None and current != self.epoch:
-            raise Refusal("PR authority changed during the publisher call")
-        return current
 
     def verify(self, scope, login, creator):
         """Require the existing task branch to push to the exact observed head."""
-        self.epoch = self.check_control()
         branch, worktree = self.owner["branch"], self.owner["worktree"]
         try:
             def git(*args):
@@ -385,58 +351,23 @@ class OwnerAuthority:
             repo = re.fullmatch(prefix + f"({REPO})", remote)
             if not repo or f"github.com/{repo[1].removesuffix('.git').lower()}" != scope["head_repo"]:
                 raise ValueError
-            if self.actor:
-                state = self.actor.ledger.get(self.identity)
-                registered = json.loads(state["context"])
-                if (state["owner"].lower() != login or registered.get("worktreeGitDir") != metadata
-                        or registered.get("repositoryGitDir") != common):
-                    raise ValueError
-            elif login != creator or type(self.owner.get("issue")) is not int:
+            if login != creator or type(self.owner.get("issue")) is not int:
                 raise ValueError
         except (AttributeError, ValueError, OSError, subprocess.SubprocessError):
             raise Refusal("task worktree, owner or push branch does not authorize the observed PR head") from None
-        return {**self.owner, "store": self.epoch, "gitdir": metadata, "login": login}
-
-    @contextmanager
-    def admission(self, expected, scope, commit):
-        """Linearize admission with managed stop/hold; an admitted request drains."""
-        old_head = scope["head_sha"]
-        with self.actor.ledger.transaction() if self.actor else nullcontext():
-            if self.check_control() != expected["store"]:
-                raise Refusal("PR authority changed before push")
-            if self.actor:
-                self.actor.db.execute("""UPDATE authorities SET update_head=?,update_started=?,update_evidence=?
-                    WHERE identity=?""", (old_head, self.actor.clock(), json.dumps({
-                    "expected_head": old_head, "expected_commit": commit, "outcome": "admitted",
-                    "head_repo": scope["head_repo"], "head_ref": scope["head_ref"]
-                }), self.identity))
-            yield
-
-    def account(self, record):
-        """Settle only this known exact-head request in the managed drain ledger."""
-        if not self.actor:
-            return
-        with self.actor.ledger.transaction():
-            evidence = self.actor.db.execute("SELECT update_evidence FROM authorities WHERE identity=?", (self.identity,)).fetchone()
-            if evidence and json.loads(evidence[0] or "{}").get("expected_commit") == record["commit"]:
-                self.actor.db.execute("UPDATE authorities SET update_head=NULL,update_started=NULL WHERE identity=?", (self.identity,))
-
+        return {**self.owner, "gitdir": metadata, "login": login}
 
 def main():
     """Run only the installed owner's bounded stdin protocol, never caller Git arguments."""
     os.umask(0o077)
-    actor = None
+
     try:
         request = json.loads(sys.stdin.readline(4 * 1024 * 1024))
         source = GitHubConflict(request["url"])
-        # Check opt-in before opening the supervisor store or allocating scratch.
         if not POLICY.is_file():
             raise Refusal("repository conflict publication is disabled; no operator policy")
         operator_grant(f"{source.host}/{source.repo}", source.login())
-        database = os.environ.get("DAILY_DRIVER_PR_SUPERVISOR")
-        if database:
-            actor = load("pr-active-supervisor").ActiveSupervisor(database)
-        owner = OwnerAuthority(source.identity, request["owner"], actor)
+        owner = OwnerAuthority(request["owner"])
         base = Path.home().resolve() / ".local" / "state"
         records = subprocess.check_output(["git", "-C", owner.owner["worktree"], "worktree", "list", "--porcelain", "-z"],
                                           stderr=subprocess.DEVNULL, timeout=5)
@@ -462,9 +393,6 @@ def main():
         print(json.dumps({"refused": str(error)}), flush=True)
     except (OSError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
         print(json.dumps({"refused": "publisher could not verify authority, prepare Git state, or account for delivery"}), flush=True)
-    finally:
-        if actor:
-            actor.close()
 
 
 if __name__ == "__main__":

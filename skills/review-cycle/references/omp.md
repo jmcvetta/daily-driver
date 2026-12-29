@@ -219,84 +219,12 @@ explicitly discharge its responsibility with
 `{op:"discharge",revision,reason:"terminated"}`; never discharge borrowed
 PR maintenance at review completion.
 
-Do not pair this route with the legacy wait, service, journal, checkpoint
-or reminder instructions below. Only Rust schedules checks and delivery.
-A native result is a hint, not evidence of success or permission to act.
-After a wake, apply the same three-source current-head verdict and review
-gates. If a read is incomplete, report the gap; do not create another watch.
-The following transport instructions apply only to managed or existing
-legacy work.
-
-For a PR transferred to the [opt-in active supervisor](../../pr/references/omp.md#opt-in-active-supervision),
-that actor owns the single durable observation/delivery route. Do not start the
-legacy CI service or owner fallback below alongside it. Handle a supervisor
-delivery through `daily_driver_pr_supervise` first, use its fresh evidence as
-the work input without a prerequisite GitHub inventory, and record a CI wait
-as a `waitFor: {kind: "ci"}` continuation with its supporting evidence. Retain
-the same three-source current-head verdict and independent-review
-requirements; fingerprints in the evidence do not replace reading review
-bodies. These transport operations do not establish readiness.
-
-**A bounded service observes CI; a live owner handles its result.** Use named
-Bash services for `gh pr checks --watch` and, where needed, `gh run watch`.
-Keep the owner continuation from [`pr`'s route](../../pr/references/omp.md#the-owner-continuation)
-throughout the wait. A review inside a PR owner's watch uses its `pr:` key and
-`pr` state, never a second record. A standalone review registers one
-`review-cycle:<host>/<owner>/<repo>#<pr>` key with workflow `review-cycle`
-and initial delaySeconds 120. Normalize host and repository case; supply the
-same structured fields and authority/hold safeguards as the PR route.
-Before an ordinary pause, finish or handoff, apply its
-[watched-turn reconciliation contract](../../pr/references/omp.md#the-owner-continuation)
-to every unfinished review obligation. A borrowed review reconciles the
-existing PR registration; a standalone review reconciles its own. A CI
-service alone does not cover the owner's remaining review or readiness work.
-Store exact compared observations including head, CI window and deadline, the
-service names and next unmet action. Use `get` to recover state and checkpoint
-only after current reads or permitted work. Retain 120 seconds while current-head
-CI is pending or unregistered; otherwise apply the PR route's backoff.
-For an unchanged reconciled wait, use the `observe` receipt and typed
-`ci`, `review`, `feedback`, `merge`, or `human` condition in a fully covered
-disposition through the PR route.
-Include all CI-window deadlines. An unavailable observation or an ordinary
-checkpoint retains the existing reconciliation path rather than quiet polling.
-If replacing a legacy owner, first cancel its exact known trigger ID; on
-failure retain it and report the failure without registering a second owner.
-Unknown IDs are not silently migrated; unrelated reminders are untouched.
-
-Capture the head SHA, a unique window identifier, and a UTC deadline fifteen
-minutes ahead. Start a service without `async` or the Bash `timeout` parameter,
-which service mode rejects:
-Use a leading `cd "<task-worktree>" &&` with the absolute task-worktree
-path shell-quoted in the command; this hoists the service into that directory.
-
-
-```text
-{
-  "command": "cd \"<task-worktree>\" && printf 'ci-watch-started sha=<sha> window=<window> deadline=<utc>\\n'; exec timeout --signal=TERM --kill-after=5s <remaining>s gh pr checks --watch <pr> --repo <owner>/<repo>",
-  "name": "ci-<pr>-<short-sha>-<window>",
-  "ready": {"log": "ci-watch-started"}
-}
-```
-
-The launch marker proves launch only, not registration or green CI. GNU
-`timeout` bounds this observation window, sends TERM at its deadline, then KILL
-after five seconds. Use strictly positive remaining seconds, never zero
-(which disables the limit). Exit 124 means window expiration, not CI failure.
-Other nonzero exits also prove no green verdict. Diagnose missing utilities
-or an unavailable watch route rather than starting an unbounded shell job.
-
-Before starting, inspect the recorded service with `read proc://<name>`.
-Reuse a running watcher; starting a live name restarts it and resets its
-bound. Inspect immediately after launch. If it has exited, read CI rather
-than requesting persistence. Otherwise write `persist` to `proc://<name>/mode`
-and read back `persist=true`. On mode failure or missing confirmation, stop
-the running service and diagnose the failure. Do not call it durable or use
-`detached` for a bounded CI watch.
-
-Use `wait` with no arguments only when no other work remains. Caller-owned
-service results also auto-deliver. A continuation, a service result, and `wait`'s
-own safety-cap return are wakes, not verdicts. Inspect the existing service
-and reread CI; do not launch a duplicate because a continuation fired.
+Do not pair this route with a detached CI observer, legacy service, journal
+continuation or reminder. Only Remembrancer schedules Omp PR and review checks
+and delivery. A native result is a hint, not evidence of success or permission
+to act. After a wake or resume, inspect the same run and apply the same
+three-source current-head verdict and independent-review gates. If a read is
+incomplete, report the gap; do not create another run or watcher.
 
 The verdict
 -----------
@@ -393,46 +321,16 @@ denied, malformed, truncated or failed read leaves the verdict unknown.
 Report a genuine missing capability or external prerequisite with its evidence
 and resume path; do not label a timeout as one.
 
-Process durability is not session resumption
---------------------------------------------
+Remembrancer lifetime and continuation
+--------------------------------------
 
-The common structured owner continuation is separate from the persistent CI
-service and detached currency service. Retain it during CI waits; on a wake,
-inspect before renewing any service. Its state records the PR, branch,
-window/service identities, next unfinished action, authority references and
-holds. A service result that actually reconciles the watch is checkpointed;
-an unrelated user question alone does not postpone the fallback. An unchanged
-look has no chat reply, toast, repeated status comment or "still watching"
-message. Answer direct user questions first; report meaningful progress,
-changed required human contributions and whole-operation completion concisely.
-Once CI is terminal, a stale CI wake reads current state and continues the
-current phase, not a new old-head wait.
-
-Runtime timers stop on session shutdown; the same session can restore saved
-deadlines on resume, but no agent monitors across shutdown. A service can
-outlive shutdown but cannot launch or resume an agent. A live idle or parked
-owner retains its continuation. If registration or checkpoint fails, diagnose
-and keep supervising through service completion while possible; report the
-exact continuation gap.
-
-On an owner turn, inspect the maintenance service and take `pr`'s pinned
-base/head currency checkpoint before assessing readiness. Only proven stale
-ancestry admits an update; unknown evidence and merge-state labels do not.
-Do not wait for current-head CI; assess the resulting head after an update.
-Resolve mechanical conflicts and service failures under the existing
-undertaking rules; ask only for a genuine semantic decision or missing external
-prerequisite. Merge, close and user stop end the matching PR continuation;
-implementation completion does not. Before recovering a stopped continuation,
-inspect the service, reconcile the exact open PR and owner/issue identity, and
-check applicable user stops and scoped holds. Recover only an exact
-same-owner/issue/PR predecessor with independently recorded internal
-retirement, using the PR route's `daily_driver_watch({action: "recover",
-key: <prior key>})`. Never infer legacy stop causes; explicit stops,
-cancellation, terminal cleanup, transfer retirement, conflicting ownership
-and damaged evidence are not recoverable through this route. If recovery is
-unsafe or unavailable, report the exact gap and continue other independently
-permitted work. A stale wake cannot clear a hold or recover itself. Only a later
-explicitly authorized workflow may create a fresh run after an explicit stop.
+Omp shutdown ends PR and review processing; it does not destroy obligations.
+Resume the same run and let Remembrancer reconcile overdue work once. Do not
+start a persistent CI service, detached currency updater or owner fallback.
+A missing store or incomplete examination is a coverage gap, not permission to
+start a retired scheduler. Current-head CI and review still require fresh
+evidence. User stops remain terminal; a later new run requires a fresh
+explicitly authorized workflow.
 
 
 
