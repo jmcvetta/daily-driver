@@ -391,13 +391,13 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 					assert.ok(!reply.error, JSON.stringify(reply));
 					return reply.inspection;
 				};
+				await command(20, "epic", { op: "register", authority: "observe", plan: { next: "examine", due: 1 } });
 				if (graph === "inactive") {
 					await command(23, "child", { op: "register", authority: "observe",
 						plan: { next: "wait-dependency", due: 9999999999999 } });
 					const child = await command(23, "child", { op: "inspect" });
 					await command(23, "child", { op: "hold", revision: child.record.revision, scope: "child" });
 				}
-				await command(20, "epic", { op: "register", authority: "observe", plan: { next: "examine", due: 1 } });
 				const before = Date.now();
 				const trigger = connectRmb(ctx, controller.signal, (...args) => sent.push(args), api);
 				await trigger({ resume: true });
