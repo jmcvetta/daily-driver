@@ -198,6 +198,13 @@ impl Store<'_> {
             CREATE TABLE IF NOT EXISTS updates.verified (
             repository TEXT NOT NULL, subject INTEGER NOT NULL, generation INTEGER NOT NULL,
             head TEXT NOT NULL, PRIMARY KEY(repository, subject))")?;
+        let has_preview: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('owner_conflicts','updates') WHERE name='preview_id')",
+            [], |row| row.get(0),
+        )?;
+        if !has_preview {
+            db.execute_batch("ALTER TABLE updates.owner_conflicts ADD COLUMN preview_id TEXT")?;
+        }
         Ok(true)
     }
 }

@@ -49,23 +49,34 @@ export function installPrConflictTool(pi, { ownerFor, fence, run = publish } = {
 		mutations.set(identity, record);
 		let reservation, admitted = false, outcome = "no-write", releaseFailure;
 		try {
-			if (params.operation === "complete") {
-				if (!fence) throw new Error("Rust conflict publication fence is unavailable");
-				reservation = await fence.acquire(ctx, identity, owner, signal);
-				if (start !== lifecycle || signal?.aborted || record.stopped) throw new Error("Publisher stopped before admission");
-			}
+			if (params.operation === "complete" && !fence) throw new Error("Rust conflict publication fence is unavailable");
 			const response = await run(request, async binding => {
 				if (start !== lifecycle || signal?.aborted || record.stopped || ctx.hasPendingMessages?.()) return false;
 				const current = await ownerFor(ctx, identity, signal);
 				if (signal?.aborted || record.stopped || ctx.hasPendingMessages?.() || start !== lifecycle ||
 					current == null || !Object.entries(owner).every(([key,value]) => current[key] === value && binding[key] === value)) return false;
-				if (reservation && !await fence.check(ctx, identity, reservation, signal)) return false;
-				admitted = true;
+				if (params.operation === "complete") {
+					reservation ??= await fence.acquire(ctx, identity, owner, signal, params.previewId);
+					if (!reservation || record.stopped || signal?.aborted || start !== lifecycle) return false;
+					if (!await fence.check(ctx, identity, reservation, signal)) return false;
+					admitted = true;
+					if (record.stopped || signal?.aborted || start !== lifecycle || ctx.hasPendingMessages?.()) return false;
+				}
 				return true;
 			});
 			outcome = admitted ? response.result?.status === "published" ? "completed" : "unknown" : "no-write";
 			if (response.unresolved) uncertain.set(identity, owner.issue);
-			if (response.result?.status === "published") uncertain.delete(identity);
+			if (response.result?.status === "published") {
+				// A receipt lookup under the publisher lock never requests write admission.
+				if (!admitted) {
+					uncertain.set(identity, owner.issue);
+					if (params.operation !== "complete" || reservation || start !== lifecycle || signal?.aborted ||
+						!await fence.reconcile(ctx, identity, owner, signal, params.previewId)) {
+						throw new Error("Published receipt could not be reconciled with the existing PR reservation");
+					}
+				}
+				uncertain.delete(identity);
+			}
 			if (response.refused) throw new Error(response.refused);
 			const result = response.result;
 			const content = result.status === "published"

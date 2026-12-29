@@ -75,6 +75,28 @@ pub struct LegacyServiceEvidence {
     pub repositories: Vec<Option<String>>,
 }
 
+/// Native inputs for an atomic owner registration.
+pub struct Registration {
+    /// Obligation responsibility.
+    pub responsibility: Scope,
+    /// Authorized operation class.
+    pub authority: Authority,
+    /// Initial scheduling plan.
+    pub plan: super::Plan,
+    /// Observation timestamp.
+    pub now: u64,
+    /// Register all PR responsibilities together.
+    pub pr_coverage: bool,
+    /// Required CI workflow names.
+    pub workflows: Vec<String>,
+    /// Git common directory for legacy pending-state inspection.
+    pub legacy_common: Option<PathBuf>,
+    /// Native legacy service inventory.
+    pub legacy_services: Option<Vec<LegacyServiceEvidence>>,
+    /// Issue stop generation observed before final native ownership verification.
+    pub generation: Option<u64>,
+}
+
 /// Publisher completion state for a shared PR reservation.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -89,38 +111,23 @@ pub enum ConflictOutcome {
 
 impl super::Store<'_> {
     /// Registers an obligation and its immutable owner binding atomically.
-    pub fn owner_register<'r>(&'r self, run: &'r Run, responsibility: Scope, binding: &Binding, authority: Authority, plan: super::Plan, now: u64, pr_coverage: bool, workflows: Vec<String>, legacy_common: Option<PathBuf>, legacy_services: Option<Vec<LegacyServiceEvidence>>) -> Result<super::Inspection<'r>, Error> {
+    pub fn owner_register<'r>(&'r self, run: &'r Run, binding: &Binding, registration: Registration) -> Result<super::Inspection<'r>, Error> {
+        let Registration { responsibility: scope, authority, plan, now, pr_coverage, workflows, legacy_common, legacy_services, generation } = registration;
         validate_binding(binding)?;
-        let scope = responsibility;
         validate_scope_for_run(run, scope)?;
         validate_binding_for_run(run, binding)?;
-        if run.workflow == "pr" {
-            validate_legacy_services(run, legacy_services.as_deref().ok_or(Error::Invalid)?)?;
-        } else if legacy_common.is_some() || legacy_services.is_some() {
-            return Err(Error::Invalid);
-        }
-        let _legacy_guard = if let Some(common) = legacy_common {
-            if run.workflow != "pr" { return Err(Error::Invalid); }
-            let identity = format!("{}/{}", run.repository, run.subject);
-            let (pending, guard) = super::migration::legacy_pr_pending(&common, &identity)?;
-            if pending.is_some() { return Err(Error::Busy); }
-            guard
-        } else { None };
-        match (scope, &authority) {
-            (Scope::Currency, Authority::CleanBranchUpdate)
-            | (Scope::Currency | Scope::Ci | Scope::Review | Scope::Landing | Scope::Epic, Authority::Observe) => {}
-            _ => return Err(Error::Invalid),
-        }
+        let _legacy_guard = legacy_registration_guard(run, legacy_common, legacy_services.as_deref())?;
+        validate_authority(scope, &authority)?;
         if pr_coverage {
             if scope != Scope::Currency || authority != Authority::CleanBranchUpdate { return Err(Error::Invalid); }
-            return self.owner_register_pr_coverage(run, binding, plan, workflows, now);
+            return self.owner_register_pr_coverage(run, binding, plan, workflows, now, generation);
         }
         if workflows.len() > 32 || workflows.iter().any(|w| w.is_empty() || w.len() > 200 || w.chars().any(char::is_control))
             || !workflows.is_empty() && !(matches!(scope, Scope::Ci | Scope::Landing) || run.standalone_review())
         {
             return Err(Error::Invalid);
         }
-        self.owner_register_record(run, binding, scope, authority, plan, workflows, now)
+        self.transact_with_binding(run, scope, super::store::Operation::Register(authority, plan, workflows), now, Some((binding, generation)))
     }
 
     /// Binds immutable metadata to an existing obligation.
@@ -147,36 +154,32 @@ impl super::Store<'_> {
         Ok(())
     }
 
+    /// Reads the stop generation for an issue in this exact native lineage.
+    pub fn owner_issue_generation(&self, issue: u64) -> Result<u64, Error> {
+        if issue == 0 { return Err(Error::Invalid); }
+        let db = match self.open_owner(false, true) {
+            Err(Error::Missing) => return Ok(0),
+            result => result?,
+        };
+        let exists: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='owner_issue_generations')", [], |r| r.get(0))?;
+        if !exists { return Ok(0); }
+        issue_generation(&db, issue)
+    }
+
     /// Stops all bound runs for one issue in this exact native lineage.
     pub fn owner_issue_stop(&self, issue: u64) -> Result<StopResult, Error> {
         if issue == 0 { return Err(Error::Invalid); }
-        let mut db = match self.open_owner(false, false) {
-            Err(Error::Missing) => return Ok(StopResult { stopped: Vec::new(), unresolved: false }),
-            result => result?,
-        };
+        let mut db = self.open_owner(true, false)?;
         let shared = self.attach_updates(&db, true)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        super::store::initialize(&tx)?;
+        tx.execute("INSERT INTO owner_issue_generations(issue,generation) VALUES (?,1)
+            ON CONFLICT(issue) DO UPDATE SET generation=generation+1", [i64::try_from(issue).map_err(|_| Error::Invalid)?])?;
         let direct = {
             let mut statement = tx.prepare("SELECT b.run FROM owner_bindings b WHERE json_extract(b.binding,'$.issue')=? ORDER BY b.run")?;
             statement.query_map([i64::try_from(issue).map_err(|_| Error::Invalid)?], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?
         };
-        let mut unresolved = false;
-        if shared {
-            let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE type='table' AND name='owner_conflicts')", [], |r| r.get(0))?;
-            if exists {
-                for key in &direct {
-                    let run: Run = serde_json::from_str(key).map_err(|_| Error::Fenced)?;
-                    if run.workflow == "pr" {
-                        let has_reservation: bool = tx.query_row(
-                            "SELECT EXISTS(SELECT 1 FROM updates.owner_conflicts WHERE repository=? AND subject=?)",
-                            params![run.repository, i64::try_from(run.subject).map_err(|_| Error::Invalid)?],
-                            |r| r.get(0),
-                        )?;
-                        unresolved |= has_reservation;
-                    }
-                }
-            }
-        }
+        let unresolved = shared && unresolved_conflicts(&tx, &direct)?;
         let mut runs = direct.clone();
         for key in &direct {
             let run: Run = serde_json::from_str(key).map_err(|_| Error::Fenced)?;
@@ -274,18 +277,19 @@ impl super::Store<'_> {
         if allowed { Ok(()) } else { Err(Error::Fenced) }
     }
 
-    /// Reports whether this lineage has an active PR bound to the routing issue.
+    /// Reports whether this lineage has an active obligation bound to the routing issue.
     pub fn owner_issue_inspect(&self, issue: u64) -> Result<bool, Error> {
         if issue == 0 { return Err(Error::Invalid); }
         let db = match self.open_owner(false, true) { Err(Error::Missing) => return Ok(false), result => result? };
         Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM obligations o JOIN owner_bindings b ON b.run=o.run
-            WHERE json_extract(o.run,'$.workflow')='pr' AND json_extract(b.binding,'$.issue')=?
+            WHERE json_extract(b.binding,'$.issue')=?
               AND json_extract(o.record,'$.discharged') IS NULL AND NOT EXISTS (SELECT 1 FROM stops s WHERE s.run=o.run))",
             [i64::try_from(issue).map_err(|_| Error::Invalid)?], |r| r.get(0))?)
     }
 
     /// Acquires a durable shared PR mutation reservation for one exact owner revision.
-    pub fn owner_conflict_acquire(&self, identity: &str, revision: u64) -> Result<Uuid, Error> {
+    pub fn owner_conflict_acquire(&self, identity: &str, revision: u64, preview_id: &str) -> Result<Uuid, Error> {
+        Uuid::parse_str(preview_id).map_err(|_| Error::Invalid)?;
         let (repo, number) = parse_identity(identity)?;
         let mut db = self.open_owner(false, false)?;
         self.attach_updates(&db, false)?;
@@ -298,7 +302,7 @@ impl super::Store<'_> {
         let reserved: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.owner_conflicts WHERE repository=? AND subject=?)", params![repo, subject], |r| r.get(0))?;
         if reserved { return Err(Error::Fenced); }
         let token = random_token()?;
-        tx.execute("INSERT INTO updates.owner_conflicts(repository,subject,token,owner_run,revision,state) VALUES (?,?,?,?,?,'reserved')", params![repo, subject, token.to_string(), key, i64::try_from(revision).map_err(|_| Error::Invalid)?])?;
+        tx.execute("INSERT INTO updates.owner_conflicts(repository,subject,token,owner_run,revision,state,preview_id) VALUES (?,?,?,?,?,'reserved',?)", params![repo, subject, token.to_string(), key, i64::try_from(revision).map_err(|_| Error::Invalid)?, preview_id])?;
         tx.commit()?;
         Ok(token)
     }
@@ -312,13 +316,41 @@ impl super::Store<'_> {
         let row: Option<(String, i64, String)> = tx.query_row("SELECT owner_run,revision,state FROM updates.owner_conflicts WHERE repository=? AND subject=? AND token=?",
             params![repo, i64::try_from(number).map_err(|_| Error::Invalid)?, token.to_string()], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
         let (key, revision, state) = row.ok_or(Error::Fenced)?;
-        if state != "reserved" { return Err(Error::Fenced); }
+        if !matches!(state.as_str(), "reserved" | "admitted") { return Err(Error::Fenced); }
         let (current, record, binding, stopped) = owner_currency_row(&tx, &repo, number)?;
         if current != key { return Err(Error::Fenced); }
         check_publish_owner(&key, &record, &binding, stopped, u64::try_from(revision).map_err(|_| Error::Fenced)?)?;
-        let changed = tx.execute("UPDATE updates.owner_conflicts SET state='admitted' WHERE repository=? AND subject=? AND token=? AND state='reserved'",
+        let changed = tx.execute("UPDATE updates.owner_conflicts SET state='admitted' WHERE repository=? AND subject=? AND token=? AND state IN ('reserved','admitted')",
             params![repo, i64::try_from(number).map_err(|_| Error::Invalid)?, token.to_string()])?;
         if changed != 1 { return Err(Error::Fenced); }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Reconciles a publisher-verified completed preview for its exact native owner.
+    pub fn owner_conflict_reconcile(&self, identity: &str, preview_id: &str, registration_id: Uuid) -> Result<(), Error> {
+        Uuid::parse_str(preview_id).map_err(|_| Error::Invalid)?;
+        let (repo, number) = parse_identity(identity)?;
+        let mut db = self.open_owner(false, false)?;
+        self.attach_updates(&db, false)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let (key, _, binding, _) = owner_currency_row(&tx, &repo, number)?;
+        let run: Run = serde_json::from_str(&key).map_err(|_| Error::Fenced)?;
+        validate_binding_for_run(&run, &binding)?;
+        if run.run != registration_id || binding.issue.is_none() { return Err(Error::Fenced); }
+        let subject = i64::try_from(number).map_err(|_| Error::Invalid)?;
+        let row: Option<(String, String, Option<String>, String)> = tx.query_row(
+            "SELECT token,owner_run,preview_id,state FROM updates.owner_conflicts WHERE repository=? AND subject=?",
+            params![repo, subject], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        ).optional()?;
+        if let Some((token, owner, preview, state)) = row {
+            if owner != key || preview.as_deref() != Some(preview_id) || !matches!(state.as_str(), "admitted" | "unknown") {
+                return Err(Error::Fenced);
+            }
+            tx.execute("INSERT INTO updates.owner_conflict_results(token,repository,subject,outcome) VALUES (?,?,?,'completed')",
+                params![token, repo, subject])?;
+            tx.execute("DELETE FROM updates.owner_conflicts WHERE repository=? AND subject=?", params![repo, subject])?;
+        }
         tx.commit()?;
         Ok(())
     }
@@ -398,6 +430,69 @@ fn check_publish_owner(key: &str, record: &Record, binding: &Binding, stopped: b
     Ok(())
 }
 
+fn issue_generation(db: &Connection, issue: u64) -> Result<u64, Error> {
+    let generation: Option<i64> = db.query_row("SELECT generation FROM owner_issue_generations WHERE issue=?",
+        [i64::try_from(issue).map_err(|_| Error::Invalid)?], |r| r.get(0)).optional()?;
+    u64::try_from(generation.unwrap_or(0)).map_err(|_| Error::Fenced)
+}
+
+pub(super) fn check_issue_generation(tx: &rusqlite::Transaction<'_>, binding: &Binding, expected: Option<u64>) -> Result<(), Error> {
+    match (binding.issue, expected) {
+        (None, None) => Ok(()),
+        (Some(issue), Some(generation)) if issue_generation(tx, issue)? == generation => Ok(()),
+        _ => Err(Error::Fenced),
+    }
+}
+
+fn legacy_registration_guard(run: &Run, common: Option<PathBuf>, services: Option<&[LegacyServiceEvidence]>) -> Result<Option<File>, Error> {
+    if run.workflow == "pr" {
+        validate_legacy_services(run, services.ok_or(Error::Invalid)?)?;
+    } else if common.is_some() || services.is_some() {
+        return Err(Error::Invalid);
+    }
+    let Some(common) = common else { return Ok(None); };
+    let identity = format!("{}/{}", run.repository, run.subject);
+    let (pending, guard) = super::migration::legacy_pr_pending(&common, &identity)?;
+    if pending.is_some() { return Err(Error::Busy); }
+    Ok(guard)
+}
+
+fn validate_authority(scope: Scope, authority: &Authority) -> Result<(), Error> {
+    match (scope, authority) {
+        (Scope::Currency, Authority::CleanBranchUpdate)
+        | (Scope::Currency | Scope::Ci | Scope::Review | Scope::Landing | Scope::Epic, Authority::Observe) => Ok(()),
+        _ => Err(Error::Invalid),
+    }
+}
+
+fn unresolved_conflicts(tx: &rusqlite::Transaction<'_>, keys: &[String]) -> Result<bool, Error> {
+    let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE type='table' AND name='owner_conflicts')", [], |r| r.get(0))?;
+    if !exists { return Ok(false); }
+    for key in keys {
+        let run: Run = serde_json::from_str(key).map_err(|_| Error::Fenced)?;
+        if run.workflow != "pr" { continue; }
+        let reserved: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM updates.owner_conflicts WHERE repository=? AND subject=?)",
+            params![run.repository, i64::try_from(run.subject).map_err(|_| Error::Invalid)?],
+            |r| r.get(0),
+        )?;
+        if reserved { return Ok(true); }
+    }
+    Ok(false)
+}
+
+fn validate_legacy_service(run: &Run, service: &LegacyServiceEvidence) -> Result<(), Error> {
+    if service.repositories.is_empty() || service.repositories.iter().any(Option::is_none) {
+        return Err(Error::Fenced);
+    }
+    for repo in service.repositories.iter().flatten() {
+        let key = format!("pr:{repo}#1:run:00000000-0000-4000-8000-000000000001");
+        Run::parse(&key).map_err(|_| Error::Fenced)?;
+        if repo.eq_ignore_ascii_case(&run.repository) { return Err(Error::Busy); }
+    }
+    Ok(())
+}
+
 fn validate_legacy_services(run: &Run, services: &[LegacyServiceEvidence]) -> Result<(), Error> {
     if services.len() > 256 { return Err(Error::Invalid); }
     let keep_current = format!("keep-current-{}", run.subject);
@@ -410,14 +505,7 @@ fn validate_legacy_services(run: &Run, services: &[LegacyServiceEvidence]) -> Re
         if service.state.as_deref().is_some_and(|state| matches!(state, "stopped" | "exited" | "failed" | "cancelled")) {
             continue;
         }
-        if service.repositories.is_empty() || service.repositories.iter().any(Option::is_none) {
-            return Err(Error::Fenced);
-        }
-        for repo in service.repositories.iter().flatten() {
-            let key = format!("pr:{repo}#1:run:00000000-0000-4000-8000-000000000001");
-            Run::parse(&key).map_err(|_| Error::Fenced)?;
-            if repo.eq_ignore_ascii_case(&run.repository) { return Err(Error::Busy); }
-        }
+        validate_legacy_service(run, service)?;
     }
     Ok(())
 }

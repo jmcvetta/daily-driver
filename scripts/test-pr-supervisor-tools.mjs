@@ -134,7 +134,7 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	const drained = prConflict.drainIssue(7);
 	admitPush();
 	await Promise.all([drained,completion]);
-	assert.deepEqual(fenceOutcomes, ["no-write"]);
+	assert.deepEqual(fenceOutcomes, [], "cancellation before admission needs no reservation");
 	const call = (params, context = ctx) => supervise.execute("supervise", {url, ...params}, undefined, undefined, context);
 	const backendStatus = key => JSON.parse(execFileSync("python3", [new URL("./pr-active-supervisor.py", import.meta.url).pathname,
 		"--database", process.env.DAILY_DRIVER_PR_SUPERVISOR, "status", key], {encoding:"utf8"}));

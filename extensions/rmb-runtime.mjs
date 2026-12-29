@@ -28,10 +28,22 @@ function remoteIdentity(value) {
 	return `${match[1] ?? match[2] ?? match[3]}/${match[4]}/${match[5].replace(/\.git$/iu, "")}`.toLowerCase();
 }
 
+async function readPrHead(host, repository, number, cwd, signal) {
+	try {
+		const { stdout } = await git("gh", ["api", "--hostname", host, `repos/${repository}/pulls/${number}`,
+			"--jq", "{ref: .head.ref, repository: .head.repo.full_name, base: .base.repo.full_name, number: .number}"],
+			{ cwd, signal, timeout: 15000 });
+		return JSON.parse(stdout);
+	} catch {
+		signal.throwIfAborted();
+		throw new Error("Cannot verify the current PR head with gh; check repository access before registering");
+	}
+}
+
 /** Install the Rust scheduler and forward only native session events. */
 export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	const z = pi.zod;
-	const operations = { collectRmbServices, connectRmb, invokeRmb, invokeRmbNative, inspectLegacyRmb, registerOwnedRmb, ...dependencies };
+	const operations = { collectRmbServices, connectRmb, invokeRmb, invokeRmbNative, inspectLegacyRmb, registerOwnedRmb, readPrHead, ...dependencies };
 	let lifetime = new AbortController();
 	let current;
 	let session;
@@ -169,14 +181,17 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		if (key.startsWith("pr:") && ["currency", "ci", "review", "landing"].includes(request.responsibility)) {
 			const route = routing();
 			const issue = route?.describe(ctx).undertaking?.issue;
-			if (Number.isSafeInteger(issue) && await route.ownsIssue(ctx, issue)) return taskOwner(ctx, signal);
+			if (Number.isSafeInteger(issue)) {
+				if (!await route.ownsIssue(ctx, issue)) throw new Error("Undertaking ownership is not active");
+				return taskOwner(ctx, signal);
+			}
 			return { issue: null, worktree: null, branch: null };
 		}
 		if (key.startsWith("review-cycle:") && request.responsibility === "review") {
 			const route = routing();
 			const issue = route?.describe(ctx).undertaking?.issue;
-			return { issue: Number.isSafeInteger(issue) && await route.ownsIssue(ctx, issue) ? issue : null,
-				worktree: null, branch: null };
+			if (Number.isSafeInteger(issue) && !await route.ownsIssue(ctx, issue)) throw new Error("Undertaking ownership is not active");
+			return { issue: Number.isSafeInteger(issue) ? issue : null, worktree: null, branch: null };
 		}
 		if (key.startsWith("embark:") && request.responsibility === "epic") {
 			const state = embarkState(ctx);
@@ -186,6 +201,43 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 			return { issue, worktree: null, branch: null };
 		}
 		return undefined;
+	}
+
+	async function verifyPrHead({ key, worktree, branch }, signal) {
+		const match = /^pr:([a-z0-9.-]+)\/([a-z0-9_.-]+\/[a-z0-9_.-]+)#([1-9]\d*):run:/iu.exec(key);
+		if (!match) throw new Error("Invalid PR obligation identity");
+		const [, host, repository, number] = match;
+		const options = { cwd: worktree, signal, timeout: 5000 };
+		const push = await git("git", ["rev-parse", "--symbolic-full-name", "@{push}"], options);
+		const destination = /^refs\/remotes\/([^/]+)\/(.+)$/u.exec(push.stdout.trim());
+		if (destination?.[2] !== branch) throw new Error("Task branch has no matching push destination");
+		const remote = await git("git", ["remote", "get-url", "--push", "--all", destination[1]], options);
+		if (remoteIdentity(remote.stdout) !== `${host}/${repository}`.toLowerCase()) {
+			throw new Error("Task push repository does not match the PR");
+		}
+		const head = await operations.readPrHead(host, repository, number, worktree, signal);
+		if (head?.number !== Number(number) || head.ref !== branch ||
+			head.repository?.toLowerCase() !== repository.toLowerCase() || head.base?.toLowerCase() !== repository.toLowerCase()) {
+			throw new Error("PR head does not match the task branch and repository");
+		}
+	}
+
+	async function registerOwned(ctx, registration, signal) {
+		const { issue, key, request } = registration;
+		let generation = null;
+		if (issue !== null) {
+			if (request.command.authority === "clean-branch-update") await verifyPrHead(registration, signal);
+			({ generation } = await native(ctx, { owner_issue_generation: { issue } }, signal));
+			if (!Number.isSafeInteger(generation) || generation < 0) throw new Error("Cannot verify the issue stop generation");
+			if (key.startsWith("embark:")) {
+				const state = embarkState(ctx);
+				if (state?.status !== "satisfied" || state.target.number !== issue) throw new Error("Epic ownership changed during registration");
+			} else if (!await routing().ownsIssue(ctx, issue)) {
+				throw new Error("Undertaking ownership changed during registration");
+			}
+		}
+		signal.throwIfAborted();
+		return operations.registerOwnedRmb(ctx, pi, { ...registration, generation }, signal);
 	}
 
 	async function registerPr(ctx, url, signal) {
@@ -209,7 +261,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		const request = { responsibility: "currency", command: { op: "register", authority: "clean-branch-update",
 			plan: { next: "reconcile", due: Date.now() } } };
 		const legacy = await legacyPrAdmission(ctx, key, requestSignal);
-		await operations.registerOwnedRmb(ctx, pi, { key, ...owner, request, pr_coverage: true, ...legacy }, requestSignal);
+		await registerOwned(ctx, { key, ...owner, request, pr_coverage: true, ...legacy }, requestSignal);
 		if (active.aborted) throw new Error("Omp session changed during PR registration; inspect the existing obligation before retrying");
 		await trigger?.();
 		return key;
@@ -240,7 +292,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 					if (owner) {
 						const legacy = params.key.startsWith("pr:")
 							? await legacyPrAdmission(ctx, params.key, requestSignal) : {};
-						reply = await operations.registerOwnedRmb(ctx, pi, { key: params.key, ...owner, request, ...legacy }, requestSignal);
+						reply = await registerOwned(ctx, { key: params.key, ...owner, request, ...legacy }, requestSignal);
 					} else {
 						reply = await operations.invokeRmb(ctx, params, requestSignal, pi);
 					}

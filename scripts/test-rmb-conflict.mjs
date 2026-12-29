@@ -11,7 +11,8 @@ function fixture(run, hooks = {}) {
 	const pi = { zod: { object: () => node, string: () => node, array: () => node },
 		on() {}, registerTool(tool) { tools.set(tool.name, tool); } };
 	const fence = {
-		async acquire() { hooks.acquired?.(); return "reservation"; },
+		async acquire(_ctx, _identity, _owner, _signal, previewId) { hooks.acquired?.(previewId); return "reservation"; },
+		async reconcile(_ctx, _identity, current, _signal, previewId) { return hooks.reconcile(current, previewId); },
 		async check() { return hooks.check ? hooks.check() : true; },
 		async release(_ctx, _identity, token, outcome) { assert.equal(token, "reservation"); outcomes.push(outcome); },
 	};
@@ -45,6 +46,35 @@ function fixture(run, hooks = {}) {
 }
 
 {
+	const attempts = [];
+	let published = false;
+	const f = fixture(async (_request, admit) => {
+		if (published) return { result: { status: "published", head: "c".repeat(40) } };
+		assert.equal(await admit(owner), true, "draft transition");
+		assert.equal(await admit(owner), true, "push");
+		published = true;
+		return { refused: "lost reply", unresolved: true };
+	}, {
+		acquired(previewId) { attempts.push(previewId); },
+		reconcile(current, previewId) { return current === owner && previewId === attempts[0]; },
+	});
+	await assert.rejects(f.complete(), /lost reply/u);
+	await assert.rejects(f.control.drainIssue(42), /unresolved/u);
+	assert.equal((await f.complete()).details.head, "c".repeat(40));
+	assert.deepEqual(attempts, ["a".repeat(32)], "receipt settlement must not obtain write authority");
+	assert.deepEqual(f.outcomes, ["unknown"]);
+	await f.control.drainIssue(42);
+}
+
+{
+	const f = fixture(async () => ({ result: { status: "published", head: "d".repeat(40) } }),
+		{ reconcile: () => false });
+	await assert.rejects(f.complete(), /could not be reconciled/u);
+	await assert.rejects(f.control.drainIssue(42), /unresolved/u);
+	assert.deepEqual(f.outcomes, []);
+}
+
+{
 	let release;
 	let reached;
 	const atAdmission = new Promise(resolve => { reached = resolve; });
@@ -59,7 +89,7 @@ function fixture(run, hooks = {}) {
 	const draining = f.control.drainIssue(42);
 	release();
 	await Promise.all([pending, draining]);
-	assert.deepEqual(f.outcomes, ["no-write"]);
+	assert.deepEqual(f.outcomes, [], "cancellation before admission needs no reservation");
 }
 
 {

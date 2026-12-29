@@ -3295,8 +3295,11 @@ export default function dailyDriverExtension(pi, {
 				issue: owner.issue, worktree: owner.worktree, branch: owner.branch, revision: owner.revision };
 		},
 		fence: {
-			async acquire(ctx, identity, owner, signal) {
-				return (await rmbRuntime.native(ctx, { owner_conflict_acquire: { identity, revision: owner.revision } }, signal)).token;
+			async acquire(ctx, identity, owner, signal, previewId) {
+				return (await rmbRuntime.native(ctx, { owner_conflict_acquire: { identity, revision: owner.revision, preview_id: previewId } }, signal)).token;
+			},
+			async reconcile(ctx, identity, owner, signal, previewId) {
+				return (await rmbRuntime.native(ctx, { owner_conflict_reconcile: { identity, preview_id: previewId, registration_id: owner.registrationId } }, signal)).settled === true;
 			},
 			async check(ctx, identity, token, signal) {
 				return (await rmbRuntime.native(ctx, { owner_conflict_check: { identity, token } }, signal)).admitted === true;

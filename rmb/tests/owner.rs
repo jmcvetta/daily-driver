@@ -95,9 +95,9 @@ fn unknown_publisher_outcome_remains_fenced() {
     store.execute(&run, Scope::Currency, currency(), 1).unwrap();
     store.owner_bind(KEY, &binding(1574, "/workspace/task", "issue-1574")).unwrap();
 
-    let token = store.owner_conflict_acquire("github.com/owner/repo/42", 1).unwrap();
+    let token = store.owner_conflict_acquire("github.com/owner/repo/42", 1, "af31fa13b1724296b327006147783939").unwrap();
     store.owner_conflict_release("github.com/owner/repo/42", token, rmb::obligations::owner::ConflictOutcome::Unknown).unwrap();
     assert_eq!(store.owner_conflict_inspect("github.com/owner/repo/42").unwrap().as_deref(), Some("unknown"));
-    assert!(matches!(store.owner_conflict_acquire("github.com/owner/repo/42", 1), Err(Error::Fenced)));
+    assert!(matches!(store.owner_conflict_acquire("github.com/owner/repo/42", 1, "af31fa13b1724296b327006147783939"), Err(Error::Fenced)));
     assert_eq!(store.owner_conflict_inspect("github.com/other/repo/42").unwrap(), None);
 }

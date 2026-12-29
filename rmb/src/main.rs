@@ -43,6 +43,7 @@ enum Operation {
     OwnerBind { owner_bind: OwnerBind },
     OwnerRegister { owner_register: OwnerRegister },
     OwnerConflictAcquire { owner_conflict_acquire: OwnerConflictAcquire },
+    OwnerConflictReconcile { owner_conflict_reconcile: OwnerConflictReconcile },
     OwnerConflictCheck { owner_conflict_check: OwnerConflictToken },
     OwnerConflictRelease { owner_conflict_release: OwnerConflictRelease },
     OwnerConflictInspect { owner_conflict_inspect: OwnerPrInspect },
@@ -50,6 +51,7 @@ enum Operation {
     OwnerPrInspect { owner_pr_inspect: OwnerPrInspect },
     OwnerPrFind { owner_pr_find: OwnerPrInspect },
     OwnerIssueInspect { owner_issue_inspect: OwnerIssueInspect },
+    OwnerIssueGeneration { owner_issue_generation: OwnerIssueInspect },
 }
 
 #[derive(Deserialize)]
@@ -63,6 +65,15 @@ struct OwnerIssueInspect {
 struct OwnerConflictAcquire {
     identity: String,
     revision: u64,
+    preview_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnerConflictReconcile {
+    identity: String,
+    preview_id: String,
+    registration_id: uuid::Uuid,
 }
 
 #[derive(Deserialize)]
@@ -118,6 +129,8 @@ struct OwnerRegister {
     legacy_common: Option<PathBuf>,
     #[serde(default)]
     legacy_services: Option<Vec<rmb::obligations::owner::LegacyServiceEvidence>>,
+    #[serde(default)]
+    generation: Option<u64>,
     request: Request,
 }
 
@@ -266,6 +279,22 @@ fn native_reply(store: &Store<'_>, directory: &Path, triggers: Vec<Trigger>, rou
         "operator_notices": live.notices}))
 }
 
+fn owner_register_reply(store: &Store<'_>, input: OwnerRegister) -> Result<Value, Error> {
+    let binding = rmb::obligations::owner::Binding {
+        issue: input.issue, worktree: input.worktree, branch: input.branch,
+    };
+    let run = Run::parse(&input.key)?;
+    check_registration(&run, &input.request)?;
+    let Command::Register { authority, plan } = input.request.command else { return Err(Error::Invalid); };
+    let registration = rmb::obligations::owner::Registration {
+        responsibility: input.request.responsibility, authority, plan, now: now_ms()?,
+        pr_coverage: input.pr_coverage, workflows: input.request.required_workflows,
+        legacy_common: input.legacy_common, legacy_services: input.legacy_services, generation: input.generation,
+    };
+    let inspection = store.owner_register(&run, &binding, registration)?;
+    Ok(json!({"version":1,"inspection":inspection,"refresh":true}))
+}
+
 fn dispatch() -> Result<Value, Error> {
     let mut input = Vec::new();
     io::stdin().take(MAX_INPUT + 1).read_to_end(&mut input)?;
@@ -322,30 +351,18 @@ fn dispatch() -> Result<Value, Error> {
             store.owner_bind(&owner_bind.key, &binding)?;
             Ok(json!({"version":1,"bound":true}))
         }
-        Operation::OwnerRegister { owner_register } => {
-            let binding = rmb::obligations::owner::Binding {
-                issue: owner_register.issue,
-                worktree: owner_register.worktree,
-                branch: owner_register.branch,
-            };
-            let run = Run::parse(&owner_register.key)?;
-            check_registration(&run, &owner_register.request)?;
-            let workflows = owner_register.request.required_workflows;
-            let responsibility = owner_register.request.responsibility;
-            let Command::Register { authority, plan } = owner_register.request.command else {
-                return Err(Error::Invalid);
-            };
-            let inspection = store.owner_register(&run, responsibility, &binding, authority, plan, now_ms()?, owner_register.pr_coverage, workflows, owner_register.legacy_common, owner_register.legacy_services)?;
-
-            Ok(json!({"version":1,"inspection":inspection,"refresh":true}))
-        }
+        Operation::OwnerRegister { owner_register } => owner_register_reply(&store, owner_register),
         Operation::OwnerIssueStop { owner_issue_stop } => {
             let result = store.owner_issue_stop(owner_issue_stop.issue)?;
             Ok(json!({"version":1,"stopped":result.stopped,"unresolved":result.unresolved}))
         }
         Operation::OwnerConflictAcquire { owner_conflict_acquire } => {
-            let token = store.owner_conflict_acquire(&owner_conflict_acquire.identity, owner_conflict_acquire.revision)?;
+            let token = store.owner_conflict_acquire(&owner_conflict_acquire.identity, owner_conflict_acquire.revision, &owner_conflict_acquire.preview_id)?;
             Ok(json!({"version":1,"token":token}))
+        }
+        Operation::OwnerConflictReconcile { owner_conflict_reconcile } => {
+            store.owner_conflict_reconcile(&owner_conflict_reconcile.identity, &owner_conflict_reconcile.preview_id, owner_conflict_reconcile.registration_id)?;
+            Ok(json!({"version":1,"settled":true}))
         }
         Operation::OwnerConflictCheck { owner_conflict_check } => {
             store.owner_conflict_check(&owner_conflict_check.identity, owner_conflict_check.token)?;
@@ -370,6 +387,10 @@ fn dispatch() -> Result<Value, Error> {
         Operation::OwnerIssueInspect { owner_issue_inspect } => {
             let has_pr = store.owner_issue_inspect(owner_issue_inspect.issue)?;
             Ok(json!({"version":1,"has_pr":has_pr}))
+        }
+        Operation::OwnerIssueGeneration { owner_issue_generation } => {
+            let generation = store.owner_issue_generation(owner_issue_generation.issue)?;
+            Ok(json!({"version":1,"generation":generation}))
         }
     }
 }

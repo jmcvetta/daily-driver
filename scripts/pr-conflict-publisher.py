@@ -263,7 +263,9 @@ class Publisher:
             if operation == "complete":
                 if prior is None or preview_id != prior["id"]:
                     raise Refusal("unknown or replaced preview")
-                if prior["binding"]["authority"]["session"] != self.authority.session:
+                recorded = prior["binding"]["authority"]
+                if any(recorded.get(field) != self.authority.owner[field]
+                       for field in ("session", "registrationId", "issue", "worktree", "branch")):
                     raise Refusal("preview belongs to another PR owner")
                 if prior["phase"] == "published":
                     return {"status": "published", "head": prior["commit"], "reviewAndCI": True}

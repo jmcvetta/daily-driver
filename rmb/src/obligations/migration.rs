@@ -308,26 +308,36 @@ impl Snapshot {
         self.check_destination(tx,subject)?;
         if let Phase::ImportStopped{receipt:expected,services,queue}=phase {
             if !exists || expected!=receipt { return Err(Error::Stale); }
-            self.validate_stopped_import(services, queue)?;
-            self.publish(tx)?;
-            let mut snapshot=json!(self);
-            snapshot["recovery"]=json!(self.recovery());
-            snapshot["stopped_import"]=json!(true);
-            tx.execute("UPDATE updates.handoffs SET imported=1,snapshot=? WHERE subject=? AND owner=? AND receipt=?",
-                params![serde_json::to_string(&snapshot)?,subject,owner,receipt])?;
-            return Ok(())
+            return self.publish_stopped(tx, subject, owner, receipt, services, queue);
         }
-        if let Phase::Activate{receipt:expected,legacy,services,turn,queue,lease}=phase{
-            if !exists || expected!=receipt{return Err(Error::Stale)}
-            if legacy!="retired" || services!="drained" || turn!="ended" || queue!="empty" || lease!="exclusive"{return Err(Error::Busy)}
-            if self.recovery().is_some(){return Ok(())}
-            self.publish(tx)?;
-            tx.execute("UPDATE updates.handoffs SET imported=1 WHERE subject=?",[subject])?;
+        if matches!(phase, Phase::Activate{..}) {
+            self.activate(tx, phase, subject, receipt, exists)?;
         }else{
             if !exists && !matches!(phase,Phase::Prepare){return Err(Error::Stale)}
             tx.execute("INSERT INTO updates.handoffs VALUES (?,?,?,?,0) ON CONFLICT(subject) DO UPDATE SET receipt=excluded.receipt,snapshot=excluded.snapshot",
                 params![subject,owner,receipt,self.saved_snapshot()?])?;
         }
+        Ok(())
+    }
+
+    fn activate(&self, tx:&Transaction<'_>, phase:&Phase, subject:&str, receipt:&str, exists:bool)->Result<(),Error>{
+        let Phase::Activate{receipt:expected,legacy,services,turn,queue,lease}=phase else { return Err(Error::Invalid); };
+        if !exists || expected!=receipt{return Err(Error::Stale)}
+        if legacy!="retired" || services!="drained" || turn!="ended" || queue!="empty" || lease!="exclusive"{return Err(Error::Busy)}
+        if self.recovery().is_some(){return Ok(())}
+        self.publish(tx)?;
+        tx.execute("UPDATE updates.handoffs SET imported=1 WHERE subject=?",[subject])?;
+        Ok(())
+    }
+
+    fn publish_stopped(&self, tx:&Transaction<'_>, subject:&str, owner:&str, receipt:&str, services:&[StoppedService], queue:&str)->Result<(),Error>{
+        self.validate_stopped_import(services, queue)?;
+        self.publish(tx)?;
+        let mut snapshot=json!(self);
+        snapshot["recovery"]=json!(self.recovery());
+        snapshot["stopped_import"]=json!(true);
+        tx.execute("UPDATE updates.handoffs SET imported=1,snapshot=? WHERE subject=? AND owner=? AND receipt=?",
+            params![serde_json::to_string(&snapshot)?,subject,owner,receipt])?;
         Ok(())
     }
 
