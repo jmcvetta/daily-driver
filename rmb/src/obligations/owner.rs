@@ -261,12 +261,12 @@ impl super::Store<'_> {
         }))
     }
 
-    /// Requires a live, bound epic in this lineage before adding one of its children.
+    /// Requires a live epic in this lineage before adding one of its children.
     pub fn owner_epic_allows_child(&self, run: &Run) -> Result<(), Error> {
         if run.workflow != "embark" { return Err(Error::Invalid); }
         let db = self.open_owner(false, true)?;
         let allowed: bool = db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM obligations o JOIN owner_bindings b ON b.run=o.run
+            "SELECT EXISTS(SELECT 1 FROM obligations o
              WHERE json_extract(o.run,'$.workflow')='embark' AND json_extract(o.run,'$.run')=?
                AND json_extract(o.run,'$.repository')=? AND o.responsibility=?
                AND json_extract(o.record,'$.discharged') IS NULL
@@ -390,7 +390,7 @@ impl super::Store<'_> {
                 tx.execute("INSERT INTO updates.owner_conflict_results(token,repository,subject,outcome) VALUES (?,?,?,'completed')", params![token.to_string(), repo, subject])?;
                 tx.execute("DELETE FROM updates.owner_conflicts WHERE repository=? AND subject=? AND token=?", params![repo, subject, token.to_string()])?;
             }
-            ConflictOutcome::NoWrite if state == "reserved" => {
+            ConflictOutcome::NoWrite if matches!(state.as_str(), "reserved" | "admitted") => {
                 tx.execute("INSERT INTO updates.owner_conflict_results(token,repository,subject,outcome) VALUES (?,?,?,'no-write')", params![token.to_string(), repo, subject])?;
                 tx.execute("DELETE FROM updates.owner_conflicts WHERE repository=? AND subject=? AND token=?", params![repo, subject, token.to_string()])?;
             }

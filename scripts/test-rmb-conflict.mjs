@@ -17,7 +17,7 @@ function fixture(run, hooks = {}) {
 		async release(_ctx, _identity, token, outcome) { assert.equal(token, "reservation"); outcomes.push(outcome); },
 	};
 	const control = installPrConflictTool(pi, { ownerFor: async () => owner, fence, run });
-	const ctx = { sessionManager: { getSessionId: () => "owner" }, hasPendingMessages: () => false,
+	const ctx = { sessionManager: { getSessionId: () => "owner" }, hasPendingMessages: () => hooks.pending?.() ?? false,
 		model: { id: "fixture" }, models: { current: () => ({ id: "fixture", provider: "fixture" }) } };
 	const complete = () => tools.get("daily_driver_pr_conflict").execute("complete", {
 		url, operation: "complete", previewId: "a".repeat(32),
@@ -50,8 +50,8 @@ function fixture(run, hooks = {}) {
 	let published = false;
 	const f = fixture(async (_request, admit) => {
 		if (published) return { result: { status: "published", head: "c".repeat(40) } };
-		assert.equal(await admit(owner), true, "draft transition");
-		assert.equal(await admit(owner), true, "push");
+		assert.equal(await admit(owner, "draft"), true, "draft transition");
+		assert.equal(await admit(owner, "push"), true, "push");
 		published = true;
 		return { refused: "lost reply", unresolved: true };
 	}, {
@@ -99,6 +99,31 @@ function fixture(run, hooks = {}) {
 	}, { check: () => false });
 	await assert.rejects(f.complete(), /fenced/u);
 	assert.deepEqual(f.outcomes, ["no-write"]);
+}
+
+for (const denyAt of [1, 2]) {
+	let checks = 0;
+	let pending = false;
+	const f = fixture(async (_request, admit) => {
+		if (denyAt === 2) assert.equal(await admit(owner, "draft"), true);
+		assert.equal(await admit(owner, "push"), false);
+		return { refused: "fenced" };
+	}, {
+		check() { if (++checks === denyAt) pending = true; return true; },
+		pending() { return pending; },
+	});
+	await assert.rejects(f.complete(), /fenced/u);
+	assert.deepEqual(f.outcomes, ["no-write"], "a denied callback never admitted the push");
+	await f.control.drainIssue(42);
+}
+
+{
+	const f = fixture(async (_request, admit) => {
+		assert.equal(await admit(owner, "draft"), true);
+		throw new Error("draft delivery lost");
+	});
+	await assert.rejects(f.complete(), /draft delivery lost/u);
+	assert.deepEqual(f.outcomes, ["unknown"], "an interrupted draft request remains fenced");
 }
 
 console.log("Conflict publication fences admission, interruption and cancellation.");

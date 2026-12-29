@@ -76,7 +76,6 @@ fn conflict_admission_excludes_updates_and_unknown_survives_restart() {
     assert!(store.record(&run, Scope::Currency, initial.record.revision, Event::BeginUpdate(attempt), 2).is_err());
     store.owner_conflict_check(ID, token).unwrap();
     store.owner_conflict_check(ID, token).unwrap();
-    assert!(matches!(store.owner_conflict_release(ID, token, ConflictOutcome::NoWrite), Err(Error::Fenced)));
     store.owner_conflict_release(ID, token, ConflictOutcome::Unknown).unwrap();
     let reopened = Store::new(&path, &agent).unwrap();
     assert_eq!(reopened.owner_conflict_inspect(ID).unwrap().as_deref(), Some("unknown"));
@@ -88,6 +87,20 @@ fn conflict_admission_excludes_updates_and_unknown_survives_restart() {
     reopened.owner_conflict_reconcile(ID, PREVIEW, registration).unwrap();
     let other = Run::parse(OTHER).unwrap();
     assert!(register(&reopened, &other, Scope::Currency, Authority::CleanBranchUpdate, vec![], true).is_ok());
+}
+
+#[test]
+fn denied_callback_releases_an_admitted_reservation_without_a_write() {
+    let dir = tempdir().unwrap();
+    let agent = owner();
+    let path = dir.path().join("state");
+    let store = Store::new(&path, &agent).unwrap();
+    let run = Run::parse(KEY).unwrap();
+    let initial = register(&store, &run, Scope::Currency, Authority::CleanBranchUpdate, vec![], true).unwrap();
+    let token = store.owner_conflict_acquire(ID, initial.record.revision, PREVIEW).unwrap();
+    store.owner_conflict_check(ID, token).unwrap();
+    store.owner_conflict_release(ID, token, ConflictOutcome::NoWrite).unwrap();
+    assert!(store.owner_conflict_acquire(ID, initial.record.revision, PREVIEW).is_ok());
 }
 
 #[test]

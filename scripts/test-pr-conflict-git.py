@@ -322,7 +322,7 @@ class ConflictGitTests(unittest.TestCase):
             def account(self, record):
                 pass
         fixture = Fixture()
-        return PUBLISHER.Publisher(fixture, state, fixture, lambda _: None, fixture.grant, git), fixture
+        return PUBLISHER.Publisher(fixture, state, fixture, lambda *_: None, fixture.grant, git), fixture
 
 
 if __name__ == "__main__":

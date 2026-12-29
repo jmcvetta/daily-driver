@@ -254,7 +254,7 @@ export function installUndertakingRouting(pi, getSettings, onCompleted = () => {
 					publish(ctx, state);
 				}
 				ctx.ui.notify(state.completed
-					? "PR obligation cancelled; implementation completion remains recorded."
+					? "Owned obligations cancelled; implementation completion remains recorded."
 					: "Undertaking cancelled, not completed. Transcript, worktree, and unfinished state are unchanged. A new undertaking requires a fresh initial selection.", "info");
 			} catch (error) {
 				reportRejection(ctx, state, error);
