@@ -204,11 +204,12 @@ material change. An unchanged healthy wait requires no Intonation.
 | Epic | 600 seconds |
 | Other unchanged PR waits | Start at 120 seconds. Double up to 1,800 seconds. |
 
-**Loss of coverage.** Retry failed or incomplete Examinations with
-bounded backoff. Report a new gap once, without repeated model turns for
-the same unresolved condition. If Remembrancer is unavailable or the
-obligation store is unreadable, Omp reports the gap without starting
-another scheduler.
+**Loss of coverage.** Retry Examinations when evidence required for the
+current decision fails or is incomplete, using bounded backoff. Report a
+new gap once, without repeated model turns for the same unresolved
+condition. Missing evidence that the current decision does not require is
+not a gap. If Remembrancer is unavailable or the obligation store is
+unreadable, Omp reports the gap without starting another scheduler.
 
 **When Omp disconnects.** End `rmb` processing, including local probes.
 Leave no daemon, timer, branch updater or delivery retry behind. Do not
@@ -632,11 +633,18 @@ the update or authorize a retry.
 ### <a name="epic-child-coverage-rmb-epic"></a><a name="rmb-epic"></a><a name="rmb-req-epic"></a>Epic child coverage (RMB-REQ-EPIC)
 
 Track the coordinator's responsibility for the epic and **each open child**.
-Check the current graph, worker identities, relevant PRs, capacity and holds.
+Check the current graph, worker identities, relevant PRs, capacity and holds
+when needed for the child's decision.
 
 - A live job covers only its own child. An open blocker delays the dependent child.
+- Closed, held or blocked children need no worker or capacity evidence.
+  A confirmed running bound worker is covered without capacity evidence;
+  an unknown bound worker remains a coverage gap.
+- Capacity is required to decide whether an otherwise runnable, unassigned
+  child has free capacity. Do not infer capacity from job counts. Unknown
+  capacity is not evidence of free capacity or authority to dispatch.
 - A runnable child with neither a worker nor an evidenced constraint needs
-  the coordinator's attention.
+  the coordinator's attention when free capacity is confirmed.
 - A missing worker result is not authority to start a replacement. An absent
   PR alone does not prove a research child has stalled.
 
@@ -646,7 +654,14 @@ Check the current graph, worker identities, relevant PRs, capacity and holds.
   Intone about C without waiting for A.
 - Drop A's completion event. At the deadline, check the graph and jobs;
   B remains blocked until its blocker actually closes.
-- An empty child list alone does not discharge the epic.
+- Register a new epic with complete graph evidence and no bound workers.
+  For both an empty graph and a graph of closed, held or blocked children,
+  absent job manager and capacity evidence does not prevent a successful
+  initial Examination. Schedule the normal next deadline without a coverage
+  notice or Remembrance.
+- An empty child list alone does not discharge the epic. Missing capacity is
+  not inferred from job counts; a runnable unassigned child with unknown
+  capacity cannot be reported as having free capacity.
 
 ## Ownership and control
 

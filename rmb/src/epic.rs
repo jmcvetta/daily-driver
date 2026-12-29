@@ -104,7 +104,7 @@ pub struct WorkerInventory {
     pub capacity: Option<u64>,
     /// Parsed owner-visible job rows.
     pub jobs: Vec<WorkerJob>,
-    /// False only when shared native bundle or numeric capacity is missing.
+    /// Whether the owner-visible job list is available, independently of capacity.
     pub complete: bool,
 }
 
@@ -123,7 +123,7 @@ pub struct ChildCoverage {
     pub kind: Option<String>,
     /// Running native job IDs matched to this child and no other child.
     pub live_jobs: Vec<String>,
-    /// True when worker, capacity, binding or label facts are unknown for this child.
+    /// True when worker binding or label facts are unknown for this child.
     pub worker_unknown: bool,
     /// True when coverage of this child is held by its own controls.
     pub held: bool,
@@ -152,14 +152,16 @@ impl ChildCoverage {
         if !self.open || self.held {
             return if self.open { ChildVerdict::Constrained } else { ChildVerdict::Closed };
         }
-        if self.worker_unknown || self.blockers.is_none() || self.open_pull_requests.is_none() {
+        match self.blockers.as_ref() {
+            Some(blockers) if !blockers.is_empty() => return ChildVerdict::Constrained,
+            None => return ChildVerdict::Unknown,
+            _ => {}
+        }
+        if self.worker_unknown || self.open_pull_requests.is_none() {
             return ChildVerdict::Unknown;
         }
         if !self.live_jobs.is_empty() {
             return ChildVerdict::CoveredByWorker;
-        }
-        if !self.blockers.as_ref().is_some_and(Vec::is_empty) {
-            return ChildVerdict::Constrained;
         }
         match capacity {
             Some(slots) if slots > 0 => ChildVerdict::RunnableUnassigned,
@@ -208,13 +210,12 @@ pub fn parse_worker_inventory(bundle: Option<&Value>) -> WorkerInventory {
         return WorkerInventory { capacity, complete: false, ..WorkerInventory::default() };
     };
     let mut jobs = Vec::with_capacity(rows.len());
-    let complete = capacity.is_some();
     for row in rows {
         if let Some(job) = parse_job_row(row) {
             jobs.push(job);
         }
     }
-    WorkerInventory { capacity, jobs, complete }
+    WorkerInventory { capacity, jobs, complete: true }
 }
 
 fn parse_job_row(row: &Value) -> Option<WorkerJob> {
