@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, link, lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { access, link, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { promisify } from "node:util";
 import { dirname, isAbsolute, join } from "node:path";
@@ -11,12 +11,14 @@ const crate = fileURLToPath(new URL("../rmb/", import.meta.url));
 const CANCELLED = "Omp agent changed or cancelled rmb request";
 
 async function executable(path) {
+	let info;
 	try {
-		await lstat(path);
+		info = await stat(path);
 	} catch (error) {
 		if (error.code === "ENOENT") return false;
 		throw new Error("the managed rmb path could not be inspected");
 	}
+	if (!info.isFile()) throw new Error("the managed rmb path is not a regular file");
 	try {
 		await access(path, constants.X_OK);
 		return true;
@@ -31,7 +33,8 @@ async function install(path, runCargo) {
 		await mkdir(dirname(path), { recursive: true });
 		stage = await mkdtemp(join(dirname(path), ".daily-driver-rmb-"));
 		await runCargo("cargo", ["install", "--locked", "--path", crate, "--root", stage], {
-			cwd: crate, timeout: 600000, maxBuffer: 1024 * 1024,
+			cwd: crate, env: { ...process.env, CARGO_TARGET_DIR: join(stage, "target") },
+			maxBuffer: 1024 * 1024,
 		});
 		const candidate = join(stage, "bin", "rmb");
 		if (!await executable(candidate)) throw new Error("Cargo did not produce an executable rmb");

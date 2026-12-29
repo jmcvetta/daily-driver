@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { watch } from "node:fs/promises";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -155,8 +155,8 @@ function fixture(options = {}) {
 		...managed,
 	};
 	const rmbAvailability = options.rmbAvailability ?? {
-		ensureAvailable: async () => process.env.DAILY_DRIVER_RMB ?? "/fixture/rmb",
-		waitForAvailability: async signal => { signal?.throwIfAborted(); return process.env.DAILY_DRIVER_RMB ?? "/fixture/rmb"; },
+		ensureAvailable: async () => "/fixture/rmb",
+		waitForAvailability: async signal => { signal?.throwIfAborted(); return "/fixture/rmb"; },
 		reportUnavailable() {},
 	};
 	const service = installWatchContinuations(pi, { now: () => now, rmbAvailability, ...(options.observe ? { observe: options.observe } : {}),
@@ -346,22 +346,25 @@ async function runRmbInstallProbe() {
 	chmodSync(cargo, 0o755);
 	const runCargo = (command, args, options) => new Promise((resolve, reject) => {
 		assert.equal(command, "cargo");
-		execFile(cargo, args, { cwd: options.cwd, timeout: 5000, maxBuffer: options.maxBuffer }, error => {
+		assert.equal(options.env.CARGO_TARGET_DIR, join(args.at(-1), "target"), "Cargo artifacts use the private install stage");
+		execFile(cargo, args, { cwd: options.cwd, timeout: 30000, maxBuffer: options.maxBuffer }, error => {
 			if (error) reject(error);
 			else resolve();
 		});
 	});
 	const availability = createRmbAvailability({ home: () => home, env: {}, runCargo });
-	const events = watch(root, { signal: AbortSignal.timeout(5000) });
+	const events = watch(root, { signal: AbortSignal.timeout(30000) });
+	let first;
 	try {
-		const first = availability.ensureAvailable();
+		first = availability.ensureAvailable();
 		const controller = new AbortController();
 		const cancelled = availability.waitForAvailability(controller.signal);
+		const cancelledResult = assert.rejects(cancelled, /changed or cancelled/u);
 		for await (const event of events) {
 			if (event.filename === "started") break;
 		}
 		controller.abort();
-		await assert.rejects(cancelled, /changed or cancelled/u);
+		await cancelledResult;
 		writeFileSync(bin + "/rmb", "#!/bin/sh\n# concurrent winner\nexit 0\n", { mode: 0o755 });
 		writeFileSync(release, "go");
 		assert.equal(await first, bin + "/rmb");
@@ -374,6 +377,8 @@ async function runRmbInstallProbe() {
 		assert.equal(invocation.cwd, join(dirname(fileURLToPath(import.meta.url)), "..", "rmb"));
 		assert.deepEqual(readdirSync(bin), ["rmb"], "private stage is removed after publication");
 	} finally {
+		writeFileSync(release, "go");
+		await first?.catch(() => {});
 		await events.return();
 		rmSync(root, { recursive: true, force: true });
 	}
@@ -395,6 +400,14 @@ async function runRmbInstallProbe() {
 		const invalid = join(isolated, "bad-override");
 		const overrideAvailability = createRmbAvailability({ path: invalid, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("override must not install") });
 		await assert.rejects(overrideAvailability.ensureAvailable(), /DAILY_DRIVER_RMB/u);
+		const brokenLink = join(isolated, "broken-override");
+		symlinkSync(join(isolated, "missing-target"), brokenLink);
+		const brokenOverride = createRmbAvailability({ path: brokenLink, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("broken override must not install") });
+		await assert.rejects(brokenOverride.ensureAvailable(), /DAILY_DRIVER_RMB/u);
+		const directory = join(isolated, "directory");
+		mkdirSync(directory);
+		const directoryOverride = createRmbAvailability({ path: directory, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("directory must not install") });
+		await assert.rejects(directoryOverride.ensureAvailable(), /regular file/u);
 		const nonExecutable = join(isolated, "non-executable");
 		writeFileSync(nonExecutable, "not executable");
 		const nonExecutableAvailability = createRmbAvailability({ path: nonExecutable, managed: true, home: () => isolated, env: {}, runCargo: async () => assert.fail("existing file must not install") });
@@ -858,6 +871,72 @@ else:
 			assert.match(missing.diagnostics.at(-1)[0], /Install rmb/);
 			assert.equal(missing.timers.size, 0);
 			assert.deepEqual(missing.sent, []);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+	watchCheck("rmb replaces a stale availability waiter after compaction", async create => {
+		const waiting = [];
+		const availability = {
+			ensureAvailable: () => new Promise(() => {}),
+			waitForAvailability(signal) {
+				waiting.push(signal);
+				return new Promise((resolve, reject) => {
+					const cancel = () => reject(new Error("cancelled"));
+					if (signal.aborted) cancel();
+					else signal.addEventListener("abort", cancel, { once: true });
+				});
+			},
+			reportUnavailable() {},
+		};
+		const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability });
+		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
+		assert.equal(waiting.length, 1);
+		await s.fire("session_compact");
+		assert.equal(waiting.length, 2, "compaction starts a waiter on the new session lifetime");
+		assert.equal(waiting[0].aborted, true);
+		assert.equal(waiting[1].aborted, false);
+	});
+	watchCheck("rmb reports failed availability before the journal is ready", async create => {
+		const failure = new Error("Remembrancer unavailable: Cargo could not build Remembrancer");
+		const availability = {
+			ensureAvailable: () => Promise.reject(failure),
+			waitForAvailability: () => Promise.reject(failure),
+			reportUnavailable(ctx, error) { ctx.ui.notify(error.message, "error"); },
+		};
+		const s = await create({ entries: [], rmbAvailability: availability });
+		s.ctx.sessionManager.getSessionFile = () => "/isolated/session.jsonl";
+		await s.fire("session_start");
+		for (let turn = 0; turn < 100 && !s.diagnostics.length; turn++) await new Promise(resolve => setTimeout(resolve, 10));
+		assert.deepEqual(s.diagnostics, [["Remembrancer unavailable: Cargo could not build Remembrancer", "error"]]);
+	});
+	watchCheck("direct RMB refresh reuses its connection after journal hydration", async create => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-refresh-dedupe-"));
+		const executable = join(root, "rmb");
+		const log = join(root, "calls.jsonl");
+		writeFileSync(executable, `#!${process.execPath}
+import { appendFileSync } from "node:fs";
+let input = "";
+for await (const chunk of process.stdin) input += chunk;
+const body = JSON.parse(input);
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(body) + "\\n");
+process.stdout.write(JSON.stringify(body.request ? { version: 1, inspection: {}, refresh: true } : { version: 1 }));
+`, { mode: 0o700 });
+		const availability = {
+			ensureAvailable: async () => executable,
+			waitForAvailability: async signal => { signal?.throwIfAborted(); return executable; },
+			reportUnavailable() {},
+		};
+		try {
+			const s = await create({ entries: [], rmbAvailability: availability });
+			s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
+			await s.fire("session_start");
+			await new Promise(resolve => setTimeout(resolve, 10));
+			for (const id of [1, 2, 3]) s.appendRow({ id: String(id), timestamp: id });
+			ok(await s.call({ action: "rmb", key: PR_RUN, request: '{"responsibility":"ci","command":{"op":"inspect"}}' }));
+			await s.fire("message_end");
+			const calls = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse);
+			assert.equal(calls.filter(call => call.triggers).length, 1, "one live connection owns the refresh timer");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

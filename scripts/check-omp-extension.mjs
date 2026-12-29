@@ -55,11 +55,9 @@ import registerWatchContinuationChecks from "./watch-continuation-cases.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, "..");
 const EXTENSION = resolve(ROOT, "extensions", "daily-driver.js");
-const originalRmb = process.env.DAILY_DRIVER_RMB;
 const isolatedRmbRoot = mkdtempSync(resolve(tmpdir(), "daily-driver-rmb-fixture-"));
 const fixtureRmb = resolve(isolatedRmbRoot, "rmb");
 writeFileSync(fixtureRmb, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-process.env.DAILY_DRIVER_RMB = fixtureRmb;
 
 /** A controllable fake managed timer, mirroring ctx.setTimeout/clearTimer. */
 function fakeTimers() {
@@ -6116,8 +6114,6 @@ rmSync(staleWorktrees.root, { recursive: true, force: true });
 rmSync(detachedPrimary.root, { recursive: true, force: true });
 rmSync(fakeBin.root, { recursive: true, force: true });
 rmSync(isolatedRmbRoot, { recursive: true, force: true });
-if (originalRmb === undefined) delete process.env.DAILY_DRIVER_RMB;
-else process.env.DAILY_DRIVER_RMB = originalRmb;
 
 console.log(results.join("\n"));
 console.log("");

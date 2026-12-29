@@ -259,13 +259,18 @@ else {
 }
 `, {mode:0o755});
 		process.env.DAILY_DRIVER_RMB = rmb;
+		const rmbAvailability = {
+			ensureAvailable: async () => rmb,
+			waitForAvailability: async signal => { signal?.throwIfAborted(); return rmb; },
+			reportUnavailable() {},
+		};
 		let nextTimer = 0, aborted = 0;
 		const runtime = {zod:pi.zod,on(name,handler) {events.set(name,[...(events.get(name)??[]),handler]);},
 			registerTool:tool=>runtimeTools.set(tool.name,tool),registerCommand() {},
 			getActiveTools:()=>["read","write"],getAllTools:()=>[...runtimeTools.values()],
 			sendUserMessage:(content,options)=>sent.push({content,options}),sendMessage() {},
 			appendEntry(customType,data) {entries.push({type:"custom",customType,data});}};
-		dailyDriverExtension(runtime,{notificationDependencies:{lookup:()=>({override(){}})}});
+		dailyDriverExtension(runtime,{rmbAvailability,notificationDependencies:{lookup:()=>({override(){}})}});
 		const timerContext = {...ctx,cwd:worktree,model:{id:"fixture-model"},
 			models:{current:()=>({id:"fixture-model",provider:"fixture-provider"})},agent:{kind:"main",id:"Main"},
 			sessionManager:{...ctx.sessionManager,getSessionName:()=>"#7 Fixture",getBranch:()=>entries,getEntries:()=>entries},
@@ -371,7 +376,7 @@ db.commit()
 		execFileSync("python3",[advanceClock,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
 		events.clear();
 		runtimeTools.clear();
-		dailyDriverExtension(runtime,{notificationDependencies:{lookup:()=>({override(){}})}});
+		dailyDriverExtension(runtime,{rmbAvailability,notificationDependencies:{lookup:()=>({override(){}})}});
 		runtimeSupervise = runtimeTools.get("daily_driver_pr_supervise");
 		for (const handler of events.get("session_switch")??[]) await handler({},timerContext);
 		const recoveredRetry = [...timers.entries()].find(([,entry])=>entry.delay<=1);
@@ -438,6 +443,7 @@ else:
 `);
 	chmodSync(fake, 0o755);
 	dailyDriverExtension(runtime,{
+		rmbAvailability,
 		githubWriteDependencies:{versionReader:()=>"omp/fixture"},
 		notificationDependencies:{lookup:()=>({override(){}})},
 	});

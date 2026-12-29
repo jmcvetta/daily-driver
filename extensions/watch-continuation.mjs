@@ -370,7 +370,6 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		if (!id || shutdown || id !== sessionId || rmbUnavailable) return;
 		resumePending = true;
 		const lifetime = rmbSession.signal;
-		if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
 		if (rmbConnectSessionId === id) {
 			if (!earlyHints.length) return;
 			resumePending = false;
@@ -381,7 +380,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		if (rmbResumePromise) return;
 		const pending = rmbAvailability.waitForAvailability(lifetime).then(() => {
 			if (lifetime.aborted || shutdown || rmbSession.signal !== lifetime || manager.getSessionId() !== id) return;
-			if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
+			if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) {
+				if (rmbResumePromise === pending) rmbResumePromise = undefined;
+				return;
+			}
 			if (!resumePending || rmbConnectSessionId === id) return;
 			triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
 			rmbConnectSessionId = id;
@@ -723,6 +725,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (navigation || shutdown || id !== sessionId) {
 			rmbSession.abort();
+			rmbResumePromise = undefined;
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
 			rmbConnectSessionId = undefined;
@@ -1146,7 +1149,10 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (reply.refresh && !lifetime.aborted) {
 						if (!triggerRmb && earlyHints.length) await resumeRmb(ctx);
 						else {
-							triggerRmb ??= connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
+							if (!triggerRmb || rmbConnectSessionId !== sessionId) {
+								triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
+								rmbConnectSessionId = sessionId;
+							}
 							await triggerRmb();
 						}
 					}
@@ -1392,6 +1398,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		pi.on(event, (_event, ctx) => {
 			journalCache = undefined;
 			rmbSession.abort();
+			rmbResumePromise = undefined;
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
 			rmbConnectSessionId = undefined;

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import select
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -137,7 +138,10 @@ def exercise(server, base, managed_install=False):
     (profile / "agents").mkdir(parents=True)
     (base / "sandbox").mkdir()
     extension = ROOT / "extensions/daily-driver.js"
-    (profile / "config.yml").write_text(f'model: cold-proof/proof\nextensions:\n  - {json.dumps(str(extension))}\n')
+    config = "model: cold-proof/proof\n"
+    if not managed_install:
+        config += f'extensions:\n  - {json.dumps(str(extension))}\n'
+    (profile / "config.yml").write_text(config)
     (profile / "agents/proof.md").write_text("---\nname: proof\ndescription: Isolated proof\nmodel: cold-proof/proof\n---\nUse the local extension only.\n")
     (profile / "models.yml").write_text(f"""providers:
   cold-proof:
@@ -151,17 +155,23 @@ def exercise(server, base, managed_install=False):
         maxTokens: 1024
 """)
     env = {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / "state")}
-    for key in ("CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS"):
-        if key in os.environ:
-            env[key] = os.environ[key]
-    if not managed_install:
+    if managed_install:
+        for key in ("CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS"):
+            if key in os.environ:
+                env[key] = os.environ[key]
+        subprocess.run(["omp", "plugin", "link", "."], cwd=ROOT, env=env, check=True, timeout=60)
+        cargo = base / "sandbox/.cargo"
+        cargo.mkdir()
+        (cargo / "config.toml").write_text('this is not a valid Cargo configuration\n')
+    else:
         env["DAILY_DRIVER_RMB"] = str(ROOT / "rmb/target/debug/rmb")
 
     fixture_ext = base / "native-job-fixture.mjs"
     fixture_ext.write_text(FIXTURE_JS)
     def session(phase, args=()):
-        rpc = Rpc(base, env, extensions=[extension, str(fixture_ext)], extra_args=args,
-                  tools="read,task,wait,bash,rmb_fixture_job", timeout=900 if managed_install else 30)
+        rpc = Rpc(base, env, extensions=None if managed_install else [extension, str(fixture_ext)], extra_args=args,
+                  tools="read" if managed_install else "read,task,wait,bash,rmb_fixture_job",
+                  timeout=1800 if managed_install else 30)
         try:
             rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
@@ -171,19 +181,34 @@ def exercise(server, base, managed_install=False):
             rpc.close()
 
     if managed_install:
-        session("RMB_INSTALL")
-        executable = home / ".cargo" / "bin" / "rmb"
-        assert executable.is_file() and os.access(executable, os.X_OK), f"{executable}\n{(base / 'seed.stderr').read_text()}"
-        for call in ("RMB_INSTALL-1", "RMB_INSTALL-2"):
-            value = server.results.get(call)
-            assert value, (call, server.counts, server.results)
-            if isinstance(value, list):
-                value = value[0]["text"]
-            response = json.loads(value)
-            assert "inspection" in response, (call, response)
-            if call.endswith("-2"):
+        def prove_registration():
+            server.counts.clear()
+            server.results.clear()
+            session("RMB_INSTALL")
+            for call in ("RMB_INSTALL-1", "RMB_INSTALL-2"):
+                value = server.results.get(call)
+                assert value, (call, server.counts, server.results)
+                if isinstance(value, list):
+                    value = value[0]["text"]
+                response = json.loads(value)
+                assert "inspection" in response, (call, response)
                 assert response["inspection"]["record"]["plan"]["next"] == "wait-ci", response
-        print("Disposable installed-plugin recovery built managed rmb and completed real register/inspect.")
+
+        executable = home / ".cargo" / "bin" / "rmb"
+        print("Loading the linked plugin in a fresh unrelated project.", flush=True)
+        prove_registration()
+        assert executable.is_file() and os.access(executable, os.X_OK)
+        original = executable.stat()
+        print("Checking managed reload and explicit override.", flush=True)
+        prove_registration()
+        current = executable.stat()
+        assert os.path.samestat(original, current) and current.st_mtime_ns == original.st_mtime_ns
+        override = home / "explicit-rmb"
+        executable.rename(override)
+        env["DAILY_DRIVER_RMB"] = str(override)
+        prove_registration()
+        assert not executable.exists() and override.stat().st_ino == original.st_ino
+        print("Real register/inspect passed after installation, on reload and with an override.")
         return
 
     if sys.argv[1:] == ["--migration"]:
@@ -515,8 +540,9 @@ os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
 
 if __name__ == "__main__":
     managed_install = sys.argv[1:] == ["--managed-install"]
-    if sys.argv[1:] and not managed_install:
-        raise SystemExit("usage: probe-rmb.py [--managed-install]")
+    modes = ("--pr", "--notice", "--ministration", "--migration", "--intonation", "--managed-install")
+    if sys.argv[1:] and (len(sys.argv) != 2 or sys.argv[1] not in modes):
+        raise SystemExit(f"usage: probe-rmb.py [{' | '.join(modes)}]")
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
         server.results, server.counts, server.deliveries = {}, {}, []
         threading.Thread(target=server.serve_forever, daemon=True).start()

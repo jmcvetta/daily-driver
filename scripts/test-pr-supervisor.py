@@ -416,7 +416,11 @@ const pi = {zod: {object: schema, string: schema, number: schema, array: schema}
 const ctx = {cwd:'/offline', agent:{kind:'main'}, isIdle:()=>true, hasPendingMessages:()=>false,
   sessionManager:{getSessionId:()=> 'offline-session', getBranch:()=>entries, getEntries:()=>entries},
   ui:{notify(){},setStatus(){}}, setTimeout:pi.setTimeout, clearTimer:pi.clearTimer};
-installWatchContinuations(pi);
+installWatchContinuations(pi, {rmbAvailability: {
+  ensureAvailable: async () => '/fixture/rmb',
+  waitForAvailability: async signal => { signal?.throwIfAborted(); return '/fixture/rmb' },
+  reportUnavailable() {}
+}});
 await handlers.session_start({}, ctx);
 const call = p => tools.daily_driver_watch.execute('id', p, undefined, undefined, ctx);
 const key = 'pr:enterprise.example/example/project#7';

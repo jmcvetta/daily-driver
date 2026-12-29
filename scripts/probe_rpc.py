@@ -20,11 +20,13 @@ class Rpc:
 
     def __init__(self, base, env, extensions, extra_args=(), tools="read", timeout=30):
         self.errors = (base / "seed.stderr").open("w+")
-        argv = [shutil.which("omp"), "--mode", "rpc", "--no-extensions",
+        argv = [shutil.which("omp"), "--mode", "rpc",
                 "--no-skills", "--no-rules", "--no-context-files", "--no-title", "--tools", tools,
                 "--session-dir", str(base / "sessions"), "--model", "cold-proof/proof"]
-        for extension in extensions:
-            argv += ["--extension", str(extension)]
+        if extensions is not None:
+            argv.append("--no-extensions")
+            for extension in extensions:
+                argv += ["--extension", str(extension)]
         argv += list(extra_args)
         self.process = subprocess.Popen(argv, cwd=base / "sandbox", env=env, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=self.errors, text=True, bufsize=1)
