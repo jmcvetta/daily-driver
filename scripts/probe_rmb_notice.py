@@ -85,7 +85,7 @@ export default pi => {{
 
 
 def ministration(env, provider, scenarios, title, register, start, session,
-                 events, reader, state, key, source):
+                 events, reader, state, key, source, timer_reader):
     """Use the same installed PR adapter with controlled reads, writes and clock."""
     provider.inputs = []
     provider.expected = key.split(':run:')[0][3:] + ': The branch has a conflict.'
@@ -131,11 +131,15 @@ def ministration(env, provider, scenarios, title, register, start, session,
             db.execute("UPDATE obligations SET record=? WHERE responsibility='\"currency\"'", (json.dumps(value),))
 
     def resume(conflict=False):
+        if select.select([timer_reader], [], [], 0)[0]:
+            os.read(timer_reader, 4096)
         rpc = start('--session', original)
         try:
             if conflict:
                 ended(rpc)
             assert session(rpc) == original
+            assert select.select([timer_reader], [], [], 15)[0], "resumed scheduler did not arm a deadline"
+            os.read(timer_reader, 4096)
         finally:
             rpc.close()
 

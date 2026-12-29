@@ -211,6 +211,8 @@ function localPrFixture(root) {
 
 /** Register runtime Remembrancer, delivery, and ownership regressions. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
+	check("rmb load-scoped install shares one build and cancels only waiters", () => runRmbInstallProbe());
+	check("rmb session switch cancels only the stale installation waiter", () => runRmbSessionSwitchProbe());
 	check("rmb adapter forwards native job and service facts without selection or caching", () => runRmbNativeAdapterProbe());
 	check("rmb trigger adapter forwards native jobs only on request and arms one Rust timer", () => runRmbTriggerAdapterProbe());
 	function integrated(options = {}) {

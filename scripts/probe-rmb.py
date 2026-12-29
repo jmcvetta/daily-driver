@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import re
 import select
+import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -18,10 +20,10 @@ from probe_rpc import Rpc
 KEY = "pr:fixture.example/team/repo#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac"
 
 
-def watch(op, **args):
+def watch(op, *, key=KEY, responsibility="currency", **args):
     """Send only the public tool arguments, never an agent or session id."""
-    request = {"responsibility": "currency", "command": {"op": op, **args}}
-    return "daily_driver_watch", {"action": "rmb", "key": KEY, "request": json.dumps(request)}
+    request = {"responsibility": responsibility, "command": {"op": op, **args}}
+    return "daily_driver_watch", {"action": "rmb", "key": key, "request": json.dumps(request)}
 
 
 def examine(subjects):
@@ -54,8 +56,12 @@ FIXTURE_JS = """export default pi => {
 
 
 TITLE = ("daily_driver_set_session_title", {"title": "Obligation proof"})
-REGISTER = watch("register", authority="clean-branch-update", plan={"next": "wait-ci", "due": 2000000000000})
+REGISTER = watch("register", authority="observe", plan={"next": "wait-ci", "due": 2000000000000})
 INSPECT = watch("inspect")
+INSTALL_KEY = "pr:github.com/example/project#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac"
+INSTALL_REGISTER = watch("register", key=INSTALL_KEY, responsibility="currency", authority="observe",
+                         plan={"next": "wait-ci", "due": 2000000000000})
+INSTALL_INSPECT = watch("inspect", key=INSTALL_KEY, responsibility="currency")
 DUE = watch("register", authority="observe", plan={"next": "wait-ci", "due": 1})
 TEXT = "fixture.example/team/repo#42: CI failed."
 SCENARIOS = {
@@ -64,6 +70,7 @@ SCENARIOS = {
                            "tasks": [{"agent": "proof", "name": "ChildProof", "task": "RMB_CHILD",
                                       "solutionSpace": "Use only extension tools in this test."}]}),
                  ("wait", {"i": "Waiting for disposable child"})],
+    "RMB_INSTALL": [TITLE, INSTALL_REGISTER, INSTALL_INSPECT],
     "RMB_CHILD": [TITLE, INSPECT, REGISTER, INSPECT],
     "RMB_RESUME": [TITLE, INSPECT],
     "RMB_FORK": [TITLE, REGISTER, INSPECT],
@@ -130,13 +137,16 @@ class Provider(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
 
-def exercise(server, base):
+def exercise(server, base, managed_install=False):
     home = base / "home"
     profile = home / ".omp/agent"
     (profile / "agents").mkdir(parents=True)
     (base / "sandbox").mkdir()
     extension = ROOT / "extensions/daily-driver.js"
-    (profile / "config.yml").write_text(f'model: cold-proof/proof\nextensions:\n  - {json.dumps(str(extension))}\n')
+    config = "model: cold-proof/proof\n"
+    if not managed_install:
+        config += f'extensions:\n  - {json.dumps(str(extension))}\n'
+    (profile / "config.yml").write_text(config)
     (profile / "agents/proof.md").write_text("---\nname: proof\ndescription: Isolated proof\nmodel: cold-proof/proof\n---\nUse the local extension only.\n")
     (profile / "models.yml").write_text(f"""providers:
   cold-proof:
@@ -149,18 +159,126 @@ def exercise(server, base):
         contextWindow: 131072
         maxTokens: 1024
 """)
-    env = {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / "state"),
-           "DAILY_DRIVER_RMB": str(ROOT / "rmb/target/debug/rmb")}
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / "state")}
+    if managed_install:
+        env = {
+            "PATH": os.environ["PATH"], "HOME": str(home),
+            "XDG_STATE_HOME": str(home / "state"), "XDG_CACHE_HOME": str(home / "cache"),
+            "XDG_CONFIG_HOME": str(home / "config"), "XDG_DATA_HOME": str(home / "data"),
+        }
+        subprocess.run(["omp", "plugin", "link", "."], cwd=ROOT, env=env, check=True, timeout=60)
+        fixture_bin = base / "fixture-bin"
+        fixture_bin.mkdir()
+        cargo_log = base / "forbidden-cargo.log"
+        for executable_name in ("cargo", "rustc"):
+            blocker = fixture_bin / executable_name
+            blocker.write_text(f"#!/bin/sh\necho called >> {json.dumps(str(cargo_log))}\nexit 99\n")
+            blocker.chmod(0o755)
+        requests = base / "release-requests"
+        prebuilt = ROOT / "rmb/target/debug/rmb"
+        assert prebuilt.is_file(), "build the test binary before running this proof"
+        python = fixture_bin / "python3"
+        python.write_text(f'''#!{sys.executable}
+import hashlib, json, os, runpy, sys
+from pathlib import Path
+if len(sys.argv) != 4 or not sys.argv[1].endswith("/scripts/rmb_release.py"):
+    os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
+helper, plugin, target = sys.argv[1:]
+module = runpy.run_path(helper)
+binary = Path({str(prebuilt)!r}).read_bytes()
+version, native_target = module["release_identity"](Path(plugin))
+asset = "rmb-" + native_target
+base = "https://github.com/jmcvetta/daily-driver/releases/download/v" + version + "/" + asset
+def download(url, limit):
+    with open({str(requests)!r}, "a") as log:
+        log.write(url + "\\n")
+    if url == base + ".sha256":
+        return (hashlib.sha256(binary).hexdigest() + "  " + asset + "\\n").encode()
+    if url == base:
+        return binary
+    raise AssertionError(url)
+module["acquire"].__defaults__ = (download,)
+sys.argv = [helper, plugin, target]
+sys.exit(module["main"]())
+''')
+        python.chmod(0o755)
+        env["PATH"] = f"{fixture_bin}:{env['PATH']}"
+    else:
+        env["DAILY_DRIVER_RMB"] = str(ROOT / "rmb/target/debug/rmb")
 
-    def session(phase, args=()):
-        rpc = Rpc(base, env, extensions=[extension, str(fixture_ext)], extra_args=args, tools="read,task,wait,bash,rmb_fixture_job")
+    fixture_ext = base / "native-job-fixture.mjs"
+    fixture_ext.write_text(FIXTURE_JS)
+    def session(phase, args=(), timeout=30):
+        rpc = Rpc(base, env, extensions=None if managed_install else [extension, str(fixture_ext)], extra_args=args,
+                  tools="read,task,wait,bash" if managed_install else "read,task,wait,bash,rmb_fixture_job",
+                  timeout=timeout)
         try:
             rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
             rpc.send({"type": "get_state", "id": phase})
-            return rpc.until(lambda f: f.get("id") == phase and f.get("type") == "response")["data"]["sessionFile"]
+            state = rpc.until(lambda f: f.get("id") == phase and f.get("type") == "response")["data"]["sessionFile"]
+            if managed_install:
+                stderr_text = (base / "seed.stderr").read_text(encoding="utf-8")
+                assert "Failed to load extension" not in stderr_text, stderr_text
+                for frame in rpc.seen:
+                    if frame.get("method") == "notify":
+                        encoded = json.dumps(frame)
+                        assert "Remembrancer unavailable" not in encoded and "Remembrancer:" not in encoded, (frame, server.results)
+            return state
         finally:
             rpc.close()
+
+    if managed_install:
+        def tool_text(key):
+            value = server.results.get(key)
+            assert value, (key, server.counts, server.results)
+            if isinstance(value, list):
+                value = value[0]["text"]
+            return value
+
+        def prove_registration(timeout):
+            server.counts.clear()
+            server.results.clear()
+            session("RMB_INSTALL", timeout=timeout)
+            title_result = tool_text("RMB_INSTALL-0")
+            assert title_result and "error" not in str(title_result).lower()[:20], title_result
+            responses = []
+            for call in ("RMB_INSTALL-1", "RMB_INSTALL-2"):
+                response = json.loads(tool_text(call))
+                assert "inspection" in response and not response.get("error"), (call, response)
+                assert response["inspection"]["record"]["plan"]["next"] == "wait-ci", response
+                assert response["inspection"]["agent"]["role"] == "main", response
+                responses.append(response)
+            assert responses[0]["inspection"] == responses[1]["inspection"], (responses, server.results)
+
+        executable = home / ".cargo" / "bin" / "rmb"
+        print("Loading the linked plugin in a fresh unrelated project.", flush=True)
+        prove_registration(timeout=2400)
+        assert executable.is_file() and os.access(executable, os.X_OK)
+        original = executable.stat()
+
+        release_requests = requests.read_text().splitlines()
+        assert len(release_requests) == 2, release_requests
+        assert release_requests[0] == release_requests[1] + ".sha256", release_requests
+        assert not cargo_log.exists(), "installation must not invoke a Rust toolchain"
+
+        print("Checking managed reload without reinstall.", flush=True)
+        prove_registration(timeout=90)
+        current = executable.stat()
+        assert os.path.samestat(original, current) and current.st_mtime_ns == original.st_mtime_ns
+        assert not cargo_log.exists(), "reload must not invoke cargo when managed rmb exists"
+        assert requests.read_text().splitlines() == release_requests
+
+        print("Checking explicit override bypasses installation.", flush=True)
+        override = home / "explicit-rmb"
+        executable.rename(override)
+        env["DAILY_DRIVER_RMB"] = str(override)
+        prove_registration(timeout=90)
+        assert not executable.exists() and override.stat().st_ino == original.st_ino
+        assert not cargo_log.exists(), "override must not invoke cargo"
+        assert requests.read_text().splitlines() == release_requests
+        print("Real register/inspect passed after installation, on reload and with an override.")
+        return
 
     if sys.argv[1:] == ["--migration"]:
         from probe_rmb_migration import proof
@@ -178,8 +296,6 @@ def exercise(server, base):
         (home / "state").mkdir()
         return intonation(base, env, extension, server)
 
-    fixture_ext = base / "native-job-fixture.mjs"
-    fixture_ext.write_text(FIXTURE_JS)
     original = session("RMB_MAIN")
     # Seed a crash snapshot in the disposable store only. The public tool cannot
     # submit evidence. Rust integration tests exercise the actual transitions.
@@ -505,11 +621,15 @@ os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
 
 
 if __name__ == "__main__":
+    managed_install = sys.argv[1:] == ["--managed-install"]
+    modes = ("--pr", "--notice", "--ministration", "--migration", "--intonation", "--managed-install")
+    if sys.argv[1:] and (len(sys.argv) != 2 or sys.argv[1] not in modes):
+        raise SystemExit(f"usage: probe-rmb.py [{' | '.join(modes)}]")
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
         server.results, server.counts, server.deliveries = {}, {}, []
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory(prefix="rmb-proof-") as directory:
-                exercise(server, Path(directory))
+                exercise(server, Path(directory), managed_install)
         finally:
             server.shutdown()

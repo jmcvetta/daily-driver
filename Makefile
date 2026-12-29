@@ -252,11 +252,15 @@ check-title-gate:
 # daily-driver.js with a fake ExtensionAPI and assert the `ask` deny, the
 # primary-worktree mutation guard, the four tools, and package wiring.
 # Credential-free like the other script legs, so it runs on a laptop and CI.
-# Node ships with the harness; no package install is involved.
+# Node ships with the harness; no package install is involved. The release
+# transport check also needs the OpenSSL CLI to create an ephemeral test key.
 check-omp-extension:
 	node scripts/check-omp-extension.mjs
 	node scripts/test-rmb-conflict.mjs
 	node scripts/test-rmb-runtime.mjs
+	node scripts/test-rmb-install.mjs
+	python3 scripts/test-rmb-release.py
+	python3 scripts/test-rmb-release-https.py
 
 # Eight Rust complexity and file-length limits (Clippy, rust-code-analysis, Tokei).
 # Runs without a crate once controls land; fails if Rust sources have no Cargo.toml.

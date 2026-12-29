@@ -4,6 +4,7 @@ import { realpath } from "node:fs/promises";
 import { promisify } from "node:util";
 import { collectRmbServices, connectRmb, installIntonation, invokeRmb, invokeRmbNative, inspectLegacyRmb, registerOwnedRmb } from "./rmb.mjs";
 import { pullRequestIdentity } from "./pr-identity.mjs";
+import { createRmbAvailability, RmbAvailabilityError } from "./rmb-install.mjs";
 
 const LEGACY_CONFIGURATION = ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"];
 const LEGACY_ENTRY = "daily-driver-watch";
@@ -43,7 +44,20 @@ async function readPrHead(host, repository, number, cwd, signal) {
 /** Install the Rust scheduler and forward only native session events. */
 export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	const z = pi.zod;
-	const operations = { collectRmbServices, connectRmb, invokeRmb, invokeRmbNative, inspectLegacyRmb, registerOwnedRmb, readPrHead, ...dependencies };
+	const availability = dependencies.availability ?? createRmbAvailability();
+	availability.ensureAvailable().catch(() => {});
+	const operations = {
+		collectRmbServices, readPrHead, ...dependencies,
+		connectRmb: dependencies.connectRmb ?? ((...args) => connectRmb(...args, availability)),
+		invokeRmb: dependencies.invokeRmb ?? ((ctx, params, signal, api) =>
+			invokeRmb(ctx, params, signal, api, availability)),
+		invokeRmbNative: dependencies.invokeRmbNative ?? ((ctx, operation, signal) =>
+			invokeRmbNative(ctx, operation, signal, availability)),
+		inspectLegacyRmb: dependencies.inspectLegacyRmb ?? ((ctx, api, entries, signal) =>
+			inspectLegacyRmb(ctx, api, entries, signal, { availability })),
+		registerOwnedRmb: dependencies.registerOwnedRmb ?? ((ctx, api, ownerRegister, signal) =>
+			registerOwnedRmb(ctx, api, ownerRegister, signal, availability)),
+	};
 	let lifetime = new AbortController();
 	let current;
 	let session;
@@ -52,7 +66,8 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	let coverage;
 	let lastDiagnostic;
 	let disconnected = false;
-	const send = installIntonation(pi, () => lifetime.signal, () => trigger?.());
+	let resumePromise;
+	const send = installIntonation(pi, () => lifetime.signal, () => trigger?.(), availability);
 
 	function reset(closed = false) {
 		disconnected = closed;
@@ -61,6 +76,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		current = undefined;
 		session = undefined;
 		trigger = undefined;
+		resumePromise = undefined;
 		pendingHints = [];
 		coverage = undefined;
 		lastDiagnostic = undefined;
@@ -72,15 +88,22 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		ctx.ui?.notify?.(`Remembrancer: ${message}`, "error");
 	}
 
-	async function establish(ctx) {
+	async function establish(ctx, requestSignal) {
 		if (disconnected) return false;
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (!id || !ctx.sessionManager?.getSessionFile?.()) return false;
+		if (session !== id) {
+			if (session !== undefined) reset();
+			session = id;
+		}
+		const signal = requestSignal ? AbortSignal.any([lifetime.signal, requestSignal]) : lifetime.signal;
+		current = ctx;
+		signal.throwIfAborted();
+		await availability.waitForAvailability(signal);
+		signal.throwIfAborted();
+		if (ctx.sessionManager.getSessionId() !== id) return false;
 		const entries = ctx.sessionManager.getEntriesView?.() ?? ctx.sessionManager.getEntries?.();
 		if (!Array.isArray(entries) || entries.length < 3) return false;
-		if (session !== id) { reset(); session = id; }
-		const signal = lifetime.signal;
-		current = ctx;
 		const configured = LEGACY_CONFIGURATION.filter(name => process.env[name]);
 		if (!coverage) {
 			const legacy = entries.filter(entry => entry.type === "custom" && entry.customType === LEGACY_ENTRY);
@@ -90,7 +113,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 				coverage = inspected;
 			} else coverage = { ready: true };
 		}
-		if (lifetime.signal.aborted) return false;
+		signal.throwIfAborted();
 		if (configured.length && !coverage.configuration) {
 			const recovery = `Obsolete ${configured.join(", ")} configuration. In the prior installation, stop the matching owner and confirm service termination and pending effects; then remove the setting and restart Omp. Do not transfer a live owner.`;
 			coverage = { ...coverage, ready: false, configuration: configured, error: [coverage.error, recovery].filter(Boolean).join(" ") };
@@ -105,20 +128,30 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		return true;
 	}
 
-	async function resume(ctx) {
+	function resume(ctx) {
+		if (resumePromise) return resumePromise;
 		const id = ctx.sessionManager?.getSessionId?.();
-		try {
-			if (!await establish(ctx)) return;
-			const hints = pendingHints;
-			pendingHints = [];
-			return await trigger({ resume: true, hints });
-		} catch (error) {
-			if (!disconnected && id === session && ctx.sessionManager?.getSessionId?.() === id) diagnostic(ctx, error.message);
-		}
+		const active = lifetime.signal;
+		const pending = (async () => {
+			try {
+				if (!await establish(ctx)) return;
+				const hints = pendingHints;
+				pendingHints = [];
+				trigger({ resume: true, hints });
+			} catch (error) {
+				if (!active.aborted && !disconnected && id === session && ctx.sessionManager?.getSessionId?.() === id) {
+					if (error instanceof RmbAvailabilityError) availability.reportUnavailable(ctx, error);
+					else diagnostic(ctx, error.message);
+				}
+			}
+		})();
+		resumePromise = pending;
+		pending.finally(() => { if (resumePromise === pending) resumePromise = undefined; });
+		return pending;
 	}
 
 	async function native(ctx, operation, signal) {
-		if (!await establish(ctx)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
+		if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
 		const active = lifetime.signal;
 		const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 		return operations.invokeRmbNative(ctx, operation, requestSignal);
@@ -241,7 +274,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	}
 
 	async function registerPr(ctx, url, signal) {
-		if (!await establish(ctx)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
+		if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
 		const active = lifetime.signal;
 		const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 		const identity = pullRequestIdentity(url);
@@ -276,12 +309,12 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 			try {
 				if (params.action === "migration-status") {
 					coverage = undefined;
-					await establish(ctx);
+					await establish(ctx, signal);
 					const result = coverage ?? { ready: false, error: "Native Omp session binding is not yet available." };
 					return { content: [{ type: "text", text: JSON.stringify(result) }], details: result };
 				}
 				if (params.action !== "rmb") throw new Error("Legacy watch actions are retired; use the Remembrancer rmb route.");
-				if (!await establish(ctx)) throw new Error(coverage?.error ?? "Native Omp session binding is not yet available.");
+				if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is not yet available.");
 				const active = lifetime.signal;
 				const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 				let request;
@@ -307,11 +340,11 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	});
 
 	for (const event of ["session_start", "session_switch", "session_branch", "session_tree", "session_compact", "session_clear"]) {
-		pi.on(event, (_event, ctx) => { reset(); return resume(ctx); });
+		pi.on(event, (_event, ctx) => { reset(); void resume(ctx); });
 	}
 	pi.on("session_shutdown", () => reset(true));
 	pi.on("message_end", (_event, ctx) => {
-		if (!trigger && ctx.sessionManager?.getSessionId?.() === session) return resume(ctx);
+		if (!trigger && ctx.sessionManager?.getSessionId?.() === session) void resume(ctx);
 	});
 	pi.on("agent_end", (event, ctx) => {
 		if (!event.willContinue && !trigger && ctx.sessionManager?.getSessionId?.() === session) {

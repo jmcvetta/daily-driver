@@ -7,7 +7,7 @@ import { connectRmb, invokeRmb } from "../extensions/rmb.mjs";
 import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
 const schema = { optional() { return this; }, describe() { return this; } };
-function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation } = {}) {
+function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation, availability } = {}) {
 	const handlers = new Map(), tools = new Map(), connections = [], notices = [], nativeEvents = new Map(), registrations = [];
 	let session = "first";
 	const entries = [1, 2, 3].map(id => ({ id: String(id), timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
@@ -22,6 +22,11 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		isIdle: () => true, hasPendingMessages: () => false,
 		ui: { notify(message) { notices.push(message); } }, setTimeout() { throw new Error("unexpected timer"); }, clearTimer() {} };
 	const deps = {
+		availability: availability ?? {
+			ensureAvailable: async () => "/fixture/rmb",
+			waitForAvailability: async () => "/fixture/rmb",
+			reportUnavailable() {},
+		},
 		async readPrHead() { return head; },
 		async invokeRmbNative(_ctx, operation) {
 			if (operation.owner_issue_generation) return { generation: generation(operation.owner_issue_generation.issue) };
@@ -46,10 +51,11 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	const fire = async (name, event = {}) => {
 		let result;
 		for (const fn of handlers.get(name) ?? []) result = await fn(event, ctx) ?? result;
+		await new Promise(resolve => setImmediate(resolve));
 		return result;
 	};
-	const call = () => tools.get("daily_driver_watch").execute("inspect", { action: "rmb", key: "fixture",
-		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, undefined, undefined, ctx);
+	const call = signal => tools.get("daily_driver_watch").execute("inspect", { action: "rmb", key: "fixture",
+		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, signal, undefined, ctx);
 	const status = () => tools.get("daily_driver_watch").execute("status", { action: "migration-status", key: "fixture" },
 		undefined, undefined, ctx);
 	const registerPr = () => runtime.registerPr(ctx, "https://github.com/example/project/pull/42");
@@ -83,6 +89,62 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	assert.equal(f.connections[1].events.length, 1, "an old session hint cannot wake the new session");
 	await f.nativeEvents.get("daily-driver:rmb-result")({ sessionId: "second", hints: [{ key: "current" }] });
 	assert.deepEqual(f.connections[1].events.at(-1), { hints: [{ key: "current" }] });
+}
+
+{
+	let release;
+	const shared = new Promise(resolve => { release = resolve; });
+	let attempts = 0;
+	const availability = {
+		ensureAvailable() { attempts++; return shared; },
+		waitForAvailability(signal) {
+			return Promise.race([
+				shared,
+				new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true })),
+			]);
+		},
+		reportUnavailable() {},
+	};
+	const f = fixture({ availability });
+	await f.fire("session_start");
+	assert.equal(attempts, 1, "load starts one shared availability check");
+	assert.equal(f.connections.length, 0, "startup does not await acquisition");
+	const controller = new AbortController();
+	const cancelled = f.call(controller.signal);
+	controller.abort();
+	assert.equal((await cancelled).isError, true, "request cancellation does not wait for acquisition");
+	assert.equal(f.connections.length, 0);
+	f.switchSession("second");
+	await f.fire("session_switch");
+	await f.fire("session_compact");
+	await f.fire("message_end");
+	release("/fixture/rmb");
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(f.connections.length, 1, "stale waiters cannot create duplicate connections");
+	assert.equal(f.connections[0].events.length, 1, "the current session resumes once");
+	assert.deepEqual(f.notices, [], "cancelled stale waiters do not warn");
+	await f.fire("session_shutdown");
+	assert.equal(f.connections[0].signal.aborted, true);
+}
+
+{
+	let release;
+	const shared = new Promise(resolve => { release = resolve; });
+	const availability = {
+		ensureAvailable: () => shared,
+		waitForAvailability: signal => Promise.race([
+			shared,
+			new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true })),
+		]),
+		reportUnavailable() {},
+	};
+	const f = fixture({ availability });
+	await f.fire("session_start");
+	await f.fire("session_shutdown");
+	release("/fixture/rmb");
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(f.connections.length, 0, "shutdown cancels the waiter without reconnecting");
+	assert.deepEqual(f.notices, []);
 }
 
 {
@@ -207,7 +269,7 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 		await trigger({ resume: true });
 		assert.equal(notices.length, 1);
 		assert.equal(notices[0][1], "error");
-		assert.match(notices[0][0], /Remembrancer unavailable: Install rmb or upgrade it/u);
+		assert.match(notices[0][0], /Remembrancer unavailable: DAILY_DRIVER_RMB does not name an executable/u);
 		assert.equal(timers.length, 0, "an unavailable binary must not arm a fallback timer");
 		assert.equal(sent.length, 0, "an unavailable binary must not deliver a model wake");
 
@@ -215,8 +277,8 @@ for (const name of ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"]) {
 		const inspect = { action: "rmb", key, request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) };
 		const register = { action: "rmb", key, request: JSON.stringify({ responsibility: "ci", command: {
 			op: "register", authority: "observe", plan: { next: "wait-ci", due: 2000000000000 } } }) };
-		await assert.rejects(invokeRmb(ctx, inspect, undefined, pi), /Install rmb or upgrade it/u);
-		await assert.rejects(invokeRmb(ctx, register, undefined, pi), /Install rmb or upgrade it/u);
+		await assert.rejects(invokeRmb(ctx, inspect, undefined, pi), /DAILY_DRIVER_RMB does not name an executable/u);
+		await assert.rejects(invokeRmb(ctx, register, undefined, pi), /DAILY_DRIVER_RMB does not name an executable/u);
 		assert.ok(entries.some(entry => entry.customType === "daily-driver:rmb-route"),
 			"a failed registration still fences the legacy route");
 		assert.equal(existsSync(join(home, "state", "daily-driver", "rmb")), false,

@@ -7,23 +7,24 @@ Usage:
 
 The documented marketplace commands remain the source of plugin files. This
 entry point runs them, resolves the installed revision with `omp plugin list
---json`, and builds that revision's locked Rust crate with `cargo install
---locked --path` into a private staging directory. Only after the staged
-binary passes a local register/inspect exchange does it replace the managed
-executable at `~/.cargo/bin/rmb`.
+--json`, and downloads its exact versioned release executable. Only after the
+digest and an isolated register/inspect exchange pass does it publish the
+managed executable at `~/.cargo/bin/rmb`.
 
 An absolute DAILY_DRIVER_RMB override is verified and left untouched; setup
 never replaces it and never falls back to the managed path when an override is
-missing or incompatible. Plugin update, Cargo, build and smoke-test failures
+missing or incompatible. Plugin update, download, digest and smoke-test failures
 exit non-zero and leave any prior managed executable intact. Obligation state
 under `$XDG_STATE_HOME/daily-driver/rmb` is never modified here.
 """
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -160,42 +161,6 @@ def update_plugin(omp: str, action: str) -> None:
     raise SetupError(f"unknown action: {action}")
 
 
-def source_fingerprint(install_path: Path) -> str:
-    """Hash the installed plugin revision's locked Rust build inputs.
-
-    The crate version can remain unchanged across plugin revisions, so install
-    freshness compares source bytes rather than Cargo's package version.
-    """
-    digest = hashlib.sha256()
-
-    def add_bytes(label: str, data: bytes) -> None:
-        digest.update(label.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(str(len(data)).encode("ascii"))
-        digest.update(b"\0")
-        digest.update(data)
-
-    rmb_dir = install_path / "rmb"
-    for root, directories, files in os.walk(rmb_dir, followlinks=False):
-        directories[:] = sorted(name for name in directories if name not in {"target", ".git"})
-        for name in sorted(files):
-            path = Path(root) / name
-            relative = path.relative_to(install_path).as_posix()
-            if path.is_symlink():
-                add_bytes(relative, b"symlink:" + os.readlink(path).encode("utf-8"))
-            elif path.is_file():
-                add_bytes(relative, path.read_bytes())
-    for extra in (install_path / "rust-toolchain.toml", install_path / "clippy.toml"):
-        if extra.is_file():
-            add_bytes(extra.relative_to(install_path).as_posix(), extra.read_bytes())
-    cargo_config = install_path / ".cargo"
-    if cargo_config.is_dir():
-        for path in sorted(cargo_config.rglob("*")):
-            if path.is_file() and not path.is_symlink():
-                add_bytes(path.relative_to(install_path).as_posix(), path.read_bytes())
-    return digest.hexdigest()
-
-
 def rmb_envelope(command: dict) -> bytes:
     """Serialize one version 1 rmb obligation request for the smoke exchange."""
     request = {"responsibility": "ci", "command": command}
@@ -272,7 +237,7 @@ def verify_rmb(executable: Path) -> None:
 
 def current_install_is_matching(target: Path, stamp_path: Path, fingerprint: str) -> bool:
     """Return whether the managed binary and its recorded source are current."""
-    if target.is_symlink() or not target.is_file():
+    if target.is_symlink() or not target.is_file() or not os.access(target, os.X_OK):
         return False
     try:
         stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
@@ -280,7 +245,7 @@ def current_install_is_matching(target: Path, stamp_path: Path, fingerprint: str
         return False
     if not isinstance(stamp, dict) or stamp.get("version") != 1:
         return False
-    if stamp.get("source_sha256") != fingerprint:
+    if stamp.get("release") != fingerprint:
         return False
     return stamp.get("binary_sha256") == sha256_file(target)
 
@@ -329,7 +294,28 @@ def commit_managed_install(
     stamp_path: Path,
     binary_data: bytes,
     stamp_data: bytes,
-) -> None:
+    replace: bool = True,
+) -> bool:
+    """Serialize setup publications in the managed stamp directory."""
+    try:
+        stamp_path.parent.mkdir(parents=True, exist_ok=True)
+        directory = os.open(stamp_path.parent, os.O_RDONLY)
+    except OSError as error:
+        raise SetupError(f"could not access the managed executable directory: {error}") from None
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        return _commit_managed_install_locked(target, stamp_path, binary_data, stamp_data, replace)
+    finally:
+        os.close(directory)
+
+
+def _commit_managed_install_locked(
+    target: Path,
+    stamp_path: Path,
+    binary_data: bytes,
+    stamp_data: bytes,
+    replace: bool,
+) -> bool:
     """Replace the executable and its stamp without losing the prior binary.
 
     The stamp is written before the executable so a stamp-write failure leaves
@@ -359,6 +345,7 @@ def commit_managed_install(
             ) from None
         try:
             try:
+                stamp_identity = stamp_temp.stat()
                 os.replace(stamp_temp, stamp_path)
             except OSError as error:
                 raise SetupError(
@@ -366,13 +353,23 @@ def commit_managed_install(
                 ) from None
             stamp_temp = None
             try:
-                os.replace(binary_temp, target)
+                if replace:
+                    os.replace(binary_temp, target)
+                else:
+                    os.link(binary_temp, target)
             except OSError as error:
                 try:
-                    restore_stamp(stamp_path, prior_stamp)
+                    try:
+                        current = stamp_path.lstat()
+                    except FileNotFoundError:
+                        current = None
+                    if current is not None and (current.st_dev, current.st_ino) == (stamp_identity.st_dev, stamp_identity.st_ino):
+                        restore_stamp(stamp_path, prior_stamp)
                 except OSError as rollback_error:
                     try:
-                        stamp_path.unlink(missing_ok=True)
+                        current = stamp_path.lstat()
+                        if (current.st_dev, current.st_ino) == (stamp_identity.st_dev, stamp_identity.st_ino):
+                            stamp_path.unlink()
                     except OSError:
                         pass
                     raise SetupError(
@@ -380,66 +377,60 @@ def commit_managed_install(
                         f"but the install stamp could not be restored ({rollback_error}); "
                         f"remove {stamp_path} before rerunning"
                     ) from None
+                if not replace and isinstance(error, FileExistsError):
+                    if target.is_symlink() or not target.is_file():
+                        raise SetupError("concurrent managed rmb is not a regular file") from None
+                    try:
+                        verify_rmb(target)
+                    except SetupError as winner_error:
+                        raise SetupError(f"concurrent managed rmb is incompatible: {winner_error}") from None
+                    return False
                 raise SetupError(
                     f"could not replace the managed executable: {error}; prior rmb was preserved"
                 ) from None
-            binary_temp = None
+            if replace:
+                binary_temp = None
         finally:
             remove_staged(stamp_temp)
     finally:
         remove_staged(binary_temp)
+    return True
 
 
-def build_and_install(
-    cargo: str,
+def download_and_install(
+    release: dict,
     install_path: Path,
     target: Path,
     stamp_path: Path,
     fingerprint: str,
-) -> None:
-    """Build the installed revision privately and replace only after success."""
-    rmb_dir = install_path / "rmb"
-    cache_home = os.environ.get("XDG_CACHE_HOME") or str(Path(os.environ["HOME"]) / ".cache")
-    target_cache = Path(cache_home) / "daily-driver" / "rmb-target"
-    target_cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="rmb-build-") as temporary:
-        stage = Path(temporary)
-        root = stage / "root"
-        environment = os.environ.copy()
-        environment["CARGO_TARGET_DIR"] = str(target_cache)
-        built = subprocess.run(
-            [cargo, "install", "--locked", "--path", str(rmb_dir), "--root", str(root)],
-            cwd=str(install_path),
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if built.returncode != 0:
-            detail = "\n".join(part for part in (built.stdout, built.stderr) if part).strip()
-            message = f"cargo install failed (exit {built.returncode}); existing rmb was not replaced"
-            raise SetupError(f"{message}\n{detail}" if detail else message)
-        staged = root / "bin/rmb"
-        if staged.is_symlink() or not staged.is_file() or not os.access(staged, os.X_OK):
-            raise SetupError("cargo install produced no runnable rmb binary; existing rmb was not replaced")
-        try:
-            verify_rmb(staged)
-        except SetupError as error:
-            raise SetupError(f"{error}; existing rmb was not replaced") from None
-        data = staged.read_bytes()
-        binary_digest = hashlib.sha256(data).hexdigest()
-        if (target.exists() or target.is_symlink()) and (target.is_symlink() or not target.is_file()):
-            raise SetupError(f"managed rmb path is not a regular file: {target}")
-        stamp = {
-            "version": 1,
-            "source_sha256": fingerprint,
-            "binary_sha256": binary_digest,
-        }
-        stamp_data = (json.dumps(stamp, sort_keys=True) + "\n").encode("utf-8")
-        commit_managed_install(target, stamp_path, data, stamp_data)
+    replace: bool,
+) -> bool:
+    """Verify a release before replacing an explicitly upgraded executable."""
+    try:
+        data, _, _ = release["acquire"](install_path)
+    except release["ReleaseError"] as error:
+        raise SetupError(f"{error}; existing rmb was not replaced") from None
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise SetupError(f"could not create the managed executable directory: {error}") from None
+    with tempfile.TemporaryDirectory(prefix=".rmb-release-", dir=target.parent) as temporary:
+        staged = Path(temporary) / "rmb"
+        staged.write_bytes(data)
+        staged.chmod(0o700)
+        verify_rmb(staged)
+    if (target.exists() or target.is_symlink()) and (target.is_symlink() or not target.is_file()):
+        raise SetupError(f"managed rmb path is not a regular file: {target}")
+    stamp = {
+        "version": 1,
+        "release": fingerprint,
+        "binary_sha256": hashlib.sha256(data).hexdigest(),
+    }
+    stamp_data = (json.dumps(stamp, sort_keys=True) + "\n").encode("utf-8")
+    return commit_managed_install(target, stamp_path, data, stamp_data, replace=replace)
 
 
-def require_prerequisites() -> tuple[str, str | None, Path | None]:
+def require_prerequisites() -> tuple[str, Path | None]:
     """Resolve executables and the managed or overridden executable path."""
     home_value = os.environ.get("HOME")
     if not home_value or not Path(home_value).is_absolute():
@@ -457,14 +448,12 @@ def require_prerequisites() -> tuple[str, str | None, Path | None]:
             errors.append("DAILY_DRIVER_RMB must be an absolute executable path")
         elif not override.is_file() or not os.access(override, os.X_OK):
             errors.append(f"DAILY_DRIVER_RMB points to a missing or non-executable file: {override}")
-    cargo: str | None = None
     if override is None:
-        cargo = shutil.which("cargo")
-        if cargo is None:
-            errors.append("cargo is not on PATH; install the Rust toolchain pinned in rust-toolchain.toml")
         target = home / MANAGED_EXECUTABLE
         if (target.exists() or target.is_symlink()) and (target.is_symlink() or not target.is_file()):
             errors.append(f"managed rmb path is not a regular file: {target}")
+        elif target.exists() and not os.access(target, os.X_OK):
+            errors.append(f"managed rmb path is not executable: {target}")
     if errors:
         raise SetupError("\n".join(errors))
     assert omp is not None
@@ -476,34 +465,41 @@ def require_prerequisites() -> tuple[str, str | None, Path | None]:
                 f"DAILY_DRIVER_RMB {override} is incompatible: {error}. "
                 "Fix or unset the override; no fallback to the managed executable was attempted."
             ) from None
-    return omp, cargo, override
+    return omp, override
 
 
 def run(action: str) -> None:
     """Perform one install or upgrade."""
-    omp, cargo, override = require_prerequisites()
+    omp, override = require_prerequisites()
     update_plugin(omp, action)
     if override is not None:
         print(f"rmb: using explicit DAILY_DRIVER_RMB={override}; managed executable unchanged")
         return
     entries = plugin_entries(omp)
     install_path = resolve_install_path(entries)
-    rmb_dir = install_path / "rmb"
-    if not (rmb_dir / "Cargo.toml").is_file() or not (rmb_dir / "Cargo.lock").is_file():
-        raise SetupError(
-            f"installed plugin revision {install_path} has no locked rmb crate; "
-            "this revision is incompatible with the Omp setup entry point"
-        )
-    fingerprint = source_fingerprint(install_path)
+    try:
+        release = runpy.run_path(str(install_path / "scripts/rmb_release.py"))
+        version, native_target = release["release_identity"](install_path)
+    except (OSError, KeyError) as error:
+        raise SetupError("installed plugin has no release acquisition helper") from error
+    except release["ReleaseError"] as error:
+        raise SetupError(str(error)) from None
+    fingerprint = f"{version}:{native_target}"
     home = Path(os.environ["HOME"])
     target = home / MANAGED_EXECUTABLE
     stamp_path = home / INSTALL_STAMP
     if current_install_is_matching(target, stamp_path, fingerprint):
         print(f"rmb: {target} is already current for the installed plugin revision")
         return
-    assert cargo is not None
-    build_and_install(cargo, install_path, target, stamp_path, fingerprint)
-    print(f"rmb: installed {target} from {rmb_dir}")
+    if action == "install" and target.exists():
+        verify_rmb(target)
+        print(f"rmb: preserving existing managed executable {target}")
+        return
+    installed = download_and_install(release, install_path, target, stamp_path, fingerprint, replace=action == "upgrade")
+    if installed:
+        print(f"rmb: installed {target} from release v{version} ({native_target})")
+    else:
+        print(f"rmb: using validated concurrent executable {target}")
 
 
 def main(argv: list[str]) -> int:

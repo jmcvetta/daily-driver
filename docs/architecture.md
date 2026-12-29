@@ -313,13 +313,26 @@ a disposable journal, local provider and loopback GitHub endpoint.
 
 ### Live Remembrancer scheduling
 
+The Omp extension starts one non-blocking, load-scoped check for the managed
+Remembrancer executable before journal readiness. Only an absent managed path
+triggers acquisition: a broken symlink, non-regular or non-executable entry and
+an explicit `DAILY_DRIVER_RMB` override never trigger a replacement. The plugin
+selects the exact installed plugin release and native target, verifies the
+published SHA-256 metadata and tests the executable in isolated state before
+publishing by hard link without replacing a concurrent winner. Staging is
+removed after acquisition. Active sessions await the shared result before
+any Rust exchange; cancellation and session changes cancel the waiter, not the
+installation. An unavailable result is reported once per load from a live context,
+disables Remembrancer for that load without a fallback scheduler, and a later
+plugin load can try again.
+
 PR, standalone review and epic work uses `daily_driver_watch` action `rmb`.
- Legacy watch actions, supervisor activation and PR-tagged reminders are
- retired. Incomplete migration or an obsolete supervisor configuration is a
- visible coverage gap, not permission to start another scheduler. Omp can
- already have dequeued an old agent-attributed wake before this adapter sees it:
- the adapter removes its text from model context but cannot retract that turn.
- Real user input, including identical text, remains in context.
+Legacy watch actions, supervisor activation and PR-tagged reminders are
+retired. Incomplete migration or an obsolete supervisor configuration is a
+visible coverage gap, not permission to start another scheduler. Omp can
+already have dequeued an old agent-attributed wake before this adapter sees it:
+the adapter removes its text from model context but cannot retract that turn.
+Real user input, including identical text, remains in context.
 
 One Rust pass shares GitHub reads, not decisions. The PR owner has separate
 currency, CI, review and landing records. A standalone review checks CI

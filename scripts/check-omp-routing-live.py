@@ -471,6 +471,13 @@ export default function(pi) {
 }''', encoding="utf-8")
             env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "TERM", "DAILY_DRIVER_RMB") if key in os.environ}
             env.update(HOME=str(home))
+            fake_rmb = home / ".cargo" / "bin" / "rmb"
+            fake_rmb.parent.mkdir(parents=True, exist_ok=True)
+            fake_rmb.write_text(
+                "#!/bin/sh\ncat >/dev/null\necho '{\"version\":1,\"allow\":true,\"inspection\":{},\"deadline\":null}'\n",
+                encoding="utf-8",
+            )
+            fake_rmb.chmod(0o700)
             env["OFFLINE_PROVIDER_URL"] = f"http://127.0.0.1:{server.server_address[1]}/v1"
             settings_dir = base / "settings-global"
             settings_dir.mkdir()

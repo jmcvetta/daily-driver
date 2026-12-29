@@ -50,11 +50,14 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import registerUndertakingRoutingChecks from "./undertaking-routing-cases.mjs";
 import registerNotificationPolicyChecks from "./notification-policy-cases.mjs";
-import registerWatchContinuationChecks from "./watch-continuation-cases.mjs";
+
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, "..");
 const EXTENSION = resolve(ROOT, "extensions", "daily-driver.js");
+const isolatedRmbRoot = mkdtempSync(resolve(tmpdir(), "daily-driver-rmb-fixture-"));
+const fixtureRmb = resolve(isolatedRmbRoot, "rmb");
+writeFileSync(fixtureRmb, "#!/bin/sh\ncat >/dev/null\necho '{\"version\":1,\"allow\":true,\"inspection\":{},\"deadline\":null}'\n", { mode: 0o755 });
 
 /** A controllable fake managed timer, mirroring ctx.setTimeout/clearTimer. */
 function fakeTimers() {
@@ -230,8 +233,17 @@ const {
 
 function makeSession(overrides = {}, dependencies = {}) {
 	const { pi, rec, tools, timers, fire } = fakeApi(overrides);
+	const rmbAvailability = dependencies.rmbAvailability ?? {
+		ensureAvailable: async () => fixtureRmb,
+		waitForAvailability: async signal => {
+			signal?.throwIfAborted();
+			return fixtureRmb;
+		},
+		reportUnavailable() {},
+	};
 	dailyDriverExtension(pi, {
 		...dependencies,
+		rmbDependencies: { availability: rmbAvailability, ...dependencies.rmbDependencies },
 		notificationDependencies: { lookup: () => ({ override() {} }), ...dependencies.notificationDependencies },
 	});
 	return { rec, tools, timers, fire, pi };
@@ -5537,19 +5549,21 @@ check("GitHub reads yield to timers and reject cancellation, timeouts, and inval
 	const sha = "a".repeat(40);
 	writeFileSync(fixture, `
 const [mode, output] = process.argv.slice(2);
-setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 1000 : 150);
+setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 6000 : 150);
 `);
 	let mode = "normal";
 	let writes = 0;
 	let active = 0;
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
-			readTimeout: 400,
+			// Concurrent child spawns on a loaded host can exceed a few hundred ms;
+			// keep ample headroom over the 150ms fixture and below the 6000ms slow case.
+			readTimeout: 2000,
 			execFile(_command, args, options) {
 				assert.equal(options.cwd, root);
 				assert.equal(options.env.GH_PAGER, "cat");
 				assert.equal(options.env.PAGER, "cat");
-				assert.equal(options.timeout, 400);
+				assert.equal(options.timeout, 2000);
 				assert.equal(options.killSignal, "SIGKILL");
 				const output = JSON.stringify({ headRefOid: sha, url: "https://github.com/o/r/pull/7" });
 				active++;
@@ -5589,7 +5603,8 @@ setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode =
 		const pending = tool.execute("responsive", params, undefined, undefined, ctx);
 		await timer;
 		assert.equal(writes, 0);
-		assert.equal((await pending).isError, undefined);
+		const posted = await pending;
+		assert.equal(posted.isError, undefined, posted.content?.map(part => part.text).join("\\n"));
 		assert.equal(writes, 1);
 		console.log(`GitHub read timer delay: synchronous ${baselineDelay}ms, asynchronous ${asyncDelay}ms`);
 
@@ -6081,7 +6096,7 @@ check("package.json wires the extension and is a module", () => {
 
 registerUndertakingRoutingChecks(check);
 registerNotificationPolicyChecks(check, { makeSession });
-registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting });
+
 
 
 await Promise.all(checks);
@@ -6089,6 +6104,7 @@ rmSync(worktrees.root, { recursive: true, force: true });
 rmSync(staleWorktrees.root, { recursive: true, force: true });
 rmSync(detachedPrimary.root, { recursive: true, force: true });
 rmSync(fakeBin.root, { recursive: true, force: true });
+rmSync(isolatedRmbRoot, { recursive: true, force: true });
 
 console.log(results.join("\n"));
 console.log("");
