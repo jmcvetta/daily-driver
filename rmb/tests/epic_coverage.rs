@@ -389,7 +389,7 @@ fn three_child_matrix_varies_capacity_holds_and_blocker_closure() {
 
     let unknown_cap = snapshot(three_spec(), &jobs_bundle(vec![job_row("job-a", "running", None)], None), &binds, &BTreeMap::new());
     assert!(unknown_cap.workers.complete, "job inventory completeness does not depend on capacity");
-    assert_eq!(unknown_cap.child(A).unwrap().verdict(None), ChildVerdict::CoveredByWorker);
+    assert_eq!(unknown_cap.child(A).unwrap().verdict(unknown_cap.workers.capacity), ChildVerdict::CoveredByWorker);
     assert_eq!(unknown_cap.child(C).unwrap().verdict(unknown_cap.workers.capacity), ChildVerdict::Unknown);
     assert!(unknown_cap.uncovered().is_empty(), "unknown capacity never intones as free capacity");
 
@@ -420,14 +420,38 @@ fn job_inventory_and_capacity_are_independent_per_child() {
     let no_jobs = json!({"available_slots": 2});
     let unbound = snapshot(spec.clone(), &no_jobs, &WorkerBindings::new(), &BTreeMap::new());
     assert!(!unbound.workers.complete);
-    assert_eq!(unbound.workers.capacity, Some(2));
-    assert_eq!(unbound.child(A).unwrap().verdict(Some(2)), ChildVerdict::RunnableUnassigned);
-    assert_eq!(unbound.child(B).unwrap().verdict(Some(2)), ChildVerdict::Constrained);
+    assert_eq!(unbound.workers.capacity, WorkerCapacity::AvailableSlots(2));
+    assert_eq!(unbound.child(A).unwrap().verdict(unbound.workers.capacity), ChildVerdict::RunnableUnassigned);
+    assert_eq!(unbound.child(B).unwrap().verdict(unbound.workers.capacity), ChildVerdict::Constrained);
 
     let bound = snapshot(spec, &no_jobs, &bindings(&[(A, "missing"), (B, "also-missing")]), &BTreeMap::new());
-    assert_eq!(bound.child(A).unwrap().verdict(Some(2)), ChildVerdict::Unknown);
-    assert_eq!(bound.child(B).unwrap().verdict(None), ChildVerdict::Constrained);
+    assert_eq!(bound.child(A).unwrap().verdict(bound.workers.capacity), ChildVerdict::Unknown);
+    assert_eq!(bound.child(B).unwrap().verdict(WorkerCapacity::Unknown), ChildVerdict::Constrained);
     assert!(bound.uncovered().is_empty(), "unavailable bound inventory must not become unassigned work");
+}
+
+#[test]
+fn worker_capacity_prefers_safe_exact_counts_and_only_falls_back_to_booleans() {
+    use WorkerCapacity::{AvailableSlots, Free, Full, Unknown};
+
+    for (slots, at_capacity, expected) in [
+        (json!(0), json!(false), AvailableSlots(0)),
+        (json!(7), json!(true), AvailableSlots(7)),
+        (json!(9_007_199_254_740_991u64), Value::Null, AvailableSlots(9_007_199_254_740_991)),
+        (json!(9_007_199_254_740_992u64), json!(false), Unknown),
+        (json!(9_007_199_254_740_992u64), Value::Null, Unknown),
+        (json!(-1), json!(true), Unknown),
+        (json!(1.5), json!(false), Unknown),
+        (json!("2"), json!("false"), Unknown),
+        (json!(true), json!(0), Unknown),
+        (Value::Null, json!(true), Full),
+        (Value::Null, json!(false), Free),
+        (Value::Null, Value::Null, Unknown),
+    ] {
+        let bundle = json!({"available_slots": slots, "at_capacity": at_capacity, "manager_jobs": []});
+        let workers = parse_worker_inventory(Some(&bundle));
+        assert_eq!(workers.capacity, expected, "{bundle}");
+    }
 }
 
 #[test]
@@ -448,7 +472,7 @@ fn lost_result_absent_job_and_research_without_pr_have_exact_semantics() {
 
     // Bound job absent from native inventory leaves A unknown (never runnable-unassigned); unbound C still intones.
     let absent_a = snapshot(three_spec(), &jobs_bundle(vec![], Some(2)), &binds, &BTreeMap::new());
-    assert!(absent_a.child(A).unwrap().worker_unknown && absent_a.child(A).unwrap().verdict(Some(2)) == ChildVerdict::Unknown);
+    assert!(absent_a.child(A).unwrap().worker_unknown && absent_a.child(A).unwrap().verdict(absent_a.workers.capacity) == ChildVerdict::Unknown);
     assert_eq!(absent_a.uncovered(), vec![C]);
 
     // Research child needs no PR for progress and is not stalled by absent PR alone.
@@ -658,6 +682,89 @@ fn stdio_bound_worker_without_capacity_is_covered_but_missing_inventory_is_not()
 }
 
 #[test]
+fn stdio_boolean_capacity_without_bound_ids_controls_gap_and_notice() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    let key = epic_key(ep, EPIC);
+    tool(dir.path(), ep, &key, "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+
+    let request = native_pass(dir.path(), ep, json!([{}]), None);
+    assert_eq!(request["native_sources"], json!(["jobs"]));
+    assert!(request["worker_job_ids"].as_array().is_none_or(Vec::is_empty), "{request}");
+
+    let full = native_pass(dir.path(), ep, json!([{}]), Some(json!({"at_capacity": true})));
+    assert_eq!(full["tickets"], json!([]), "{full}");
+    assert!(full["notice"].is_null(), "{full}");
+    let child_key = epic_key(ep, C);
+    for (key, scope) in [(&key, "epic"), (&child_key, "child")] {
+        let record = &inspect(dir.path(), ep, key, scope)["record"];
+        assert!(record["last_success"].is_u64() && record["failure"].is_null(), "{record}");
+        assert!(record["attention"].is_null(), "{record}");
+    }
+    let last_success = inspect(dir.path(), ep, &child_key, "child")["record"]["last_success"].clone();
+
+    let resume = json!([{"resume": true}]);
+    let unknown = native_pass(dir.path(), ep, resume.clone(), Some(json!({"at_capacity": "false"})));
+    assert_eq!(unknown["tickets"], json!([]), "{unknown}");
+    assert!(unknown["notice"].as_str().is_some_and(|notice| notice.contains("native worker capacity unavailable")), "{unknown}");
+    let child = &inspect(dir.path(), ep, &child_key, "child")["record"];
+    assert_eq!(child["failure"][0], "incomplete", "{child}");
+    assert_eq!(child["last_success"], last_success, "{child}");
+
+    let free = json!({"at_capacity": false});
+    let recovered = native_pass(dir.path(), ep, resume.clone(), Some(free.clone()));
+    assert!(recovered["notice"].is_null(), "{recovered}");
+    assert_eq!(recovered["tickets"].as_array().unwrap().len(), 1, "{recovered}");
+    let text = finish_delivery(dir.path(), ep, &recovered["tickets"][0]);
+    assert!(text.contains(&format!("#{A}")) && text.contains(&format!("#{C}"))
+        && !text.contains(&format!("#{B}")) && text.contains("no automatic dispatch"), "{text}");
+    let child = &inspect(dir.path(), ep, &child_key, "child")["record"];
+    assert!(child["failure"].is_null(), "{child}");
+
+    let full_again = native_pass(dir.path(), ep, resume.clone(), Some(json!({"at_capacity": true})));
+    assert_eq!(full_again["tickets"], json!([]), "{full_again}");
+    let free_again = native_pass(dir.path(), ep, resume, Some(free));
+    assert_eq!(free_again["tickets"], json!([]), "full capacity does not clear an unresolved notice: {free_again}");
+    assert_eq!(gh.source_mutations(), 0);
+}
+
+#[test]
+fn stdio_boolean_capacity_with_bound_job_waits_when_full_and_isolates_missing_job() {
+    let (gh, _) = graph_server(three_spec());
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    tool(dir.path(), ep, &epic_key(ep, EPIC), "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    bind_child(dir.path(), ep, A, "job-a");
+
+    let full = json!({"at_capacity": true, "manager_jobs": [job_row("job-a", "running", None)]});
+    let resume = json!([{"resume": true}]);
+    let waiting = native_pass(dir.path(), ep, resume.clone(), Some(full));
+    assert_eq!(waiting["tickets"], json!([]), "{waiting}");
+    assert!(waiting["notice"].is_null(), "{waiting}");
+    let a_key = epic_key(ep, A);
+    let known = inspect(dir.path(), ep, &a_key, "child")["record"]["last_success"].clone();
+    assert!(known.is_u64());
+
+    let reply = native_pass(dir.path(), ep, resume, Some(json!({"at_capacity": false})));
+    assert_eq!(reply["tickets"].as_array().unwrap().len(), 1, "{reply}");
+    assert!(!reply["notice"].as_str().is_some_and(|notice| notice.contains("native worker capacity unavailable")), "{reply}");
+    let affected = &inspect(dir.path(), ep, &a_key, "child")["record"];
+    assert_eq!(affected["failure"][0], "incomplete", "{affected}");
+    assert_eq!(affected["last_success"], known, "{affected}");
+    let unbound = &inspect(dir.path(), ep, &epic_key(ep, C), "child")["record"];
+    assert!(unbound["last_success"].is_u64() && unbound["failure"].is_null(), "{unbound}");
+    let text = finish_delivery(dir.path(), ep, &reply["tickets"][0]);
+    assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{A}"))
+        && !text.contains(&format!("#{B}")), "{text}");
+    assert_eq!(gh.source_mutations(), 0);
+}
+
+#[test]
 fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
     let (gh, _) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();
@@ -677,10 +784,10 @@ fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
     assert_eq!(gh.requests().len(), calls_before, "native_sources pass one performs zero GitHub reads");
     assert_eq!(inspect(dir.path(), ep, &epic_key(ep, EPIC), "epic")["record"]["last_success"], Value::Null);
 
-    // Pass 2 with durable assign binding on A so A is covered immediately.
+    // Pass 2 with durable assign binding on A and boolean-only free capacity.
     bind_child(dir.path(), ep, A, "job-a");
     let job_a = job_row("job-a", "running", None);
-    let bundle = jobs_bundle(vec![job_a], Some(3));
+    let bundle = json!({"manager_jobs": [job_a], "at_capacity": false});
     let before_batch = graphql_calls(&gh, "RmbBatch").len();
     let pass2 = native_pass(dir.path(), ep, json!([{}]), Some(bundle.clone()));
     assert_eq!(graphql_calls(&gh, "RmbBatch").len() - before_batch, 2, "one blocker batch + one closing-PR batch for whole epic");
@@ -688,7 +795,8 @@ fn stdio_two_pass_binds_worker_delivers_about_c_and_uses_one_timer() {
     let deadline = pass2["deadline"].as_u64().unwrap();
     assert!(deadline <= pr_due && deadline >= pr_due - 2_000, "earliest combined epic+PR deadline returned: {deadline} vs {pr_due}");
     let text = finish_delivery(dir.path(), ep, &pass2["tickets"][0]);
-    assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{A}")), "message names uncovered C only: {text}");
+    assert!(text.contains(&format!("#{C}")) && !text.contains(&format!("#{A}"))
+        && !text.contains(&format!("#{B}")), "message names uncovered C only: {text}");
     assert!(text.contains("no automatic dispatch"));
 
     // Duplicate hints for the settled matter never replenish or repeat Intonation.
@@ -946,7 +1054,7 @@ fn exact_job_id_binding_missing_worker_and_duplicate_binding_isolation() {
     let binds = bindings(&[(A, "gone-job")]);
     let snap1 = gather_with(&graph_server(three_spec()).0, &native1, &binds, &ChildHoldMap::new()).unwrap();
     let ca = snap1.child(A).unwrap();
-    assert!(ca.live_jobs.is_empty() && ca.worker_unknown && ca.verdict(Some(3)) == ChildVerdict::Unknown);
+    assert!(ca.live_jobs.is_empty() && ca.worker_unknown && ca.verdict(snap1.workers.capacity) == ChildVerdict::Unknown);
     assert!(!snap1.child(C).unwrap().worker_unknown, "unknown bound worker of A does not leak to C");
     assert_eq!(snap1.uncovered(), vec![C]);
 
@@ -966,7 +1074,7 @@ fn exact_job_id_binding_missing_worker_and_duplicate_binding_isolation() {
     let snap3 = gather_with(&graph_server(three_spec()).0, &native3, &exact_binds, &holds).unwrap();
     assert_eq!(snap3.child(A).unwrap().live_jobs, vec!["job-a"], "exact job ID covers its bound child");
     assert!(!snap3.child(A).unwrap().worker_unknown);
-    assert_eq!(snap3.child(C).unwrap().verdict(Some(3)), ChildVerdict::Constrained, "held C constraint stays local");
+    assert_eq!(snap3.child(C).unwrap().verdict(snap3.workers.capacity), ChildVerdict::Constrained, "held C constraint stays local");
 }
 
 #[test]
@@ -1141,7 +1249,7 @@ fn native_api_row_shape_and_durable_binding_unknowns_stay_per_child() {
     let binds = bindings(&[(C, "gone-job")]);
     let snap = gather_with(&graph_server(three_spec()).0, &native, &binds, &ChildHoldMap::new()).unwrap();
     assert!(snap.workers.complete, "id-less malformed row is not a global capacity failure");
-    assert!(snap.child(C).unwrap().worker_unknown && snap.child(C).unwrap().verdict(Some(3)) == ChildVerdict::Unknown);
+    assert!(snap.child(C).unwrap().worker_unknown && snap.child(C).unwrap().verdict(snap.workers.capacity) == ChildVerdict::Unknown);
     assert!(!snap.child(A).unwrap().worker_unknown, "malformed row without ID never leaks to unbound sibling A");
     assert_eq!(snap.uncovered(), vec![A], "complete sibling A remains eligible for coordinator Intonation");
 
@@ -1221,7 +1329,7 @@ fn stdio_omitted_closing_pr_page_unknown_never_intones() {
     assert!(c_rec["last_success"].is_null() && c_rec["failure"][0] == json!("incomplete"));
     let native = native_jobs(&bundle);
     let snap = gather_with(&gh, &native, &WorkerBindings::new(), &ChildHoldMap::new()).unwrap();
-    assert_eq!(snap.child(C).unwrap().verdict(Some(3)), ChildVerdict::Unknown);
+    assert_eq!(snap.child(C).unwrap().verdict(snap.workers.capacity), ChildVerdict::Unknown);
 }
 
 #[test]

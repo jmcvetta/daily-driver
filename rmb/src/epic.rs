@@ -97,11 +97,25 @@ pub struct WorkerJob {
     pub agent_id: Option<String>,
 }
 
-/// Owner-visible native job facts and native numeric capacity.
+/// Native worker capacity, preserving an exact count when reported.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WorkerCapacity {
+    /// Exact number of free slots from native `availableSlots`.
+    AvailableSlots(u64),
+    /// Native `atCapacity` is false; the exact count is unknown.
+    Free,
+    /// Native `atCapacity` is true; no exact count was reported.
+    Full,
+    /// No valid native capacity evidence was reported.
+    #[default]
+    Unknown,
+}
+
+/// Owner-visible native job facts and capacity, obtained independently.
 #[derive(Clone, Debug, Default)]
 pub struct WorkerInventory {
-    /// Native `availableSlots` only; never derived from job list lengths.
-    pub capacity: Option<u64>,
+    /// Native capacity evidence, never derived from job list lengths.
+    pub capacity: WorkerCapacity,
     /// Parsed owner-visible job rows.
     pub jobs: Vec<WorkerJob>,
     /// Whether the owner-visible job list is available, independently of capacity.
@@ -148,7 +162,7 @@ pub enum ChildVerdict {
 
 impl ChildCoverage {
     /// Verdict using confirmed native capacity and the child's hold state.
-    pub fn verdict(&self, capacity: Option<u64>) -> ChildVerdict {
+    pub fn verdict(&self, capacity: WorkerCapacity) -> ChildVerdict {
         if !self.open || self.held {
             return if self.open { ChildVerdict::Constrained } else { ChildVerdict::Closed };
         }
@@ -164,10 +178,15 @@ impl ChildCoverage {
             return ChildVerdict::CoveredByWorker;
         }
         match capacity {
-            Some(slots) if slots > 0 => ChildVerdict::RunnableUnassigned,
-            Some(_) => ChildVerdict::CapacityFull,
-            None => ChildVerdict::Unknown,
+            WorkerCapacity::AvailableSlots(0) | WorkerCapacity::Full => ChildVerdict::CapacityFull,
+            WorkerCapacity::AvailableSlots(_) | WorkerCapacity::Free => ChildVerdict::RunnableUnassigned,
+            WorkerCapacity::Unknown => ChildVerdict::Unknown,
         }
+    }
+
+    /// Reports whether missing capacity is the only gap in this child's verdict.
+    pub fn capacity_gap(&self, capacity: WorkerCapacity) -> bool {
+        capacity == WorkerCapacity::Unknown && self.needs_coordinator(WorkerCapacity::Free)
     }
 
     /// Open-blocker list for durable `Record.blockers` inspection (None = unknown).
@@ -176,7 +195,7 @@ impl ChildCoverage {
     }
 
     /// Whether the coordinator needs a Remembrance naming this child now.
-    pub fn needs_coordinator(&self, capacity: Option<u64>) -> bool {
+    pub fn needs_coordinator(&self, capacity: WorkerCapacity) -> bool {
         self.verdict(capacity) == ChildVerdict::RunnableUnassigned
     }
 }
@@ -200,14 +219,31 @@ pub fn open_blocker_numbers(rows: &[Blocker]) -> Vec<u64> {
     numbers
 }
 
+fn parse_worker_capacity(bundle: &Value) -> WorkerCapacity {
+    const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+    if let Some(slots) = bundle.get("available_slots").and_then(Value::as_u64)
+        .filter(|slots| *slots <= MAX_SAFE_INTEGER)
+    {
+        return WorkerCapacity::AvailableSlots(slots);
+    }
+    if bundle.get("available_slots").is_some_and(|slots| !slots.is_null()) {
+        return WorkerCapacity::Unknown;
+    }
+    match bundle.get("at_capacity").and_then(Value::as_bool) {
+        Some(false) => WorkerCapacity::Free,
+        Some(true) => WorkerCapacity::Full,
+        None => WorkerCapacity::Unknown,
+    }
+}
+
 /// Parse the native job bundle supplied by the thin JavaScript adapter.
 pub fn parse_worker_inventory(bundle: Option<&Value>) -> WorkerInventory {
     let Some(bundle) = bundle.filter(|v| v.is_object()) else {
-        return WorkerInventory { complete: false, ..WorkerInventory::default() };
+        return WorkerInventory::default();
     };
-    let capacity = bundle.get("available_slots").and_then(Value::as_u64);
+    let capacity = parse_worker_capacity(bundle);
     let Some(rows) = bundle.get("manager_jobs").and_then(Value::as_array) else {
-        return WorkerInventory { capacity, complete: false, ..WorkerInventory::default() };
+        return WorkerInventory { capacity, ..WorkerInventory::default() };
     };
     let mut jobs = Vec::with_capacity(rows.len());
     for row in rows {
@@ -265,7 +301,7 @@ pub fn coverage_remembrance(repository: &str, epic: u64, children: &[u64], gener
 }
 
 /// Sorted unique child issue numbers whose verdict needs coordinator Intonation now.
-pub fn uncovered_children(coverages: &[ChildCoverage], capacity: Option<u64>) -> Vec<u64> {
+pub fn uncovered_children(coverages: &[ChildCoverage], capacity: WorkerCapacity) -> Vec<u64> {
     let mut numbers: Vec<u64> = coverages
         .iter()
         .filter(|c| c.needs_coordinator(capacity))

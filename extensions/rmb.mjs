@@ -191,10 +191,11 @@ export async function collectRmbServices(ctx, signal) {
 	return serviceInventory(result);
 }
 
-// Native AsyncJobManager via bundled AgentRegistry: results only for owner-visible job ids
-// and native numeric availableSlots only when Omp exposes it (never reconstructed from lists).
+// Native AsyncJobManager via bundled AgentRegistry: only owner-visible jobs and
+// native capacity evidence, never reconstructed from job lists.
 function nativeJobBundle(api, ctx, jobIds) {
 	const sid = ctx.sessionManager?.getSessionId?.();
+	if (typeof sid !== "string" || !sid) return null;
 	const refs = api?.pi?.AgentRegistry?.global?.()?.list?.() ?? [];
 	const session = refs.map(ref => ref.session).find(s =>
 		s && typeof s.inspectAsyncJob === "function" &&
@@ -215,8 +216,16 @@ function nativeJobBundle(api, ctx, jobIds) {
 		};
 	});
 	const slots = manager.availableSlots;
-	const nativeSlots = typeof slots === "number" ? slots : (typeof slots === "function" ? slots.call(manager) : null);
-	return { manager_jobs: managerJobs, available_slots: nativeSlots };
+	const value = typeof slots === "function" ? slots.call(manager) : slots;
+	if (Number.isSafeInteger(value) && value >= 0) {
+		return { manager_jobs: managerJobs, available_slots: value };
+	}
+	if (value == null) {
+		const capacity = manager.atCapacity;
+		const atCapacity = typeof capacity === "function" ? capacity.call(manager) : capacity;
+		if (typeof atCapacity === "boolean") return { manager_jobs: managerJobs, at_capacity: atCapacity };
+	}
+	return { manager_jobs: managerJobs, available_slots: null };
 }
 
 // This native routing marker carries no obligation, subject or decision. Write

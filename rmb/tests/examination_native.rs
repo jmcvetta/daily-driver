@@ -64,19 +64,29 @@ fn worker_status_reports_running_terminated_result_and_capacity() {
 
 #[test]
 fn worker_capacity_uses_native_available_slots_and_never_reconstructs_lists() {
-    // Native numeric availableSlots wins verbatim, independent of job list shape.
-    let native = CountingNative::new(Some(job_bundle(vec![row("w", "running")], Some(1))), None);
+    let native = CountingNative::new(None, None);
     let client = MockGitHub::new(|_, _| MockReply::ok(json!([]))).client();
-    let out = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w"])] }, &native, 10).unwrap();
-    assert_eq!(worker_facts(&out[0]).available_capacity, Some(1));
+    let request = ExamineRequest { subjects: vec![worker_query(&["w"])] };
 
-    // Native availableSlots not exposed: even an apparently empty list cannot imply full capacity.
-    let bundle = job_bundle(vec![row("w", "running")], None);
-    native.set_jobs(Some(bundle));
-    let gap = examine(&client, &ExamineRequest { subjects: vec![worker_query(&["w"])] }, &native, 20).unwrap()[0].clone();
-    assert_eq!(gap.outcome, EvidenceOutcome::InsufficientEvidence);
-    assert_eq!(gap.insufficient, Some(InsufficientReason::WorkerCapacityUnavailable));
-    assert!(gap.facts.is_none());
+    for (slots, at_capacity) in [(0, false), (7, true)] {
+        native.set_jobs(Some(json!({
+            "manager_jobs": [row("w", "running")], "available_slots": slots, "at_capacity": at_capacity,
+        })));
+        let out = examine(&client, &request, &native, 10).unwrap();
+        assert_eq!(worker_facts(&out[0]).available_capacity, Some(slots));
+    }
+
+    // Boolean capacity and job rows cannot establish an exact slot count.
+    for at_capacity in [Value::Null, json!(true), json!(false)] {
+        native.set_jobs(Some(json!({
+            "manager_jobs": [row("w", "running")], "at_capacity": at_capacity,
+        })));
+        let out = examine(&client, &request, &native, 20).unwrap();
+        let gap = &out[0];
+        assert_eq!(gap.outcome, EvidenceOutcome::InsufficientEvidence);
+        assert_eq!(gap.insufficient, Some(InsufficientReason::WorkerCapacityUnavailable));
+        assert!(gap.facts.is_none());
+    }
 }
 
 #[test]

@@ -11,6 +11,7 @@ import re
 import select
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -142,22 +143,43 @@ class EpicGitHub(probe_rmb_pr.GitHub):
 
 FIXTURE_JS = r"""export default pi => {
   const z = pi.zod;
-  const workers = new Map();
   const fillers = [];
   let lastJob = null;
   const managerFor = ctx => {
-    const ref = pi.pi.AgentRegistry.global().list().find(r => r.session && r.session.asyncJobManager);
-    const manager = ref?.session?.asyncJobManager;
-    if (!manager) throw new Error("native AsyncJobManager unavailable");
-    return { manager, ownerId: ref.session.getAgentId?.() ?? ref.session.agentId };
+    const sessionId = ctx.sessionManager?.getSessionId?.();
+    if (typeof sessionId !== "string" || !sessionId) throw new Error("originating session unavailable");
+    const session = pi.pi.AgentRegistry.global().list().map(r => r.session).find(s =>
+      s && typeof s.inspectAsyncJob === "function" &&
+      (s.getSessionId?.() === sessionId || s.sessionManager?.getSessionId?.() === sessionId));
+    if (!session?.asyncJobManager) throw new Error("originating native AsyncJobManager unavailable");
+    return { session, manager: session.asyncJobManager, sessionId,
+      ownerId: session.getAgentId?.() ?? session.agentId ?? ctx.agent?.id };
   };
-  const slotsOf = manager => typeof manager.availableSlots === "number"
-    ? manager.availableSlots : manager.availableSlots();
+  const readMember = (manager, name) => {
+    const value = manager[name];
+    return typeof value === "function" ? value.call(manager) : value;
+  };
+  const capacityOf = manager => {
+    const slots = readMember(manager, "availableSlots");
+    const full = readMember(manager, "atCapacity");
+    return {
+      availableSlotsType: typeof manager.availableSlots,
+      atCapacityType: typeof manager.atCapacity,
+      slots: Number.isSafeInteger(slots) && slots >= 0 ? slots : null,
+      atCapacity: typeof full === "boolean" ? full : null,
+    };
+  };
+  const isFull = capacity => capacity.slots !== null ? capacity.slots === 0 : capacity.atCapacity;
+  const requireCapacity = manager => {
+    const capacity = capacityOf(manager);
+    if (isFull(capacity) === null) throw new Error("native full/free capacity unavailable");
+    return capacity;
+  };
   pi.registerTool({
     name: "rmb_fixture_job", label: "fixture", description: "disposable native worker job control",
     parameters: z.object({ action: z.string(), label: z.string().optional() }),
     execute: async (_id, args, _sig, _up, ctx) => {
-      const { manager, ownerId } = managerFor(ctx);
+      const { session, manager, ownerId, sessionId } = managerFor(ctx);
       let out;
       if (args.action === "start") {
         const entry = { done: false };
@@ -167,9 +189,9 @@ FIXTURE_JS = r"""export default pi => {
           return "WORKER_A_RESULT_1531_OK";
         }, { ownerId });
         entry.jobId = jobId;
-        workers.set(label, entry);
+        if (!session.inspectAsyncJob(jobId)) throw new Error("fixture job not visible to originating session");
         lastJob = entry;
-        out = { jobId, label };
+        out = { jobId, label, sessionId, ownerId, ownerVisible: true, capacity: capacityOf(manager) };
       } else if (args.action === "finish") {
         const entry = lastJob;
         entry.done = true;
@@ -180,25 +202,31 @@ FIXTURE_JS = r"""export default pi => {
         const job = manager.getJob(entry.jobId);
         out = { jobId: entry.jobId, status: job?.status, hasResult: Boolean(job?.resultText) };
       } else if (args.action === "fill") {
-        const ids = [];
-        for (let i = 0; i < 200 && slotsOf(manager) > 0; i++) {
+        let capacity = requireCapacity(manager);
+        let started = 0;
+        for (; started < 200 && !isFull(capacity); started++) {
           const entry = { done: false };
-          const jobId = manager.register("task", "slot-filler", async () => {
+          entry.jobId = manager.register("task", "slot-filler", async () => {
             while (!entry.done) await new Promise(r => setTimeout(r, 50));
             return "filler done";
           }, { ownerId });
           fillers.push(entry);
-          ids.push(jobId);
+          capacity = requireCapacity(manager);
         }
-        out = { slots: slotsOf(manager), started: ids.length };
+        if (!isFull(capacity)) throw new Error("native capacity did not fill within fixture bound");
+        out = { action: "fill", capacity, started };
       } else if (args.action === "release_fill") {
         for (const entry of fillers) entry.done = true;
         const deadline = Date.now() + 3000;
-        while (slotsOf(manager) === 0 && Date.now() < deadline) {
+        while (fillers.some(entry => manager.getJob(entry.jobId)?.status === "running") && Date.now() < deadline) {
           await new Promise(r => setTimeout(r, 20));
         }
+        if (fillers.some(entry => manager.getJob(entry.jobId)?.status === "running"))
+          throw new Error("fixture jobs did not finish within deadline");
+        const capacity = requireCapacity(manager);
+        if (isFull(capacity)) throw new Error("native capacity did not release within fixture deadline");
         fillers.length = 0;
-        out = { slots: slotsOf(manager) };
+        out = { action: "release_fill", capacity };
       } else {
         out = { error: "unknown action" };
       }
@@ -624,13 +652,24 @@ os.execl({str(dest_binary)!r}, 'rmb')
         assert len(got_texts) == want_deliveries, (phase, len(got_texts), want_deliveries, got_texts, model.counts)
         return got_texts
 
-    summary = {"authority": authority}
+    version = subprocess.run(
+        [shutil.which("omp"), "--version"], cwd=base / "sandbox", env=env,
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    assert version, "Omp version was not reported"
+    summary = {"authority": authority, "omp_version": version}
     try:
         rpc = start()
         try:
             texts = run_timer_pass(rpc, "E_THREE", 1)
             assert f"#{C}" in texts[0] and f"#{A}" not in texts[0] and f"#{B}" not in texts[0], texts[0]
             original = session_file(rpc)
+            with open(original) as session_stream:
+                header = next(entry for line in session_stream
+                              if (entry := json.loads(line)).get("type") == "session")
+            fixture_start = next(d for d in tool_json_outputs(model)
+                                 if d.get("label") == "worker-A" and d.get("ownerVisible") is True)
+            assert fixture_start["sessionId"] == header["id"], (fixture_start, header["id"])
             r3 = records()
             assert r3[(A, "child")]["blockers"] == [] and r3[(B, "child")]["blockers"] == [A], r3
             assert r3[(C, "child")]["blockers"] == [], r3
@@ -640,7 +679,13 @@ os.execl({str(dest_binary)!r}, 'rmb')
             # Two-pass native worker_job_ids requested A's bound real native job id.
             passes = [r for _, r in calls() if "triggers" in r]
             native_jobs_seen = [j for r in passes if "native" in r for j in r["native"]["jobs"]["manager_jobs"]]
-            assert any(j["id"] == model.job_id and j.get("status") == "running" for j in native_jobs_seen), native_jobs_seen
+            assert fixture_start["jobId"] == model.job_id
+            assert any(j["id"] == fixture_start["jobId"] and j.get("found") is True
+                       and j.get("status") == "running" for j in native_jobs_seen), native_jobs_seen
+            summary["same_session_bound_job"] = {
+                "session_id": header["id"], "job_id": fixture_start["jobId"],
+                "owner_visible": True, "collected_running": True,
+            }
             summary["first_delivery"] = texts[0]
             summary["native_job_id"] = model.job_id
             print("Three-child live Omp: A running covered, B blocked by A, C intoned once with no A/B wake")
@@ -662,13 +707,36 @@ os.execl({str(dest_binary)!r}, 'rmb')
 
             source.child_nodes.append(node(D))
             source.issue_open[D] = True
+            calls_before_fill = len(calls())
             run_timer_pass(rpc, "E_CAP_ZERO", 0)
-            filler = [d for d in tool_json_outputs(model) if "slots" in d and "started" in d][-1]
-            assert filler["slots"] == 0, filler
+            filler = [d for d in tool_json_outputs(model) if d.get("action") == "fill"][-1]
+            full = filler["capacity"]
+            full_bundles = [r["native"]["jobs"] for _, r in calls()[calls_before_fill:]
+                            if r.get("triggers") and "native" in r]
+            calls_before_release = len(calls())
             freed = run_timer_pass(rpc, "E_CAP_FREE", 1)
+            release = [d for d in tool_json_outputs(model) if d.get("action") == "release_fill"][-1]
+            free = release["capacity"]
+            free_bundles = [r["native"]["jobs"] for _, r in calls()[calls_before_release:]
+                            if r.get("triggers") and "native" in r]
             assert any(f"#{D}" in t for t in freed), freed
-            summary["capacity"] = {"zero_slots": 0, "freed_delivery": freed[-1]}
-            print("Native capacity 0 suppressed wake; native capacity restored intoned about D once")
+            if full["slots"] is not None:
+                assert full["slots"] == 0 and free["slots"] is not None and free["slots"] > 0, (full, free)
+                assert any(b.get("available_slots") == full["slots"] for b in full_bundles), full_bundles
+                assert any(b.get("available_slots") == free["slots"] for b in free_bundles), free_bundles
+                capacity_kind = "numeric"
+            else:
+                assert free["slots"] is None and full["atCapacity"] is True and free["atCapacity"] is False, (full, free)
+                assert any(b.get("available_slots") is None and b.get("at_capacity") is True
+                           for b in full_bundles), full_bundles
+                assert any(b.get("available_slots") is None and b.get("at_capacity") is False
+                           for b in free_bundles), free_bundles
+                capacity_kind = "boolean-only; numeric capacity unavailable"
+            summary["capacity"] = {
+                "surface": capacity_kind, "full": full, "free": free,
+                "fixture_jobs_started": filler["started"], "freed_delivery": freed[-1],
+            }
+            print("Native full capacity suppressed wake; free capacity intoned about D once:", capacity_kind)
 
             source.blocker_pages[B] = [[{"number": A, "state": "CLOSED"}], []]
             source.omit_b_blocker = True
