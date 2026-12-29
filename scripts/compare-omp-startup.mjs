@@ -53,19 +53,6 @@ async function modelCase(revision, label) {
 	module.getModelInstructions("openai/gpt-test");
 	return { importMs: Number(importMs.toFixed(3)), afterImport, afterNonmatch, afterFirstMatch, afterRepeatMatch: countFor("gpt.md") };
 }
-async function inboxCase(revision, label, enabled) {
-	const dir = join(temp, label);
-	const file = join(dir, "extensions/pr-supervision-inbox.mjs");
-	put(revision, "extensions/pr-supervision-inbox.mjs", file);
-	mkdirSync(dirname(join(dir, "extensions/pr-supervisor-tools.mjs")), { recursive: true });
-	writeFileSync(join(dir, "extensions/pr-supervisor-tools.mjs"), "export function installPrSupervisorTools() { throw new Error('unexpected tool installer'); }\n");
-	put(revision, "extensions/pr-inbox-statements.json", join(dir, "extensions/pr-inbox-statements.json"));
-	reads.clear();
-	const started = performance.now();
-	const module = await import(`${pathToFileURL(file)}?${label}`);
-	module.default(pi(), { databasePath: enabled ? "/tmp/daily-driver-omp-startup-fixture.sqlite" : "", recovery: {} });
-	return { coldStartMs: Number((performance.now() - started).toFixed(3)), sqlReads: countFor("pr-inbox-statements.json") };
-}
 async function branchCase(revision, label) {
 	const file = join(temp, label, "extensions/undertaking-routing.mjs");
 	put(revision, "extensions/undertaking-routing.mjs", file);
@@ -99,8 +86,8 @@ async function notificationCase(revision, label) {
 
 try {
 	const result = { baselineRevision: baseline, currentRevision: current,
-		baseline: { model: await modelCase(baseline, "baseline-model"), inboxOff: await inboxCase(baseline, "baseline-inbox-off", false), inboxOn: await inboxCase(baseline, "baseline-inbox-on", true), branchLookups: await branchCase(baseline, "baseline-routing"), notification: await notificationCase(baseline, "baseline-notification") },
-		current: { model: await modelCase(current, "current-model"), inboxOff: await inboxCase(current, "current-inbox-off", false), inboxOn: await inboxCase(current, "current-inbox-on", true), branchLookups: await branchCase(current, "current-routing"), notification: await notificationCase(current, "current-notification") } };
+		baseline: { model: await modelCase(baseline, "baseline-model"), branchLookups: await branchCase(baseline, "baseline-routing"), notification: await notificationCase(baseline, "baseline-notification") },
+		current: { model: await modelCase(current, "current-model"), branchLookups: await branchCase(current, "current-routing"), notification: await notificationCase(current, "current-notification") } };
 	console.log(JSON.stringify(result, null, 2));
 } finally {
 	rmSync(temp, { recursive: true, force: true });

@@ -139,9 +139,9 @@ jobs:
       - name: Validate CI check selection
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-ci-select')
         run: make check-ci-select
-      - name: Test Omp branch maintenance
-        if: contains(fromJSON(steps.plan.outputs.checks), 'check-pr-keep-current')
-        run: make check-pr-keep-current
+      - name: Test PR conflict publication
+        if: contains(fromJSON(steps.plan.outputs.checks), 'check-pr-conflict')
+        run: make check-pr-conflict
       - name: Validate model telemetry
         if: contains(fromJSON(steps.plan.outputs.checks), 'check-model-telemetry')
         run: make check-model-telemetry
