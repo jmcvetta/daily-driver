@@ -306,11 +306,6 @@ fn bind_owner(
     key: &str,
     binding: &super::owner::Binding,
 ) -> Result<(), Error> {
-    // Standalone registrations carry no owner binding; an empty row would
-    // make source checks demand a branch that does not exist.
-    if binding.issue.is_none() && binding.worktree.is_none() && binding.branch.is_none() {
-        return Ok(());
-    }
     let value = serde_json::to_string(binding)?;
     let existing: Option<String> = tx.query_row(
         "SELECT binding FROM owner_bindings WHERE run=?", [key], |row| row.get(0),
@@ -330,6 +325,9 @@ fn check_bound_source(tx: &rusqlite::Transaction<'_>, run: &Run, record: &Record
     let raw: Option<String> = tx.query_row("SELECT binding FROM owner_bindings WHERE run=?", [key], |r| r.get(0)).optional()?;
     let Some(raw) = raw else { return Ok(()); };
     let binding: super::owner::Binding = serde_json::from_str(&raw).map_err(|_| Error::Fenced)?;
+    if binding.issue.is_none() && binding.worktree.is_none() && binding.branch.is_none() {
+        return Ok(());
+    }
     let branch = binding.branch.as_deref().ok_or(Error::Fenced)?;
     if record.last_pr.as_ref().and_then(|pr| pr.source.as_deref()) != Some(branch) {
         return Err(Error::Fenced);

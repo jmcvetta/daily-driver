@@ -138,6 +138,13 @@ fn standalone_registration_admits_updates_without_a_task_binding() {
         responsibility: Scope::Currency, authority: Authority::CleanBranchUpdate, plan: plan(), now: 1,
         pr_coverage: false, workflows: vec![], legacy_common: None, legacy_services: Some(vec![]), generation: None,
     }).unwrap();
+    let found = store.owner_pr_find(ID).unwrap().unwrap();
+    assert_eq!(found.key, KEY);
+    assert_eq!(found.issue, None);
+    assert_eq!(found.worktree, None);
+    assert_eq!(found.branch, None);
+    assert!(!found.stopped);
+    assert_eq!(found.authority, Some(Authority::CleanBranchUpdate));
     let evidence = serde_json::from_value(serde_json::json!({
         "state": "open", "draft": false, "head": "a".repeat(40), "source": "feature", "base": "master",
         "currency": {"base_ref":"master", "base_tip":"b".repeat(40), "head_sha":"a".repeat(40),
