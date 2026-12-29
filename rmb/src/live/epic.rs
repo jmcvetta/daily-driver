@@ -17,10 +17,12 @@ fn incomplete() -> Examination {
     }
 }
 
+fn needs_capacity(coverage: &ChildCoverage, capacity: Option<u64>) -> bool {
+    capacity.is_none() && coverage.verdict(Some(0)) == ChildVerdict::CapacityFull
+}
+
 fn child_event(coverage: &ChildCoverage, capacity: Option<u64>) -> Event {
-    if !coverage.open || coverage.blockers.is_none() || coverage.open_pull_requests.is_none()
-        || coverage.worker_unknown || capacity.is_none()
-    {
+    if coverage.verdict(capacity) == ChildVerdict::Unknown {
         return Event::Failed(Failure::Incomplete);
     }
     let attention = coverage.needs_coordinator(capacity).then_some(Attention::Stalled);
@@ -32,6 +34,25 @@ fn now_ms() -> u64 {
 }
 
 impl Live<'_> {
+    pub(super) fn capacity_gap(&self, work: &Inspection<'_>) -> bool {
+        let epic_run = match work.responsibility {
+            Scope::Epic => work.run.clone(),
+            Scope::Child => match work.record.epic {
+                Some(number) => work.run.for_subject(number),
+                None => return false,
+            },
+            _ => return false,
+        };
+        let Ok(key) = serde_json::to_string(&epic_run) else { return false };
+        let Some(snapshot) = self.epic_cache.get(&key) else { return false };
+        if work.responsibility == Scope::Child {
+            snapshot.child(work.run.subject().1)
+                .is_some_and(|child| needs_capacity(child, snapshot.workers.capacity))
+        } else {
+            snapshot.coverage.iter().any(|child| needs_capacity(child, snapshot.workers.capacity))
+        }
+    }
+
     fn snapshot_for(&mut self, epic_run: &Run) -> Result<EpicSnapshot, Gap> {
         let (full_repo, epic_number) = epic_run.subject();
         let (host, repository) = full_repo.split_once('/').ok_or(Gap::Invalid)?;
@@ -84,7 +105,7 @@ impl Live<'_> {
             }
         };
         self.sync_children(work.run, &snapshot, now_ms());
-        if !snapshot.workers.complete {
+        if snapshot.coverage.iter().any(|child| needs_capacity(child, snapshot.workers.capacity)) {
             return incomplete();
         }
         if let Some(store) = &self.store {
@@ -144,7 +165,7 @@ impl Live<'_> {
         let Ok(cache_key) = serde_json::to_string(work.run) else { return Decision::Wait };
         let Some(snapshot) = self.epic_cache.get(&cache_key) else { return Decision::Wait };
         if work.stopped || work.record.discharged.is_some() || work.unresolved.is_some()
-            || !snapshot.workers.complete || snapshot.completion().is_some()
+            || snapshot.completion().is_some()
         {
             return Decision::Wait;
         }

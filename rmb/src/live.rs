@@ -298,7 +298,12 @@ impl Consumer for Live<'_> {
                 self.gaps += 1;
                 let (repo, number) = work.run.subject();
                 if let Some((reason, _)) = &work.record.failure {
-                    self.gap_details.push(format!("{repo}#{number} {:?}: {reason:?}; retry at {}",
+                    let detail = if *reason == Failure::Incomplete && self.capacity_gap(work) {
+                        " (native worker capacity unavailable)"
+                    } else {
+                        ""
+                    };
+                    self.gap_details.push(format!("{repo}#{number} {:?}: {reason:?}{detail}; retry at {}",
                         work.responsibility, work.record.plan.due));
                 }
             }
