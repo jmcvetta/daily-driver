@@ -182,9 +182,13 @@ class ReleaseTests(unittest.TestCase):
                 rmb_release.release_identity(plugin)
             (plugin / '.claude-plugin').mkdir()
             (plugin / '.claude-plugin/plugin.json').write_text('{"version":"1.2.3"}')
-            with patch('platform.system', return_value='Windows'):
-                with self.assertRaises(rmb_release.ReleaseError):
-                    rmb_release.release_identity(plugin)
+            for system, arch in (('Darwin', 'x86_64'), ('Darwin', 'arm64'), ('Windows', 'x86_64'), ('Linux', 'riscv64')):
+                with self.subTest(system=system, arch=arch), \
+                     patch('platform.system', return_value=system), patch('platform.machine', return_value=arch):
+                    with self.assertRaisesRegex(rmb_release.ReleaseError, 'requires Linux'):
+                        rmb_release.acquire(plugin, lambda *_: self.fail('download attempted on unsupported host'))
+            with patch('platform.system', return_value='Linux'), patch('platform.machine', return_value='arm64'):
+                self.assertEqual(rmb_release.release_identity(plugin), ('1.2.3', 'aarch64-unknown-linux-musl'))
 
 
 if __name__ == '__main__':

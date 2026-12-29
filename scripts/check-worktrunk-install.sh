@@ -21,30 +21,21 @@ unset CARGO_HOME
 
 # A directory holding only the tools the helper needs, so a wt, brew or cargo on the
 # machine running this check cannot leak in. Extra arguments name tools to leave out.
-# Stock macOS has shasum but no sha256sum, and its tar reads .tar.xz without an xz binary;
-# there the helper's Linux xz check is satisfied by a no-op xz stub.
 make_tools() {
 	local dir="$1" tool path
 	shift
 	mkdir -p "${dir}"
-	for tool in mktemp tar xz sha256sum shasum install rm mkdir cat chmod; do
+	for tool in mktemp tar xz sha256sum install rm mkdir cat chmod; do
 		case " $* " in *" ${tool} "*) continue ;; esac
 		if path="$(command -v "${tool}")"; then
 			ln -s "${path}" "${dir}/${tool}"
-		elif [ "${tool}" = xz ]; then
-			printf '#!/bin/sh\nexit 0\n' >"${dir}/xz"
-			chmod +x "${dir}/xz"
 		fi
 	done
 }
 
 # Write the checksum file the way Worktrunk publishes it: "<hex> *<file>".
 write_checksum() {
-	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum --binary "$1" >"$1.sha256"
-	else
-		shasum -a 256 --binary "$1" >"$1.sha256"
-	fi
+	sha256sum --binary "$1" >"$1.sha256"
 }
 
 make_wt() {
@@ -143,7 +134,7 @@ make_tools "${TOOLS}"
 STUBS="${TEMP}/stubs"
 make_stubs "${STUBS}"
 export FIXTURE="${TEMP}/fixture"
-for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do
+for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
 	make_release "${FIXTURE}" "${target}"
 done
 RUN_PATH="${STUBS}:${TOOLS}"
@@ -153,10 +144,10 @@ RUN_PATH="${STUBS}:${TOOLS}"
 reset_install
 output="$(run_success "${RUN_PATH}")"
 case "${output}" in *"wt v${VERSION}"*) ;; *) printf 'unexpected output: %s\n' "${output}" >&2; exit 1 ;;esac
-[ -x "${WORKTRUNK_INSTALL_DIR}/wt" ]
-[ -x "${WORKTRUNK_INSTALL_DIR}/git-wt" ]
-[ "$(stat -c '%a' "${WORKTRUNK_INSTALL_DIR}/wt" 2>/dev/null || stat -f '%Lp' "${WORKTRUNK_INSTALL_DIR}/wt")" = 755 ]
-[ "$(cat "${CURL_LOG}")" = "$(printf '%s\n%s' "${BASE_URL}/worktrunk-x86_64-unknown-linux-musl.tar.xz" "${BASE_URL}/worktrunk-x86_64-unknown-linux-musl.tar.xz.sha256")" ]
+test -x "${WORKTRUNK_INSTALL_DIR}/wt"
+test -x "${WORKTRUNK_INSTALL_DIR}/git-wt"
+test "$(stat -c '%a' "${WORKTRUNK_INSTALL_DIR}/wt")" = 755
+test "$(cat "${CURL_LOG}")" = "$(printf '%s\n%s' "${BASE_URL}/worktrunk-x86_64-unknown-linux-musl.tar.xz" "${BASE_URL}/worktrunk-x86_64-unknown-linux-musl.tar.xz.sha256")"
 assert_temp_clean
 # Every download bounds its connection and retries a transient failure.
 [ "$(grep -c -- '--connect-timeout 20 --retry 3' "${CURL_LOG}.args")" = 2 ]
@@ -166,30 +157,13 @@ assert_temp_clean
 run_success "${RUN_PATH}" >/dev/null
 [ ! -s "${CURL_LOG}" ]
 
-# Each supported platform maps to its own release archive.
-for platform in "Linux aarch64 aarch64-unknown-linux-musl" "Darwin x86_64 x86_64-apple-darwin" "Darwin arm64 aarch64-apple-darwin"; do
-	# shellcheck disable=SC2086
-	set -- ${platform}
+# Linux ARM64 uses the ARM64 release archive.
+for arch in aarch64 arm64; do
 	reset_install
-	FAKE_OS="$1" FAKE_ARCH="$2" run_success "${RUN_PATH}" >/dev/null
-	[ -x "${WORKTRUNK_INSTALL_DIR}/wt" ]
-	[ "$(head -n 1 "${CURL_LOG}")" = "${BASE_URL}/worktrunk-$3.tar.xz" ]
+	FAKE_ARCH="${arch}" run_success "${RUN_PATH}" >/dev/null
+	test -x "${WORKTRUNK_INSTALL_DIR}/wt"
+	test "$(head -n 1 "${CURL_LOG}")" = "${BASE_URL}/worktrunk-aarch64-unknown-linux-musl.tar.xz"
 done
-
-# Without sha256sum, shasum -a 256 verifies the archive. The stub is backed by sha256sum,
-# so a machine that only has shasum (stock macOS) skips this case.
-if command -v sha256sum >/dev/null 2>&1; then
-	SHASUM_TOOLS="${TEMP}/shasum-tools"
-	make_tools "${SHASUM_TOOLS}" sha256sum
-	SHASUM_STUBS="${TEMP}/shasum-stubs"
-	make_stubs "${SHASUM_STUBS}"
-	# shellcheck disable=SC2016  # the stub script keeps its own $-expansions
-	printf '#!/bin/sh\n[ "$1 $2 $3" = "-a 256 -c" ] || exit 64\nexec %s -c "$4"\n' "$(command -v sha256sum)" >"${SHASUM_STUBS}/shasum"
-	chmod +x "${SHASUM_STUBS}/shasum"
-	reset_install
-	run_success "${SHASUM_STUBS}:${SHASUM_TOOLS}" >/dev/null
-	[ -x "${WORKTRUNK_INSTALL_DIR}/wt" ]
-fi
 
 # A wrong checksum fails with the mismatch, names the release, and installs nothing.
 BAD_SUM="${TEMP}/bad-sum"
@@ -233,13 +207,12 @@ FAKE_OS=FreeBSD run_failure "${RUN_PATH}" "https://github.com/max-sixty/worktrun
 [ ! -s "${CURL_LOG}" ]
 assert_nothing_installed
 
-# The xz binary is required only on Linux: macOS tar reads .tar.xz itself, so a Mac without
-# xz must get past the tool check. (GNU tar still needs xz here, so extraction may fail.)
-reset_install
-XZ_TOOLS="${TEMP}/darwin-no-xz-tools"
-make_tools "${XZ_TOOLS}" xz
-darwin_output="$(FAKE_OS=Darwin FAKE_ARCH=arm64 PATH="${STUBS}:${XZ_TOOLS}" /bin/bash -c 'source "$1"; ensure_worktrunk' _ "${HELPER}" 2>&1 || true)"
-case "${darwin_output}" in *'xz is required'*) printf 'Darwin must not require xz: %s\n' "${darwin_output}" >&2; exit 1 ;; esac
+# Reject both Apple host architectures without a download.
+for arch in x86_64 arm64; do
+	FAKE_OS=Darwin FAKE_ARCH="${arch}" run_failure "${RUN_PATH}" "no prebuilt release archive for Darwin ${arch}"
+done
+test ! -s "${CURL_LOG}"
+assert_nothing_installed
 
 # A failed git-wt install must not leave wt behind to be reused as a finished install.
 PARTIAL_TOOLS="${TEMP}/partial-tools"
@@ -273,11 +246,11 @@ for tool in curl tar xz; do
 	assert_nothing_installed
 done
 
-# Without sha256sum or shasum the archive cannot be verified, so nothing is installed.
+# Without sha256sum the archive cannot be verified, so nothing is installed.
 reset_install
 NO_SUM_TOOLS="${TEMP}/no-sum-tools"
-make_tools "${NO_SUM_TOOLS}" sha256sum shasum
-run_failure "${STUBS}:${NO_SUM_TOOLS}" 'sha256sum or shasum is required'
+make_tools "${NO_SUM_TOOLS}" sha256sum
+run_failure "${STUBS}:${NO_SUM_TOOLS}" 'sha256sum is required'
 assert_nothing_installed
 
 # An existing wt is verified, but must not trigger a download.

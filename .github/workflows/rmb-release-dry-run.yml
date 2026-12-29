@@ -28,12 +28,6 @@ jobs:
           - target: aarch64-unknown-linux-musl
             runner: ubuntu-24.04-arm
             format: 'ELF 64-bit LSB.*ARM aarch64'
-          - target: x86_64-apple-darwin
-            runner: macos-15-intel
-            format: 'Mach-O 64-bit executable x86_64'
-          - target: aarch64-apple-darwin
-            runner: macos-15
-            format: 'Mach-O 64-bit executable arm64'
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +38,6 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Install musl compiler
-        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build and exercise executable
         env:
@@ -56,8 +49,4 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           cd dist
-          if command -v sha256sum >/dev/null; then
-            sha256sum -c "rmb-$TARGET.sha256"
-          else
-            shasum -a 256 -c "rmb-$TARGET.sha256"
-          fi
+          sha256sum -c "rmb-$TARGET.sha256"
