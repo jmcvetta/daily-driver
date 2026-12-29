@@ -376,12 +376,18 @@ a disposable journal, local provider and loopback GitHub endpoint.
 ### Live Remembrancer scheduling
 
 The Omp extension starts one non-blocking, load-scoped check for the managed
-Remembrancer executable before journal readiness. If it is absent, the plugin
-installs the locked crate from its own packaged source into a private staging
-directory and publishes only a validated executable. Active sessions await the
-shared result before any Rust exchange; cancellation and session changes cancel
-the waiter, not the installation. Failed installation is reported once, and a
-later plugin load can try again.
+Remembrancer executable before journal readiness. Only an absent managed path
+builds: a broken symlink, non-regular or non-executable entry and an explicit
+`DAILY_DRIVER_RMB` override never trigger a build or a replacement. The plugin
+runs locked `cargo install` from its own packaged `rmb/` crate (never the consumer
+project or its Cargo configuration) into a private staging directory under the
+managed bin directory, with a private Cargo target cache outside the crate, and
+publishes only a validated executable by hard link without replacing a concurrent
+winner. Staging is always removed. Active sessions await the shared result before
+any Rust exchange; cancellation and session changes cancel the waiter, not the
+installation. An unavailable result is reported once per load from a live context,
+disables Remembrancer for that load without a fallback scheduler, and a later
+plugin load can try again.
 
 New PR and standalone review work uses `daily_driver_watch` action `rmb`.
 Existing legacy and supervised work stays on its original route. Rust

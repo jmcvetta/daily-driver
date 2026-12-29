@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { allowLegacyEpic, allowLegacyPr, connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
-import { defaultRmbAvailability } from "./rmb-install.mjs";
+import { createRmbAvailability } from "./rmb-install.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -324,7 +324,7 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [], allowEpic = allowLegacyEpic, rmbAvailability = defaultRmbAvailability } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [], allowEpic = allowLegacyEpic, rmbAvailability = createRmbAvailability() } = {}) {
 	const z = pi.zod;
 	void rmbAvailability.ensureAvailable().catch(() => {});
 	let current;
@@ -334,10 +334,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let rmbSession = new AbortController();
 	let triggerRmb;
 	let earlyHints = [];
-	let rmbConnectSessionId;
 	let rmbResumePromise;
+	let resumeRequested = false;
 	let rmbUnavailable = false;
-	let resumePending = false;
 	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.(), rmbAvailability);
 	const rmbOwnedEpics = new Set();
 	async function legacyEpicAllowed(ctx, key) {
@@ -368,39 +367,45 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		const manager = ctx.sessionManager;
 		const id = manager?.getSessionId?.();
 		if (!id || shutdown || id !== sessionId || rmbUnavailable) return;
-		resumePending = true;
 		const lifetime = rmbSession.signal;
-		if (rmbConnectSessionId === id) {
+		if (lifetime.aborted) return;
+		if (triggerRmb) {
 			if (!earlyHints.length) return;
-			resumePending = false;
 			const hints = earlyHints;
 			earlyHints = [];
-			return triggerRmb?.({ hints });
+			void Promise.resolve().then(() => triggerRmb({ hints })).catch(() => {});
+			return;
 		}
+		resumeRequested = true;
 		if (rmbResumePromise) return;
-		const pending = rmbAvailability.waitForAvailability(lifetime).then(() => {
-			if (lifetime.aborted || shutdown || rmbSession.signal !== lifetime || manager.getSessionId() !== id) return;
-			if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) {
-				if (rmbResumePromise === pending) rmbResumePromise = undefined;
-				return;
+		const pending = (async () => {
+			while (resumeRequested && !triggerRmb) {
+				resumeRequested = false;
+				try {
+					await rmbAvailability.waitForAvailability(lifetime);
+				} catch (error) {
+					if (!lifetime.aborted && !shutdown && rmbSession.signal === lifetime && manager.getSessionId() === id) {
+						rmbUnavailable = true;
+						rmbAvailability.reportUnavailable(ctx, error);
+					}
+					return;
+				}
+				if (lifetime.aborted || shutdown || rmbSession.signal !== lifetime || manager.getSessionId() !== id) return;
+				if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
+				if (!triggerRmb) triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
+				const hints = earlyHints;
+				earlyHints = [];
+				await triggerRmb({ resume: true, hints });
 			}
-			if (!resumePending || rmbConnectSessionId === id) return;
-			triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
-			rmbConnectSessionId = id;
-			resumePending = false;
-			const hints = earlyHints;
-			earlyHints = [];
-			return triggerRmb({ resume: true, hints });
-		}).catch(error => {
-			if (!lifetime.aborted && !shutdown && manager.getSessionId() === id) {
-				rmbUnavailable = true;
-				rmbAvailability.reportUnavailable(ctx, error);
+		})().catch(() => {}).finally(() => {
+			if (rmbResumePromise !== pending) return;
+			rmbResumePromise = undefined;
+			if (resumeRequested) {
+				try { resumeRmb(ctx); } catch { /* lifecycle hook never throws for background resume */ }
 			}
-		}).finally(() => {
-			if (rmbResumePromise === pending) rmbResumePromise = undefined;
 		});
 		rmbResumePromise = pending;
-		return;
+		pending.catch(() => {});
 	}
 	let timer;
 	let timerContext;
@@ -726,11 +731,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		if (navigation || shutdown || id !== sessionId) {
 			rmbSession.abort();
 			rmbResumePromise = undefined;
+			resumeRequested = false;
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
-			rmbConnectSessionId = undefined;
-			rmbResumePromise = undefined;
-			resumePending = false;
 			earlyHints = [];
 			journalCache = undefined;
 			clearTimer();
@@ -1131,6 +1134,14 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) throw new Error("Inactive Omp watch session");
 					const lifetime = rmbSession.signal;
 					const requestSignal = signal ? AbortSignal.any([lifetime, signal]) : lifetime;
+					try {
+						await rmbAvailability.waitForAvailability(requestSignal);
+					} catch (error) {
+						rmbAvailability.reportUnavailable(ctx, error);
+						throw error;
+					}
+					if (requestSignal.aborted) throw new Error("Omp agent changed or cancelled rmb request");
+					if (shutdown || ctx.sessionManager.getSessionId() !== sessionId) throw new Error("Inactive Omp watch session");
 					const legacy = reminderPrs(ctx);
 					for (const record of journal(ctx).active) {
 						const pr = prIdentity(record.key);
@@ -1149,10 +1160,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (reply.refresh && !lifetime.aborted) {
 						if (!triggerRmb && earlyHints.length) await resumeRmb(ctx);
 						else {
-							if (!triggerRmb || rmbConnectSessionId !== sessionId) {
-								triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
-								rmbConnectSessionId = sessionId;
-							}
+							if (!triggerRmb) triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
 							await triggerRmb();
 						}
 					}
@@ -1380,9 +1388,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		shutdown = true;
 		earlyHints = [];
 		rmbSession.abort();
-		rmbConnectSessionId = undefined;
+		triggerRmb = undefined;
 		rmbResumePromise = undefined;
-		resumePending = false;
+		resumeRequested = false;
 		journalCache = undefined;
 		epoch++;
 		clearTimer();
@@ -1399,10 +1407,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			journalCache = undefined;
 			rmbSession.abort();
 			rmbResumePromise = undefined;
+			resumeRequested = false;
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
-			rmbConnectSessionId = undefined;
-			resumePending = true;
 			bind(ctx);
 			arm(ctx);
 			return resumeRmb(ctx);

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import select
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -156,58 +157,103 @@ def exercise(server, base, managed_install=False):
 """)
     env = {"PATH": os.environ["PATH"], "HOME": str(home), "XDG_STATE_HOME": str(home / "state")}
     if managed_install:
-        for key in ("CARGO_HOME", "RUSTUP_HOME", "CARGO_TARGET_DIR", "CARGO_BUILD_JOBS"):
+        env = {
+            "PATH": os.environ["PATH"], "HOME": str(home),
+            "CARGO_HOME": str(home / ".cargo"),
+            "XDG_STATE_HOME": str(home / "state"), "XDG_CACHE_HOME": str(home / "cache"),
+            "XDG_CONFIG_HOME": str(home / "config"), "XDG_DATA_HOME": str(home / "data"),
+            "CARGO_BUILD_JOBS": os.environ.get("CARGO_BUILD_JOBS", "1"),
+        }
+        for key in ("RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "TMPDIR", "LANG", "TERM"):
             if key in os.environ:
                 env[key] = os.environ[key]
+        # Seed only crate downloads and index metadata from the host cache; every write
+        # during installation stays inside the disposable CARGO_HOME and HOME.
+        host_cargo = Path(os.environ.get("CARGO_HOME") or str(Path(os.environ.get("HOME", "/tmp")) / ".cargo"))
+        for sub in ("cache", "index"):
+            src = host_cargo / "registry" / sub
+            if src.is_dir():
+                shutil.copytree(src, Path(env["CARGO_HOME"]) / "registry" / sub, dirs_exist_ok=True)
         subprocess.run(["omp", "plugin", "link", "."], cwd=ROOT, env=env, check=True, timeout=60)
         cargo = base / "sandbox/.cargo"
-        cargo.mkdir()
-        (cargo / "config.toml").write_text('this is not a valid Cargo configuration\n')
+        cargo.mkdir(parents=True, exist_ok=True)
+        (cargo / "config.toml").write_text('this is not a valid Cargo configuration\n', encoding="utf-8")
     else:
         env["DAILY_DRIVER_RMB"] = str(ROOT / "rmb/target/debug/rmb")
 
     fixture_ext = base / "native-job-fixture.mjs"
     fixture_ext.write_text(FIXTURE_JS)
-    def session(phase, args=()):
+    def session(phase, args=(), timeout=30):
         rpc = Rpc(base, env, extensions=None if managed_install else [extension, str(fixture_ext)], extra_args=args,
-                  tools="read" if managed_install else "read,task,wait,bash,rmb_fixture_job",
-                  timeout=1800 if managed_install else 30)
+                  tools="read,task,wait,bash" if managed_install else "read,task,wait,bash,rmb_fixture_job",
+                  timeout=timeout)
         try:
             rpc.send({"type": "prompt", "message": phase})
             rpc.terminal()
             rpc.send({"type": "get_state", "id": phase})
-            return rpc.until(lambda f: f.get("id") == phase and f.get("type") == "response")["data"]["sessionFile"]
+            state = rpc.until(lambda f: f.get("id") == phase and f.get("type") == "response")["data"]["sessionFile"]
+            if managed_install:
+                stderr_text = (base / "seed.stderr").read_text(encoding="utf-8")
+                assert "Failed to load extension" not in stderr_text, stderr_text
+                for frame in rpc.seen:
+                    if frame.get("method") == "notify":
+                        encoded = json.dumps(frame)
+                        assert "Remembrancer unavailable" not in encoded and "Remembrancer:" not in encoded, frame
+            return state
         finally:
             rpc.close()
 
     if managed_install:
-        def prove_registration():
+        def tool_text(key):
+            value = server.results.get(key)
+            assert value, (key, server.counts, server.results)
+            if isinstance(value, list):
+                value = value[0]["text"]
+            return value
+
+        def prove_registration(timeout):
             server.counts.clear()
             server.results.clear()
-            session("RMB_INSTALL")
+            session("RMB_INSTALL", timeout=timeout)
+            title_result = tool_text("RMB_INSTALL-0")
+            assert title_result and "error" not in str(title_result).lower()[:20], title_result
+            responses = []
             for call in ("RMB_INSTALL-1", "RMB_INSTALL-2"):
-                value = server.results.get(call)
-                assert value, (call, server.counts, server.results)
-                if isinstance(value, list):
-                    value = value[0]["text"]
-                response = json.loads(value)
-                assert "inspection" in response, (call, response)
+                response = json.loads(tool_text(call))
+                assert "inspection" in response and not response.get("error"), (call, response)
                 assert response["inspection"]["record"]["plan"]["next"] == "wait-ci", response
+                assert response["inspection"]["agent"]["role"] == "main", response
+                responses.append(response)
+            assert responses[0]["inspection"] == responses[1]["inspection"], (responses, server.results)
 
         executable = home / ".cargo" / "bin" / "rmb"
         print("Loading the linked plugin in a fresh unrelated project.", flush=True)
-        prove_registration()
+        prove_registration(timeout=2400)
         assert executable.is_file() and os.access(executable, os.X_OK)
         original = executable.stat()
-        print("Checking managed reload and explicit override.", flush=True)
-        prove_registration()
+
+        # Block Cargo for subsequent loads: neither reload nor override may invoke it.
+        no_cargo_dir = base / "no-cargo-bin"
+        no_cargo_dir.mkdir()
+        cargo_log = base / "forbidden-cargo.log"
+        blocking_cargo = no_cargo_dir / "cargo"
+        blocking_cargo.write_text(f"#!/bin/sh\necho called >> {json.dumps(str(cargo_log))}\nexit 99\n", encoding="utf-8")
+        blocking_cargo.chmod(0o755)
+        env["PATH"] = f"{no_cargo_dir}:{env['PATH']}"
+
+        print("Checking managed reload without reinstall.", flush=True)
+        prove_registration(timeout=90)
         current = executable.stat()
         assert os.path.samestat(original, current) and current.st_mtime_ns == original.st_mtime_ns
+        assert not cargo_log.exists(), "reload must not invoke cargo when managed rmb exists"
+
+        print("Checking explicit override bypasses installation.", flush=True)
         override = home / "explicit-rmb"
         executable.rename(override)
         env["DAILY_DRIVER_RMB"] = str(override)
-        prove_registration()
+        prove_registration(timeout=90)
         assert not executable.exists() and override.stat().st_ino == original.st_ino
+        assert not cargo_log.exists(), "override must not invoke cargo"
         print("Real register/inspect passed after installation, on reload and with an override.")
         return
 

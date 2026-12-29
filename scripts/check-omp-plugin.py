@@ -197,6 +197,14 @@ def isolated_environment(home: Path) -> dict[str, str]:
     # names a provider, a token, or a directory outside `home`.
     env = {name: os.environ[name] for name in ("PATH", "TMPDIR", "LANG", "LC_ALL", "TERM") if name in os.environ}
     env["HOME"] = str(home)
+    # A fixture managed binary keeps ordinary plugin discovery from running cargo install.
+    fake_rmb = home / ".cargo" / "bin" / "rmb"
+    fake_rmb.parent.mkdir(parents=True, exist_ok=True)
+    fake_rmb.write_text(
+        "#!/bin/sh\ncat >/dev/null\necho '{\"version\":1,\"allow\":true,\"inspection\":{},\"deadline\":null}'\n",
+        encoding="utf-8",
+    )
+    fake_rmb.chmod(0o700)
     # The XDG roots are the other way Omp reaches the machine's own state.
     for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
         env[name] = str(home / name.lower())

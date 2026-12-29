@@ -50,12 +50,17 @@ or incompatible override fails with a diagnostic and never falls back to the
 managed executable. Unset the variable to return to the managed binary.
 
 At Omp load, the extension also checks the managed executable before it reads a
-session journal. If it is missing, the extension builds the packaged crate into
-private staging and publishes only a runnable executable. This is a recovery
-path, not an upgrade path: it does not replace a working executable or install
-Rust/Cargo. A failure produces one warning for that plugin load and disables
-Remembrancer for the load; fix the toolchain or build issue and reload Omp to
-try again. The setup command remains the supported install and upgrade path.
+session journal. Only when the managed path is absent, the extension builds the
+packaged crate from its own directory (ignoring any consumer project's Cargo
+configuration) into private staging with a private Cargo target cache and
+publishes a runnable executable without replacing a concurrent winner. A broken
+symlink, non-regular file or non-executable file at the managed path is left
+untouched and reported rather than overwritten. This is a recovery path, not an
+upgrade path: it does not replace a working executable, touch an explicit override
+or install Rust/Cargo. A failure produces one warning for that plugin load and
+disables Remembrancer for the load without starting another scheduler; fix the
+reported toolchain or path issue and reload Omp to try again. The setup command
+remains the supported install and upgrade path.
 
 Missing prerequisites or marketplace, build and smoke-test failures exit
 non-zero. A prior managed executable and all obligation state under

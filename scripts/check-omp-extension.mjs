@@ -57,7 +57,7 @@ const ROOT = resolve(here, "..");
 const EXTENSION = resolve(ROOT, "extensions", "daily-driver.js");
 const isolatedRmbRoot = mkdtempSync(resolve(tmpdir(), "daily-driver-rmb-fixture-"));
 const fixtureRmb = resolve(isolatedRmbRoot, "rmb");
-writeFileSync(fixtureRmb, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+writeFileSync(fixtureRmb, "#!/bin/sh\ncat >/dev/null\necho '{\"version\":1,\"allow\":true,\"inspection\":{},\"deadline\":null}'\n", { mode: 0o755 });
 
 /** A controllable fake managed timer, mirroring ctx.setTimeout/clearTimer. */
 function fakeTimers() {
@@ -234,10 +234,10 @@ const {
 function makeSession(overrides = {}, dependencies = {}) {
 	const { pi, rec, tools, timers, fire } = fakeApi(overrides);
 	const rmbAvailability = dependencies.rmbAvailability ?? {
-		ensureAvailable: async () => process.env.DAILY_DRIVER_RMB ?? fixtureRmb,
+		ensureAvailable: async () => fixtureRmb,
 		waitForAvailability: async signal => {
 			signal?.throwIfAborted();
-			return process.env.DAILY_DRIVER_RMB ?? fixtureRmb;
+			return fixtureRmb;
 		},
 		reportUnavailable() {},
 	};
@@ -5560,19 +5560,21 @@ check("GitHub reads yield to timers and reject cancellation, timeouts, and inval
 	const sha = "a".repeat(40);
 	writeFileSync(fixture, `
 const [mode, output] = process.argv.slice(2);
-setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 1000 : 25);
+setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 6000 : 150);
 `);
 	let mode = "normal";
 	let writes = 0;
 	let active = 0;
 	const s = makeSession({}, {
 		firstReadinessDependencies: {
-			readTimeout: 400,
+			// Concurrent child spawns on a loaded host can exceed a few hundred ms;
+			// keep ample headroom over the 150ms fixture and below the 6000ms slow case.
+			readTimeout: 2000,
 			execFile(_command, args, options) {
 				assert.equal(options.cwd, root);
 				assert.equal(options.env.GH_PAGER, "cat");
 				assert.equal(options.env.PAGER, "cat");
-				assert.equal(options.timeout, 400);
+				assert.equal(options.timeout, 2000);
 				assert.equal(options.killSignal, "SIGKILL");
 				const output = JSON.stringify({ headRefOid: sha, url: "https://github.com/o/r/pull/7" });
 				active++;

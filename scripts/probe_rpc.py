@@ -31,6 +31,7 @@ class Rpc:
         self.process = subprocess.Popen(argv, cwd=base / "sandbox", env=env, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=self.errors, text=True, bufsize=1)
         self.frames = queue.Queue()
+        self.seen = []
         self.timeout = timeout
 
         def collect():
@@ -62,6 +63,7 @@ class Rpc:
             except queue.Empty:
                 break
             seen.append(frame)
+            self.seen.append(frame)
             if frame is None or frame.get("type") == "extension_error":
                 break
             if predicate(frame):

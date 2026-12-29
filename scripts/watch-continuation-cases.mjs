@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { watch } from "node:fs/promises";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -181,7 +181,7 @@ function fixture(options = {}) {
 		}
 		assert.fail("watch timers did not settle; possible immediate self-wake loop");
 	}
-	const call = params => tools.get("daily_driver_watch").execute("watch", params, undefined, undefined, ctx);
+	const call = (params, signal) => tools.get("daily_driver_watch").execute("watch", params, signal, undefined, ctx);
 	return {
 		ctx, pi, service, entries, timers, sent, diagnostics, fire, advance, call, reads, appendRow,
 		replaceRow(index, data) {
@@ -225,6 +225,53 @@ function watchContext(result) {
 	return message.content;
 }
 function occurrences(content, text) { return content.split(text).length - 1; }
+
+const CRATE_PATH = fileURLToPath(new URL("../rmb", import.meta.url));
+
+async function waitFor(condition, message, timeoutMs = 20000) {
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		if (condition()) return;
+		await new Promise(resolve => setTimeout(resolve, 10));
+	}
+	assert.fail(message);
+}
+
+function jsonLines(path) {
+	if (!existsSync(path)) return [];
+	return readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
+}
+
+function fakeCargoSource({ log, started, release, exitCode = 0, stderrText = "", verifyCwd = true, rmbLog }) {
+	const rmbScript = rmbLog ? [
+		`#!${process.execPath}`,
+		`const fs = require("node:fs");`,
+		`let text = "";`,
+		`process.stdin.on("data", chunk => text += chunk);`,
+		`process.stdin.on("end", () => { fs.appendFileSync(${JSON.stringify(rmbLog)}, text + "\\n"); process.stdout.write(JSON.stringify({ version: 1, deadline: null })); });`,
+	].join("\n") + "\n" : [
+		"#!/bin/sh", "cat >/dev/null", "echo '{\"version\":1,\"deadline\":null}'", "",
+	].join(String.fromCharCode(10));
+	return [
+		`#!${process.execPath}`,
+		`const fs = require("node:fs");`,
+		`const path = require("node:path");`,
+		`const args = process.argv.slice(2);`,
+		`const root = args[args.indexOf("--root") + 1];`,
+		`const configs = [];`,
+		`for (let dir = process.cwd(); ; dir = path.dirname(dir)) {`,
+		`  if (fs.existsSync(path.join(dir, ".cargo", "config.toml"))) configs.push(path.join(dir, ".cargo", "config.toml"));`,
+		`  if (path.dirname(dir) === dir) break;`,
+		`}`,
+		`fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, cwd: process.cwd(), target: process.env.CARGO_TARGET_DIR, configs }) + "\\n");`,
+		`if (${JSON.stringify(started)}) fs.writeFileSync(${JSON.stringify(started)}, "started");`,
+		`if (${JSON.stringify(release)}) while (!fs.existsSync(${JSON.stringify(release)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);`,
+		`if (${exitCode} !== 0) { process.stderr.write(${JSON.stringify(stderrText)}); process.exit(${exitCode}); }`,
+		...(verifyCwd ? [`if (process.cwd() !== ${JSON.stringify(CRATE_PATH)}) { process.stderr.write("unexpected cargo cwd: " + process.cwd()); process.exit(91); }`] : []),
+		`fs.mkdirSync(root + "/bin", { recursive: true });`,
+		`fs.writeFileSync(root + "/bin/rmb", ${JSON.stringify(rmbScript)}, { mode: 0o755 });`,
+	].join("\n") + "\n";
+}
 
 function localPrFixture(root) {
 	const worktree = join(root, "checkout");
@@ -327,83 +374,95 @@ async function runRmbInstallProbe() {
 	const root = mkdtempSync(join(tmpdir(), "rmb-install-probe-"));
 	const home = join(root, "home");
 	const bin = join(home, ".cargo", "bin");
-	const cargo = join(root, "cargo");
+	const managedPath = join(bin, "rmb");
+	const cargoDir = join(root, "fake-cargo-bin");
+	const consumer = join(root, "unrelated-project");
+	const sentinelConfig = join(consumer, ".cargo", "config.toml");
+	const cargo = join(cargoDir, "cargo");
 	const log = join(root, "cargo-calls.jsonl");
 	const started = join(root, "started");
 	const release = join(root, "release");
-	mkdirSync(bin, { recursive: true });
-	writeFileSync(cargo, [
-		`#!${process.execPath}`,
-		`const { appendFileSync, existsSync, mkdirSync, writeFileSync } = require("node:fs");`,
-		`const args = process.argv.slice(2);`,
-		`const root = args[args.indexOf("--root") + 1];`,
-		`appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");`,
-		`writeFileSync(${JSON.stringify(started)}, "started");`,
-		`while (!existsSync(${JSON.stringify(release)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);`,
-		`mkdirSync(root + "/bin", { recursive: true });`,
-		`writeFileSync(root + "/bin/rmb", ["#!/bin/sh", "exit 0", ""].join(String.fromCharCode(10)), { mode: 0o755 });`,
-	].join("\n"), { mode: 0o755 });
+	mkdirSync(cargoDir, { recursive: true });
+	mkdirSync(join(consumer, ".cargo"), { recursive: true });
+	writeFileSync(sentinelConfig, "this is not valid TOML [[[ consumer sentinel\n");
+	writeFileSync(cargo, fakeCargoSource({ log, started, release }), { mode: 0o755 });
 	chmodSync(cargo, 0o755);
-	const runCargo = (command, args, options) => new Promise((resolve, reject) => {
-		assert.equal(command, "cargo");
-		assert.equal(options.env.CARGO_TARGET_DIR, join(args.at(-1), "target"), "Cargo artifacts use the private install stage");
-		execFile(cargo, args, { cwd: options.cwd, timeout: 30000, maxBuffer: options.maxBuffer }, error => {
-			if (error) reject(error);
-			else resolve();
-		});
-	});
-	const availability = createRmbAvailability({ home: () => home, env: {}, runCargo });
-	const events = watch(root, { signal: AbortSignal.timeout(30000) });
+	const env = { PATH: `${cargoDir}${delimiter}${process.env.PATH}`, HOME: home, XDG_CACHE_HOME: join(home, "cache") };
+	const availability = createRmbAvailability({ home: () => home, env });
 	let first;
 	try {
 		first = availability.ensureAvailable();
 		const controller = new AbortController();
 		const cancelled = availability.waitForAvailability(controller.signal);
 		const cancelledResult = assert.rejects(cancelled, /changed or cancelled/u);
-		for await (const event of events) {
-			if (event.filename === "started") break;
-		}
+		cancelledResult.catch(() => {});
+		await waitFor(() => existsSync(started), "fake cargo build did not start");
 		controller.abort();
 		await cancelledResult;
-		writeFileSync(bin + "/rmb", "#!/bin/sh\n# concurrent winner\nexit 0\n", { mode: 0o755 });
+		writeFileSync(managedPath, "#!/bin/sh\n# concurrent winner\nexit 0\n", { mode: 0o755 });
 		writeFileSync(release, "go");
-		assert.equal(await first, bin + "/rmb");
-		assert.equal(await availability.ensureAvailable(), bin + "/rmb");
-		assert.equal(readFileSync(bin + "/rmb", "utf8"), "#!/bin/sh\n# concurrent winner\nexit 0\n");
-		assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 1, "one build serves every waiter");
-		const invocation = JSON.parse(readFileSync(log, "utf8").trim());
+		assert.equal(await first, managedPath);
+		assert.equal(await availability.ensureAvailable(), managedPath);
+		assert.equal(readFileSync(managedPath, "utf8"), "#!/bin/sh\n# concurrent winner\nexit 0\n");
+		const calls = jsonLines(log);
+		assert.equal(calls.length, 1, "one build serves every waiter");
+		const invocation = calls[0];
 		assert.deepEqual(invocation.args.slice(0, 3), ["install", "--locked", "--path"]);
+		assert.equal(invocation.args[3], CRATE_PATH);
 		assert.equal(invocation.args.at(-2), "--root");
-		assert.equal(invocation.cwd, join(dirname(fileURLToPath(import.meta.url)), "..", "rmb"));
+		assert.equal(dirname(invocation.args.at(-1)), bin, "stage is created under the managed bin directory");
+		assert.equal(invocation.cwd, CRATE_PATH, "cargo runs in the plugin's own crate, never the consumer project");
+		assert.equal(invocation.target, join(home, "cache", "daily-driver", "rmb-target"), "Cargo uses a controlled private target cache");
+		assert.ok(!invocation.configs.includes(sentinelConfig), "consumer Cargo configuration is never read");
 		assert.deepEqual(readdirSync(bin), ["rmb"], "private stage is removed after publication");
 	} finally {
 		writeFileSync(release, "go");
 		await first?.catch(() => {});
-		await events.return();
-		rmSync(root, { recursive: true, force: true });
+		rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 	}
 
 	const isolated = mkdtempSync(join(tmpdir(), "rmb-install-failures-"));
 	try {
-		const override = join(isolated, "override");
-		const calls = [];
-		const noCargo = createRmbAvailability({ path: override, home: () => isolated, env: {}, runCargo: async (...args) => {
-			calls.push(args);
-			const error = new Error("not found");
-			error.code = "ENOENT";
-			error.syscall = "spawn cargo";
-			throw error;
-		} });
-		await assert.rejects(noCargo.ensureAvailable(), /Cargo is unavailable/u);
-		assert.equal(calls.length, 1);
-		assert.deepEqual(readdirSync(isolated), [], "failed install leaves no stage");
+		const noCargoPath = join(isolated, "no-cargo", "bin", "rmb");
+		const emptyPathDir = join(isolated, "empty-path");
+		mkdirSync(emptyPathDir);
+		const noCargo = createRmbAvailability({ path: noCargoPath, home: () => isolated,
+			env: { PATH: emptyPathDir, HOME: isolated, XDG_CACHE_HOME: join(isolated, "cache") } });
+		const noCargoNotices = [];
+		let noCargoError;
+		await noCargo.ensureAvailable().catch(error => { noCargoError = error; });
+		assert.match(noCargoError?.message ?? "", /Cargo is unavailable; install Rust and Cargo, then reload Omp/u);
+		noCargo.reportUnavailable({ ui: { notify: (...args) => noCargoNotices.push(args) } }, noCargoError);
+		noCargo.reportUnavailable({ ui: { notify: (...args) => noCargoNotices.push(args) } }, noCargoError);
+		assert.equal(noCargoNotices.length, 1);
+		assert.equal(noCargoNotices[0][1], "error");
+		assert.ok(!existsSync(noCargoPath), "missing cargo publishes nothing");
+		assert.deepEqual(existsSync(dirname(noCargoPath)) ? readdirSync(dirname(noCargoPath)) : [], [], "failed install leaves no stage");
+
 		const invalid = join(isolated, "bad-override");
 		const overrideAvailability = createRmbAvailability({ path: invalid, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("override must not install") });
 		await assert.rejects(overrideAvailability.ensureAvailable(), /DAILY_DRIVER_RMB/u);
+		const relativeOverride = createRmbAvailability({ env: { DAILY_DRIVER_RMB: "relative/rmb" }, home: () => isolated, runCargo: async () => assert.fail("relative override must not install") });
+		await assert.rejects(relativeOverride.ensureAvailable(), /absolute executable path/u);
+		const workingOverride = join(isolated, "working-override");
+		writeFileSync(workingOverride, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+		const workingOverrideAvailability = createRmbAvailability({ env: { DAILY_DRIVER_RMB: workingOverride }, home: () => isolated, runCargo: async () => assert.fail("working override must not install") });
+		assert.equal(await workingOverrideAvailability.ensureAvailable(), workingOverride, "explicit working override bypasses installation");
+
 		const brokenLink = join(isolated, "broken-override");
 		symlinkSync(join(isolated, "missing-target"), brokenLink);
 		const brokenOverride = createRmbAvailability({ path: brokenLink, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("broken override must not install") });
-		await assert.rejects(brokenOverride.ensureAvailable(), /DAILY_DRIVER_RMB/u);
+		await assert.rejects(brokenOverride.ensureAvailable(), /DAILY_DRIVER_RMB.*broken symlink/u);
+
+		const managedDir = join(isolated, "broken-managed-bin");
+		const brokenManaged = join(managedDir, "rmb");
+		mkdirSync(managedDir);
+		symlinkSync(join(managedDir, "absent-target"), brokenManaged);
+		const brokenManagedAvailability = createRmbAvailability({ path: brokenManaged, managed: true, home: () => isolated, env: {}, runCargo: async () => assert.fail("broken managed symlink must not install") });
+		await assert.rejects(brokenManagedAvailability.ensureAvailable(), /broken symlink/u);
+		assert.ok(lstatSync(brokenManaged).isSymbolicLink(), "broken managed symlink is left untouched");
+		assert.deepEqual(readdirSync(managedDir), ["rmb"]);
+
 		const directory = join(isolated, "directory");
 		mkdirSync(directory);
 		const directoryOverride = createRmbAvailability({ path: directory, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("directory must not install") });
@@ -412,17 +471,31 @@ async function runRmbInstallProbe() {
 		writeFileSync(nonExecutable, "not executable");
 		const nonExecutableAvailability = createRmbAvailability({ path: nonExecutable, managed: true, home: () => isolated, env: {}, runCargo: async () => assert.fail("existing file must not install") });
 		await assert.rejects(nonExecutableAvailability.ensureAvailable(), /not executable/u);
+		assert.equal(readFileSync(nonExecutable, "utf8"), "not executable");
+
 		const failedPath = join(isolated, "failed", "rmb");
 		const failed = createRmbAvailability({ path: failedPath, home: () => isolated, env: {}, runCargo: async () => { throw new Error("compiler output must not be exposed"); } });
 		const notices = [];
-		await assert.rejects(failed.ensureAvailable(), /Cargo could not build Remembrancer/u);
-		failed.reportUnavailable({ ui: { notify: (...args) => notices.push(args) } }, new Error("Remembrancer unavailable: Cargo could not build Remembrancer; check the Rust toolchain and reload Omp"));
-		failed.reportUnavailable({ ui: { notify: (...args) => notices.push(args) } }, new Error("Remembrancer unavailable: Cargo could not build Remembrancer; check the Rust toolchain and reload Omp"));
+		let buildError;
+		await failed.ensureAvailable().catch(error => { buildError = error; });
+		assert.match(buildError?.message ?? "", /^Remembrancer unavailable: Cargo could not build Remembrancer/u);
+		assert.ok(!buildError.message.includes("compiler output must not be exposed"), "raw build output is never exposed");
+		failed.reportUnavailable({ ui: { notify: (...args) => notices.push(args) } }, buildError);
+		failed.reportUnavailable({ ui: { notify: (...args) => notices.push(args) } }, buildError);
 		assert.equal(notices.length, 1, "one failed load reports one actionable warning");
-		const recovered = join(isolated, "recovered-rmb");
-		writeFileSync(recovered, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-		const freshLoad = createRmbAvailability({ path: recovered, managed: false, env: {}, home: () => isolated });
-		assert.equal(await freshLoad.ensureAvailable(), recovered, "a fresh load can recover without retaining the failed result");
+		assert.deepEqual(readdirSync(dirname(failedPath)), [], "failed cargo leaves no partial install or stage");
+
+		let retryCalls = 0;
+		const laterLoad = createRmbAvailability({ path: failedPath, home: () => isolated, env: {}, runCargo: async (command, args) => {
+			assert.equal(command, "cargo");
+			retryCalls++;
+			mkdirSync(join(args.at(-1), "bin"), { recursive: true });
+			writeFileSync(join(args.at(-1), "bin", "rmb"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+		} });
+		assert.equal(await laterLoad.ensureAvailable(), failedPath, "a later load recovers by installing successfully");
+		assert.equal(await laterLoad.ensureAvailable(), failedPath);
+		assert.equal(retryCalls, 1, "a recovered load memoizes its success");
+		assert.deepEqual(readdirSync(dirname(failedPath)), ["rmb"], "recovered install leaves only the published binary");
 	} finally {
 		rmSync(isolated, { recursive: true, force: true });
 	}
@@ -430,51 +503,60 @@ async function runRmbInstallProbe() {
 
 async function runRmbSessionSwitchProbe() {
 	const root = mkdtempSync(join(tmpdir(), "rmb-session-switch-"));
-	const executable = join(root, "rmb");
-	const log = join(root, "calls.jsonl");
-	let release;
-	const installed = new Promise(resolve => { release = resolve; });
-	const availability = {
-		ensureAvailable: () => installed,
-		waitForAvailability(signal) {
-			if (signal.aborted) return Promise.reject(new Error("cancelled"));
-			return new Promise((resolve, reject) => {
-				const cancel = () => reject(new Error("cancelled"));
-				signal.addEventListener("abort", cancel, { once: true });
-				installed.then(path => {
-					signal.removeEventListener("abort", cancel);
-					resolve(path);
-				}, reject);
-			});
-		},
-		reportUnavailable() {},
-	};
-	const s = fixture({
-		entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })),
-		rmbAvailability: availability,
-	});
-	s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
 	try {
-		writeFileSync(executable, [
-			`#!${process.execPath}`,
-			`const { appendFileSync } = require("node:fs");`,
-			`let text = "";`,
-			`process.stdin.on("data", chunk => text += chunk);`,
-			`process.stdin.on("end", () => { appendFileSync(${JSON.stringify(log)}, text + "\\n"); process.stdout.write(JSON.stringify({ version: 1, deadline: null })); });`,
-		].join("\n"), { mode: 0o755 });
-		chmodSync(executable, 0o755);
-		const oldWait = s.start();
-		s.setSessionId("replacement-session");
-		const currentWait = s.fire("session_switch");
-		release(executable);
-		await Promise.all([oldWait, currentWait]);
-		for (let turn = 0; turn < 500 && !existsSync(log); turn++) await new Promise(resolve => setTimeout(resolve, 10));
-		assert.ok(existsSync(log), "current session starts after installation completes");
-		assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 1,
-			"only the current session connects after shared installation completes");
-		assert.equal(JSON.parse(readFileSync(log, "utf8").trim()).triggers[0].resume, true);
+		for (const mode of ["switch", "shutdown"]) {
+			const scope = join(root, mode);
+			const home = join(scope, "home");
+			const managedBin = join(home, ".cargo", "bin");
+			const managedPath = join(managedBin, "rmb");
+			const cargoDir = join(scope, "cargo-bin");
+			mkdirSync(cargoDir, { recursive: true });
+			const cargoLog = join(scope, "cargo-calls.jsonl");
+			const rmbLog = join(scope, "rmb-calls.jsonl");
+			const started = join(scope, "started");
+			const release = join(scope, "release");
+			const cargo = join(cargoDir, "cargo");
+			writeFileSync(cargo, fakeCargoSource({ log: cargoLog, started, release, rmbLog }), { mode: 0o755 });
+			chmodSync(cargo, 0o755);
+			const availability = createRmbAvailability({
+				env: { PATH: `${cargoDir}${delimiter}${process.env.PATH}`, HOME: home, XDG_CACHE_HOME: join(home, "cache") },
+				home: () => home,
+			});
+			const s = fixture({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability });
+			s.ctx.sessionManager.getSessionFile = () => join(home, "session.jsonl");
+			try {
+				await s.start();
+				await waitFor(() => existsSync(started), "fake cargo build did not start");
+				if (mode === "shutdown") {
+					await s.close();
+					writeFileSync(release, "go");
+					await waitFor(() => existsSync(managedPath), "shared build did not publish after shutdown");
+					await new Promise(resolve => setTimeout(resolve, 80));
+					assert.equal(jsonLines(rmbLog).length, 0, "no session resumes after shutdown");
+					assert.equal(s.diagnostics.length, 0, "shutdown reports no stale warning");
+				} else {
+					s.setSessionId("intermediate-session");
+					await s.fire("session_switch");
+					s.setSessionId("live-session");
+					await s.fire("session_branch");
+					await s.fire("message_end");
+					assert.equal(jsonLines(rmbLog).length, 0, "no session resumes while installation is still running");
+					writeFileSync(release, "go");
+					await waitFor(() => jsonLines(rmbLog).length > 0, "live session did not resume after installation completed");
+					await new Promise(resolve => setTimeout(resolve, 80));
+					const calls = jsonLines(rmbLog);
+					assert.equal(calls.length, 1, "only the live session connects after shared installation completes");
+					assert.equal(calls[0].triggers[0].resume, true);
+					assert.equal(jsonLines(cargoLog).length, 1, "navigation shares one cargo build");
+					assert.equal(s.diagnostics.length, 0, "stale waiters and the live resume report no errors");
+				}
+				assert.deepEqual(readdirSync(managedBin), ["rmb"], "published binary remains with no partial stage");
+			} finally {
+				writeFileSync(release, "go");
+				await s.close();
+			}
+		}
 	} finally {
-		await s.close();
 		rmSync(root, { recursive: true, force: true });
 	}
 }
@@ -792,16 +874,19 @@ print('{"version":1,"inspection":{}}')
 				s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
 				const blocked = s.call({ action: "rmb", key: PR_RUN,
 					request: '{"responsibility":"ci","command":{"op":"stop","revision":1}}' });
+				const blockedOutcome = blocked.then(result => rejected(result, /changed|cancelled/));
+				blockedOutcome.catch(() => {});
 				for await (const change of changes) if (change.filename === "waiting") break;
 				if (event === "session_switch") s.setSessionId("replacement");
 				await s.fire(event);
+				await blockedOutcome;
 				db.exec("COMMIT");
-				rejected(await blocked, /changed|cancelled/);
 				assert.deepEqual(db.prepare("SELECT revision FROM changes").all(), []);
 			} finally {
+				if (db.isTransaction) { try { db.exec("ROLLBACK"); } catch {} }
 				await changes.return();
 				db.close();
-				rmSync(root, { recursive: true, force: true });
+				rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 			}
 		});
 	}
@@ -909,6 +994,104 @@ else:
 		await s.fire("session_start");
 		for (let turn = 0; turn < 100 && !s.diagnostics.length; turn++) await new Promise(resolve => setTimeout(resolve, 10));
 		assert.deepEqual(s.diagnostics, [["Remembrancer unavailable: Cargo could not build Remembrancer", "error"]]);
+	});
+	check("rmb failed install warns once, returns explicit tool errors and keeps unrouted fast path", async () => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-failure-lifecycle-"));
+		const home = join(root, "home");
+		const cargoDir = join(root, "cargo-bin");
+		mkdirSync(cargoDir, { recursive: true });
+		const cargoLog = join(root, "cargo-calls.jsonl");
+		const cargo = join(cargoDir, "cargo");
+		writeFileSync(cargo, fakeCargoSource({ log: cargoLog, exitCode: 7, stderrText: "RAW_COMPILER_STDERR_SECRET\n" }), { mode: 0o755 });
+		chmodSync(cargo, 0o755);
+		const availability = createRmbAvailability({
+			env: { PATH: `${cargoDir}${delimiter}${process.env.PATH}`, HOME: home, XDG_CACHE_HOME: join(home, "cache") },
+			home: () => home,
+		});
+		const s = fixture({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability });
+		s.ctx.sessionManager.getSessionFile = () => join(home, "session.jsonl");
+		let routed;
+		try {
+			await s.start();
+			await waitFor(() => s.diagnostics.length > 0, "failed installation did not warn a live session");
+			assert.equal(s.diagnostics.length, 1);
+			assert.match(s.diagnostics[0][0], /^Remembrancer unavailable: Cargo could not build Remembrancer/u);
+			assert.match(s.diagnostics[0][0], /reload Omp/u);
+			assert.ok(!s.diagnostics[0][0].includes("RAW_COMPILER_STDERR_SECRET"), "UI warning omits raw build output");
+			assert.equal(s.diagnostics[0][1], "error");
+
+			for (let i = 0; i < 3; i++) {
+				rejected(await s.call({ action: "rmb", key: PR_RUN, request: '{"responsibility":"ci","command":{"op":"inspect"}}' }),
+					/^Remembrancer unavailable: Cargo could not build Remembrancer/u);
+			}
+			await s.fire("message_end");
+			await new Promise(resolve => setTimeout(resolve, 30));
+			assert.equal(s.diagnostics.length, 1, "repeated failures never repeat the UI warning");
+			assert.equal(jsonLines(cargoLog).length, 1, "one failed load attempts cargo at most once");
+
+			ok(await s.register(PR, prState(), 60));
+			ok(await s.register(EPIC, state(), 60));
+			ok(await s.call({ action: "get", key: PR }));
+
+			routed = fixture({
+				entries: [
+					{ id: "e1", timestamp: 1, type: "message" },
+					{ id: "e2", timestamp: 2, type: "custom", customType: "daily-driver:rmb-route", data: { version: 1 } },
+					{ id: "e3", timestamp: 3, type: "message" },
+				],
+				rmbAvailability: availability,
+			});
+			routed.ctx.sessionManager.getSessionFile = () => join(home, "routed-session.jsonl");
+			await routed.start();
+			rejected(await routed.register(PR, prState(), 60), /Remembrancer unavailable: Cargo could not build Remembrancer/u);
+			assert.equal((await routed.call({ action: "get", key: PR })).details.found, false, "disabled routed check never registers a legacy watch");
+			assert.equal(routed.diagnostics.length, 0, "routed failure shares the load's single warning");
+			assert.equal(s.diagnostics.length, 1);
+		} finally {
+			await s.close();
+			if (routed) await routed.close();
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+	check("rmb cancelled direct caller stops waiting while shared build still publishes", async () => {
+		const root = mkdtempSync(join(tmpdir(), "rmb-cancel-waiter-"));
+		try {
+			const home = join(root, "home");
+			const managedPath = join(home, ".cargo", "bin", "rmb");
+			const cargoDir = join(root, "cargo-bin");
+			mkdirSync(cargoDir, { recursive: true });
+			const cargoLog = join(root, "cargo-calls.jsonl");
+			const started = join(root, "started");
+			const release = join(root, "release");
+			const cargo = join(cargoDir, "cargo");
+			writeFileSync(cargo, fakeCargoSource({ log: cargoLog, started, release }), { mode: 0o755 });
+			chmodSync(cargo, 0o755);
+			const availability = createRmbAvailability({
+				env: { PATH: `${cargoDir}${delimiter}${process.env.PATH}`, HOME: home, XDG_CACHE_HOME: join(home, "cache") },
+				home: () => home,
+			});
+			const s = fixture({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability });
+			s.ctx.sessionManager.getSessionFile = () => join(home, "session.jsonl");
+			try {
+				await s.start();
+				const controller = new AbortController();
+				const pending = s.call({ action: "rmb", key: PR_RUN, request: '{"responsibility":"ci","command":{"op":"inspect"}}' }, controller.signal);
+				await waitFor(() => existsSync(started), "fake cargo build did not start");
+				controller.abort();
+				rejected(await pending, /changed or cancelled/u);
+				assert.equal(s.diagnostics.length, 0, "cancelled waiter emits no failure warning");
+				assert.ok(!existsSync(managedPath), "build is still pending after waiter cancellation");
+				writeFileSync(release, "go");
+				assert.equal(await availability.ensureAvailable(), managedPath, "shared build continues for later callers");
+				assert.equal(jsonLines(cargoLog).length, 1, "cancellation does not restart cargo");
+				assert.deepEqual(readdirSync(dirname(managedPath)), ["rmb"]);
+			} finally {
+				writeFileSync(release, "go");
+				await s.close();
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 	watchCheck("direct RMB refresh reuses its connection after journal hydration", async create => {
 		const root = mkdtempSync(join(tmpdir(), "rmb-refresh-dedupe-"));

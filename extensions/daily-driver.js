@@ -57,6 +57,7 @@ import { installPrSupervisorTools, pullRequestIdentity } from "./pr-supervisor-t
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { installWatchContinuations } from "./watch-continuation.mjs";
 import { allowLegacyPr } from "./rmb.mjs";
+import { createRmbAvailability } from "./rmb-install.mjs";
 import { getModelInstructions } from "./model-instructions.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -2898,7 +2899,7 @@ export default function dailyDriverExtension(pi, {
 	githubWriteDependencies,
 	notificationDependencies,
 	firstReadinessDependencies = {},
-	rmbAvailability,
+	rmbAvailability = createRmbAvailability(),
 } = {}) {
 	const firstReadinessQueues = new Map();
 	const z = pi.zod;

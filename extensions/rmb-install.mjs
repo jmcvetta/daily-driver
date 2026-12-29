@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, link, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { access, link, lstat, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { promisify } from "node:util";
 import { dirname, isAbsolute, join } from "node:path";
@@ -7,82 +7,133 @@ import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const run = promisify(execFile);
-const crate = fileURLToPath(new URL("../rmb/", import.meta.url));
+const crate = fileURLToPath(new URL("../rmb", import.meta.url));
 const CANCELLED = "Omp agent changed or cancelled rmb request";
 
-async function executable(path) {
+/** Marks a load-time availability failure, distinct from post-start rmb runtime errors. */
+export class RmbAvailabilityError extends Error {
+	constructor(message) {
+		super(message);
+		this.name = "RmbAvailabilityError";
+	}
+}
+
+// Only a missing directory entry is "absent". A broken symlink has an lstat entry
+// and is rejected in place rather than treated as permission to install.
+async function inspectEntry(path, label) {
+	try {
+		await lstat(path);
+	} catch (error) {
+		if (error.code === "ENOENT") return "absent";
+		throw new Error(`${label} could not be inspected (${error.code ?? "error"})`);
+	}
 	let info;
 	try {
 		info = await stat(path);
 	} catch (error) {
-		if (error.code === "ENOENT") return false;
-		throw new Error("the managed rmb path could not be inspected");
+		if (error.code === "ENOENT") throw new Error(`${label} is a broken symlink`);
+		throw new Error(`${label} could not be inspected (${error.code ?? "error"})`);
 	}
-	if (!info.isFile()) throw new Error("the managed rmb path is not a regular file");
+	if (!info.isFile()) throw new Error(`${label} is not a regular file`);
 	try {
 		await access(path, constants.X_OK);
-		return true;
 	} catch {
-		throw new Error("the managed rmb path exists but is not executable");
+		throw new Error(`${label} exists but is not executable`);
 	}
+	return "executable";
 }
 
-async function install(path, runCargo) {
+async function install(path, env, homePath, runCargo) {
+	const binDir = dirname(path);
 	let stage;
 	try {
-		await mkdir(dirname(path), { recursive: true });
-		stage = await mkdtemp(join(dirname(path), ".daily-driver-rmb-"));
-		await runCargo("cargo", ["install", "--locked", "--path", crate, "--root", stage], {
-			cwd: crate, env: { ...process.env, CARGO_TARGET_DIR: join(stage, "target") },
-			maxBuffer: 1024 * 1024,
+		await mkdir(binDir, { recursive: true }).catch(error => {
+			throw new Error(`could not create the managed rmb directory (${error.code ?? "error"}); check permissions and reload Omp`);
+		});
+		stage = await mkdtemp(join(binDir, ".daily-driver-rmb-")).catch(error => {
+			throw new Error(`could not create a private rmb staging directory (${error.code ?? "error"}); check permissions and reload Omp`);
+		});
+		const targetDir = join(env.XDG_CACHE_HOME || join(homePath, ".cache"), "daily-driver", "rmb-target");
+		await mkdir(targetDir, { recursive: true, mode: 0o700 }).catch(error => {
+			throw new Error(`could not create the private rmb build cache (${error.code ?? "error"}); check permissions and reload Omp`);
 		});
 		const candidate = join(stage, "bin", "rmb");
-		if (!await executable(candidate)) throw new Error("Cargo did not produce an executable rmb");
+		try {
+			await runCargo("cargo", ["install", "--locked", "--path", crate, "--root", stage], {
+				cwd: crate,
+				env: { ...env, HOME: homePath, CARGO_TARGET_DIR: targetDir },
+				maxBuffer: 4 * 1024 * 1024,
+			});
+		} catch (error) {
+			if (error?.code === "ENOENT" && String(error?.syscall ?? "").startsWith("spawn")) {
+				throw new Error("Cargo is unavailable; install Rust and Cargo, then reload Omp");
+			}
+			const detail = typeof error?.code === "number" ? ` (exit ${error.code})` : error?.code === "EACCES" ? " (Cargo is not executable)" : "";
+			throw new Error(`Cargo could not build Remembrancer${detail}; check the Rust toolchain and reload Omp`);
+		}
+		try {
+			if (await inspectEntry(candidate, "staged rmb") !== "executable") throw new Error("not executable");
+		} catch {
+			throw new Error("Cargo did not produce an executable rmb; check the Rust toolchain and reload Omp");
+		}
 		try {
 			await link(candidate, path);
 		} catch (error) {
-			if (error.code !== "EEXIST" || !await executable(path)) throw error;
+			if (error.code !== "EEXIST") {
+				throw new Error(`could not publish rmb at the managed path (${error.code ?? "error"}); check permissions and reload Omp`);
+			}
+			try {
+				if (await inspectEntry(path, "the managed rmb path") === "executable") return path;
+			} catch (winnerError) {
+				throw new Error(`${winnerError.message}; fix or remove that entry and reload Omp`);
+			}
+			throw new Error("a concurrent rmb publication disappeared before validation; reload Omp to try again");
 		}
-		if (!await executable(path)) throw new Error("the published rmb is not executable");
 		return path;
-	} catch (error) {
-		if (error.code === "ENOENT" && error.syscall === "spawn cargo") {
-			throw new Error("Cargo is unavailable; install Rust and Cargo, then reload Omp");
-		}
-		throw new Error(error.message?.includes("Cargo did not produce") ? error.message : "Cargo could not build Remembrancer; check the Rust toolchain and reload Omp");
 	} finally {
 		if (stage) await rm(stage, { recursive: true, force: true }).catch(() => {});
 	}
 }
 
-async function resolve(path, managed, runCargo) {
+async function resolve(path, managed, env, homePath, runCargo) {
 	try {
-		if (await executable(path)) return path;
+		if (await inspectEntry(path, managed ? "the managed rmb path" : "DAILY_DRIVER_RMB") === "executable") return path;
 		if (!managed) throw new Error("DAILY_DRIVER_RMB does not name an executable");
-		return await install(path, runCargo);
+		return await install(path, env, homePath, runCargo);
 	} catch (error) {
-		throw new Error(`Remembrancer unavailable: ${error.message}`);
+		throw new RmbAvailabilityError(`Remembrancer unavailable: ${error.message}`);
 	}
 }
 
-/** Create one load-scoped shared installation result and cancellation-aware waiters. */
+/**
+ * Create one load-scoped shared availability result, cancellation-aware waiters
+ * and a warn-once reporter. Session context is supplied only when reporting.
+ */
 export function createRmbAvailability({ path, env = process.env, home = () => homedir(), runCargo = run, managed } = {}) {
 	let result;
 	let warningSent = false;
-	let selectedPath;
+	let selected;
 
 	function location() {
-		if (selectedPath !== undefined) return selectedPath;
-		selectedPath = path ?? env.DAILY_DRIVER_RMB ?? join(home(), ".cargo/bin/rmb");
-		return selectedPath;
+		if (!selected) {
+			const selectedPath = path ?? env.DAILY_DRIVER_RMB ?? join(home(), ".cargo/bin/rmb");
+			selected = {
+				path: selectedPath,
+				home: home(),
+				managed: managed ?? (path !== undefined || env.DAILY_DRIVER_RMB === undefined),
+			};
+		}
+		return selected;
 	}
 
 	function ensureAvailable() {
 		if (!result) {
-			const selected = location();
-			result = isAbsolute(selected)
-				? resolve(selected, managed ?? (path !== undefined || env.DAILY_DRIVER_RMB === undefined), runCargo)
-				: Promise.reject(new Error("Remembrancer unavailable: DAILY_DRIVER_RMB must be an absolute executable path"));
+			const choice = location();
+			result = isAbsolute(choice.path)
+				? resolve(choice.path, choice.managed, env, choice.home, runCargo)
+				: Promise.reject(new RmbAvailabilityError("Remembrancer unavailable: selected rmb path (DAILY_DRIVER_RMB) must be an absolute executable path"));
+			// The shared result outlives cancelled waiters and lifecycle shutdowns.
+			result.catch(() => {});
 		}
 		return result;
 	}
@@ -108,13 +159,10 @@ export function createRmbAvailability({ path, env = process.env, home = () => ho
 	}
 
 	function reportUnavailable(ctx, error) {
-		if (warningSent || error.message === CANCELLED || !error.message.startsWith("Remembrancer unavailable:")) return;
+		if (warningSent || !ctx || !error?.message || error.message === CANCELLED || !error.message.startsWith("Remembrancer unavailable:")) return;
 		warningSent = true;
-		ctx.ui?.notify?.(error.message, "error");
+		try { ctx.ui?.notify?.(error.message, "error"); } catch { /* A UI failure must not break lifecycle handling. */ }
 	}
 
 	return { ensureAvailable, waitForAvailability, reportUnavailable };
 }
-
-/** Load-scoped availability shared by the current Omp adapter callers. */
-export const defaultRmbAvailability = createRmbAvailability();

@@ -2,9 +2,8 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
-import { defaultRmbAvailability } from "./rmb-install.mjs";
+import { RmbAvailabilityError, createRmbAvailability } from "./rmb-install.mjs";
 
-const defaultAvailability = defaultRmbAvailability;
 const MAX_REQUEST = 65536;
 const MAX_EXAMINE_REQUEST = 512 * 1024;
 
@@ -42,13 +41,18 @@ function childEnv() {
 	};
 }
 
-async function readyRmb(ctx, signal, availability = defaultAvailability) {
+async function readyRmb(ctx, signal, availability = createRmbAvailability()) {
 	try {
 		return await availability.waitForAvailability(signal);
 	} catch (error) {
 		availability.reportUnavailable(ctx, error);
 		throw error;
 	}
+}
+
+function reportExchangeFailure(availability, ctx, error) {
+	if (error instanceof RmbAvailabilityError) availability.reportUnavailable(ctx, error);
+	else ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
 }
 
 function spawnRmb(executable, input, timeout, signal) {
@@ -71,7 +75,7 @@ function spawnRmb(executable, input, timeout, signal) {
 	});
 }
 
-async function exchange(ctx, operation, signal, executable, timeout = 5000, maxBytes = MAX_REQUEST, availability = defaultAvailability) {
+async function exchange(ctx, operation, signal, executable, timeout = 5000, maxBytes = MAX_REQUEST, availability = createRmbAvailability()) {
 	executable ??= await readyRmb(ctx, signal, availability);
 	const session = ctx.sessionManager?.getSessionId?.();
 	const agent = binding(ctx);
@@ -144,7 +148,7 @@ function usesRmb(ctx) {
 }
 
 /** Ask Rust before accepting legacy work in an Omp journal routed to rmb. */
-export async function allowLegacyPr(ctx, identity, signal, availability = defaultAvailability) {
+export async function allowLegacyPr(ctx, identity, signal, availability = createRmbAvailability()) {
 	if (!usesRmb(ctx)) return true;
 	const executable = await readyRmb(ctx, signal, availability);
 	const reply = await exchange(ctx, { legacy_pr: identity }, signal, executable, 5000, MAX_REQUEST, availability);
@@ -153,7 +157,7 @@ export async function allowLegacyPr(ctx, identity, signal, availability = defaul
 }
 
 /** Ask Rust whether a legacy epic watch key is still unowned by Remembrancer. */
-export async function allowLegacyEpic(ctx, identity, signal, availability = defaultAvailability) {
+export async function allowLegacyEpic(ctx, identity, signal, availability = createRmbAvailability()) {
 	if (!usesRmb(ctx)) return true;
 	const executable = await readyRmb(ctx, signal, availability);
 	const reply = await exchange(ctx, { legacy_epic: identity }, signal, executable, 5000, MAX_REQUEST, availability);
@@ -166,7 +170,7 @@ export async function allowLegacyEpic(ctx, identity, signal, availability = defa
  * Not a tool action or a startup hook. The host must retain the fence through
  * this call and provide the original binding, not the requesting agent's claim.
  */
-export async function migrateRmb(ctx, api, snapshot, signal, availability = defaultAvailability) {
+export async function migrateRmb(ctx, api, snapshot, signal, availability = createRmbAvailability()) {
 	const executable = await readyRmb(ctx, signal, availability);
 	const manager = ctx.sessionManager;
 	const session = manager.getSessionId();
@@ -198,7 +202,7 @@ export async function migrateRmb(ctx, api, snapshot, signal, availability = defa
 }
 
 /** Forward one bounded request, returning only to the originating live Omp agent. */
-export async function invokeRmb(ctx, params, signal, api, legacy = [], availability = defaultAvailability) {
+export async function invokeRmb(ctx, params, signal, api, legacy = [], availability = createRmbAvailability()) {
 	const executable = await readyRmb(ctx, signal, availability);
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
 		throw new Error("Expected only action, key and request");
@@ -265,7 +269,7 @@ async function deliver(send, ctx, signal, ticket, availability) {
 }
 
 /** Forward native conversation and terminal events in order, including cancellation. */
-export function installIntonation(pi, lifetime, refresh, availability = defaultAvailability) {
+export function installIntonation(pi, lifetime, refresh, availability = createRmbAvailability()) {
 	let events;
 	// Omp can include historical custom messages in agent_end, even on a
 	// fork. Correlate callbacks only with this live send, never a replay.
@@ -290,7 +294,7 @@ export function installIntonation(pi, lifetime, refresh, availability = defaultA
 			if (reply.error) throw new Error(reply.error);
 			if (observation.event !== "admission" && !signal.aborted) await refresh();
 		}).catch(error => {
-			if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
+			if (!signal.aborted) reportExchangeFailure(availability, ctx, error);
 		}).finally(() => {
 			if (events === pending) events = undefined;
 		});
@@ -333,7 +337,7 @@ export function installIntonation(pi, lifetime, refresh, availability = defaultA
 				try {
 					include = await includeCurrent(ctx, message, signal);
 				} catch (error) {
-					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer: ${error.message}`, "error");
+					if (!signal.aborted) reportExchangeFailure(availability, ctx, error);
 				}
 				if (!include) {
 					filtered ??= messages.slice(0, i);
@@ -379,7 +383,7 @@ export async function displayOperatorNotice(ctx, text) {
 }
 
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
-export function connectRmb(ctx, signal, send, api, availability = defaultAvailability) {
+export function connectRmb(ctx, signal, send, api, availability = createRmbAvailability()) {
 	let timer;
 	let executable;
 	let active;
@@ -451,8 +455,8 @@ export function connectRmb(ctx, signal, send, api, availability = defaultAvailab
 					timer = id;
 				} catch (error) {
 					if (!signal.aborted) {
-						if (error.message.startsWith("Remembrancer unavailable:")) availability.reportUnavailable(ctx, error);
-						else ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+						if (error instanceof RmbAvailabilityError) availability.reportUnavailable(ctx, error);
+						else ctx.ui?.notify?.(`Remembrancer unavailable: ${error?.message ?? error}`, "error");
 					}
 				}
 			}
