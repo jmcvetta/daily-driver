@@ -205,6 +205,7 @@ impl Store<'_> {
         if !has_preview {
             db.execute_batch("ALTER TABLE updates.owner_conflicts ADD COLUMN preview_id TEXT")?;
         }
+        super::store::lineage::ensure_index(db)?;
         Ok(true)
     }
 }

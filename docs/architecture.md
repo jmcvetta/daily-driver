@@ -459,6 +459,24 @@ scope; release requires fresh evidence before resuming that scope. Stop
 fences the whole run. Inspection opens existing state read-only. No journal
 watch is imported, scheduled or cancelled by this action.
 
+Epic coverage stays recoverable across replacement Omp sessions even though
+obligation rows live per lineage. `op` `find` on `embark:<host>/<owner>/<repo>#<number>`
+lists persisted epic runs across lineage stores read-only (`epic_runs` with
+exact `key`, `revision`, `stopped`, `discharged`, `lineage` and
+`current_lineage`) without a run UUID. Non-registration tool commands on
+`embark:` run keys resolve the lineage store holding that run group through a
+shared `updates.epic_runs` index (falling back to a local store scan on index
+miss), so `inspect` and `stop` with the exact prior-session key and revision
+reach that store directly. `op` `adopt` with `revision` moves an active epic
+run group (epic and child `obligations` rows and `owner_bindings`) into the
+requesting session's store in one `ATTACH` transaction, withdraws only
+unsubmitted `running` delivery reservations, refuses unsettled `queued` or
+`admitted` deliveries with `Busy`, and leaves group `stops` tombstones in the
+source store. Epic registration checks and updates `updates.epic_runs` inside
+its write transaction and rejects a new active epic run for a subject already
+covered by an active run in any lineage. Epic registration stays singular and
+controllable without JavaScript obligation state or a second scheduler.
+
 **GitHub reads in the Rust library.** A Considerance shares identical
 in-flight questions and successful answers. A required second observation
 starts a new request. Submission and resolution of a write each invalidate

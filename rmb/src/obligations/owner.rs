@@ -181,9 +181,13 @@ impl super::Store<'_> {
         };
         let unresolved = shared && unresolved_conflicts(&tx, &direct)?;
         let mut runs = direct.clone();
+        let has_epic_index: bool = shared && tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE type='table' AND name='epic_runs')", [], |r| r.get(0))?;
         for key in &direct {
             let run: Run = serde_json::from_str(key).map_err(|_| Error::Fenced)?;
             if run.workflow == "embark" {
+                if has_epic_index {
+                    tx.execute("UPDATE updates.epic_runs SET stopped=1 WHERE run_id=?", [run.run.to_string()])?;
+                }
                 let mut statement = tx.prepare("SELECT run FROM obligations WHERE json_extract(run,'$.run')=? ORDER BY run")?;
                 runs.extend(statement.query_map([run.run.to_string()], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
             }

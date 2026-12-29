@@ -4,6 +4,7 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use uuid::Uuid;
 
 mod store;
+pub use store::lineage::EpicRunSummary;
 /// Binds owner routing metadata to PR currency runs and applies scoped owner controls.
 pub mod owner;
 /// Reserves and imports verified legacy work under a native retirement fence.
@@ -31,6 +32,8 @@ pub enum Error {
     Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
+    #[error("Another active epic run covers this subject; find, adopt, or stop it first")]
+    EpicConflict,
     #[error("Managed version 1 requires an explicit offline upgrade before migration")]
     UpgradeRequired,
     #[error("Private obligation storage unavailable")]
@@ -85,6 +88,11 @@ impl Run {
     /// Whether this run covers PR work rather than an epic or child.
     pub fn is_pr(&self) -> bool {
         self.workflow == "pr" || self.standalone_review()
+    }
+
+    /// Whether this run belongs to the embark epic workflow.
+    pub fn is_epic(&self) -> bool {
+        self.workflow == "embark"
     }
 
     /// Standalone review includes CI; a borrowed review uses the owner's CI responsibility.
@@ -165,6 +173,8 @@ pub enum Step {
 #[serde(tag = "op", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Command {
     Register { authority: Authority, plan: Plan },
+    Find {},
+    Adopt { revision: u64 },
     Assign { revision: u64, job_id: String },
     Inspect {},
     Change { revision: u64, plan: Plan },

@@ -223,6 +223,8 @@ impl Snapshot {
             Phase::Activate { .. } if self.recovery().is_none() => "imported",
             _ => "prepared",
         });
+        let published = self.recovery().is_none() && matches!(phase, Phase::Activate{..} | Phase::ImportStopped{..});
+        store::lineage::sync_epic_index(&tx, &self.run, store.agent, Scope::Epic, false, self.stopped, published)?;
         tx.commit()?;
         Ok(result)
     }

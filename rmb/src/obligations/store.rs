@@ -20,23 +20,16 @@ impl<'a> Store<'a> {
         Ok(Self { directory, agent })
     }
 
-     pub(super) fn path(&self) -> std::path::PathBuf {
-        let role = match self.agent.role {
-            Role::Main => "main",
-            Role::Sub => "sub",
-        };
-         self.directory.join(format!("{role}-{}.sqlite", self.agent.lineage))
-     }
+    pub(super) fn path(&self) -> std::path::PathBuf {
+        let role = if matches!(self.agent.role, Role::Main) { "main" } else { "sub" };
+        self.directory.join(format!("{role}-{}.sqlite", self.agent.lineage))
+    }
 
-     pub(super) fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
-         let path = self.path();
+    pub(super) fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
+        let path = self.path();
         private_directory(self.directory, create)?;
         Self::check_database(&path, create)?;
-        let access = if read_only {
-            OpenFlags::SQLITE_OPEN_READ_ONLY
-        } else {
-            OpenFlags::SQLITE_OPEN_READ_WRITE
-        };
+        let access = if read_only { OpenFlags::SQLITE_OPEN_READ_ONLY } else { OpenFlags::SQLITE_OPEN_READ_WRITE };
         let db = Connection::open_with_flags(path, access | OpenFlags::SQLITE_OPEN_NOFOLLOW)?;
         db.busy_timeout(Duration::from_secs(3))?;
         Ok(db)
@@ -86,6 +79,9 @@ impl<'a> Store<'a> {
         use Command::*;
         let operation = match command {
             Inspect {} => Operation::Inspect,
+            Find {} => return Err(Error::Invalid),
+            Adopt { revision } if scope == Scope::Epic && run.workflow == "embark" => return self.adopt_epic(run, revision, now),
+            Adopt { .. } => return Err(Error::Invalid),
             Register { authority, plan } => {
                 if authority == Authority::CleanBranchUpdate
                     && (scope != Scope::Currency || run.workflow != "pr")
@@ -220,11 +216,8 @@ impl<'a> Store<'a> {
         let mut db = self.open_for_operation(create, read_only)?;
         let shared = self.attach_updates(&db, read_only)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
-        let tx = db.transaction_with_behavior(if read_only {
-            TransactionBehavior::Deferred
-        } else {
-            TransactionBehavior::Immediate
-        })?;
+        let mode = if read_only { TransactionBehavior::Deferred } else { TransactionBehavior::Immediate };
+        let tx = db.transaction_with_behavior(mode)?;
         if create {
             initialize(&tx)?;
             if let Some((binding, generation)) = owner_binding {
@@ -263,6 +256,7 @@ impl<'a> Store<'a> {
             }
             record
         } else if let Operation::Register(authority, plan, workflows) = operation {
+            lineage::check_epic_slot(&tx, run, self.agent, responsibility, owner_binding.is_some())?;
             check_registration(&tx, run, &key, stopped)?;
             migration::check_registration(&tx, run)?;
             let mut record = Record::new(authority, plan);
@@ -287,6 +281,7 @@ impl<'a> Store<'a> {
             (false, Some((binding, _))) => bind_owner(&tx, &key, binding)?,
             (_, None) => {}
         }
+        lineage::sync_epic_index(&tx, run, self.agent, responsibility, record.discharged.is_some(), stopped, !read_only)?;
         tx.commit()?;
         let coverage = record.coverage(responsibility, stopped, now);
         Ok(Inspection {
@@ -480,6 +475,7 @@ impl Record {
 }
 
 mod epic;
+pub mod lineage;
 
 pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
     tx.execute_batch(
