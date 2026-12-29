@@ -51,6 +51,16 @@ request. Stop does not wait for observation or approval. It fences the epic and
 child coverage; it does not clear holds, restart work, or authorize a fresh
 registration. A later new run requires explicit authorization and a new UUID.
 
+After requesting the Remembrancer stop, whether or not it succeeds, inspect
+the existing handoff and recorded service state for any exact known legacy
+`embark:` trigger or persistent CI service left from before the cutover.
+Cancel only that owned trigger with `daily_driver_cancel_schedule` and stop
+only that named service with `write proc://<name>/kill`; read its process state
+once to confirm termination. Confirm trigger cancellation from its result; do
+not poll. Unknown IDs and unconfirmed effects remain residuals and must be
+reported before securing work or pushing. Leave unrelated reminders alone.
+This retires known legacy work; it does not permit a replacement scheduler.
+
 If Remembrancer or its store is unavailable, report the precise stop-coverage
 gap. Do not substitute a `daily_driver_watch` legacy backstop, service,
 recurring reminder, supervisor, or another scheduler. Stop before securing

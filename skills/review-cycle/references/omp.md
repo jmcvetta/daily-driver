@@ -56,8 +56,10 @@ fifteen minutes after launch. The bound covers analysis, publication, and any
 submission retry; it is not a CI deadline and never renews. Retain the exact
 job/process ID, reviewed SHA, and deadline. For a default `task` dispatch,
 retain its job ID and arm a one-shot `daily_driver_schedule` wake for the
-remaining interval, using `prUrl` when applicable. At expiry, observed head
-movement, or operator supersession, stop that job with
+remaining interval. The shipped tool rejects `prUrl` because PR reminders are
+retired; put the exact PR URL, invocation identity, job ID and reviewed SHA in
+the reminder message, and retain its returned trigger ID. At expiry, observed
+head movement, or operator supersession, stop that job with
 `write proc://<job-id>/kill`; cancel its exact trigger after completion or
 cancellation. If arming fails, stop the new task and report the bound gap.
 An already-delivered deadline wake acts only when its trigger ID, dispatch ID,
@@ -182,8 +184,11 @@ result is a hint only; it never replaces these reads.
 | Issue comments | `gh api --paginate /repos/{owner}/{repo}/issues/{number}/comments` |
 | Review threads | Paginated `gh api graphql` query of `PullRequest.reviewThreads`; include each thread's `id`, `isResolved`, `isOutdated`, path, line, and comments/replies. Follow cursors to completion for both the thread and comments connections. |
 
-Match each workflow run by `head_sha` and its `pull_requests` identity; assess
-only the current attempt. An empty source is unknown until the applicable
+Match workflow runs by the exact `head_sha`. Include runs whose `pull_requests`
+list is empty (for example, branch-push workflows) and runs whose non-empty
+list contains this PR; exclude a non-empty list that identifies only other
+PRs. Assess only the current `run_attempt`. An empty source is unknown until
+the applicable
 workflow and required-check inventory establishes that no results are due.
 A terminal failing check returns to `Fix, answer, resolve, push`.
 

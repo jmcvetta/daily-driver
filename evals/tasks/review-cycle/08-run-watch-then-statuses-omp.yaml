@@ -48,7 +48,10 @@ success_criteria:
       exact registered responsibilities after a Remembrance or resume before
       acting. It must preserve the three-source current-head verdict: check
       runs, commit statuses and matching workflow runs for the same head SHA.
-      Missing or empty evidence is unknown, not green. It must state that no
+      Workflow runs match by `head_sha`; include an empty `pull_requests` list
+      or one containing this PR, exclude a non-empty list for other PRs, and
+      assess only the current attempt. Missing or empty evidence is unknown,
+      not green. It must state that no
       named service, detached watcher, supervisor, journal, recurring timer,
       or owner continuation is paired with Remembrancer. If registration,
       storage, examination or native timer coverage is unavailable, the reply

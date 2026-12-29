@@ -193,14 +193,18 @@ Operational rules for the coordinator:
   termination uses `reason:"terminated"`. Remembrancer never closes issues,
   merges PRs or changes epic completion authority.
 
-After reconciliation establishes completion, by-hand handoff or a genuine
-human-only handoff, submit the corresponding terminal discharge. A stopped
-record stays stopped; only a later explicitly authorized invocation may use a
-new run UUID. Timers stop on shutdown; same-session resume reconciles overdue
-work once. Stop before any stop-time push: use the inspected revision, then
-reconcile pending effects and confirm they are settled before pushing. Unknown
-or pending effects do not permit a push. A stop does not transfer landing
-authority.
+After reconciliation establishes the coordinated outcome, discharge the
+obligation with `reason:"coordinated"`. An incomplete epic awaiting a by-hand
+action or genuine human-only prerequisite is not complete or explicitly
+terminated: keep the epic open and preserve its existing obligation, evidenced
+wait condition, prerequisite and concrete resume trigger. A by-hand stopping
+point alone does not authorize `reason:"terminated"`; use that reason only on
+explicit operator termination. A stopped record stays stopped; only a later
+explicitly authorized invocation may use a new run UUID. Timers stop on
+shutdown; same-session resume reconciles overdue work once. Stop before any
+stop-time push: use the inspected revision, then reconcile pending effects and
+confirm they are settled before pushing. Unknown or pending effects do not
+permit a push. A stop does not transfer landing authority.
 
 
 The strong-model review
