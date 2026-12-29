@@ -32,6 +32,9 @@ pub enum Error {
     Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
+    /// A private database sidecar prevents safe access to the store.
+    #[error("Control, authority or evidence prevents this transition")]
+    StorageFenced,
     #[error("Epic run key already used or another active epic run covers this subject; find, adopt, or stop it first")]
     EpicConflict,
     #[error("Managed version 1 requires an explicit offline upgrade before migration")]
@@ -42,6 +45,48 @@ pub enum Error {
     Database(#[from] rusqlite::Error),
     #[error("Invalid stored obligation")]
     Corrupt(#[from] serde_json::Error),
+}
+
+#[derive(Debug)]
+struct StorageCheck(&'static str);
+
+impl std::fmt::Display for StorageCheck {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for StorageCheck {}
+
+fn storage_check(error: std::io::Error, stage: &'static str) -> Error {
+    Error::File(std::io::Error::new(error.kind(), StorageCheck(stage)))
+}
+
+impl Error {
+    /// Returns safe recovery guidance without exposing stored state or paths.
+    pub fn guidance(&self) -> Option<&'static str> {
+        match self {
+            Self::File(error) => {
+                let stage = error.get_ref().and_then(|e| e.downcast_ref::<StorageCheck>()).map(|e| e.0);
+                match (stage, error.kind()) {
+                    (Some("directory"), std::io::ErrorKind::PermissionDenied) =>
+                        Some("The private storage directory check was denied. Inspect its ownership, permissions and location without changing them automatically."),
+                    (Some("database"), std::io::ErrorKind::PermissionDenied) =>
+                        Some("The private database file check was denied. Inspect its ownership, permissions and file type without changing them automatically."),
+                    (Some("sidecar"), std::io::ErrorKind::PermissionDenied) =>
+                        Some("A private database sidecar check was denied. Inspect its ownership, permissions and file type without changing them automatically."),
+                    (Some("directory"), _) => Some("The private storage directory check failed. Inspect the storage location and filesystem safely."),
+                    (Some("database"), _) => Some("The private database file check failed. Inspect the storage location and filesystem safely."),
+                    (Some("sidecar"), _) => Some("A private database sidecar check failed. Inspect the storage location and filesystem safely."),
+                    _ => Some("An I/O operation failed. Inspect the runtime and filesystem safely before retrying."),
+                }
+            }
+            Self::Fenced => Some("Registration or transition was fenced. Inspect the current agent's controls, authority and required evidence before retrying."),
+            Self::StorageFenced => Some("A private database sidecar prevents safe storage access. Inspect the store and any active SQLite users before retrying; do not remove files automatically."),
+            Self::Database(_) => Some("The obligation database operation failed. Inspect the private store and its SQLite availability before retrying."),
+            _ => None,
+        }
+    }
 }
 
 /// Identifies the native Omp lineage without recording a session or a prompt.

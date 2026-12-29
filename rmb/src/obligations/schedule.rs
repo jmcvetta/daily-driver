@@ -309,7 +309,7 @@ impl Store<'_> {
 
     fn process_selected(&self, due: &Due, consumer: &mut impl Consumer) -> Result<bool, Error> {
         match self.process(due, due.revision, consumer) {
-            Err(Error::Stale | Error::Ended | Error::Fenced) => Ok(false),
+            Err(Error::Stale | Error::Ended | Error::Fenced | Error::StorageFenced) => Ok(false),
             result => result,
         }
     }

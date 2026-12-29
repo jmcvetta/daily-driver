@@ -5504,6 +5504,19 @@ check("cancel prevents the reminder from emitting", async () => {
 	assert.equal(s.rec.sent.length, 0, "cancelled reminder must not emit");
 });
 
+check("schedule after cancellation stays live", async () => {
+	const s = makeSession();
+	const schedule = s.tools.get("daily_driver_schedule");
+	const cancel = s.tools.get("daily_driver_cancel_schedule");
+	const first = (await schedule.execute("first", { delaySeconds: 1, message: "cancelled" }, undefined, undefined, s.pi)).details.triggerId;
+	assert.equal((await cancel.execute("cancel", { triggerId: first }, undefined, undefined, s.pi)).details.cancelled, true);
+	const second = (await schedule.execute("second", { delaySeconds: 2, message: "live" }, undefined, undefined, s.pi)).details.triggerId;
+	assert.notEqual(first, second);
+	s.timers.advance(2000);
+	assert.deepEqual(s.rec.sent.map(({ msg }) => msg.content), ["live"]);
+	assert.equal((await cancel.execute("again", { triggerId: first }, undefined, undefined, s.pi)).details.cancelled, false);
+});
+
 // --- cancel unknown / already-fired returns clean false ---------------------
 check("cancel of an unknown id returns clean false", async () => {
 	const s = makeSession();

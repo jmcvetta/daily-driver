@@ -79,6 +79,7 @@ impl Migration {
             Err(error)=>json!({"status":"blocked","recovery":match error {
                 Error::UpgradeRequired => "Keep version 1 fenced. Obtain an explicit offline upgrade of the managed store before retrying.",
                 Error::Fenced=>"Verify the original native owner, role and exclusive handoff; reconcile competing registrations.",
+                Error::StorageFenced=>"A private database sidecar prevents safe storage access. Inspect the store and any active SQLite users before retrying; do not remove files automatically.",
                 Error::Stale=>"Inspect the reserved revision and refresh with its receipt before activation.",
                 Error::Busy=>"Drain the legacy service, activation, queue and running turn; obtain positive termination evidence.",
                 _=>"Repair the incomplete or unsupported journal, currency file or supervisor snapshot and inspect again."
