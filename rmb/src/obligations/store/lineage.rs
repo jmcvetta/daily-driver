@@ -53,6 +53,11 @@ fn has_table(db: &Connection, table: &str) -> Result<bool, Error> {
 }
 
 fn store_files(directory: &Path) -> Result<Vec<(PathBuf, &'static str, String)>, Error> {
+    match private_directory(directory, false) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error.into()),
+    }
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -85,20 +90,22 @@ fn open_readonly(path: &Path) -> Result<Option<Connection>, Error> {
     Ok(Some(db))
 }
 
-fn group_stopped(db: &Connection, run_id: Uuid) -> Result<bool, Error> {
-    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?1)",
-        [run_id.to_string()], |row| row.get(0))?)
+pub(super) fn group_stopped(db: &Connection, run: &Run) -> Result<bool, Error> {
+    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(run,'$.run')=?1
+        AND json_extract(run,'$.workflow')=?2 AND json_extract(run,'$.repository')=?3)",
+        params![run.run.to_string(), run.workflow, run.repository], |row| row.get(0))?)
 }
 
-fn has_group_on(db: &Connection, run_id: Uuid) -> Result<bool, Error> {
+fn has_group_on(db: &Connection, run: &Run) -> Result<bool, Error> {
     if !has_table(db, "obligations")? { return Ok(false); }
-    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM obligations WHERE json_extract(run,'$.run')=?1)",
-        [run_id.to_string()], |row| row.get(0))?)
+    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM obligations WHERE json_extract(run,'$.run')=?1
+        AND json_extract(run,'$.workflow')='embark' AND json_extract(run,'$.repository')=?2)",
+        params![run.run.to_string(), run.repository], |row| row.get(0))?)
 }
 
-fn file_has_group(path: &Path, run_id: Uuid) -> Result<bool, Error> {
+fn file_has_group(path: &Path, run: &Run) -> Result<bool, Error> {
     match open_readonly(path)? {
-        Some(db) => has_group_on(&db, run_id),
+        Some(db) => has_group_on(&db, run),
         None => Ok(false),
     }
 }
@@ -109,10 +116,10 @@ fn backfill_rows(directory: &Path) -> Result<Vec<IndexRow>, Error> {
     for (path, role, lineage) in store_files(directory)? {
         let Some(db) = open_readonly(&path)? else { continue };
         if !has_table(&db, "obligations")? { continue; }
-        let rows = epic_rows_for(&db, None, &scope)?;
+        let rows = epic_rows_for(&db, None, None, &scope)?;
         let has_stops = has_table(&db, "stops")?;
         for (run, record) in rows {
-            let stopped = has_stops && group_stopped(&db, run.run)?;
+            let stopped = has_stops && group_stopped(&db, &run)?;
             out.push(IndexRow {
                 run_id: run.run.to_string(), repository: run.repository.clone(), subject: subject_i64(run.subject)?,
                 lineage: lineage.clone(), role, stopped, discharged: record.discharged.is_some(),
@@ -122,10 +129,12 @@ fn backfill_rows(directory: &Path) -> Result<Vec<IndexRow>, Error> {
     Ok(out)
 }
 
-fn epic_rows_for(db: &Connection, filter: Option<(&str, i64)>, scope: &str) -> Result<Vec<(Run, Record)>, Error> {
+fn epic_rows_for(db: &Connection, filter: Option<(&str, i64)>, uuid: Option<String>, scope: &str) -> Result<Vec<(Run, Record)>, Error> {
     let mut statement = db.prepare("SELECT run, record FROM obligations WHERE responsibility=?1
-        AND (?2 IS NULL OR (json_extract(run,'$.repository')=?2 AND json_extract(run,'$.subject')=?3)) ORDER BY run")?;
-    let mapped = statement.query_map(params![scope, filter.map(|f| f.0), filter.map(|f| f.1)], |row| {
+        AND json_extract(run,'$.workflow')='embark'
+        AND (?2 IS NULL OR (json_extract(run,'$.repository')=?2 AND json_extract(run,'$.subject')=?3))
+        AND (?4 IS NULL OR json_extract(run,'$.run')=?4) ORDER BY run")?;
+    let mapped = statement.query_map(params![scope, filter.map(|f| f.0), filter.map(|f| f.1), uuid], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?.collect::<Result<Vec<_>, _>>()?;
     drop(statement);
@@ -136,53 +145,50 @@ fn epic_rows_for(db: &Connection, filter: Option<(&str, i64)>, scope: &str) -> R
     Ok(out)
 }
 
-/// Ensures the cross-lineage epic run index and one-time lineage backfill exist.
-pub fn ensure_index(db: &Connection) -> Result<(), Error> {
-    db.execute_batch("CREATE TABLE IF NOT EXISTS updates.epic_runs (
-        run_id TEXT PRIMARY KEY NOT NULL, repository TEXT NOT NULL, subject INTEGER NOT NULL,
-        lineage TEXT NOT NULL, role TEXT NOT NULL, stopped INTEGER NOT NULL, discharged INTEGER NOT NULL);
+/// Ensures the cross-lineage epic index is ready before any epic write.
+pub(in crate::obligations) fn ensure_index(db: &mut Connection, directory: &Path) -> Result<(), Error> {
+    if index_ready(db)? { return Ok(()); }
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if index_ready(&tx)? { return Ok(()); }
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS updates.epic_runs (
+        run_id TEXT NOT NULL, repository TEXT NOT NULL, subject INTEGER NOT NULL,
+        lineage TEXT NOT NULL, role TEXT NOT NULL, stopped INTEGER NOT NULL, discharged INTEGER NOT NULL,
+        PRIMARY KEY(repository,run_id,subject,lineage,role));
         CREATE INDEX IF NOT EXISTS updates.epic_runs_subject ON epic_runs(repository, subject);
         CREATE TABLE IF NOT EXISTS updates.epic_index_meta (id INTEGER PRIMARY KEY CHECK(id=1));")?;
-    let done: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM updates.epic_index_meta WHERE id=1)", [], |row| row.get(0))?;
-    if done { return Ok(()); }
-    let directory = db.path().and_then(|s| Path::new(s).parent()).ok_or(Error::Invalid)?;
     let rows = backfill_rows(directory)?;
-    let tx = db.unchecked_transaction()?;
     {
-        let mut insert = tx.prepare("INSERT OR IGNORE INTO updates.epic_runs VALUES (?1,?2,?3,?4,?5,?6,?7)")?;
+        let mut insert = tx.prepare("INSERT INTO updates.epic_runs VALUES (?1,?2,?3,?4,?5,?6,?7)")?;
         for row in &rows {
             insert.execute(params![row.run_id, row.repository, row.subject, row.lineage, row.role, row.stopped, row.discharged])?;
         }
     }
-    tx.execute("INSERT OR IGNORE INTO updates.epic_index_meta(id) VALUES (1)", [])?;
+    tx.execute("INSERT INTO updates.epic_index_meta(id) VALUES (1)", [])?;
     tx.commit()?;
     Ok(())
 }
 
-/// Rejects a second active epic run for one subject across lineages.
-pub fn check_epic_slot(tx: &Transaction<'_>, run: &Run, agent: &Agent, responsibility: Scope, enforce: bool) -> Result<(), Error> {
-    if !enforce || run.workflow != "embark" || responsibility != Scope::Epic { return Ok(()); }
-    let number = subject_i64(run.subject)?;
-    check_epic_slot_mode(tx, run, agent, false)
+pub(in crate::obligations) fn index_ready(db: &Connection) -> Result<bool, Error> {
+    Ok(db.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema
+        WHERE type='table' AND name='epic_index_meta')", [], |row| row.get(0))?)
 }
 
-fn check_epic_slot_mode(tx: &Transaction<'_>, run: &Run, agent: &Agent, moving: bool) -> Result<(), Error> {
-    let number = subject_i64(run.subject)?;
-    let indexed: bool = if moving {
-        tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.epic_runs
-            WHERE repository=?1 AND subject=?2 AND run_id<>?3 AND stopped=0 AND discharged=0)",
-            params![run.repository, number, run.run.to_string()], |row| row.get(0))?
-    } else {
-        tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.epic_runs
-            WHERE repository=?1 AND subject=?2 AND stopped=0 AND discharged=0 AND NOT (run_id=?3 AND lineage=?4))",
-            params![run.repository, number, run.run.to_string(), agent.lineage], |row| row.get(0))?
-    };
-    let local: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM obligations
-        WHERE responsibility=?1 AND json_extract(run,'$.workflow')='embark' AND json_extract(run,'$.repository')=?2
-          AND json_extract(run,'$.subject')=?3 AND json_extract(run,'$.run')<>?4 AND json_extract(record,'$.discharged') IS NULL
-          AND NOT EXISTS (SELECT 1 FROM stops s WHERE json_extract(s.run,'$.run')=json_extract(obligations.run,'$.run')))",
-        params![serde_json::to_string(&Scope::Epic)?, run.repository, number, run.run.to_string()], |row| row.get(0))?;
-    if indexed || local { Err(Error::EpicConflict) } else { Ok(()) }
+/// Rejects reused epic run IDs and a second active run for one subject.
+pub(in crate::obligations) fn check_epic_slot(tx: &Transaction<'_>, run: &Run, responsibility: Scope) -> Result<(), Error> {
+    if run.is_epic() && responsibility == Scope::Epic {
+        check_epic_slot_mode(tx, run, None)?;
+    }
+    Ok(())
+}
+
+fn check_epic_slot_mode(tx: &Transaction<'_>, run: &Run, source: Option<&Agent>) -> Result<(), Error> {
+    let conflict: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.epic_runs WHERE repository=?1 AND
+        ((run_id=?3 AND NOT (subject=?2 AND lineage=?4 AND role=?5))
+        OR (run_id<>?3 AND subject=?2 AND stopped=0 AND discharged=0)))",
+        params![run.repository, subject_i64(run.subject)?, run.run.to_string(),
+            source.map_or("", |a| a.lineage.as_str()), source.map_or("", |a| role_name(&a.role))],
+        |row| row.get(0))?;
+    if conflict { Err(Error::EpicConflict) } else { Ok(()) }
 }
 
 /// Records the active owner and terminal flags of an embark run group in the shared index.
@@ -192,53 +198,60 @@ pub fn sync_epic_index(
     if !write || run.workflow != "embark" { return Ok(()); }
     if responsibility == Scope::Epic {
         tx.execute("INSERT INTO updates.epic_runs(run_id,repository,subject,lineage,role,stopped,discharged)
-            VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(run_id) DO UPDATE SET lineage=excluded.lineage,role=excluded.role,
-            stopped=excluded.stopped,discharged=excluded.discharged",
+            VALUES (?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(repository,run_id,subject,lineage,role)
+            DO UPDATE SET stopped=excluded.stopped,discharged=excluded.discharged",
             params![run.run.to_string(), run.repository, subject_i64(run.subject)?, agent.lineage, role_name(&agent.role), stopped, discharged])?;
     } else if stopped {
-        tx.execute("UPDATE updates.epic_runs SET stopped=1 WHERE run_id=?1", [run.run.to_string()])?;
+        stop_indexed_group(tx, run, agent)?;
     }
     Ok(())
 }
 
-fn find_agent_store(directory: &Path, agent: &Agent, run_id: Uuid) -> Result<bool, Error> {
-    let store = Store::new(directory, agent)?;
-    file_has_group(&store.path(), run_id)
+pub(in crate::obligations) fn stop_indexed_group(tx: &Transaction<'_>, run: &Run, agent: &Agent) -> Result<(), Error> {
+    tx.execute("UPDATE updates.epic_runs SET stopped=1 WHERE repository=?1 AND run_id=?2 AND lineage=?3 AND role=?4",
+        params![run.repository, run.run.to_string(), agent.lineage, role_name(&agent.role)])?;
+    Ok(())
 }
 
-fn indexed_owner(directory: &Path, current: &Agent, run_id: Uuid) -> Result<Option<Agent>, Error> {
+fn indexed_owner(directory: &Path, run: &Run) -> Result<Option<Agent>, Error> {
     let Some(db) = open_readonly(&directory.join("updates.sqlite"))? else { return Ok(None) };
     if !has_table(&db, "epic_runs")? { return Ok(None); }
-    let row: Option<(String, String)> = db.query_row("SELECT lineage, role FROM epic_runs WHERE run_id=?1",
-        [run_id.to_string()], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-    let Some((lineage, role)) = row else { return Ok(None) };
-    if lineage == current.lineage { return Ok(None); }
+    let mut statement = db.prepare("SELECT DISTINCT lineage, role FROM epic_runs WHERE repository=?1 AND run_id=?2 LIMIT 2")?;
+    let mut rows = statement.query(params![run.repository, run.run.to_string()])?;
+    let Some(row) = rows.next()? else { return Ok(None) };
+    let (lineage, role): (String, String) = (row.get(0)?, row.get(1)?);
+    if rows.next()?.is_some() { return Err(Error::Fenced); }
     let agent = Agent { role: parse_role(&role)?, lineage };
-    Ok(if find_agent_store(directory, &agent, run_id)? { Some(agent) } else { None })
+    let path = Store::new(directory, &agent)?.path();
+    Ok(if file_has_group(&path, run)? { Some(agent) } else { None })
 }
 
-fn scan_owner(directory: &Path, current: &Agent, run_id: Uuid) -> Result<Option<Agent>, Error> {
+fn scan_owner(directory: &Path, current: &Agent, run: &Run) -> Result<Option<Agent>, Error> {
+    let mut owner = None;
     for (path, role, lineage) in store_files(directory)? {
         if lineage == current.lineage && role == role_name(&current.role) { continue; }
-        if !file_has_group(&path, run_id)? { continue; }
-        return Ok(Some(Agent { role: parse_role(role)?, lineage }));
+        if !file_has_group(&path, run)? { continue; }
+        if owner.is_some() { return Err(Error::Fenced); }
+        owner = Some(Agent { role: parse_role(role)?, lineage });
     }
-    Ok(None)
+    Ok(owner)
 }
 
 fn source_group_rows(tx: &Transaction<'_>, run: &Run, revision: u64) -> Result<Vec<(String, String, String)>, Error> {
     let uuid = run.run.to_string();
     let raw: Option<String> = tx.query_row("SELECT record FROM prior_store.obligations
-        WHERE json_extract(run,'$.run')=?1 AND responsibility=?2",
-        params![uuid, serde_json::to_string(&Scope::Epic)?], |row| row.get(0)).optional()?;
+        WHERE run=?1 AND responsibility=?2",
+        params![serde_json::to_string(run)?, serde_json::to_string(&Scope::Epic)?], |row| row.get(0)).optional()?;
     let record: Record = serde_json::from_str(&raw.ok_or(Error::Missing)?)?;
     let stopped: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM prior_store.stops
-        WHERE json_extract(prior_store.stops.run,'$.run')=?1)", [&uuid], |row| row.get(0))?;
+        WHERE json_extract(run,'$.run')=?1 AND json_extract(run,'$.workflow')='embark' AND json_extract(run,'$.repository')=?2)",
+        params![uuid, run.repository], |row| row.get(0))?;
     if stopped || record.discharged.is_some() { return Err(Error::Ended); }
     record.check_revision(revision)?;
     let mut statement = tx.prepare("SELECT run, responsibility, record FROM prior_store.obligations
-        WHERE json_extract(run,'$.run')=?1 ORDER BY run,responsibility")?;
-    let rows = statement.query_map([&uuid], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        WHERE json_extract(run,'$.run')=?1 AND json_extract(run,'$.workflow')='embark'
+          AND json_extract(run,'$.repository')=?2 ORDER BY run,responsibility")?;
+    let rows = statement.query_map(params![uuid, run.repository], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(rows)
 }
@@ -246,37 +259,70 @@ fn source_group_rows(tx: &Transaction<'_>, run: &Run, revision: u64) -> Result<V
 fn insert_transferred_rows(tx: &Transaction<'_>, rows: Vec<(String, String, String)>, now: u64) -> Result<(), Error> {
     for (key, scope, raw) in rows {
         let mut record: Record = serde_json::from_str(&raw)?;
-        if record.withdraw_for_transfer(now)? { record.revision += 1; }
+        record.withdraw_for_transfer(now)?;
+        // Ownership is a control change even when there was no delivery to withdraw.
+        record.revision += 1;
         tx.execute("INSERT INTO obligations(run,responsibility,record) VALUES (?1,?2,?3)",
             params![key, scope, serde_json::to_string(&record)?])?;
     }
     Ok(())
 }
 
+fn move_group(tx: &Transaction<'_>, run: &Run, rows: &[(String, String, String)]) -> Result<(), Error> {
+    let epic_key = serde_json::to_string(run)?;
+    tx.execute("INSERT INTO owner_bindings(run,binding) SELECT run,binding FROM prior_store.owner_bindings
+        WHERE run=?1", [&epic_key])?;
+    tx.execute("DELETE FROM prior_store.owner_bindings WHERE run=?1", [&epic_key])?;
+    for (key, scope, _) in rows {
+        tx.execute("INSERT OR IGNORE INTO prior_store.stops(run) VALUES (?1)", [key])?;
+        tx.execute("DELETE FROM prior_store.obligations WHERE run=?1 AND responsibility=?2", params![key, scope])?;
+    }
+    Ok(())
+}
+
+fn find_in_store(path: &Path, run: &Run, exact: bool) -> Result<Vec<(Run, Record, bool)>, Error> {
+    let Some(db) = open_readonly(path)? else { return Ok(Vec::new()) };
+    let snapshot = db.unchecked_transaction()?;
+    if !has_table(&snapshot, "obligations")? { return Ok(Vec::new()); }
+    let has_stops = has_table(&snapshot, "stops")?;
+    let scope = serde_json::to_string(&Scope::Epic)?;
+    let filter = Some((run.repository.as_str(), subject_i64(run.subject)?));
+    let rows = epic_rows_for(&snapshot, filter, exact.then(|| run.run.to_string()), &scope)?;
+    let mut found = Vec::new();
+    for (item, record) in rows {
+        let stopped = has_stops && group_stopped(&snapshot, &item)?;
+        if exact || (!stopped && record.discharged.is_none()) {
+            found.push((item, record, stopped));
+        }
+    }
+    Ok(found)
+}
+
 impl Store<'_> {
     /// Reports which other lineage store holds an embark run group, if any.
     pub fn epic_run_owner(&self, run: &Run) -> Result<Option<Agent>, Error> {
-        if run.workflow != "embark" || file_has_group(&self.path(), run.run)? { return Ok(None); }
-        if let Some(agent) = indexed_owner(self.directory, self.agent, run.run)? { return Ok(Some(agent)); }
-        scan_owner(self.directory, self.agent, run.run)
+        if !run.is_epic() { return Ok(None); }
+        match private_directory(self.directory, false) {
+            Ok(()) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        }
+        if file_has_group(&self.path(), run)? { return Ok(None); }
+        if let Some(agent) = indexed_owner(self.directory, run)? { return Ok(Some(agent)); }
+        scan_owner(self.directory, self.agent, run)
     }
 
-    /// Lists live epic runs for a parsed embark subject across local lineage stores without writing state.
-    pub fn find_epic_runs(&self, run: &Run) -> Result<Vec<EpicRunSummary>, Error> {
-        if run.workflow != "embark" { return Err(Error::Invalid); }
-        let scope = serde_json::to_string(&Scope::Epic)?;
-        let filter = Some((run.repository.as_str(), subject_i64(run.subject)?));
+    /// Lists active runs for an epic subject, or the exact run including terminal state.
+    pub fn find_epic_runs(&self, run: &Run, exact: bool) -> Result<Vec<EpicRunSummary>, Error> {
+        if !run.is_epic() { return Err(Error::Invalid); }
         let mut out = Vec::new();
         for (path, role, lineage) in store_files(self.directory)? {
-            let Some(db) = open_readonly(&path)? else { continue };
-            if !has_table(&db, "obligations")? { continue; }
-            let has_stops = has_table(&db, "stops")?;
-            for (item, record) in epic_rows_for(&db, filter, &scope)? {
-                let current_lineage = lineage == self.agent.lineage && role == role_name(&self.agent.role);
+            let current_lineage = lineage == self.agent.lineage && role == role_name(&self.agent.role);
+            for (item, record, stopped) in find_in_store(&path, run, exact)? {
+                let discharged = record.discharged.is_some();
                 out.push(EpicRunSummary {
                     key: format!("{}:{}#{}:run:{}", item.workflow, item.repository, item.subject, item.run),
-                    revision: record.revision, stopped: has_stops && group_stopped(&db, item.run)?,
-                    discharged: record.discharged.is_some(), current_lineage, lineage: lineage.clone(),
+                    revision: record.revision, stopped, discharged, current_lineage, lineage: lineage.clone(),
                 });
             }
             if out.len() > MAX_EPIC_MATCHES { return Err(Error::Fenced); }
@@ -287,14 +333,13 @@ impl Store<'_> {
 
     /// Moves an active epic run group from another lineage into this store under one atomic transaction.
     pub fn adopt_epic<'r>(&'r self, run: &'r Run, revision: u64, now: u64) -> Result<Inspection<'r>, Error> {
-        if run.workflow != "embark" { return Err(Error::Invalid); }
-        if file_has_group(&self.path(), run.run)? {
+        if !run.is_epic() { return Err(Error::Invalid); }
+        let Some(agent) = self.epic_run_owner(run)? else {
             let current = self.execute(run, Scope::Epic, Command::Inspect {}, now)?;
             if current.stopped || current.record.discharged.is_some() { return Err(Error::Ended); }
             current.record.check_revision(revision)?;
             return Ok(current);
-        }
-        let agent = self.epic_run_owner(run)?.ok_or(Error::Missing)?;
+        };
         let source = Store::new(self.directory, &agent)?;
         let source_path = source.path();
         Store::check_database(&source_path, false)?;
@@ -305,25 +350,18 @@ impl Store<'_> {
             Err(std::fs::TryLockError::Error(error)) => return Err(error.into()),
         }
         let mut db = self.open_for_operation(true, false)?;
-        self.attach_updates(&db, false)?;
+        self.attach_run_updates(&mut db, run, false)?;
         db.execute("ATTACH DATABASE ?1 AS prior_store", [source_path.to_str().ok_or(Error::Invalid)?])?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         initialize(&tx)?;
-        let uuid = run.run.to_string();
-        let target_stopped: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?1)", [&uuid], |row| row.get(0))?;
-        if target_stopped || has_group_on(&tx, run.run)? { return Err(Error::Fenced); }
-        check_epic_slot_mode(&tx, run, self.agent, true)?;
+        if group_stopped(&tx, run)? || has_group_on(&tx, run)? { return Err(Error::Fenced); }
         let rows = source_group_rows(&tx, run, revision)?;
+        check_epic_slot_mode(&tx, run, Some(&agent))?;
+        move_group(&tx, run, &rows)?;
         insert_transferred_rows(&tx, rows, now)?;
-        tx.execute("INSERT INTO owner_bindings(run,binding) SELECT run,binding FROM prior_store.owner_bindings
-            WHERE json_extract(prior_store.owner_bindings.run,'$.run')=?1", [&uuid])?;
-        tx.execute("INSERT OR IGNORE INTO prior_store.stops(run) SELECT run FROM prior_store.obligations
-            WHERE json_extract(prior_store.obligations.run,'$.run')=?1", [&uuid])?;
-        tx.execute("DELETE FROM prior_store.obligations WHERE json_extract(run,'$.run')=?1", [&uuid])?;
-        tx.execute("DELETE FROM prior_store.owner_bindings WHERE json_extract(run,'$.run')=?1", [&uuid])?;
-        tx.execute("INSERT INTO updates.epic_runs(run_id,repository,subject,lineage,role,stopped,discharged)
-            VALUES (?1,?2,?3,?4,?5,0,0) ON CONFLICT(run_id) DO UPDATE SET lineage=excluded.lineage,role=excluded.role,stopped=0,discharged=0",
-            params![uuid, run.repository, subject_i64(run.subject)?, self.agent.lineage, role_name(&self.agent.role)])?;
+        tx.execute("DELETE FROM updates.epic_runs WHERE repository=?1 AND run_id=?2 AND subject=?3 AND lineage=?4 AND role=?5",
+            params![run.repository, run.run.to_string(), subject_i64(run.subject)?, agent.lineage, role_name(&agent.role)])?;
+        sync_epic_index(&tx, run, self.agent, Scope::Epic, false, false, true)?;
         tx.commit()?;
         drop(lease);
         self.execute(run, Scope::Epic, Command::Inspect {}, now)

@@ -170,7 +170,7 @@ impl super::Store<'_> {
     pub fn owner_issue_stop(&self, issue: u64) -> Result<StopResult, Error> {
         if issue == 0 { return Err(Error::Invalid); }
         let mut db = self.open_owner(true, false)?;
-        let shared = self.attach_updates(&db, true)?;
+        self.attach_updates(&db, false)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         super::store::initialize(&tx)?;
         tx.execute("INSERT INTO owner_issue_generations(issue,generation) VALUES (?,1)
@@ -179,17 +179,18 @@ impl super::Store<'_> {
             let mut statement = tx.prepare("SELECT b.run FROM owner_bindings b WHERE json_extract(b.binding,'$.issue')=? ORDER BY b.run")?;
             statement.query_map([i64::try_from(issue).map_err(|_| Error::Invalid)?], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?
         };
-        let unresolved = shared && unresolved_conflicts(&tx, &direct)?;
+        let unresolved = unresolved_conflicts(&tx, &direct)?;
         let mut runs = direct.clone();
-        let has_epic_index: bool = shared && tx.query_row("SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE type='table' AND name='epic_runs')", [], |r| r.get(0))?;
+        let has_epic_index = super::store::lineage::index_ready(&tx)?;
         for key in &direct {
             let run: Run = serde_json::from_str(key).map_err(|_| Error::Fenced)?;
             if run.workflow == "embark" {
                 if has_epic_index {
-                    tx.execute("UPDATE updates.epic_runs SET stopped=1 WHERE run_id=?", [run.run.to_string()])?;
+                    super::store::lineage::stop_indexed_group(&tx, &run, self.agent)?;
                 }
-                let mut statement = tx.prepare("SELECT run FROM obligations WHERE json_extract(run,'$.run')=? ORDER BY run")?;
-                runs.extend(statement.query_map([run.run.to_string()], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
+                let mut statement = tx.prepare("SELECT run FROM obligations WHERE json_extract(run,'$.run')=?1
+                    AND json_extract(run,'$.workflow')='embark' AND json_extract(run,'$.repository')=?2 ORDER BY run")?;
+                runs.extend(statement.query_map(params![run.run.to_string(), run.repository], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?);
             }
         }
         runs.sort();
@@ -274,7 +275,8 @@ impl super::Store<'_> {
              WHERE json_extract(o.run,'$.workflow')='embark' AND json_extract(o.run,'$.run')=?
                AND json_extract(o.run,'$.repository')=? AND o.responsibility=?
                AND json_extract(o.record,'$.discharged') IS NULL
-               AND NOT EXISTS(SELECT 1 FROM stops s WHERE json_extract(s.run,'$.run')=?))",
+               AND NOT EXISTS(SELECT 1 FROM stops s WHERE json_extract(s.run,'$.run')=? AND
+                  json_extract(s.run,'$.workflow')='embark' AND json_extract(s.run,'$.repository')=json_extract(o.run,'$.repository')))",
             params![run.run.to_string(), run.repository, serde_json::to_string(&Scope::Epic)?, run.run.to_string()],
             |row| row.get(0),
         )?;

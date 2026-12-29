@@ -97,16 +97,12 @@ impl Record {
     }
 
     // Adoption withdraws only an unsubmitted reservation; submitted turns are uncertain.
-    pub(super) fn withdraw_for_transfer(&mut self, now: u64) -> Result<bool, Error> {
-        let Some(attempt) = self.delivery.as_ref() else { return Ok(false) };
+    pub(super) fn withdraw_for_transfer(&mut self, now: u64) -> Result<(), Error> {
+        let Some(attempt) = self.delivery.as_ref() else { return Ok(()) };
         match attempt.state {
-            DeliveryState::Running => {
-                let id = attempt.remembrance;
-                self.delivery_result(id, DeliveryState::Rejected, now)?;
-                Ok(true)
-            }
+            DeliveryState::Running => self.delivery_result(attempt.remembrance, DeliveryState::Rejected, now),
             DeliveryState::Queued | DeliveryState::Admitted => Err(Error::Busy),
-            _ => Ok(false),
+            _ => Ok(()),
         }
     }
 

@@ -192,6 +192,14 @@ impl<'a> Store<'a> {
         }
     }
 
+    pub(super) fn attach_run_updates(&self, db: &mut Connection, run: &Run, read_only: bool) -> Result<bool, Error> {
+        let shared = self.attach_updates(db, read_only)?;
+        if run.is_epic() && !read_only {
+            lineage::ensure_index(db, self.directory)?;
+        }
+        Ok(shared)
+    }
+
     fn transact<'r>(
         &'r self,
         run: &'r Run,
@@ -214,7 +222,7 @@ impl<'a> Store<'a> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
         let mut db = self.open_for_operation(create, read_only)?;
-        let shared = self.attach_updates(&db, read_only)?;
+        let shared = self.attach_run_updates(&mut db, run, read_only)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
         let mode = if read_only { TransactionBehavior::Deferred } else { TransactionBehavior::Immediate };
         let tx = db.transaction_with_behavior(mode)?;
@@ -226,12 +234,7 @@ impl<'a> Store<'a> {
         }
         let key = serde_json::to_string(run)?;
         let scope = serde_json::to_string(&responsibility)?;
-        let run_group = run.run.to_string();
-        let was_stopped: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?)",
-            [&run_group],
-            |row| row.get(0),
-        )?;
+        let was_stopped = lineage::group_stopped(&tx, run)?;
         let mut stopped = was_stopped;
         let saved: Option<String> = tx
             .query_row(
@@ -256,7 +259,7 @@ impl<'a> Store<'a> {
             }
             record
         } else if let Operation::Register(authority, plan, workflows) = operation {
-            lineage::check_epic_slot(&tx, run, self.agent, responsibility, owner_binding.is_some())?;
+            lineage::check_epic_slot(&tx, run, responsibility)?;
             check_registration(&tx, run, &key, stopped)?;
             migration::check_registration(&tx, run)?;
             let mut record = Record::new(authority, plan);

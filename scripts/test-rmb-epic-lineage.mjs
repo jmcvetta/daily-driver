@@ -81,14 +81,15 @@ try {
 	const duplicateKey = `${subjectKey(1068)}:run:eea526f2-beec-4149-82db-2a73a9741308`;
 	const duplicate = await b.watch(duplicateKey, { op: "register", authority: "observe", plan: { next: "examine", due: 1 } });
 	assert.equal(duplicate.isError, true);
-	assert.match(duplicate.content[0].text, /Another active epic run covers this subject/u);
+	assert.match(duplicate.content[0].text, /another active epic run covers this subject/u);
 
 	// B adopts A's active run under the exact key; B's timer trigger refreshes.
+	const triggersBeforeAdoption = b.triggers.length;
 	const adopted = await b.watch(key1068, { op: "adopt", revision: 1 });
 	assert.equal(adopted.isError, undefined, JSON.stringify(adopted.details));
 	assert.equal(adopted.details.inspection.stopped, false);
 	assert.notEqual(adopted.details.inspection.agent.lineage, found.details.epic_runs[0].lineage);
-	assert.ok(b.triggers.length >= 1, "adopt refreshes session B's native timer");
+	assert.equal(b.triggers.length, triggersBeforeAdoption + 1, "adopt refreshes session B's native timer");
 
 	// B stops the adopted run with its current revision, freeing the epic for a later run.
 	const stoppedAdopted = await b.watch(key1068, { op: "stop", revision: adopted.details.inspection.record.revision });
@@ -106,11 +107,13 @@ try {
 	assert.equal(found1069.details.epic_runs.length, 1);
 	const inspected1069 = await bStandDown.watch(found1069.details.epic_runs[0].key, { op: "inspect" });
 	assert.equal(inspected1069.isError, undefined, JSON.stringify(inspected1069.details));
+	const triggersBeforeStop = bStandDown.triggers.length;
 	const stopped1069 = await bStandDown.watch(found1069.details.epic_runs[0].key, {
 		op: "stop", revision: inspected1069.details.inspection.record.revision,
 	});
 	assert.equal(stopped1069.isError, undefined, JSON.stringify(stopped1069.details));
 	assert.equal(stopped1069.details.inspection.stopped, true);
+	assert.equal(bStandDown.triggers.length, triggersBeforeStop, "remote stop does not refresh the replacement session's timer");
 
 	console.log("Remembrancer cross-session epic find, adopt and stop work through daily_driver_watch.");
 } finally {

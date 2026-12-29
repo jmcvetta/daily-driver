@@ -32,7 +32,7 @@ pub enum Error {
     Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
-    #[error("Another active epic run covers this subject; find, adopt, or stop it first")]
+    #[error("Epic run key already used or another active epic run covers this subject; find, adopt, or stop it first")]
     EpicConflict,
     #[error("Managed version 1 requires an explicit offline upgrade before migration")]
     UpgradeRequired,
