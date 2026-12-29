@@ -46,6 +46,8 @@ newline. For example, download both files and run `sha256sum -c` on Linux or
 The release-created workflow builds and runs an isolated protocol smoke on
 each native architecture without release credentials. A separate writer checks
 the complete set and verifies the bytes on the exact release after upload.
+Pull requests changing the build or publication inputs run the same target
+builds and smoke checks with read-only permissions and no release writes.
 Missing or mismatched assets mean publication failed; do not substitute a moving
 tag or compile as a recovery. Inspect the failed release workflow and rerun
 its failed jobs on the same run. Existing identical assets are retained; a

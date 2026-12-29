@@ -71,6 +71,8 @@ check-rmb:
   - 'extensions/pr-identity.mjs'
   - 'scripts/probe-rmb.py'
   - 'scripts/test-rmb-cutover.mjs'
+  - 'scripts/publish-rmb.py'
+  - 'scripts/test-publish-rmb.py'
   - 'scripts/watch-continuation-cases.mjs'
   - 'package.json'
 check-omp-extension:
