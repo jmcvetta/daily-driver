@@ -2,14 +2,13 @@ import { execFile } from "node:child_process";
 import { access, link, lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { constants } from "node:fs";
 import { promisify } from "node:util";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const run = promisify(execFile);
 const crate = fileURLToPath(new URL("../rmb/", import.meta.url));
-const installations = new Map();
-const warnedPaths = new Set();
+const CANCELLED = "Omp agent changed or cancelled rmb request";
 
 async function executable(path) {
 	try {
@@ -26,12 +25,14 @@ async function executable(path) {
 	}
 }
 
-async function install(path) {
+async function install(path, runCargo) {
 	let stage;
 	try {
 		await mkdir(dirname(path), { recursive: true });
 		stage = await mkdtemp(join(dirname(path), ".daily-driver-rmb-"));
-		await run("cargo", ["install", "--locked", "--path", crate, "--root", stage], { cwd: crate, timeout: 600000, maxBuffer: 1024 * 1024 });
+		await runCargo("cargo", ["install", "--locked", "--path", crate, "--root", stage], {
+			cwd: crate, timeout: 600000, maxBuffer: 1024 * 1024,
+		});
 		const candidate = join(stage, "bin", "rmb");
 		if (!await executable(candidate)) throw new Error("Cargo did not produce an executable rmb");
 		try {
@@ -51,37 +52,66 @@ async function install(path) {
 	}
 }
 
-async function resolve(path) {
+async function resolve(path, managed, runCargo) {
 	try {
 		if (await executable(path)) return path;
-		if (process.env.DAILY_DRIVER_RMB !== undefined) throw new Error("DAILY_DRIVER_RMB does not name an executable");
-		return await install(path);
+		if (!managed) throw new Error("DAILY_DRIVER_RMB does not name an executable");
+		return await install(path, runCargo);
 	} catch (error) {
 		throw new Error(`Remembrancer unavailable: ${error.message}`);
 	}
 }
 
-/** Start the single load-scoped managed Remembrancer installation attempt. */
-export function startRmbInstallation(path = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb")) {
-	if (!installations.has(path)) installations.set(path, resolve(path));
-	return installations.get(path);
+/** Create one load-scoped shared installation result and cancellation-aware waiters. */
+export function createRmbAvailability({ path, env = process.env, home = () => homedir(), runCargo = run, managed } = {}) {
+	let result;
+	let warningSent = false;
+	let selectedPath;
+
+	function location() {
+		if (selectedPath !== undefined) return selectedPath;
+		selectedPath = path ?? env.DAILY_DRIVER_RMB ?? join(home(), ".cargo/bin/rmb");
+		return selectedPath;
+	}
+
+	function ensureAvailable() {
+		if (!result) {
+			const selected = location();
+			result = isAbsolute(selected)
+				? resolve(selected, managed ?? (path !== undefined || env.DAILY_DRIVER_RMB === undefined), runCargo)
+				: Promise.reject(new Error("Remembrancer unavailable: DAILY_DRIVER_RMB must be an absolute executable path"));
+		}
+		return result;
+	}
+
+	function waitForAvailability(signal) {
+		const pending = ensureAvailable();
+		if (!signal) return pending;
+		if (signal.aborted) return Promise.reject(new Error(CANCELLED));
+		return new Promise((resolveResult, reject) => {
+			const cancel = () => {
+				signal.removeEventListener("abort", cancel);
+				reject(new Error(CANCELLED));
+			};
+			signal.addEventListener("abort", cancel, { once: true });
+			pending.then(value => {
+				signal.removeEventListener("abort", cancel);
+				resolveResult(value);
+			}, error => {
+				signal.removeEventListener("abort", cancel);
+				reject(error);
+			});
+		});
+	}
+
+	function reportUnavailable(ctx, error) {
+		if (warningSent || error.message === CANCELLED || !error.message.startsWith("Remembrancer unavailable:")) return;
+		warningSent = true;
+		ctx.ui?.notify?.(error.message, "error");
+	}
+
+	return { ensureAvailable, waitForAvailability, reportUnavailable };
 }
 
-/** Return the shared load-scoped executable path, cancelling only this caller's wait. */
-export function availableRmb(path, signal) {
-	const pending = startRmbInstallation(path);
-	if (!signal) return pending;
-	if (signal.aborted) return Promise.reject(new Error("Omp agent changed or cancelled rmb request"));
-	return new Promise((resolveResult, reject) => {
-		const cancel = () => reject(new Error("Omp agent changed or cancelled rmb request"));
-		signal.addEventListener("abort", cancel, { once: true });
-		pending.then(resolveResult, reject).finally(() => signal.removeEventListener("abort", cancel));
-	});
-}
-
-/** Report the shared installation failure once in the active Omp context. */
-export function reportRmbUnavailable(ctx, error, path = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb")) {
-	if (warnedPaths.has(path) || /changed or cancelled/u.test(error.message) || !error.message.startsWith("Remembrancer unavailable:")) return;
-	warnedPaths.add(path);
-	ctx.ui?.notify?.(error.message, "error");
-}
+/** Load-scoped availability shared by the current Omp adapter callers. */
+export const defaultRmbAvailability = createRmbAvailability();

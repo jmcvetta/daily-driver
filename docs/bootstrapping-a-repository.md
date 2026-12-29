@@ -49,6 +49,14 @@ left untouched, including `~/.cargo/bin/rmb`. A relative, missing, non-runnable
 or incompatible override fails with a diagnostic and never falls back to the
 managed executable. Unset the variable to return to the managed binary.
 
+At Omp load, the extension also checks the managed executable before it reads a
+session journal. If it is missing, the extension builds the packaged crate into
+private staging and publishes only a runnable executable. This is a recovery
+path, not an upgrade path: it does not replace a working executable or install
+Rust/Cargo. A failure produces one warning for that plugin load and disables
+Remembrancer for the load; fix the toolchain or build issue and reload Omp to
+try again. The setup command remains the supported install and upgrade path.
+
 Missing prerequisites or marketplace, build and smoke-test failures exit
 non-zero. A prior managed executable and all obligation state under
 `$XDG_STATE_HOME/daily-driver/rmb` remain intact; rerun the entry point after

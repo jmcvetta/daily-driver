@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { watch } from "node:fs/promises";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { installIntonation } from "../extensions/rmb.mjs";
 import { installWatchContinuations } from "../extensions/watch-continuation.mjs";
+import { createRmbAvailability } from "../extensions/rmb-install.mjs";
 import { observeWatch } from "../extensions/watch-observation.mjs";
 
 const originalPath = process.env.PATH;
@@ -152,7 +154,12 @@ function fixture(options = {}) {
 		ui: { notify: (...args) => diagnostics.push(args), setStatus() {} },
 		...managed,
 	};
-	const service = installWatchContinuations(pi, { now: () => now, ...(options.observe ? { observe: options.observe } : {}),
+	const rmbAvailability = options.rmbAvailability ?? {
+		ensureAvailable: async () => process.env.DAILY_DRIVER_RMB ?? "/fixture/rmb",
+		waitForAvailability: async signal => { signal?.throwIfAborted(); return process.env.DAILY_DRIVER_RMB ?? "/fixture/rmb"; },
+		reportUnavailable() {},
+	};
+	const service = installWatchContinuations(pi, { now: () => now, rmbAvailability, ...(options.observe ? { observe: options.observe } : {}),
 		...(options.supervisor ? { supervisor: options.supervisor } : {}),
 		...(options.allowEpic ? { allowEpic: options.allowEpic } : {}) });
 	async function fire(name, payload = {}) {
@@ -316,6 +323,149 @@ function writeRmbAdapterFixtures(root) {
 	return { binDir, ompLog, rmbLog, fakeRmb };
 }
 
+async function runRmbInstallProbe() {
+	const root = mkdtempSync(join(tmpdir(), "rmb-install-probe-"));
+	const home = join(root, "home");
+	const bin = join(home, ".cargo", "bin");
+	const cargo = join(root, "cargo");
+	const log = join(root, "cargo-calls.jsonl");
+	const started = join(root, "started");
+	const release = join(root, "release");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(cargo, [
+		`#!${process.execPath}`,
+		`const { appendFileSync, existsSync, mkdirSync, writeFileSync } = require("node:fs");`,
+		`const args = process.argv.slice(2);`,
+		`const root = args[args.indexOf("--root") + 1];`,
+		`appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");`,
+		`writeFileSync(${JSON.stringify(started)}, "started");`,
+		`while (!existsSync(${JSON.stringify(release)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);`,
+		`mkdirSync(root + "/bin", { recursive: true });`,
+		`writeFileSync(root + "/bin/rmb", ["#!/bin/sh", "exit 0", ""].join(String.fromCharCode(10)), { mode: 0o755 });`,
+	].join("\n"), { mode: 0o755 });
+	chmodSync(cargo, 0o755);
+	const runCargo = (command, args, options) => new Promise((resolve, reject) => {
+		assert.equal(command, "cargo");
+		execFile(cargo, args, { cwd: options.cwd, timeout: 5000, maxBuffer: options.maxBuffer }, error => {
+			if (error) reject(error);
+			else resolve();
+		});
+	});
+	const availability = createRmbAvailability({ home: () => home, env: {}, runCargo });
+	const events = watch(root, { signal: AbortSignal.timeout(5000) });
+	try {
+		const first = availability.ensureAvailable();
+		const controller = new AbortController();
+		const cancelled = availability.waitForAvailability(controller.signal);
+		for await (const event of events) {
+			if (event.filename === "started") break;
+		}
+		controller.abort();
+		await assert.rejects(cancelled, /changed or cancelled/u);
+		writeFileSync(bin + "/rmb", "#!/bin/sh\n# concurrent winner\nexit 0\n", { mode: 0o755 });
+		writeFileSync(release, "go");
+		assert.equal(await first, bin + "/rmb");
+		assert.equal(await availability.ensureAvailable(), bin + "/rmb");
+		assert.equal(readFileSync(bin + "/rmb", "utf8"), "#!/bin/sh\n# concurrent winner\nexit 0\n");
+		assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 1, "one build serves every waiter");
+		const invocation = JSON.parse(readFileSync(log, "utf8").trim());
+		assert.deepEqual(invocation.args.slice(0, 3), ["install", "--locked", "--path"]);
+		assert.equal(invocation.args.at(-2), "--root");
+		assert.equal(invocation.cwd, join(dirname(fileURLToPath(import.meta.url)), "..", "rmb"));
+		assert.deepEqual(readdirSync(bin), ["rmb"], "private stage is removed after publication");
+	} finally {
+		await events.return();
+		rmSync(root, { recursive: true, force: true });
+	}
+
+	const isolated = mkdtempSync(join(tmpdir(), "rmb-install-failures-"));
+	try {
+		const override = join(isolated, "override");
+		const calls = [];
+		const noCargo = createRmbAvailability({ path: override, home: () => isolated, env: {}, runCargo: async (...args) => {
+			calls.push(args);
+			const error = new Error("not found");
+			error.code = "ENOENT";
+			error.syscall = "spawn cargo";
+			throw error;
+		} });
+		await assert.rejects(noCargo.ensureAvailable(), /Cargo is unavailable/u);
+		assert.equal(calls.length, 1);
+		assert.deepEqual(readdirSync(isolated), [], "failed install leaves no stage");
+		const invalid = join(isolated, "bad-override");
+		const overrideAvailability = createRmbAvailability({ path: invalid, managed: false, home: () => isolated, env: {}, runCargo: async () => assert.fail("override must not install") });
+		await assert.rejects(overrideAvailability.ensureAvailable(), /DAILY_DRIVER_RMB/u);
+		const nonExecutable = join(isolated, "non-executable");
+		writeFileSync(nonExecutable, "not executable");
+		const nonExecutableAvailability = createRmbAvailability({ path: nonExecutable, managed: true, home: () => isolated, env: {}, runCargo: async () => assert.fail("existing file must not install") });
+		await assert.rejects(nonExecutableAvailability.ensureAvailable(), /not executable/u);
+		const failedPath = join(isolated, "failed", "rmb");
+		const failed = createRmbAvailability({ path: failedPath, home: () => isolated, env: {}, runCargo: async () => { throw new Error("compiler output must not be exposed"); } });
+		const notices = [];
+		await assert.rejects(failed.ensureAvailable(), /Cargo could not build Remembrancer/u);
+		failed.reportUnavailable({ ui: { notify: (...args) => notices.push(args) } }, new Error("Remembrancer unavailable: Cargo could not build Remembrancer; check the Rust toolchain and reload Omp"));
+		failed.reportUnavailable({ ui: { notify: (...args) => notices.push(args) } }, new Error("Remembrancer unavailable: Cargo could not build Remembrancer; check the Rust toolchain and reload Omp"));
+		assert.equal(notices.length, 1, "one failed load reports one actionable warning");
+		const recovered = join(isolated, "recovered-rmb");
+		writeFileSync(recovered, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+		const freshLoad = createRmbAvailability({ path: recovered, managed: false, env: {}, home: () => isolated });
+		assert.equal(await freshLoad.ensureAvailable(), recovered, "a fresh load can recover without retaining the failed result");
+	} finally {
+		rmSync(isolated, { recursive: true, force: true });
+	}
+}
+
+async function runRmbSessionSwitchProbe() {
+	const root = mkdtempSync(join(tmpdir(), "rmb-session-switch-"));
+	const executable = join(root, "rmb");
+	const log = join(root, "calls.jsonl");
+	let release;
+	const installed = new Promise(resolve => { release = resolve; });
+	const availability = {
+		ensureAvailable: () => installed,
+		waitForAvailability(signal) {
+			if (signal.aborted) return Promise.reject(new Error("cancelled"));
+			return new Promise((resolve, reject) => {
+				const cancel = () => reject(new Error("cancelled"));
+				signal.addEventListener("abort", cancel, { once: true });
+				installed.then(path => {
+					signal.removeEventListener("abort", cancel);
+					resolve(path);
+				}, reject);
+			});
+		},
+		reportUnavailable() {},
+	};
+	const s = fixture({
+		entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })),
+		rmbAvailability: availability,
+	});
+	s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
+	try {
+		writeFileSync(executable, [
+			`#!${process.execPath}`,
+			`const { appendFileSync } = require("node:fs");`,
+			`let text = "";`,
+			`process.stdin.on("data", chunk => text += chunk);`,
+			`process.stdin.on("end", () => { appendFileSync(${JSON.stringify(log)}, text + "\\n"); process.stdout.write(JSON.stringify({ version: 1, deadline: null })); });`,
+		].join("\n"), { mode: 0o755 });
+		chmodSync(executable, 0o755);
+		const oldWait = s.start();
+		s.setSessionId("replacement-session");
+		const currentWait = s.fire("session_switch");
+		release(executable);
+		await Promise.all([oldWait, currentWait]);
+		for (let turn = 0; turn < 500 && !existsSync(log); turn++) await new Promise(resolve => setTimeout(resolve, 10));
+		assert.ok(existsSync(log), "current session starts after installation completes");
+		assert.equal(readFileSync(log, "utf8").trim().split("\n").length, 1,
+			"only the current session connects after shared installation completes");
+		assert.equal(JSON.parse(readFileSync(log, "utf8").trim()).triggers[0].resume, true);
+	} finally {
+		await s.close();
+		rmSync(root, { recursive: true, force: true });
+	}
+}
+
 function runRmbNativeAdapterProbe() {
 	const root = mkdtempSync(join(tmpdir(), "rmb-native-adapter-"));
 	try {
@@ -458,6 +608,8 @@ function runRmbTriggerAdapterProbe() {
 
 /** Register offline behavioral regressions for coalescing, hydration, and watch lifecycle safety. */
 export default function registerWatchContinuationChecks(check, { makeSession, fakeModelClassSettings, fakeModelTagsSetting }) {
+	check("rmb load-scoped install shares one build and cancels only waiters", () => runRmbInstallProbe());
+	check("rmb session switch cancels only the stale installation waiter", () => runRmbSessionSwitchProbe());
 	check("rmb adapter forwards native job and service facts without selection or caching", () => runRmbNativeAdapterProbe());
 	check("rmb trigger adapter forwards native jobs only on request and arms one Rust timer", () => runRmbTriggerAdapterProbe());
 	check("rmb owns epic key and fences legacy register, observe, checkpoint and legacy timer wakes", async () => {
@@ -642,18 +794,13 @@ print('{"version":1,"inspection":{}}')
 	watchCheck("native rmb results replace only the obligation timer and cannot wake the agent", async create => {
 		const root = mkdtempSync(join(tmpdir(), "rmb-timer-"));
 		const executable = join(root, "deadline");
-		const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })) });
+		const availability = path => ({
+			ensureAvailable: async () => path,
+			waitForAvailability: async signal => { signal?.throwIfAborted(); return path; },
+			reportUnavailable() {},
+		});
+		const s = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability(executable) });
 		s.ctx.sessionManager.getSessionFile = () => join(root, "session.jsonl");
-		function using(path, start) {
-			const before = process.env.DAILY_DRIVER_RMB;
-			try {
-				process.env.DAILY_DRIVER_RMB = path;
-				return start();
-			} finally {
-				if (before === undefined) delete process.env.DAILY_DRIVER_RMB;
-				else process.env.DAILY_DRIVER_RMB = before;
-			}
-		}
 		try {
 			writeFileSync(executable, `#!/usr/bin/python3
 import json, sys, time
@@ -667,41 +814,49 @@ if any(request.get("resume") or request.get("hints") for request in requests):
 else:
     print(json.dumps({"version":1,"error":"Obligation database unavailable"}))
 `, { mode: 0o700 });
-			const starting = await create();
+			const starting = await create({ rmbAvailability: availability(executable) });
 			starting.ctx.sessionManager.getSessionFile = () => join(root, "starting.jsonl");
 			await starting.service.rmbResult(starting.ctx, [{ key: PR_RUN, scope: "ci", sequence: 73 }]);
 			assert.equal(starting.timers.size, 0);
 			for (const id of [1, 2, 3]) starting.appendRow({ id: String(id), timestamp: id });
-			await using(executable, () => starting.fire("message_end"));
+			await starting.fire("message_end");
+			for (let turn = 0; turn < 100 && !starting.diagnostics.length; turn++) await new Promise(resolve => setTimeout(resolve, 10));
 			assert.deepEqual(starting.diagnostics.map(([notice]) => notice), ["[73]"]);
 			assert.equal(starting.timers.size, 1);
 			await starting.fire("agent_end");
+			for (let turn = 0; turn < 100 && starting.diagnostics.length < 2; turn++) await new Promise(resolve => setTimeout(resolve, 10));
 			assert.deepEqual(starting.diagnostics.map(([notice]) => notice),
 				["[73]", "Remembrancer unavailable: Obligation database unavailable"]);
 			assert.equal(starting.timers.size, 0, "the ordinary terminal refresh received no new hint");
 			assert.deepEqual(starting.sent, []);
 			let reminders = 0;
 			const reminder = s.ctx.setTimeout(() => reminders++, 1);
-			const resumed = using(executable, () => s.fire("session_start"));
+			const resumed = s.fire("session_start");
 			const hint = sequence => s.service.rmbResult(s.ctx, [{ key: PR_RUN, scope: "ci", sequence }]);
 			await Promise.all([resumed, hint(1), hint(3), hint(2)]);
-			assert.deepEqual(s.diagnostics.map(([notice]) => notice), ["[]", "[1, 3, 2]"]);
+			for (let turn = 0; turn < 100 && !s.diagnostics.length; turn++) await new Promise(resolve => setTimeout(resolve, 10));
+			assert.deepEqual(s.diagnostics.map(([notice]) => notice), ["[1, 3, 2]"]);
 			const batch = Array.from({ length: 700 }, (_, sequence) => ({ key: PR_RUN, scope: "ci", sequence }));
 			await Promise.all([hint(4), s.service.rmbResult(s.ctx, batch.slice(0, 350)), s.service.rmbResult(s.ctx, batch.slice(350))]);
-			const replies = s.diagnostics.slice(3).map(([notice]) => JSON.parse(notice));
+			for (let turn = 0; turn < 100 && s.diagnostics.length < 3; turn++) await new Promise(resolve => setTimeout(resolve, 10));
+			const replies = s.diagnostics.slice(2).map(([notice]) => JSON.parse(notice));
 			assert.ok(replies.length > 1, "the burst must span multiple bounded native requests");
 			assert.deepEqual(replies.flat(), batch.map(item => item.sequence));
 			assert.equal(s.timers.size, 2);
 			assert.ok(s.timers.has(reminder));
 			await s.advance(1);
 			assert.equal(reminders, 1);
-			await using(executable, () => s.advance(60000));
+			await s.advance(60000);
+			for (let turn = 0; turn < 100 && !/database unavailable/u.test(s.diagnostics.at(-1)?.[0] ?? ""); turn++) await new Promise(resolve => setTimeout(resolve, 10));
 			assert.match(s.diagnostics.at(-1)[0], /database unavailable/);
 			assert.equal(s.timers.size, 0);
-			await using(join(root, "missing"), () => s.fire("session_start"));
-			assert.match(s.diagnostics.at(-1)[0], /Install rmb/);
-			assert.equal(s.timers.size, 0);
-			assert.deepEqual(s.sent, []);
+			const missing = await create({ entries: [1, 2, 3].map(id => ({ id: String(id), timestamp: id })), rmbAvailability: availability(join(root, "missing")) });
+			missing.ctx.sessionManager.getSessionFile = () => join(root, "missing-session.jsonl");
+			await missing.fire("session_start");
+			for (let turn = 0; turn < 100 && !missing.diagnostics.length; turn++) await new Promise(resolve => setTimeout(resolve, 10));
+			assert.match(missing.diagnostics.at(-1)[0], /Install rmb/);
+			assert.equal(missing.timers.size, 0);
+			assert.deepEqual(missing.sent, []);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

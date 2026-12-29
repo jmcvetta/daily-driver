@@ -230,8 +230,17 @@ const {
 
 function makeSession(overrides = {}, dependencies = {}) {
 	const { pi, rec, tools, timers, fire } = fakeApi(overrides);
+	const rmbAvailability = dependencies.rmbAvailability ?? {
+		ensureAvailable: async () => process.env.DAILY_DRIVER_RMB ?? fixtureRmb,
+		waitForAvailability: async signal => {
+			signal?.throwIfAborted();
+			return process.env.DAILY_DRIVER_RMB ?? fixtureRmb;
+		},
+		reportUnavailable() {},
+	};
 	dailyDriverExtension(pi, {
 		...dependencies,
+		rmbAvailability,
 		notificationDependencies: { lookup: () => ({ override() {} }), ...dependencies.notificationDependencies },
 	});
 	return { rec, tools, timers, fire, pi };
@@ -299,6 +308,8 @@ function makeWorktreeFixture() {
 }
 
 const worktrees = makeWorktreeFixture();
+const fixtureRmb = resolve(worktrees.root, "fixture-rmb");
+writeFileSync(fixtureRmb, ["#!/bin/sh", "exit 0", ""].join(String.fromCharCode(10)), { mode: 0o755 });
 
 /**
  * A checkout whose worktree listing carries two stale records — a worktree
@@ -5548,7 +5559,7 @@ check("GitHub reads yield to timers and reject cancellation, timeouts, and inval
 	const sha = "a".repeat(40);
 	writeFileSync(fixture, `
 const [mode, output] = process.argv.slice(2);
-setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 1000 : 150);
+setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode === "slow" ? 1000 : 25);
 `);
 	let mode = "normal";
 	let writes = 0;
@@ -5600,7 +5611,8 @@ setTimeout(() => process.stdout.write(mode === "invalid" ? "{" : output), mode =
 		const pending = tool.execute("responsive", params, undefined, undefined, ctx);
 		await timer;
 		assert.equal(writes, 0);
-		assert.equal((await pending).isError, undefined);
+		const posted = await pending;
+		assert.equal(posted.isError, undefined, posted.content?.map(part => part.text).join("\\n"));
 		assert.equal(writes, 1);
 		console.log(`GitHub read timer delay: synchronous ${baselineDelay}ms, asynchronous ${asyncDelay}ms`);
 

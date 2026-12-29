@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
-import { availableRmb, reportRmbUnavailable } from "./rmb-install.mjs";
+import { isAbsolute } from "node:path";
+import { defaultRmbAvailability } from "./rmb-install.mjs";
 
+const defaultAvailability = defaultRmbAvailability;
 const MAX_REQUEST = 65536;
 const MAX_EXAMINE_REQUEST = 512 * 1024;
 
@@ -28,12 +29,6 @@ function binding(ctx) {
 	return { role: kind, lineage };
 }
 
-function executablePath() {
-	const executable = process.env.DAILY_DRIVER_RMB ?? join(homedir(), ".cargo/bin/rmb");
-	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
-	return executable;
-}
-
 function childEnv() {
 	const names = [
 		"GH_TOKEN", "GITHUB_TOKEN", "RMB_GITHUB_TOKEN", "GITHUB_API_URL", "RMB_GITHUB_ENDPOINT",
@@ -47,12 +42,11 @@ function childEnv() {
 	};
 }
 
-async function readyRmb(ctx, signal) {
-	const path = executablePath();
+async function readyRmb(ctx, signal, availability = defaultAvailability) {
 	try {
-		return await availableRmb(path, signal);
+		return await availability.waitForAvailability(signal);
 	} catch (error) {
-		reportRmbUnavailable(ctx, error, path);
+		availability.reportUnavailable(ctx, error);
 		throw error;
 	}
 }
@@ -77,8 +71,8 @@ function spawnRmb(executable, input, timeout, signal) {
 	});
 }
 
-async function exchange(ctx, operation, signal, executable, timeout = 5000, maxBytes = MAX_REQUEST) {
-	executable ??= await readyRmb(ctx, signal);
+async function exchange(ctx, operation, signal, executable, timeout = 5000, maxBytes = MAX_REQUEST, availability = defaultAvailability) {
+	executable ??= await readyRmb(ctx, signal, availability);
 	const session = ctx.sessionManager?.getSessionId?.();
 	const agent = binding(ctx);
 	if (!isAbsolute(executable)) throw new Error("DAILY_DRIVER_RMB must be an absolute executable path");
@@ -150,25 +144,26 @@ function usesRmb(ctx) {
 }
 
 /** Ask Rust before accepting legacy work in an Omp journal routed to rmb. */
-export async function allowLegacyPr(ctx, identity, signal) {
+export async function allowLegacyPr(ctx, identity, signal, availability = defaultAvailability) {
 	if (!usesRmb(ctx)) return true;
-	const executable = executablePath();
-	const reply = await exchange(ctx, { legacy_pr: identity }, signal, executable);
+	const executable = await readyRmb(ctx, signal, availability);
+	const reply = await exchange(ctx, { legacy_pr: identity }, signal, executable, 5000, MAX_REQUEST, availability);
 	if (reply.error) throw new Error(reply.error);
 	return reply.allow === true;
 }
 
 /** Ask Rust whether a legacy epic watch key is still unowned by Remembrancer. */
-export async function allowLegacyEpic(ctx, identity, signal) {
+export async function allowLegacyEpic(ctx, identity, signal, availability = defaultAvailability) {
 	if (!usesRmb(ctx)) return true;
-	const executable = executablePath();
-	const reply = await exchange(ctx, { legacy_epic: identity }, signal, executable);
+	const executable = await readyRmb(ctx, signal, availability);
+	const reply = await exchange(ctx, { legacy_epic: identity }, signal, executable, 5000, MAX_REQUEST, availability);
 	if (reply.error) throw new Error(reply.error);
 	return reply.allow === true;
 }
 
 /** Forward one bounded request, returning only to the originating live Omp agent. */
-export async function invokeRmb(ctx, params, signal, api, legacy = []) {
+export async function invokeRmb(ctx, params, signal, api, legacy = [], availability = defaultAvailability) {
+	const executable = await readyRmb(ctx, signal, availability);
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
 		throw new Error("Expected only action, key and request");
 	}
@@ -183,15 +178,14 @@ export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 			await api.appendEntry(ROUTE, { version: 1 });
 			if (binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) throw new Error("Missing native rmb route");
 		}
-		const reply = await exchange(ctx, { key: params.key, request, legacy }, signal);
+		const reply = await exchange(ctx, { key: params.key, request, legacy }, signal, executable, 5000, MAX_REQUEST, availability);
 		if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
 		return reply;
 	}
 	// Caller-supplied native facts are discarded; only adapter-gathered facts are forwarded.
 	const clean = { ...request };
 	delete clean.native;
-	const executable = await readyRmb(ctx, signal);
-	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, executable, 30000, MAX_EXAMINE_REQUEST);
+	let reply = await exchange(ctx, { key: params.key, request: clean }, signal, executable, 30000, MAX_EXAMINE_REQUEST, availability);
 	if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
 		signal?.throwIfAborted();
 		const native = {};
@@ -203,7 +197,7 @@ export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 			native.session_id = ctx.sessionManager.getSessionId();
 		}
 		signal?.throwIfAborted();
-		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, executable, 30000, MAX_EXAMINE_REQUEST);
+		reply = await exchange(ctx, { key: params.key, request: { ...clean, native } }, signal, executable, 30000, MAX_EXAMINE_REQUEST, availability);
 	}
 	if (!(Array.isArray(reply.evidence) || reply.native_sources || reply.error)) throw new Error("Invalid rmb protocol response");
 	return reply;
@@ -219,14 +213,14 @@ function unavailable(ctx) {
 	return ctx.sessionManager.isOwnedElsewhere?.() !== false || ctx.hasPendingMessages();
 }
 
-async function deliver(send, ctx, signal, ticket) {
+async function deliver(send, ctx, signal, ticket, availability) {
 	const observation = { event: "dispatch", pending: unavailable(ctx) };
-	const reply = await exchange(ctx, { ticket, observation }, signal);
+	const reply = await exchange(ctx, { ticket, observation }, signal, undefined, 5000, MAX_REQUEST, availability);
 	if (reply.error) throw new Error(reply.error);
 	if (!reply.text) return false;
 	if (signal.aborted) return false;
 	if (unavailable(ctx)) {
-		await exchange(ctx, { ticket, observation: { event: "refused" } }, signal);
+		await exchange(ctx, { ticket, observation: { event: "refused" } }, signal, undefined, 5000, MAX_REQUEST, availability);
 		return false;
 	}
 	// Submission returns void. Never use it as evidence of admission.
@@ -235,7 +229,7 @@ async function deliver(send, ctx, signal, ticket) {
 }
 
 /** Forward native conversation and terminal events in order, including cancellation. */
-export function installIntonation(pi, lifetime, refresh) {
+export function installIntonation(pi, lifetime, refresh, availability = defaultAvailability) {
 	let events;
 	// Omp can include historical custom messages in agent_end, even on a
 	// fork. Correlate callbacks only with this live send, never a replay.
@@ -286,7 +280,7 @@ export function installIntonation(pi, lifetime, refresh) {
 	async function includeCurrent(ctx, message, signal) {
 		if (!current(message)) return false;
 		const ticket = message.details.ticket;
-		const reply = await exchange(ctx, { context: ticket }, signal);
+		const reply = await exchange(ctx, { context: ticket }, signal, undefined, 5000, MAX_REQUEST, availability);
 		if (reply.error) throw new Error(reply.error);
 		if (reply.refuse && current(message)) {
 			callback = undefined;
@@ -323,7 +317,7 @@ export function installIntonation(pi, lifetime, refresh) {
 
 // Omp may restore a fork containing old native observations. Forward the
 // latest admission and outcome; Rust matches them to its active reservation.
-async function journalEvidence(ctx, signal, executable) {
+async function journalEvidence(ctx, signal, executable, availability) {
 	const manager = ctx.sessionManager;
 	const entries = manager.getEntriesView?.() ?? manager.getEntries();
 	const native = entry => entry.type === "custom" && entry.customType === OBSERVATION;
@@ -332,7 +326,7 @@ async function journalEvidence(ctx, signal, executable) {
 	for (const entry of [admission, outcome]) {
 		if (!entry) continue;
 		const { ticket, observation } = entry.data;
-		const reply = await exchange(ctx, { journal: ticket, observation }, signal, executable);
+		const reply = await exchange(ctx, { journal: ticket, observation }, signal, executable, 5000, MAX_REQUEST, availability);
 		if (reply.error) throw new Error(reply.error);
 	}
 }
@@ -349,7 +343,7 @@ export async function displayOperatorNotice(ctx, text) {
 }
 
 /** Forward native triggers and replace the one live timer with Rust's deadline. */
-export function connectRmb(ctx, signal, send, api) {
+export function connectRmb(ctx, signal, send, api, availability = defaultAvailability) {
 	let timer;
 	let executable;
 	let active;
@@ -379,10 +373,10 @@ export function connectRmb(ctx, signal, send, api) {
 				// Forward arrivals together. Only Rust interprets or combines them.
 				const triggers = pending.shift();
 				try {
-					executable ??= await readyRmb(ctx, signal);
-					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable);
+					executable ??= await readyRmb(ctx, signal, availability);
+					if (triggers.some(t => t.resume)) await journalEvidence(ctx, signal, executable, availability);
 					if (unavailable(ctx)) triggers[0] = { ...triggers[0], pending: true };
-					let reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000, MAX_EXAMINE_REQUEST);
+					let reply = await exchange(ctx, { triggers, routed: usesRmb(ctx) }, signal, executable, 120000, MAX_EXAMINE_REQUEST, availability);
 					if (signal.aborted) return;
 					if (Array.isArray(reply.native_sources) && reply.native_sources.length > 0) {
 						// Rust requested native worker/capacity evidence for due epic work.
@@ -397,7 +391,7 @@ export function connectRmb(ctx, signal, send, api) {
 							native.session_id = ctx.sessionManager.getSessionId();
 						}
 						signal?.throwIfAborted();
-						reply = await exchange(ctx, { triggers, routed: usesRmb(ctx), native }, signal, executable, 120000, MAX_EXAMINE_REQUEST);
+						reply = await exchange(ctx, { triggers, routed: usesRmb(ctx), native }, signal, executable, 120000, MAX_EXAMINE_REQUEST, availability);
 						if (signal.aborted) return;
 					}
 					if (reply.error) throw new Error(reply.error);
@@ -409,7 +403,7 @@ export function connectRmb(ctx, signal, send, api) {
 					}
 					if (reply.notice) ctx.ui?.notify?.(reply.notice, "warning");
 					for (const ticket of reply.tickets ?? []) {
-						if (!await deliver(send, ctx, signal, ticket)) enqueue({});
+						if (!await deliver(send, ctx, signal, ticket, availability)) enqueue({});
 					}
 					if (pending.length || reply.deadline === null) continue;
 					if (!Number.isFinite(reply.deadline)) throw new Error("Invalid rmb deadline");
@@ -421,7 +415,7 @@ export function connectRmb(ctx, signal, send, api) {
 					timer = id;
 				} catch (error) {
 					if (!signal.aborted) {
-						if (error.message.startsWith("Remembrancer unavailable:")) reportRmbUnavailable(ctx, error, executablePath());
+						if (error.message.startsWith("Remembrancer unavailable:")) availability.reportUnavailable(ctx, error);
 						else ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
 					}
 				}

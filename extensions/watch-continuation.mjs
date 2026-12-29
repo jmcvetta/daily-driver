@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { allowLegacyEpic, allowLegacyPr, connectRmb, installIntonation, invokeRmb } from "./rmb.mjs";
-import { startRmbInstallation } from "./rmb-install.mjs";
+import { defaultRmbAvailability } from "./rmb-install.mjs";
 import { observeWatch, watchDigest, watchInputs } from "./watch-observation.mjs";
 
 const ENTRY = "daily-driver-watch";
@@ -324,9 +324,9 @@ export function sendWatchWake(pi, details, deliverAs = "nextTurn") {
 }
 
 /** Install session-journaled watches, transient context, and one coalesced fallback timer. */
-export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [], allowEpic = allowLegacyEpic } = {}) {
+export function installWatchContinuations(pi, { now = Date.now, observe = observeWatch, supervisor = async () => "legacy", drainPr = async () => {}, reminderPrs = () => [], allowEpic = allowLegacyEpic, rmbAvailability = defaultRmbAvailability } = {}) {
 	const z = pi.zod;
-	startRmbInstallation();
+	void rmbAvailability.ensureAvailable().catch(() => {});
 	let current;
 	let sessionId;
 	let journalCache;
@@ -334,11 +334,15 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	let rmbSession = new AbortController();
 	let triggerRmb;
 	let earlyHints = [];
-	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.());
+	let rmbConnectSessionId;
+	let rmbResumePromise;
+	let rmbUnavailable = false;
+	let resumePending = false;
+	const sendRmb = installIntonation(pi, () => rmbSession.signal, () => triggerRmb?.(), rmbAvailability);
 	const rmbOwnedEpics = new Set();
 	async function legacyEpicAllowed(ctx, key) {
 		const identity = epicReadIdentity(key);
-		const allowed = identity ? await allowEpic(ctx, identity, rmbSession.signal) : true;
+		const allowed = identity ? await allowEpic(ctx, identity, rmbSession.signal, rmbAvailability) : true;
 		const base = epicIdentity(key);
 		if (base) {
 			if (allowed) rmbOwnedEpics.delete(base);
@@ -361,13 +365,40 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 	}
 
 	function resumeRmb(ctx) {
-		// A new session may not yet have a persisted native lineage.
 		const manager = ctx.sessionManager;
-		if (!manager?.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
-		triggerRmb = connectRmb(ctx, rmbSession.signal, sendRmb, pi);
-		const hints = earlyHints;
-		earlyHints = [];
-		return triggerRmb({ resume: true, hints });
+		const id = manager?.getSessionId?.();
+		if (!id || shutdown || id !== sessionId || rmbUnavailable) return;
+		resumePending = true;
+		const lifetime = rmbSession.signal;
+		if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
+		if (rmbConnectSessionId === id) {
+			if (!earlyHints.length) return;
+			resumePending = false;
+			const hints = earlyHints;
+			earlyHints = [];
+			return triggerRmb?.({ hints });
+		}
+		if (rmbResumePromise) return;
+		const pending = rmbAvailability.waitForAvailability(lifetime).then(() => {
+			if (lifetime.aborted || shutdown || rmbSession.signal !== lifetime || manager.getSessionId() !== id) return;
+			if (!manager.getSessionFile?.() || !(manager.getEntriesView?.() ?? manager.getEntries())[2]) return;
+			if (!resumePending || rmbConnectSessionId === id) return;
+			triggerRmb = connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
+			rmbConnectSessionId = id;
+			resumePending = false;
+			const hints = earlyHints;
+			earlyHints = [];
+			return triggerRmb({ resume: true, hints });
+		}).catch(error => {
+			if (!lifetime.aborted && !shutdown && manager.getSessionId() === id) {
+				rmbUnavailable = true;
+				rmbAvailability.reportUnavailable(ctx, error);
+			}
+		}).finally(() => {
+			if (rmbResumePromise === pending) rmbResumePromise = undefined;
+		});
+		rmbResumePromise = pending;
+		return;
 	}
 	let timer;
 	let timerContext;
@@ -694,6 +725,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			rmbSession.abort();
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
+			rmbConnectSessionId = undefined;
+			rmbResumePromise = undefined;
+			resumePending = false;
 			earlyHints = [];
 			journalCache = undefined;
 			clearTimer();
@@ -1099,7 +1133,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 						const pr = prIdentity(record.key);
 						if (pr) legacy.push(pr.slice(3).replace("#", "/"));
 					}
-					const reply = await invokeRmb(ctx, params, requestSignal, pi, legacy);
+					const reply = await invokeRmb(ctx, params, requestSignal, pi, legacy, rmbAvailability);
 					let parsedRequest;
 					try { parsedRequest = JSON.parse(params.request); } catch { parsedRequest = undefined; }
 					if (!reply.error && epicIdentity(typeof params.key === "string" ? params.key : "") &&
@@ -1112,7 +1146,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 					if (reply.refresh && !lifetime.aborted) {
 						if (!triggerRmb && earlyHints.length) await resumeRmb(ctx);
 						else {
-							triggerRmb ??= connectRmb(ctx, lifetime, sendRmb, pi);
+							triggerRmb ??= connectRmb(ctx, lifetime, sendRmb, pi, rmbAvailability);
 							await triggerRmb();
 						}
 					}
@@ -1136,7 +1170,7 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 				const key = canonicalKey(params.key);
 				const pr = prIdentity(key);
 				if (pr && ["register", "recover"].includes(params.action) &&
-					!await allowLegacyPr(ctx, pr.slice(3).replace("#", "/"), rmbSession.signal)) {
+					!await allowLegacyPr(ctx, pr.slice(3).replace("#", "/"), rmbSession.signal, rmbAvailability)) {
 					throw new Error("Remembrancer owns this PR; use its existing run");
 				}
 				if (epicIdentity(key) && ["register", "recover", "observe", "checkpoint", "disposition"].includes(params.action) &&
@@ -1340,6 +1374,9 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 		shutdown = true;
 		earlyHints = [];
 		rmbSession.abort();
+		rmbConnectSessionId = undefined;
+		rmbResumePromise = undefined;
+		resumePending = false;
 		journalCache = undefined;
 		epoch++;
 		clearTimer();
@@ -1357,6 +1394,8 @@ export function installWatchContinuations(pi, { now = Date.now, observe = observ
 			rmbSession.abort();
 			rmbSession = new AbortController();
 			triggerRmb = undefined;
+			rmbConnectSessionId = undefined;
+			resumePending = true;
 			bind(ctx);
 			arm(ctx);
 			return resumeRmb(ctx);

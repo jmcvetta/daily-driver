@@ -2898,6 +2898,7 @@ export default function dailyDriverExtension(pi, {
 	githubWriteDependencies,
 	notificationDependencies,
 	firstReadinessDependencies = {},
+	rmbAvailability,
 } = {}) {
 	const firstReadinessQueues = new Map();
 	const z = pi.zod;
@@ -3149,7 +3150,7 @@ export default function dailyDriverExtension(pi, {
 		return routingSettings.get(ctx.cwd);
 	}
 	const notificationPolicy = installNotificationPolicy(pi, settingsFor, notificationDependencies);
-	const watchContinuations = installWatchContinuations(pi, { supervisor: async record => {
+	const watchContinuations = installWatchContinuations(pi, { rmbAvailability, supervisor: async record => {
 		if (record.state.workflow === "embark" || !prSupervisor) return "legacy";
 		const { host, repository, number } = record.state;
 		return prSupervisor.watchOwnership(`${host}/${repository}/${number}`);
@@ -3915,7 +3916,7 @@ export default function dailyDriverExtension(pi, {
 			const {prUrl, ...reminder} = params;
 			if (prUrl !== undefined) {
 				reminder.pr = pullRequestIdentity(prUrl).identity;
-				if (!await allowLegacyPr(ctx, reminder.pr, _signal)) {
+				if (!await allowLegacyPr(ctx, reminder.pr, _signal, rmbAvailability)) {
 					throw new Error("Remembrancer owns this PR; do not schedule an independent reminder");
 				}
 			}
