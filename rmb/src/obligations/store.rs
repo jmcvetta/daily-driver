@@ -30,7 +30,7 @@ impl<'a> Store<'a> {
 
      pub(super) fn open(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
          let path = self.path();
-        private_directory(self.directory, create)?;
+        private_directory(self.directory, create).map_err(|e| storage_check(e, "directory"))?;
         Self::check_database(&path, create)?;
         let access = if read_only {
             OpenFlags::SQLITE_OPEN_READ_ONLY
@@ -43,15 +43,15 @@ impl<'a> Store<'a> {
     }
 
     pub(super) fn check_database(path: &Path, create: bool) -> Result<(), Error> {
-        private_file(path, create)?;
+        private_file(path, create).map_err(|e| storage_check(e, "database"))?;
         for suffix in ["-journal", "-wal", "-shm"] {
             let mut sidecar = path.as_os_str().to_owned();
             sidecar.push(suffix);
             match private_file(Path::new(&sidecar), false) {
                 Err(error) if error.kind() == ErrorKind::NotFound => continue,
                 // Inspection must not create WAL shared memory.
-                Ok(()) if suffix != "-journal" => return Err(Error::Fenced),
-                result => result?,
+                Ok(()) if suffix != "-journal" => return Err(Error::StorageFenced),
+                result => result.map_err(|e| storage_check(e, "sidecar"))?,
             }
         }
         Ok(())
@@ -59,8 +59,8 @@ impl<'a> Store<'a> {
 
     /// Distinguishes missing storage on a routed journal from an unused agent.
     pub fn require_storage(&self) -> Result<(), Error> {
-        private_directory(self.directory, false)?;
-        private_file(&self.path(), false)?;
+        private_directory(self.directory, false).map_err(|e| storage_check(e, "directory"))?;
+        private_file(&self.path(), false).map_err(|e| storage_check(e, "database"))?;
         Ok(())
     }
 

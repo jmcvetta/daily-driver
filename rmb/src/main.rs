@@ -405,6 +405,12 @@ fn main() {
             std::process::exit(1);
         }
     }
-    let reply = dispatch().unwrap_or_else(|error| json!({"version":1,"error":error.to_string()}));
+    let reply = dispatch().unwrap_or_else(|error| {
+        let mut reply = json!({"version":1,"error":error.to_string()});
+        if let Some(guidance) = error.guidance() {
+            reply["guidance"] = json!(guidance);
+        }
+        reply
+    });
     println!("{reply}");
 }

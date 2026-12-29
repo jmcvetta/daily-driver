@@ -7,7 +7,7 @@ import { connectRmb, invokeRmb } from "../extensions/rmb.mjs";
 import { installRmbRuntime } from "../extensions/rmb-runtime.mjs";
 
 const schema = { optional() { return this; }, describe() { return this; } };
-function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation, availability } = {}) {
+function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic, head, generation, availability, registrationError } = {}) {
 	const handlers = new Map(), tools = new Map(), connections = [], notices = [], nativeEvents = new Map(), registrations = [];
 	let session = "first";
 	const entries = [1, 2, 3].map(id => ({ id: String(id), timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" }));
@@ -35,6 +35,7 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		},
 		async collectRmbServices() { return services; },
 		async registerOwnedRmb(_ctx, _pi, request) {
+			if (registrationError?.()) throw new Error(registrationError());
 			registrations.push(request);
 			return { inspection: { stopped: false }, refresh: false };
 		},
@@ -89,6 +90,23 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	assert.equal(f.connections[1].events.length, 1, "an old session hint cannot wake the new session");
 	await f.nativeEvents.get("daily-driver:rmb-result")({ sessionId: "second", hints: [{ key: "current" }] });
 	assert.deepEqual(f.connections[1].events.at(-1), { hints: [{ key: "current" }] });
+}
+
+{
+	let failure = "Private obligation storage unavailable. The private database file check was denied. Inspect its ownership.";
+	const f = fixture({ cwd: process.cwd(), registrationError: () => failure });
+	const denied = await f.register();
+	assert.equal(denied.isError, true);
+	assert.match(denied.details.error, /database file check was denied/u);
+	assert.equal(f.registrations.length, 0);
+	failure = "Control, authority or evidence prevents this transition. Inspect controls and evidence.";
+	const fenced = await f.register();
+	assert.equal(fenced.isError, true);
+	assert.match(fenced.details.error, /controls and evidence/u);
+	assert.equal(f.registrations.length, 0);
+	failure = null;
+	assert.equal((await f.register()).isError, undefined);
+	assert.equal(f.registrations.length, 1);
 }
 
 {

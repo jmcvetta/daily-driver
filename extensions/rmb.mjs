@@ -329,7 +329,7 @@ export async function registerOwnedRmb(ctx, api, ownerRegister, signal, availabi
 /** Forward an adapter-owned native operation with the current authenticated binding. */
 export async function invokeRmbNative(ctx, operation, signal, availability = createRmbAvailability()) {
 	const reply = await exchange(ctx, operation, signal, undefined, 5000, MAX_REQUEST, availability);
-	if (reply.error) throw new Error(reply.error);
+	if (reply.error) throw new Error([reply.error, reply.guidance].filter(Boolean).join(" "));
 	return reply;
 }
 
