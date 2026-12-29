@@ -184,6 +184,13 @@ impl Store<'_> {
         }
         db.execute_batch("CREATE TABLE IF NOT EXISTS updates.active (
             repository TEXT NOT NULL, subject INTEGER NOT NULL, PRIMARY KEY(repository, subject));
+            CREATE TABLE IF NOT EXISTS updates.owner_conflicts (
+            repository TEXT NOT NULL, subject INTEGER NOT NULL, token TEXT NOT NULL UNIQUE,
+            owner_run TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
+            PRIMARY KEY(repository, subject));
+            CREATE TABLE IF NOT EXISTS updates.owner_conflict_results (
+            token TEXT PRIMARY KEY NOT NULL, repository TEXT NOT NULL, subject INTEGER NOT NULL,
+            outcome TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS updates.registrations (subject TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS updates.handoffs (
             subject TEXT PRIMARY KEY, owner TEXT NOT NULL, receipt TEXT NOT NULL,
@@ -191,6 +198,13 @@ impl Store<'_> {
             CREATE TABLE IF NOT EXISTS updates.verified (
             repository TEXT NOT NULL, subject INTEGER NOT NULL, generation INTEGER NOT NULL,
             head TEXT NOT NULL, PRIMARY KEY(repository, subject))")?;
+        let has_preview: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('owner_conflicts','updates') WHERE name='preview_id')",
+            [], |row| row.get(0),
+        )?;
+        if !has_preview {
+            db.execute_batch("ALTER TABLE updates.owner_conflicts ADD COLUMN preview_id TEXT")?;
+        }
         Ok(true)
     }
 }
@@ -235,6 +249,17 @@ pub(super) fn coordinate(tx: &Transaction<'_>, run: &Run, scope: Scope, prior: O
     let (repo, number) = run.subject();
     let number = i64::try_from(number).map_err(|_| Error::Invalid)?;
     if prior.is_none() {
+        let conflict_table: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM updates.sqlite_schema WHERE type='table' AND name='owner_conflicts')",
+            [], |row| row.get(0),
+        )?;
+        if conflict_table {
+            let reserved: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM updates.owner_conflicts WHERE repository=? AND subject=?)",
+                params![repo, number], |row| row.get(0),
+            )?;
+            if reserved { return Err(Error::Fenced); }
+        }
         if run.workflow != "pr" || tx.execute("INSERT OR IGNORE INTO updates.active VALUES (?,?)", params![repo,number])? != 1 {
             return Err(Error::Fenced);
         }

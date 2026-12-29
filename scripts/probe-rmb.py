@@ -398,12 +398,21 @@ def lifecycle(base, env, original, database, extension, server):
     """Stop a real native timer pass while SQLite blocks, then miss three scaled deadlines."""
     log = base / "native-passes"
     started = base / "timer-started"
+    gate = base / "timer-gate"
+    arm = base / "arm-timer"
     os.mkfifo(started)
+    os.mkfifo(gate)
     reader = os.open(started, os.O_RDWR | os.O_NONBLOCK)
+    gate_fd = os.open(gate, os.O_RDWR)
     wrapper = base / "record-pass"
     wrapper.write_text(f"""#!/usr/bin/python3
-import json, os, sys
+import json, os, sqlite3, sys, time
 raw = sys.stdin.buffer.read()
+if os.path.exists({str(arm)!r}):
+    os.unlink({str(arm)!r})
+    with sqlite3.connect({str(database)!r}) as db:
+        db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)",
+                   (time.time_ns() // 1_000_000 + 30000,))
 fd = os.memfd_create("request")
 os.write(fd, raw)
 os.lseek(fd, 0, 0)
@@ -412,6 +421,9 @@ with open({str(log)!r}, "a") as out:
     print(os.getpid(), *json.loads(raw)["triggers"], file=out)
 with open({str(started)!r}, "w") as out:
     print(os.getpid(), file=out)
+if json.loads(raw)["triggers"] == [{{}}]:
+    with open({str(gate)!r}) as release:
+        release.read(1)
 os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
 """)
     wrapper.chmod(0o700)
@@ -438,21 +450,21 @@ os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
             db.execute("UPDATE obligations SET record=json_set(record,'$.ministration',NULL,'$.delivery',NULL)")
             db.execute("""INSERT INTO obligations SELECT run, '"ci"', record FROM obligations""")
         for abrupt in (False, True):
-            with db:
-                # The timer is real. A short, explicit deadline keeps the proof bounded.
-                deadline = time.time_ns() // 1_000_000 + 3500
-                db.execute("UPDATE obligations SET record=json_set(record,'$.plan.due',?)", (deadline,))
+            # Arm the real deadline when the resume process starts, not before
+            # Omp startup; the gate lets us acquire the lock before its due pass.
+            arm.touch()
             log.write_text("")
             rpc = resume()
             try:
-                assert len(log.read_text().splitlines()) == 1, log.read_text()
+                deadline = db.execute("SELECT json_extract(record,'$.plan.due') FROM obligations LIMIT 1").fetchone()[0]
                 db.execute("BEGIN EXCLUSIVE")
-                assert select.select([reader], [], [], 6)[0], log.read_text()
+                assert select.select([reader], [], [], 45)[0], log.read_text()
                 pid = int(os.read(reader, 32))
                 lines = log.read_text().splitlines()
-                assert len(lines) == 2 and lines[1].endswith("{}"), lines
+                assert len(lines) == 2 and "'resume': True" in lines[0] and lines[1].endswith("{}"), lines
                 assert pid == int(lines[1].split()[0])
                 pidfd = os.pidfd_open(pid)
+                os.write(gate_fd, b"1")
                 try:
                     assert not select.select([pidfd], [], [], 0.1)[0], "pass was not blocked"
                     assert Path(f"/proc/{pid}/exe").resolve() == Path(env_binary)
@@ -488,6 +500,7 @@ os.execl({env['DAILY_DRIVER_RMB']!r}, "rmb")
             print("Abrupt" if abrupt else "Normal", "disconnect stopped the pass; one resume covered both overdue obligations")
     finally:
         os.close(reader)
+        os.close(gate_fd)
         db.close()
 
 

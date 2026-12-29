@@ -882,11 +882,11 @@ fn stdio_unknown_worker_and_null_capacity_preserve_last_success_and_epic_fence()
     let key = epic_key(ep, EPIC);
     let legacy_epic = key.strip_prefix("embark:").unwrap().split(":run:").next().unwrap().replace('#', "/");
     let legacy_body = json!({"version": 1, "agent": agent_json(), "legacy_epic": legacy_epic});
-    assert_eq!(rmb_ok(dir.path(), ep, &legacy_body)["allow"], json!(true));
+    assert!(rmb_raw(dir.path(), ep, &legacy_body).get("error").is_some(), "retired legacy routing is rejected");
     tool(dir.path(), ep, &key, "epic", json!({
         "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
     }));
-    assert_eq!(rmb_ok(dir.path(), ep, &legacy_body)["allow"], json!(false), "stdio legacy_epic fenced after RMB register");
+    assert!(rmb_raw(dir.path(), ep, &legacy_body).get("error").is_some(), "retired legacy routing remains rejected");
 
     shared.lock().unwrap().blockers.insert(B, vec![vec![]]);
     bind_child(dir.path(), ep, A, "job-a");

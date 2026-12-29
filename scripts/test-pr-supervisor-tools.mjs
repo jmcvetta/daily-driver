@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Exercise opt-in runtime PR registration and owner controls without GitHub. */
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, chmodSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, delimiter } from "node:path";
@@ -107,10 +107,16 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	// A stop racing the final admission cannot be cleared by the caller's prior binding.
 	const conflictTools = new Map();
 	const conflictOwner = {session:"fixture-owner",worktree,branch:"task",issue:7};
+	const fenceOutcomes = [];
 	let admitPush, permitCheck;
 	const atFence = new Promise(resolve => { permitCheck = resolve; });
 	const prConflict = installPrConflictTool({...pi,on() {},registerTool(t) {conflictTools.set(t.name,t);}}, {
 		ownerFor: async () => conflictOwner,
+		fence: {
+			async acquire() { return "fixture-reservation"; },
+			async check() { return true; },
+			async release(_ctx, _identity, _token, outcome) { fenceOutcomes.push(outcome); },
+		},
 		async run(request, admission) {
 			assert.equal(request.owner.session, "fixture-owner");
 			assert.ok(request.message.includes("Omp-Session: fixture-owner"));
@@ -128,6 +134,7 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	const drained = prConflict.drainIssue(7);
 	admitPush();
 	await Promise.all([drained,completion]);
+	assert.deepEqual(fenceOutcomes, [], "cancellation before admission needs no reservation");
 	const call = (params, context = ctx) => supervise.execute("supervise", {url, ...params}, undefined, undefined, context);
 	const backendStatus = key => JSON.parse(execFileSync("python3", [new URL("./pr-active-supervisor.py", import.meta.url).pathname,
 		"--database", process.env.DAILY_DRIVER_PR_SUPERVISOR, "status", key], {encoding:"utf8"}));
@@ -228,261 +235,66 @@ print(json.dumps({"daemon": {}, "reports": [{"scope": {"kind": "project"}, "unit
 	finished = true;
 	assert.deepEqual(await service.legacyWake(identity, "check", admitted.token, admitted.epoch), {authorized:false},
 		"the read-only response can deny finished work without another backend call");
-	// Drive the real runtime reminder adapter through transfer, rollback and
-	// retransfer. No custom callback stands in for cancellation/restoration.
-	const supervisorScript = new URL("./pr-active-supervisor.py", import.meta.url).pathname;
-	const host = spawn("python3", [supervisorScript,"--database",process.env.DAILY_DRIVER_PR_SUPERVISOR,"run"], {stdio:["ignore","pipe","pipe"]});
-	try {
-		await new Promise((resolveReady,reject) => {
-			const deadline = setTimeout(()=>reject(new Error("fixture controller did not acquire its lease")),5000);
-			host.stdout.once("data",()=>{clearTimeout(deadline);resolveReady();});
-			host.once("error",reject);
-			host.once("exit",code=>{clearTimeout(deadline);reject(new Error(`fixture controller exited ${code}`));});
-		});
-		const events = new Map(), runtimeTools = new Map(), timers = new Map(), sent = [];
-		const entries = [1,2,3].map(id => ({type:"message",id:String(id),timestamp:`2026-01-01T00:00:0${id}Z`,data:{}}));
-		// Keep the legacy handoff test independent of the user's installed rmb and store.
-		const rmb = join(bin, "rmb");
-		const covered = join(root, "covered");
-		writeFileSync(rmb, `#!${process.execPath}
-import { existsSync } from "node:fs";
-import assert from "node:assert/strict";
-let input = "";
-for await (const chunk of process.stdin) input += chunk;
-const request = JSON.parse(input);
-assert.equal(request.agent.role, "main");
-assert.equal(request.version, 1);
-if (request.triggers) process.stdout.write(JSON.stringify({version:1,deadline:null}));
-else {
- assert.equal(request.legacy_pr, "isolated.example/fixture/project/7");
- process.stdout.write(JSON.stringify({version:1,allow:!existsSync(${JSON.stringify(covered)})}));
-}
-`, {mode:0o755});
-		process.env.DAILY_DRIVER_RMB = rmb;
-		let nextTimer = 0, aborted = 0;
-		const runtime = {zod:pi.zod,on(name,handler) {events.set(name,[...(events.get(name)??[]),handler]);},
-			registerTool:tool=>runtimeTools.set(tool.name,tool),registerCommand() {},
-			getActiveTools:()=>["read","write"],getAllTools:()=>[...runtimeTools.values()],
-			sendUserMessage:(content,options)=>sent.push({content,options}),sendMessage() {},
-			appendEntry(customType,data) {entries.push({type:"custom",customType,data});}};
-		dailyDriverExtension(runtime,{notificationDependencies:{lookup:()=>({override(){}})}});
-		const timerContext = {...ctx,cwd:worktree,model:{id:"fixture-model"},
-			models:{current:()=>({id:"fixture-model",provider:"fixture-provider"})},agent:{kind:"main",id:"Main"},
-			sessionManager:{...ctx.sessionManager,getSessionName:()=>"#7 Fixture",getBranch:()=>entries,getEntries:()=>entries},
-			setTimeout(fn,delay) {timers.set(++nextTimer,{fn,delay});return nextTimer;},
-			clearTimer:id=>timers.delete(id),abort:async()=>{aborted++;}};
-		const schedule = runtimeTools.get("daily_driver_schedule");
-		const fresh = {...timerContext, sessionManager:{...timerContext.sessionManager,getEntries:()=>[]}};
-		const pristine = await schedule.execute("timer",{delaySeconds:60,message:"Legacy-only PR",prUrl:url},undefined,undefined,fresh);
-		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:pristine.details.triggerId});
-		runtime.appendEntry("daily-driver:rmb-route",{version:1});
-		const unpersisted = {...timerContext,sessionManager:{...timerContext.sessionManager,getSessionFile:()=>undefined}};
-		await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"Missing origin",prUrl:url},undefined,undefined,unpersisted),/Missing native Omp agent/);
-		writeFileSync(covered,"");
-		await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"Competing reminder",prUrl:url},undefined,undefined,timerContext),/Remembrancer owns this PR/);
-		assert.equal(timers.size,0,"rmb coverage prevents a second timer");
-		rmSync(covered);
-		const original = (await schedule.execute("timer",{delaySeconds:60,message:"Original owner continuation",prUrl:url},undefined,undefined,timerContext)).details.triggerId;
-		const watchState = {workflow:"pr",host:"isolated.example",repository:"fixture/project",number:7,
-			ownerIssue:7,branch:"task",worktree,nextAction:"Read current fixture evidence",authorityRefs:["issue://7"],
-			holds:[],workers:[],services:[],observations:[]};
-		const watch = runtimeTools.get("daily_driver_watch");
-		const watched = await watch.execute("watch",{action:"register",key:"pr:isolated.example/fixture/project#7",
-			delaySeconds:60,state:watchState},undefined,undefined,timerContext);
-		assert.equal(watched.details.registered,true);
-		let runtimeSupervise = runtimeTools.get("daily_driver_pr_supervise");
-		const invoke = async operation => {
-			authorize(operation === "transfer" ? "active" : "shadow");
-			const outcome = await runtimeSupervise.execute(operation,{url},undefined,undefined,timerContext);
-			if (outcome.details.handoffResult?.refused) throw new Error(outcome.details.handoffResult.refused);
-			return outcome;
-		};
-		// A reminder that names the PR without a binding makes the inventory incomplete.
-		const unbound = (await schedule.execute("timer",{delaySeconds:60,message:`Check ${url}`},undefined,undefined,timerContext)).details.triggerId;
-		await assert.rejects(invoke("transfer"),/untagged reminder/);
-		assert.equal(timers.size,3,"an incomplete inventory cancels nothing");
-		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:unbound});
-		process.env.DD_OMP_SERVICE = worktree;
-		await assert.rejects(invoke("transfer"), /not a recorded PR actor/);
-		delete process.env.DD_OMP_SERVICE;
-		assert.equal(timers.size,2,"an unexpected service cancels nothing");
-		const otherPr = (await schedule.execute("timer",{delaySeconds:60,message:`Check ${url}0`},undefined,undefined,timerContext)).details.triggerId;
-		// A listing that fails after the fence leaves a fenced transition, which the
-		// next reconcile resumes from its saved inventory, not from live state.
-		process.env.DD_OMP_FAIL_SECOND = join(root, "omp-calls");
-		const fenced = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
-		delete process.env.DD_OMP_FAIL_SECOND;
-		assert.match(fenced.details.handoffResult.refused,/changed after the fence/);
-		assert.equal(backendStatus(result.details.identity).authority.state,"transferring");
-		assert.equal(timers.size,3,"a reminder for PR #70 does not block PR #7, and nothing was cancelled yet");
-		// A saved service still running after the watches stopped is known on resume.
-		const setLegacy = services => execFileSync("python3",["-c",`import json,sqlite3,sys
-db=sqlite3.connect(sys.argv[1]);legacy=json.loads(db.execute("SELECT legacy FROM authorities").fetchone()[0])
-legacy["services"]=json.loads(sys.argv[2]);db.execute("UPDATE authorities SET legacy=?",(json.dumps(legacy),));db.commit()`,
-			process.env.DAILY_DRIVER_PR_SUPERVISOR,JSON.stringify(services)]);
-		setLegacy(["keep-current-7"]);
-		process.env.DD_OMP_SERVICE = worktree;
-		const withService = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
-		delete process.env.DD_OMP_SERVICE;
-		assert.doesNotMatch(withService.details.handoffResult.refused ?? "",/not a recorded PR actor|outside the saved inventory/,
-			"a saved service is not an unknown actor on resume");
-		setLegacy([]);
-		execFileSync("python3",["-c",`import sqlite3,sys
-db=sqlite3.connect(sys.argv[1]);db.execute("DELETE FROM handoff_effects WHERE actor LIKE 'service:%'");db.execute("UPDATE authorities SET error=NULL");db.commit()`,
-			process.env.DAILY_DRIVER_PR_SUPERVISOR]);
-		const late = (await schedule.execute("timer",{delaySeconds:60,message:"Started after the fence",prUrl:url},undefined,undefined,timerContext)).details.triggerId;
-		const refusedResume = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
-		assert.match(refusedResume.details.handoffResult.refused,/outside the saved inventory/);
-		assert.equal(backendStatus(result.details.identity).authority.state,"transferring");
-		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:late});
-		const resumed = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
-		assert.equal(resumed.details.handoffResult.completed,true,JSON.stringify(resumed.details.handoffResult));
-		runtimeTools.get("daily_driver_cancel_schedule").execute("cancel",{triggerId:otherPr});
-		assert.equal(timers.size,0,"transfer cancels the original timer");
-		assert.equal(backendStatus(result.details.identity).authority.state,"active");
-		void original;
-		const rollback = (await invoke("rollback")).details.handoffResult;
-		assert.equal(rollback.timerIds.length,1);
-		assert.equal(rollback.watchKeys.length,1);
-		assert.equal(timers.size,2,"rollback restores the generic timer and structured PR watch");
-		const restoredWatch = entries.find(entry=>entry.data.key===rollback.watchKeys[0]);
-		assert.deepEqual(restoredWatch.data.state,watchState,"structured context survives rollback unchanged");
-		await invoke("rollback");
-		assert.equal(timers.size,2,"repeated rollback cannot duplicate either wake owner");
-		const [restoredId,restored] = [...timers.entries()][0];
-		timers.delete(restoredId);
-		await restored.fn();
-		assert.equal(sent.length,1);
-		assert.match(sent[0].content,/Original owner continuation/);
-		const lostWake = sent[0].content;
-		for (const handler of events.get("session_shutdown")??[]) await handler({},timerContext);
-		assert.equal(timers.size,0,"shutdown clears in-memory retry handles, not durable pending work");
-		sent.length = 0; // Drop the queued transport delivery before owner admission.
-		// Advance only the isolated fixture's persisted lease clock. The Python
-		// consumer tests assert the actual 120-second deadline and retry budget.
-		const advanceClock = join(root,"advance-legacy-clock.py");
-		writeFileSync(advanceClock, `import sqlite3,sys,time
-db=sqlite3.connect(sys.argv[1])
-changed=db.execute("UPDATE authorities SET legacy_deadline=? WHERE identity=? AND legacy_running=0 AND legacy_delivery IS NOT NULL",
- (time.time()-1,"isolated.example/fixture/project/7")).rowcount
-assert changed==1
-db.commit()
-`);
-		execFileSync("python3",[advanceClock,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
-		events.clear();
-		runtimeTools.clear();
-		dailyDriverExtension(runtime,{notificationDependencies:{lookup:()=>({override(){}})}});
-		runtimeSupervise = runtimeTools.get("daily_driver_pr_supervise");
-		for (const handler of events.get("session_switch")??[]) await handler({},timerContext);
-		const recoveredRetry = [...timers.entries()].find(([,entry])=>entry.delay<=1);
-		assert.ok(recoveredRetry,"owner rebind recovers an expired queued admission from the database");
-		timers.delete(recoveredRetry[0]);
-		await recoveredRetry[1].fn();
-		assert.equal(sent.length,1,"lost queued work is redelivered after owner rebind");
-		assert.match(sent[0].content,/Original owner continuation/);
-		assert.notEqual(sent[0].content,lostWake,"recovery must rotate the queued token");
-		for (const handler of events.get("before_agent_start")??[]) await handler({prompt:lostWake},timerContext);
-		assert.equal(aborted,1,"the abandoned queued token cannot start after recovery");
-		// Transfer after timer admission but before native message delivery:
-		// the authority epoch must reject the queued wake before owner work.
-		await invoke("transfer");
-		for (const handler of events.get("before_agent_start")??[]) {
-			await handler({prompt:sent[0].content},timerContext);
-		}
-		assert.equal(aborted,2,"the recovered queued timer also cannot start work after retransfer");
-		assert.equal(timers.size,0,"retransfer also fences the restored structured fallback");
-		// A retry that differs from the saved rollback inventory is refused before
-		// the owner's timers and watches are stopped.
-		const retryState = join(root,"force-transferring.py");
-		writeFileSync(retryState, `import json,sqlite3,sys
-db=sqlite3.connect(sys.argv[1])
-assert db.execute("UPDATE authorities SET state='transferring',legacy=? WHERE identity=?",
- (json.dumps({"services":["saved"],"timers":[],"watches":[]}),"isolated.example/fixture/project/7")).rowcount==1
-db.commit()
-`);
-		const priorAuthority = JSON.parse(execFileSync("python3",["-c",`import json,sqlite3,sys
-print(json.dumps(sqlite3.connect(sys.argv[1]).execute("SELECT state,legacy FROM authorities").fetchone()))`,
-			process.env.DAILY_DRIVER_PR_SUPERVISOR],{encoding:"utf8"}));
-		execFileSync("python3",[retryState,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
-		const timersBefore = timers.size;
-		execFileSync("python3",["-c",`import sqlite3,sys
-db=sqlite3.connect(sys.argv[1]);db.execute("UPDATE handoffs SET phase='authorized'");db.commit()`,process.env.DAILY_DRIVER_PR_SUPERVISOR]);
-		const refusedRetry = await runtimeSupervise.execute("transfer",{url},undefined,undefined,timerContext);
-		assert.match(refusedRetry.details.handoffResult.refused,/saved rollback inventory/);
-		assert.equal(timers.size,timersBefore,"a refused retry stops no legacy timer or watch");
-		execFileSync("python3",["-c",`import json,sqlite3,sys
-db=sqlite3.connect(sys.argv[1]);db.execute("UPDATE authorities SET state=?,legacy=?",json.loads(sys.argv[2]));db.commit()`,
-			process.env.DAILY_DRIVER_PR_SUPERVISOR,JSON.stringify(priorAuthority)]);
-	writeFileSync(fake, `#!/usr/bin/env python3
-import json, os, sys
-args = sys.argv[1:]
-if args[:2] == ["pr","create"]:
- with open(os.environ["DD_WRITE_COUNT"], "a") as count:
-  count.write("write\\n")
- print(os.environ["DD_WRITE_URL"])
- sys.exit(int(os.environ.get("DD_WRITE_EXIT", "0")))
-else:
- assert args[:5] == ["api","--hostname","isolated.example","--method","GET"], args
- endpoint = "user" if args[5] == "user" else args[-1]
- if endpoint == "user":
-  print("fixture-author")
- elif endpoint.startswith("/repos/fixture/project/pulls/"):
-  if os.environ.get("DD_FAIL_REGISTRATION") == "1":
-   sys.exit(7)
-  print(json.dumps({"head":{"ref":"task","sha":"a"*40},"base":{"ref":"release","sha":"b"*40},
-   "state":"open","merged":False,"mergeable":True,"mergeable_state":"clean"}))
- elif endpoint == "/repos/fixture/project/branches/release":
-  print(json.dumps({"commit":{"sha":"b"*40}}))
- else:
-  raise AssertionError(endpoint)
-`);
-	chmodSync(fake, 0o755);
-	dailyDriverExtension(runtime,{
-		githubWriteDependencies:{versionReader:()=>"omp/fixture"},
-		notificationDependencies:{lookup:()=>({override(){}})},
-	});
-	const ghWriteCount = join(root,"gh-write-count");
-	process.env.DD_WRITE_COUNT = ghWriteCount;
-	const ghWriter = runtimeTools.get("daily_driver_gh_write");
-	const runPrCreate = () => ghWriter.execute("fixture-write",
-		{args:["pr","create","--title","fixture","--body","fixture body"]},undefined,undefined,timerContext);
-
-	process.env.DD_WRITE_URL = "https://isolated.example/fixture/project/pull/8";
-	delete process.env.DD_WRITE_EXIT;
-	delete process.env.DD_FAIL_REGISTRATION;
-	const registeredWrite = await runPrCreate();
-	assert.equal(registeredWrite.isError, undefined, "a successful write with successful registration remains successful");
-	assert.equal(registeredWrite.details.exitCode, 0);
-	assert.match(registeredWrite.details.stdout,/pull\/8/u);
-	assert.doesNotMatch(registeredWrite.content.map(item=>item.text).join("\n"),/registration failed/u);
-	assert.equal(readFileSync(ghWriteCount,"utf8").trim().split("\n").length,1);
-
-	process.env.DD_WRITE_URL = "https://isolated.example/fixture/project/pull/9";
-	process.env.DD_FAIL_REGISTRATION = "1";
-	const unregisteredWrite = await runPrCreate();
-	assert.equal(unregisteredWrite.isError, undefined, "registration failure must not turn a successful PR write into a tool error");
-	assert.equal(unregisteredWrite.details.exitCode, 0);
-	assert.match(unregisteredWrite.details.stdout,/pull\/9/u);
-	assert.match(unregisteredWrite.content.map(item=>item.text).join("\n"),/supervision registration failed/u);
-	assert.deepEqual(unregisteredWrite.details.supervision,{url:"https://isolated.example/fixture/project/pull/9",registered:false},
-		"the completed write's PR URL is reported with the separate registration failure");
-	assert.match(unregisteredWrite.content.map(item=>item.text).join("\n"),/pull\/9.*do not repeat the write/su);
-	assert.equal(readFileSync(ghWriteCount,"utf8").trim().split("\n").length,2,"the failed registration does not retry the GitHub write");
-
-	process.env.DD_WRITE_URL = "https://isolated.example/fixture/project/pull/10";
-	process.env.DD_WRITE_EXIT = "9";
-	const failedWrite = await runPrCreate();
-	assert.equal(failedWrite.isError, true, "a failed GitHub write remains a tool error");
-	assert.equal(failedWrite.details.exitCode, 9);
-	assert.equal(readFileSync(ghWriteCount,"utf8").trim().split("\n").length,3,"a failed GitHub write is not retried automatically");
-	delete process.env.DD_WRITE_EXIT;
-	delete process.env.DD_FAIL_REGISTRATION;
-	delete process.env.DD_WRITE_COUNT;
-	delete process.env.DD_WRITE_URL;
-	} finally {
-		host.kill("SIGTERM");
-		await new Promise(resolveExit=>host.once("exit",resolveExit));
+	// The integrated extension now exposes the Rust Remembrancer route only.
+	// Keep generic reminders independent and reject retired PR-specific actions.
+	const runtimeTools = new Map(), timers = new Map();
+	const entries = [1,2,3].map(id => ({type:"message",id:String(id),timestamp:`2026-01-01T00:00:0${id}Z`,data:{}}));
+	let nextTimer = 0, nativeCalls = 0, registrationCalls = 0;
+	const runtime = {zod:pi.zod,on() {},
+		registerTool:tool=>runtimeTools.set(tool.name,tool),registerCommand() {},
+		getActiveTools:()=>["read","write"],getAllTools:()=>[...runtimeTools.values()],
+		sendUserMessage() {},sendMessage() {},
+		appendEntry(customType,data) {entries.push({type:"custom",customType,data});}};
+	const rmbDependencies = {
+		connectRmb: () => async () => {},
+		invokeRmb: async (_ctx, params) => {
+			nativeCalls++;
+			return {action:params.action,key:params.key,request:params.request};
+		},
+		invokeRmbNative: async () => ({}),
+		inspectLegacyRmb: async () => ({ready:false,error:"Legacy fixture requires reconciliation"}),
+		registerOwnedRmb: async (_ctx, _pi, request) => {
+			registrationCalls++;
+			return {registered:true,key:request.key};
+		},
+	};
+	delete process.env.DAILY_DRIVER_PR_SUPERVISOR;
+	dailyDriverExtension(runtime,{rmbDependencies,notificationDependencies:{lookup:()=>({override(){}})}});
+	const timerContext = {...ctx,cwd:worktree,model:{id:"fixture-model"},
+		models:{current:()=>({id:"fixture-model",provider:"fixture-provider"})},agent:{kind:"main",id:"Main"},
+		sessionManager:{...ctx.sessionManager,getSessionName:()=>"#7 Fixture",getBranch:()=>entries,getEntries:()=>entries},
+		setTimeout(fn,delay) {timers.set(++nextTimer,{fn,delay});return nextTimer;},
+		clearTimer:id=>timers.delete(id),abort:async()=>{}};
+	const schedule = runtimeTools.get("daily_driver_schedule");
+	assert.ok(schedule);
+	const ordinary = await schedule.execute("timer",{delaySeconds:60,message:"Ordinary reminder"},undefined,undefined,timerContext);
+	assert.equal(timers.size,1,"ordinary reminders continue to use the generic timer");
+	assert.equal(typeof ordinary.details.triggerId,"string");
+	await assert.rejects(schedule.execute("timer",{delaySeconds:60,message:"PR reminder",prUrl:url},undefined,undefined,timerContext),
+		/PR reminders are retired; register the obligation with Remembrancer instead/u);
+	assert.equal(timers.size,1,"a rejected PR-tagged reminder does not install a timer");
+	const watch = runtimeTools.get("daily_driver_watch");
+	assert.ok(watch);
+	assert.equal(runtimeTools.get("daily_driver_pr_supervise"),undefined,"the integrated extension does not install legacy supervision");
+	for (const action of ["register","inspect","transfer","rollback","hold","stop"]) {
+		const retired = await watch.execute("watch",{action,key:"pr:isolated.example/fixture/project#7"},undefined,undefined,timerContext);
+		assert.equal(retired.isError,true,`${action} is not a supported legacy watch action`);
+		assert.match(retired.details.error,/Legacy watch actions are retired/);
 	}
+	const migration = await watch.execute("status",{action:"migration-status",key:""},undefined,undefined,timerContext);
+	assert.deepEqual(migration.details,{ready:true},"clean native session reports migration readiness");
+	const routed = await watch.execute("rmb",{action:"rmb",key:"fixture-owner",
+		request:JSON.stringify({responsibility:"currency",command:{op:"inspect"}})},undefined,undefined,timerContext);
+	assert.equal(routed.isError,undefined);
+	assert.equal(nativeCalls,1,"Remembrancer requests reach the injected Rust boundary");
+	assert.equal(routed.details.action,"rmb");
+	assert.equal(registrationCalls,0);
+	const legacyEntries = [...entries,{type:"custom",customType:"daily-driver-watch",data:{key:"retired"}}];
+	const legacyContext = {...timerContext,sessionManager:{...timerContext.sessionManager,getEntries:()=>legacyEntries}};
+	const legacyStatus = await watch.execute("legacy-status",{action:"migration-status",key:""},undefined,undefined,legacyContext);
+	assert.deepEqual(legacyStatus.details,{ready:false,error:"Legacy fixture requires reconciliation"},
+		"legacy entries stay visible as a reconciliation boundary, not active supervision");
+	assert.equal(registrationCalls,0);
 	const stopResult = await call({operation:"stop",reason:"explicit stop"});
 	assert.equal(stopResult.details.control.operation, "stop");
 	assert.equal(stopResult.details.control.drain, "complete");

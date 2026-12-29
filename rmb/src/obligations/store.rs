@@ -64,17 +64,6 @@ impl<'a> Store<'a> {
         Ok(())
     }
 
-    /// Fences legacy PR and review wakes, including held and stopped responsibilities.
-    pub fn covers_pr(&self, identity: &str) -> Result<bool, Error> {
-        let db = self.open(false, true)?;
-        Ok(db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM obligations
-             WHERE json_extract(run,'$.workflow') IN ('pr','review-cycle')
-             AND json_extract(run,'$.repository') || '/' || json_extract(run,'$.subject') = ?)",
-            [identity.to_ascii_lowercase()], |row| row.get(0),
-        )?)
-    }
-
     /// Registers a known CI inventory atomically with its original wait condition.
     pub fn register_ci<'r>(
         &'r self, run: &'r Run, scope: Scope, plan: Plan, workflows: Vec<String>, now: u64,
@@ -156,6 +145,50 @@ impl<'a> Store<'a> {
         self.transact(&ticket.run, ticket.scope, Operation::Native(ticket, event), now)
     }
 
+    pub(super) fn owner_register_pr_coverage<'r>(
+        &'r self,
+        run: &'r Run,
+        binding: &super::owner::Binding,
+        plan: Plan,
+        mut workflows: Vec<String>,
+        now: u64,
+        generation: Option<u64>,
+    ) -> Result<Inspection<'r>, Error> {
+        if run.workflow != "pr" || binding.issue.is_none() || binding.worktree.is_none() || binding.branch.is_none()
+            || workflows.len() > 32 || workflows.iter().any(|w| w.is_empty() || w.len() > 200 || w.chars().any(char::is_control))
+        {
+            return Err(Error::Invalid);
+        }
+        let mut db = self.open_for_operation(true, false)?;
+        let shared = self.attach_updates(&db, false)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        initialize(&tx)?;
+        super::owner::check_issue_generation(&tx, binding, generation)?;
+        let key = serde_json::to_string(run)?;
+        let stopped: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM stops WHERE run=?)", [&key], |r| r.get(0))?;
+        if stopped { return Err(Error::Ended); }
+        check_registration(&tx, run, &key, false)?;
+        migration::check_registration(&tx, run)?;
+        let mut register = |scope| {
+            let mut record = register_pr_scope(&tx, run, &key, scope, &plan, &mut workflows)?;
+            if shared && record.discharged.is_none() {
+                ministration::invalidate(&tx, run, scope, &mut record, false)?;
+            }
+            Ok::<_, Error>(record)
+        };
+        let record = register(Scope::Currency)?;
+        if record.authority != Authority::CleanBranchUpdate {
+            return Err(Error::Fenced);
+        }
+        for scope in [Scope::Ci, Scope::Review, Scope::Landing] {
+            register(scope)?;
+        }
+        bind_owner(&tx, &key, binding)?;
+        tx.commit()?;
+        let coverage = record.coverage(Scope::Currency, false, now);
+        Ok(Inspection { agent: self.agent, run, responsibility: Scope::Currency, stopped: false, coverage, unresolved: record.pending(), record })
+    }
+
     fn open_for_operation(&self, create: bool, read_only: bool) -> Result<Connection, Error> {
         match self.open(create, read_only) {
             Err(Error::File(error)) if error.kind() == ErrorKind::NotFound => Err(Error::Missing),
@@ -170,10 +203,22 @@ impl<'a> Store<'a> {
         operation: Operation<'_>,
         now: u64,
     ) -> Result<Inspection<'r>, Error> {
+        self.transact_with_binding(run, responsibility, operation, now, None)
+    }
+
+    /// Commits an optional immutable owner binding with the registration.
+    pub(super) fn transact_with_binding<'r>(
+        &'r self,
+        run: &'r Run,
+        responsibility: Scope,
+        operation: Operation<'_>,
+        now: u64,
+        owner_binding: Option<(&super::owner::Binding, Option<u64>)>,
+    ) -> Result<Inspection<'r>, Error> {
         let read_only = matches!(operation, Operation::Inspect);
         let create = matches!(operation, Operation::Register(..));
         let mut db = self.open_for_operation(create, read_only)?;
-        let shared = (run.is_pr() || create) && self.attach_updates(&db, read_only)?;
+        let shared = self.attach_updates(&db, read_only)?;
         // Acquire the writer lock before reading the revision. No external work runs under it.
         let tx = db.transaction_with_behavior(if read_only {
             TransactionBehavior::Deferred
@@ -182,6 +227,9 @@ impl<'a> Store<'a> {
         })?;
         if create {
             initialize(&tx)?;
+            if let Some((binding, generation)) = owner_binding {
+                super::owner::check_issue_generation(&tx, binding, generation)?;
+            }
         }
         let key = serde_json::to_string(run)?;
         let scope = serde_json::to_string(&responsibility)?;
@@ -201,7 +249,7 @@ impl<'a> Store<'a> {
             .optional()?;
         let record = if let Some(saved) = saved {
             let mut record: Record = serde_json::from_str(&saved)?;
-            if shared && !stopped {
+            if shared && run.is_pr() && !stopped {
                 ministration::invalidate(&tx, run, responsibility, &mut record, false)?;
             }
             let prior = record.pending();
@@ -228,11 +276,16 @@ impl<'a> Store<'a> {
         } else {
             return Err(Error::Missing);
         };
-        if stopped && !was_stopped {
-            tx.execute("INSERT INTO stops VALUES (?)", [&key])?;
-            // Fence callbacks for sibling responsibilities in the same transaction.
-            tx.execute("UPDATE obligations SET record=json_set(record,'$.revision',json_extract(record,'$.revision')+1)
-                WHERE run=? AND responsibility<>?", params![key, scope])?;
+        match (stopped, owner_binding) {
+            (true, Some(_)) => return Err(Error::Fenced),
+            (true, None) if !was_stopped => {
+                tx.execute("INSERT INTO stops VALUES (?)", [&key])?;
+                // Fence callbacks for sibling responsibilities in the same transaction.
+                tx.execute("UPDATE obligations SET record=json_set(record,'$.revision',json_extract(record,'$.revision')+1)
+                    WHERE run=? AND responsibility<>?", params![key, scope])?;
+            }
+            (false, Some((binding, _))) => bind_owner(&tx, &key, binding)?,
+            (_, None) => {}
         }
         tx.commit()?;
         let coverage = record.coverage(responsibility, stopped, now);
@@ -246,6 +299,70 @@ impl<'a> Store<'a> {
             record,
         })
     }
+}
+
+fn bind_owner(
+    tx: &rusqlite::Transaction<'_>,
+    key: &str,
+    binding: &super::owner::Binding,
+) -> Result<(), Error> {
+    let value = serde_json::to_string(binding)?;
+    let existing: Option<String> = tx.query_row(
+        "SELECT binding FROM owner_bindings WHERE run=?", [key], |row| row.get(0),
+    ).optional()?;
+    match existing {
+        Some(existing) if existing == value => Ok(()),
+        Some(_) => Err(Error::Fenced),
+        None => {
+            tx.execute("INSERT INTO owner_bindings(run,binding) VALUES (?,?)", params![key, value])?;
+            Ok(())
+        }
+    }
+}
+
+fn check_bound_source(tx: &rusqlite::Transaction<'_>, run: &Run, record: &Record) -> Result<(), Error> {
+    let key = serde_json::to_string(run)?;
+    let raw: Option<String> = tx.query_row("SELECT binding FROM owner_bindings WHERE run=?", [key], |r| r.get(0)).optional()?;
+    let Some(raw) = raw else { return Ok(()); };
+    let binding: super::owner::Binding = serde_json::from_str(&raw).map_err(|_| Error::Fenced)?;
+    if binding.issue.is_none() && binding.worktree.is_none() && binding.branch.is_none() {
+        return Ok(());
+    }
+    let branch = binding.branch.as_deref().ok_or(Error::Fenced)?;
+    if record.last_pr.as_ref().and_then(|pr| pr.source.as_deref()) != Some(branch) {
+        return Err(Error::Fenced);
+    }
+    Ok(())
+}
+
+fn register_pr_scope(
+    tx: &rusqlite::Transaction<'_>,
+    run: &Run,
+    key: &str,
+    scope: Scope,
+    plan: &Plan,
+    workflows: &mut Vec<String>,
+) -> Result<Record, Error> {
+    let responsibility = serde_json::to_string(&scope)?;
+    let saved: Option<String> = tx.query_row(
+        "SELECT record FROM obligations WHERE run=? AND responsibility=?",
+        params![key, responsibility],
+        |row| row.get(0),
+    ).optional()?;
+    if let Some(saved) = saved {
+        return Ok(serde_json::from_str(&saved)?);
+    }
+    let authority = if scope == Scope::Currency { Authority::CleanBranchUpdate } else { Authority::Observe };
+    let mut record = Record::new(authority, plan.clone());
+    ministration::invalidate(tx, run, scope, &mut record, true)?;
+    if scope == Scope::Ci {
+        record.required_workflows = std::mem::take(workflows);
+    }
+    tx.execute(
+        "INSERT INTO obligations(run,responsibility,record) VALUES (?,?,?)",
+        params![key, responsibility, serde_json::to_string(&record)?],
+    )?;
+    Ok(record)
 }
 
 impl Record {
@@ -264,6 +381,12 @@ impl Record {
             Operation::Modify(expected, change) => {
                 self.check_revision(expected)?;
                 let starting = matches!(change, ChangeKind::Event(Event::BeginDelivery(_)));
+                if matches!(change, ChangeKind::Event(Event::BeginDelivery(_) | Event::BeginUpdate(_))) {
+                    migration::check_admission(tx, run)?;
+                }
+                if matches!(change, ChangeKind::Event(Event::BeginUpdate(_))) {
+                    check_bound_source(tx, run, self)?;
+                }
                 self.modify(change, run, scope, stopped, now)?;
                 if starting {
                     check_turn(tx)?;
@@ -363,7 +486,13 @@ pub(super) fn initialize(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
         "CREATE TABLE IF NOT EXISTS obligations (
         run TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
         PRIMARY KEY(run, responsibility));
-        CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);",
+        CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);
+        CREATE TABLE IF NOT EXISTS owner_bindings (
+            run TEXT PRIMARY KEY NOT NULL, binding TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS owner_issue_generations (
+            issue INTEGER PRIMARY KEY NOT NULL, generation INTEGER NOT NULL
+        );",
     )?;
     Ok(())
 }
@@ -395,13 +524,13 @@ fn check_turn(tx: &rusqlite::Transaction<'_>) -> Result<(), Error> {
     if active { Err(Error::Busy) } else { Ok(()) }
 }
 
-enum Operation<'a> {
+pub(super) enum Operation<'a> {
     Native(&'a Ticket, Native),
     Inspect,
     Register(Authority, Plan, Vec<String>),
     Modify(u64, ChangeKind),
 }
-enum ChangeKind {
+pub(super) enum ChangeKind {
     Plan(Plan),
     Hold(Scope),
     Release(Scope),

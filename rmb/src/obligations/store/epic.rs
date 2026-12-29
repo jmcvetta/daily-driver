@@ -8,21 +8,6 @@ pub type NoticePlanTuple = (uuid::Uuid, u64, Vec<u64>, Vec<u64>, bool);
 pub type EpicChildControls = (BTreeMap<u64, String>, crate::epic::ChildHoldMap);
 
 impl Store<'_> {
-    /// Fences legacy embark watches for epics already owned by Remembrancer.
-    pub fn covers_epic(&self, identity: &str) -> Result<bool, Error> {
-        let db = match self.open(false, true) {
-            Ok(db) => db,
-            Err(Error::File(e)) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
-        };
-        Ok(db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM obligations
-             WHERE responsibility = ?1
-             AND json_extract(run,'$.repository') || '/' || json_extract(run,'$.subject') = ?2)",
-            params![serde_json::to_string(&Scope::Epic)?, identity.to_ascii_lowercase()], |row| row.get(0),
-        )?)
-    }
-
     /// Collects worker bindings and holds from durable child rows of one epic run.
     pub fn epic_child_controls(&self, epic_run: &Run) -> Result<EpicChildControls, Error> {
         let mut bindings = BTreeMap::new();

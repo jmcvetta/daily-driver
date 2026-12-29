@@ -1714,7 +1714,7 @@ if (args[0] === "pr" && args[1] === "view") {
     ? JSON.parse(process.env.GH_REVIEW_JSON)
     : { id: 501, commit_id: payload?.commit_id ?? null, html_url: "https://github.com/o/r/pull/7#pullrequestreview-501" }) + "\\n");
 } else {
-  process.stdout.write("fake stdout\\n");
+  process.stdout.write(process.env.GH_STDOUT || "fake stdout\\n");
 }
 process.stderr.write(process.env.GH_STDERR || "fake stderr\\n");
 process.exitCode = viewExitCode;
@@ -1731,6 +1731,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 	let reviewResponse = null;
 	let reviewStderr;
 	let ignoreStdin = false;
+	let ghStdout = "fake stdout\n";
 	const callLog = join(root, "calls.log");
 	const env = () => ({
 		...process.env,
@@ -1738,6 +1739,7 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		GH_CAPTURE_PATH: capturePath,
 		GH_CALL_LOG: callLog,
 		GH_EXIT_CODE: String(nextExitCode),
+		GH_STDOUT: ghStdout,
 		GH_PR_VIEW_JSON: JSON.stringify(prViewResponse),
 		...(reviewResponse === null ? {} : { GH_REVIEW_JSON: JSON.stringify(reviewResponse) }),
 		...(reviewStderr === undefined ? {} : { GH_STDERR: reviewStderr }),
@@ -2161,6 +2163,17 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		assert.equal(failed.result.details.stderr, "fake stderr\n");
 		assert.equal(existsSync(failed.capture.temporaryPath), false, "failed writes also remove private body copies");
 		assert.equal(readFileSync(versionLog, "utf8").trim().split("\n").length, 1, "the Omp version is read once per extension instance");
+
+		nextExitCode = 0;
+		ghStdout = "https://github.com/o/r/pull/7\n";
+		const writesBefore = ghCalls().length;
+		const created = await execute(["pr", "create", "--title", "fixture", "--body", "fixture"]);
+		assert.equal(created.result.isError, undefined, "a successful PR write remains successful");
+		assert.equal(created.result.details.exitCode, 0);
+		assert.deepEqual(created.result.details.supervision, { url: "https://github.com/o/r/pull/7", registered: false });
+		assert.match(created.result.content.map(part => part.text).join("\n"), /registration failed:.*do not repeat the write/iu);
+		assert.equal(ghCalls().length, writesBefore + 1, "failed registration must not replay the PR write");
+		ghStdout = "fake stdout\n";
 
 		const missingVersion = makeSession({}, {
 			githubWriteDependencies: {

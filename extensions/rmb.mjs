@@ -1,10 +1,14 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { promisify } from "node:util";
+import { serviceInventory } from "./omp-service-inventory.mjs";
 
 const MAX_REQUEST = 65536;
 const MAX_EXAMINE_REQUEST = 512 * 1024;
+const execFileAsync = promisify(execFile);
 
 // Omp gives unrelated main agents the same id. A native fork preserves the
 // original journal entries, not the session id. Use metadata only: no text,
@@ -99,6 +103,14 @@ function readNativeServices(ctx, signal) {
 	});
 }
 
+/** Read the native Omp service inventory, rejecting an unavailable listing. */
+export async function collectRmbServices(ctx, signal) {
+	const result = await readNativeServices(ctx, signal);
+	if (signal?.aborted) throw new Error("Omp service inventory was cancelled");
+	if (result === null) throw new Error("Native Omp service inventory is unavailable");
+	return serviceInventory(result);
+}
+
 // Native AsyncJobManager via bundled AgentRegistry: results only for owner-visible job ids
 // and native numeric availableSlots only when Omp exposes it (never reconstructed from lists).
 function nativeJobBundle(api, ctx, jobIds) {
@@ -137,24 +149,6 @@ function usesRmb(ctx) {
 	return entries.some(entry => entry.type === "custom" && entry.customType === ROUTE);
 }
 
-/** Ask Rust before accepting legacy work in an Omp journal routed to rmb. */
-export async function allowLegacyPr(ctx, identity, signal) {
-	if (!usesRmb(ctx)) return true;
-	const executable = executablePath();
-	const reply = await exchange(ctx, { legacy_pr: identity }, signal, executable);
-	if (reply.error) throw new Error(reply.error);
-	return reply.allow === true;
-}
-
-/** Ask Rust whether a legacy epic watch key is still unowned by Remembrancer. */
-export async function allowLegacyEpic(ctx, identity, signal) {
-	if (!usesRmb(ctx)) return true;
-	const executable = executablePath();
-	const reply = await exchange(ctx, { legacy_epic: identity }, signal, executable);
-	if (reply.error) throw new Error(reply.error);
-	return reply.allow === true;
-}
-
 /**
  * Forward a native cutover snapshot under the caller's retirement fence.
  * Not a tool action or a startup hook. The host must retain the fence through
@@ -165,12 +159,12 @@ export async function migrateRmb(ctx, api, snapshot, signal) {
 	const session = manager.getSessionId();
 	const agent = binding(ctx);
 	const { key, common, owner, phase } = snapshot;
-	if (phase?.activate) {
-		if (manager.isOwnedElsewhere?.() !== false || !ctx.isIdle() || ctx.hasPendingMessages()) {
-			throw new Error("Exclusive native Omp admission is unavailable");
-		}
+	if (phase?.activate && (manager.isOwnedElsewhere?.() !== false || !ctx.isIdle() || ctx.hasPendingMessages())) {
+		throw new Error("Exclusive native Omp admission is unavailable");
+	}
+	if (phase?.activate || phase?.["import-stopped"]) {
 		if (!usesRmb(ctx)) await api.appendEntry(ROUTE, { version: 1 });
-		if (manager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) {
+		if (signal?.aborted || manager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) {
 			throw new Error("Native Omp route changed during handoff");
 		}
 	}
@@ -190,8 +184,119 @@ export async function migrateRmb(ctx, api, snapshot, signal) {
 	return exchange(ctx, { migration: { source, phase } }, signal, executablePath(), 5000, MAX_EXAMINE_REQUEST);
 }
 
+async function legacyServiceEvidence(ctx, key, registration, common, signal, readServices) {
+	const branch = ctx.sessionManager.getBranch?.();
+	if (!Array.isArray(branch)) throw new Error("The native journal branch is unavailable");
+	const rows = branch.filter(entry => entry.type === "custom" && entry.customType === "daily-driver-watch" &&
+		entry.data?.key === key && entry.data?.registrationId === registration).map(entry => entry.data);
+	const worktree = [...rows].reverse().find(row => typeof row.state?.worktree === "string")?.state.worktree;
+	if (!worktree) throw new Error("The legacy worktree is unavailable");
+	const { stdout } = await execFileAsync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+		cwd: worktree, signal, timeout: 5000,
+	});
+	if (await realpath(stdout.trim()) !== common) throw new Error("The legacy worktree belongs to a different Git repository");
+	const inventory = await readServices({ ...ctx, cwd: worktree }, signal);
+	signal.throwIfAborted();
+	return serviceInventory(inventory).map(actor => ({
+		name: actor?.key ?? actor?.name ?? actor?.unit ?? null,
+		cwd: actor?.cwd ?? null,
+		owner: actor?.owner ?? null,
+		state: actor?.status ?? actor?.state ?? null,
+	}));
+}
+
+/** Reserve and migrate only legacy registrations with verified native retirement evidence. */
+export async function inspectLegacyRmb(ctx, api, entries, signal, { readServices = readNativeServices } = {}) {
+	try {
+		const keys = new Map();
+		for (const entry of entries) {
+			const { key, registrationId } = entry.data ?? {};
+			if (typeof key !== "string" || typeof registrationId !== "string") throw new Error("A legacy journal entry has no identifiable registration");
+			const run = key.includes(":run:") ? key : `${key}:run:${registrationId}`;
+			keys.set(run, { key, registrationId });
+		}
+		const { stdout } = await execFileAsync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+			cwd: ctx.cwd, signal, timeout: 5000,
+		});
+		const common = await realpath(stdout.trim());
+		const owner = binding(ctx);
+		const migrations = [];
+		for (const [run, source] of keys) {
+			const snapshot = { common, owner, key: source.key };
+			const reserved = await migrateRmb(ctx, api, { ...snapshot, key: run, phase: "reserved" }, signal);
+			if (reserved.error) throw new Error(reserved.error);
+			if (["imported", "stopped"].includes(reserved.migration?.status)) {
+				migrations.push({ key: run, status: reserved.migration.status });
+				continue;
+			}
+			const inspected = await migrateRmb(ctx, api, { ...snapshot, phase: "inspect" }, signal);
+			if (inspected.error) throw new Error(inspected.error);
+			let result = inspected.migration;
+			if (result?.status === "source" || result?.status === "changed") {
+				const phase = result.status === "source" ? "prepare" : { refresh: { receipt: result.reserved_receipt } };
+				const prepared = await migrateRmb(ctx, api, { ...snapshot, phase }, signal);
+				if (prepared.error) throw new Error(prepared.error);
+				result = prepared.migration;
+			}
+			if (["imported", "stopped"].includes(result?.status)) {
+				migrations.push({ key: run, status: result.status });
+				continue;
+			}
+			if (result?.status !== "prepared" || !result.receipt) {
+				migrations.push({ key: run, status: result?.status ?? "blocked", recovery: result?.recovery });
+				continue;
+			}
+			try {
+				const services = await legacyServiceEvidence(ctx, source.key, source.registrationId, common, signal, readServices);
+				const pending = ctx.hasPendingMessages?.();
+				const queue = pending === false ? "empty" : pending === true ? "pending" : "unknown";
+				const phase = { "import-stopped": { receipt: result.receipt, services, queue } };
+				const imported = await migrateRmb(ctx, api, { ...snapshot, phase }, signal);
+				if (imported.error) throw new Error(imported.error);
+				const state = imported.migration;
+				migrations.push(["imported", "stopped"].includes(state?.status)
+					? { key: run, status: state.status }
+					: { key: run, status: "prepared", recovery: state?.recovery ?? result.recovery ??
+						"Native stopped-import evidence is incomplete; retain the reservation." });
+			} catch (error) {
+				if (signal.aborted) throw error;
+				migrations.push({ key: run, status: "prepared", recovery: error.message });
+			}
+		}
+		if (migrations.every(item => ["imported", "stopped", "prepared"].includes(item.status))) {
+			const pending = migrations.some(item => item.status === "prepared");
+			return { ready: true, migrations, ...(pending ? {
+				warning: "Legacy subjects remain fenced pending the listed recovery evidence; do not transfer a live owner.",
+			} : {}) };
+		}
+		return { ready: false, migrations, error: "Legacy migration could not reserve every subject. Inspect the listed recovery evidence; never transfer a live owner." };
+	} catch (error) {
+		if (signal?.aborted) throw error;
+		return { ready: false, error: `Cannot verify legacy migration: ${error.message}. Keep the old scheduler retired and inspect its source state before resuming.` };
+	}
+}
+
+/** Register an owned run after fencing this native journal to Rust. */
+export async function registerOwnedRmb(ctx, api, ownerRegister, signal) {
+	const agent = binding(ctx);
+	const session = ctx.sessionManager.getSessionId();
+	signal?.throwIfAborted();
+	if (!usesRmb(ctx)) await api.appendEntry(ROUTE, { version: 1 });
+	if (signal?.aborted || ctx.sessionManager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) {
+		throw new Error("Native Omp route changed during registration");
+	}
+	return invokeRmbNative(ctx, { owner_register: ownerRegister }, signal);
+}
+
+/** Forward an adapter-owned native operation with the current authenticated binding. */
+export async function invokeRmbNative(ctx, operation, signal) {
+	const reply = await exchange(ctx, operation, signal);
+	if (reply.error) throw new Error(reply.error);
+	return reply;
+}
+
 /** Forward one bounded request, returning only to the originating live Omp agent. */
-export async function invokeRmb(ctx, params, signal, api, legacy = []) {
+export async function invokeRmb(ctx, params, signal, api) {
 	if (Object.keys(params).some(key => !["action", "key", "request"].includes(key)) || typeof params.request !== "string") {
 		throw new Error("Expected only action, key and request");
 	}
@@ -206,7 +311,7 @@ export async function invokeRmb(ctx, params, signal, api, legacy = []) {
 			await api.appendEntry(ROUTE, { version: 1 });
 			if (binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) throw new Error("Missing native rmb route");
 		}
-		const reply = await exchange(ctx, { key: params.key, request, legacy }, signal);
+		const reply = await exchange(ctx, { key: params.key, request }, signal);
 		if (!(reply.inspection || reply.error)) throw new Error("Invalid rmb protocol response");
 		return reply;
 	}
@@ -375,6 +480,7 @@ export function connectRmb(ctx, signal, send, api) {
 	let timer;
 	const executable = executablePath();
 	let active;
+	let reportedGap;
 	const pending = [];
 	// Reserve the fixed version, native role, 64-byte lineage and array
 	// delimiters. Count each frame's UTF-8 bytes including its separator.
@@ -422,6 +528,7 @@ export function connectRmb(ctx, signal, send, api) {
 						if (signal.aborted) return;
 					}
 					if (reply.error) throw new Error(reply.error);
+					reportedGap = undefined;
 					for (const { text, run, request, revision } of reply.operator_notices ?? []) {
 						if (signal.aborted) return;
 						const display = await displayOperatorNotice(ctx, text);
@@ -441,7 +548,10 @@ export function connectRmb(ctx, signal, send, api) {
 					}, delay);
 					timer = id;
 				} catch (error) {
-					if (!signal.aborted) ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+					if (!signal.aborted && reportedGap !== error.message) {
+						reportedGap = error.message;
+						ctx.ui?.notify?.(`Remembrancer unavailable: ${error.message}`, "error");
+					}
 				}
 			}
 		} finally {

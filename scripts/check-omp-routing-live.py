@@ -469,7 +469,7 @@ export default function(pi) {
   settings.overrideModelRoles({routine:"embark-title-probe/embark-title-probe-model"});
  });
 }''', encoding="utf-8")
-            env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "TERM") if key in os.environ}
+            env = {key: os.environ[key] for key in ("PATH", "TMPDIR", "LANG", "TERM", "DAILY_DRIVER_RMB") if key in os.environ}
             env.update(HOME=str(home))
             env["OFFLINE_PROVIDER_URL"] = f"http://127.0.0.1:{server.server_address[1]}/v1"
             settings_dir = base / "settings-global"

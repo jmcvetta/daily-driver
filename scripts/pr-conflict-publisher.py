@@ -263,7 +263,9 @@ class Publisher:
             if operation == "complete":
                 if prior is None or preview_id != prior["id"]:
                     raise Refusal("unknown or replaced preview")
-                if prior["binding"]["authority"]["session"] != self.authority.session:
+                recorded = prior["binding"]["authority"]
+                if any(recorded.get(field) != self.authority.owner[field]
+                       for field in ("session", "registrationId", "issue", "worktree", "branch")):
                     raise Refusal("preview belongs to another PR owner")
                 if prior["phase"] == "published":
                     return {"status": "published", "head": prior["commit"], "reviewAndCI": True}
@@ -281,7 +283,7 @@ class Publisher:
                     raise
                 binding, draft, config = self.verify(login, binding)
                 if not draft:
-                    self.request_admission(binding["authority"])
+                    self.request_admission(binding["authority"], "draft")
                     self.source.draft(binding["node"])
                 binding, draft, config = self.verify(login, binding)
                 if not draft:
@@ -293,7 +295,7 @@ class Publisher:
                 self.verify(login, binding)
                 # A controlling stop commits its own fence without the mutation lock.
                 # Recheck after recording intent, then distinguish refusal from a lost reply.
-                self.request_admission(binding["authority"])
+                self.request_admission(binding["authority"], "push")
                 _, version = self.grant(scope["base_repo"], login, scope["head_repo"])
                 if version != binding["config"]:
                     raise Refusal("publisher configuration changed before publication")
@@ -312,7 +314,7 @@ class Publisher:
             try:
                 prepared = self.git(root, config).prepare(git_scope(binding["scope"]), resolutions)
                 self.verify(login, binding)
-                self.request_admission(binding["authority"])
+                self.request_admission(binding["authority"], "preview")
                 if resolutions is None:
                     return {"status": "conflicts", **prepared}
                 if prior:
@@ -446,8 +448,8 @@ def main():
         parent = private_dir(base / "daily-driver-conflicts")
         state = private_dir(parent / hashlib.sha256(source.identity.encode()).hexdigest())
 
-        def admission(binding):
-            print(json.dumps({"admission": binding}), flush=True)
+        def admission(binding, phase):
+            print(json.dumps({"admission": binding, "phase": phase}), flush=True)
             if not select.select([sys.stdin], [], [], 20)[0] or sys.stdin.readline(16) != "allow\n":
                 raise Refusal("owner admission changed, was held, or stopped")
 

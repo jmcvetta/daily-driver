@@ -237,6 +237,13 @@ class ConflictGitTests(unittest.TestCase):
         with self.assertRaises(PUBLISHER.Unresolved):
             publisher.execute("complete", **args)
         self.assertEqual(len(pushes), 1)
+        for field in ("session", "registrationId", "issue", "worktree", "branch"):
+            with self.subTest(field=field):
+                original = fixture.owner[field]
+                fixture.owner[field] = "another"
+                with self.assertRaisesRegex(PUBLISHER.Refusal, "another PR owner"):
+                    publisher.execute("complete", **args)
+                fixture.owner[field] = original
         subsequent = self.git(self.remote, "commit-tree", preview["tree"], "-p", pushes[0], input=b"Later base work\n")
         self.git(self.remote, "update-ref", self.scope["head_ref"], subsequent, pushes[0])
         published = publisher.execute("complete", **args)
@@ -275,6 +282,8 @@ class ConflictGitTests(unittest.TestCase):
         test = self
         class Fixture:
             host, repo, session = "github.com", "fixture/project", "fixture-owner"
+            owner = {"session": session, "registrationId": "fixture-run", "issue": 42,
+                     "worktree": str(test.root), "branch": "head"}
             failure = None
             is_draft = False
 
@@ -302,7 +311,7 @@ class ConflictGitTests(unittest.TestCase):
             def verify(self, scope, login, creator):
                 if self.failure in ("wrong owner", "hold", "stop"):
                     raise PUBLISHER.Refusal(self.failure)
-                return {"session": self.session}
+                return dict(self.owner)
 
             def guard(self):
                 return nullcontext()
@@ -313,7 +322,7 @@ class ConflictGitTests(unittest.TestCase):
             def account(self, record):
                 pass
         fixture = Fixture()
-        return PUBLISHER.Publisher(fixture, state, fixture, lambda _: None, fixture.grant, git), fixture
+        return PUBLISHER.Publisher(fixture, state, fixture, lambda *_: None, fixture.grant, git), fixture
 
 
 if __name__ == "__main__":
