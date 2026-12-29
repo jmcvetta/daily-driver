@@ -31,8 +31,12 @@ class PublicationTest(unittest.TestCase):
 
     def test_complete_checksum_contract(self):
         result = assets(self.directory)
-        self.assertEqual(len(result), 8)
-        self.assertEqual(set(result), {"rmb-" + t + suffix for t in TARGETS for suffix in ("", ".sha256")})
+        self.assertEqual(set(result), {
+            "rmb-x86_64-unknown-linux-musl",
+            "rmb-x86_64-unknown-linux-musl.sha256",
+            "rmb-aarch64-unknown-linux-musl",
+            "rmb-aarch64-unknown-linux-musl.sha256",
+        })
 
     def test_missing_or_corrupted_files_fail(self):
         path = self.directory / ("rmb-" + TARGETS[0])
@@ -82,13 +86,13 @@ class PublicationTest(unittest.TestCase):
         replacements = {"validate_identity": lambda *args: None, "inventory": fake_inventory, "run": fake_run}
         with patch.dict(namespace, replacements), patch.object(sys, "argv", argv):
             main()
-            self.assertEqual(len(writes), 7)
+            self.assertCountEqual(writes, names[1:])
             main()
-            self.assertEqual(len(writes), 7)
+            self.assertCountEqual(writes, names[1:])
             remote[names[0]] = b"different"
             with self.assertRaises(ValueError):
                 main()
-            self.assertEqual(len(writes), 7)
+            self.assertCountEqual(writes, names[1:])
 
     def test_identity_requires_exact_tag_version_and_commit(self):
         identity = publisher["validate_identity"]
@@ -113,7 +117,7 @@ class PublicationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 main()
         self.assertEqual(len(calls), 2)
-        self.assertEqual(len(expected), 8)
+        self.assertEqual(len(expected), 4)
 
     def test_dry_run_and_wrong_identity_do_not_write(self):
         main = publisher["main"]

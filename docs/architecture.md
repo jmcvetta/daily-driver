@@ -36,12 +36,11 @@ exact behavior.
 ### Remembrancer release assets
 
 A plugin release's exact `v<version>` tag identifies the source revision for
-four raw executables: `rmb-x86_64-unknown-linux-musl`,
-`rmb-aarch64-unknown-linux-musl`, `rmb-x86_64-apple-darwin`, and
-`rmb-aarch64-apple-darwin`. Each has a matching `.sha256` asset containing
-the lowercase SHA-256 digest, two spaces, the executable basename, and a
-newline. For example, download both files and run `sha256sum -c` on Linux or
-`shasum -a 256 -c` on macOS from their directory.
+two Linux executables: `rmb-x86_64-unknown-linux-musl` and
+`rmb-aarch64-unknown-linux-musl`. Each has a matching `.sha256` asset
+containing the lowercase SHA-256 digest, two spaces, the executable basename,
+and a newline. Download the executable and checksum into the same directory
+and verify with `sha256sum -c`.
 
 The release-created workflow builds and runs an isolated protocol smoke on
 each native architecture without release credentials. A separate writer checks

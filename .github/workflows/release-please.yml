@@ -163,12 +163,6 @@ jobs:
           - target: aarch64-unknown-linux-musl
             runner: ubuntu-24.04-arm
             format: 'ELF 64-bit LSB.*ARM aarch64'
-          - target: x86_64-apple-darwin
-            runner: macos-15-intel
-            format: 'Mach-O 64-bit executable x86_64'
-          - target: aarch64-apple-darwin
-            runner: macos-15
-            format: 'Mach-O 64-bit executable arm64'
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,7 +177,6 @@ jobs:
         run: |
           python3 -c 'import os,runpy; runpy.run_path("scripts/publish-rmb.py")["validate_identity"](os.environ["TAG"], os.environ["SHA"])'
       - name: Install musl compiler
-        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build and exercise executable
         env:
