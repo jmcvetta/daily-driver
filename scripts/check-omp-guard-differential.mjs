@@ -74,11 +74,11 @@ function guardHandler() {
 		setTimeout: () => 0,
 		clearTimer() {},
 	}, {
-		rmbAvailability: {
+		rmbDependencies: { availability: {
 			ensureAvailable: async () => "/fixture/rmb",
 			waitForAvailability: async signal => { signal?.throwIfAborted(); return "/fixture/rmb"; },
 			reportUnavailable() {},
-		},
+		} },
 	});
 	if (handlers.length === 0) throw new Error("extension registered no tool_call handler");
 	return (event, ctx) => {

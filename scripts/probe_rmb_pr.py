@@ -294,7 +294,7 @@ export default pi => {{
         from probe_rmb_notice import ministration
         try:
             return ministration(env, provider, scenarios, title, register, start, session,
-                                events, reader, state, key, source)
+                                events, reader, state, key, source, timer_reader)
         finally:
             os.close(reader)
             os.close(timer_reader)

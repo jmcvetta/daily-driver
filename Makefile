@@ -259,6 +259,7 @@ check-omp-extension:
 	node scripts/test-rmb-runtime.mjs
 	node scripts/test-rmb-install.mjs
 	python3 scripts/test-rmb-release.py
+	python3 scripts/test-rmb-release-https.py
 
 # Eight Rust complexity and file-length limits (Clippy, rust-code-analysis, Tokei).
 # Runs without a crate once controls land; fails if Rust sources have no Cargo.toml.

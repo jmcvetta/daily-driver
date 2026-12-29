@@ -243,7 +243,7 @@ function makeSession(overrides = {}, dependencies = {}) {
 	};
 	dailyDriverExtension(pi, {
 		...dependencies,
-		rmbAvailability,
+		rmbDependencies: { availability: rmbAvailability, ...dependencies.rmbDependencies },
 		notificationDependencies: { lookup: () => ({ override() {} }), ...dependencies.notificationDependencies },
 	});
 	return { rec, tools, timers, fire, pi };

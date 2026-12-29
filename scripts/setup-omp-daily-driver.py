@@ -294,7 +294,7 @@ def commit_managed_install(
     binary_data: bytes,
     stamp_data: bytes,
     replace: bool = True,
-) -> None:
+) -> bool:
     """Replace the executable and its stamp without losing the prior binary.
 
     The stamp is written before the executable so a stamp-write failure leaves
@@ -348,6 +348,14 @@ def commit_managed_install(
                         f"but the install stamp could not be restored ({rollback_error}); "
                         f"remove {stamp_path} before rerunning"
                     ) from None
+                if not replace and isinstance(error, FileExistsError):
+                    if target.is_symlink() or not target.is_file():
+                        raise SetupError("concurrent managed rmb is not a regular file") from None
+                    try:
+                        verify_rmb(target)
+                    except SetupError as winner_error:
+                        raise SetupError(f"concurrent managed rmb is incompatible: {winner_error}") from None
+                    return False
                 raise SetupError(
                     f"could not replace the managed executable: {error}; prior rmb was preserved"
                 ) from None
@@ -357,6 +365,7 @@ def commit_managed_install(
             remove_staged(stamp_temp)
     finally:
         remove_staged(binary_temp)
+    return True
 
 
 def download_and_install(
@@ -366,7 +375,7 @@ def download_and_install(
     stamp_path: Path,
     fingerprint: str,
     replace: bool,
-) -> None:
+) -> bool:
     """Verify a release before replacing an explicitly upgraded executable."""
     try:
         data, _, _ = release["acquire"](install_path)
@@ -389,7 +398,7 @@ def download_and_install(
         "binary_sha256": hashlib.sha256(data).hexdigest(),
     }
     stamp_data = (json.dumps(stamp, sort_keys=True) + "\n").encode("utf-8")
-    commit_managed_install(target, stamp_path, data, stamp_data, replace=replace)
+    return commit_managed_install(target, stamp_path, data, stamp_data, replace=replace)
 
 
 def require_prerequisites() -> tuple[str, Path | None]:
@@ -457,8 +466,11 @@ def run(action: str) -> None:
         verify_rmb(target)
         print(f"rmb: preserving existing managed executable {target}")
         return
-    download_and_install(release, install_path, target, stamp_path, fingerprint, replace=action == "upgrade")
-    print(f"rmb: installed {target} from release v{version} ({native_target})")
+    installed = download_and_install(release, install_path, target, stamp_path, fingerprint, replace=action == "upgrade")
+    if installed:
+        print(f"rmb: installed {target} from release v{version} ({native_target})")
+    else:
+        print(f"rmb: using validated concurrent executable {target}")
 
 
 def main(argv: list[str]) -> int:

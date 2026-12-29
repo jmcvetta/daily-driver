@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import re
 import runpy
+import subprocess
 import sys
 import tempfile
 import time
@@ -47,8 +48,8 @@ class SecureRedirect(urllib.request.HTTPRedirectHandler):
         return urllib.request.Request(newurl, headers={'User-Agent': 'daily-driver-rmb'})
 
 
-def fetch(url: str, limit: int) -> bytes:
-    """Download one bounded HTTPS asset without ambient credentials."""
+def _fetch(url: str, limit: int) -> bytes:
+    """Read one HTTPS asset in a subprocess with no ambient credentials."""
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), SecureRedirect())
         with opener.open(urllib.request.Request(url, headers={'User-Agent': 'daily-driver-rmb'}), timeout=TIMEOUT) as response:
@@ -76,6 +77,24 @@ def fetch(url: str, limit: int) -> bytes:
         raise
     except (OSError, ValueError, urllib.error.URLError) as error:
         raise ReleaseError(f'release download failed ({type(error).__name__})') from None
+
+
+def fetch(url: str, limit: int) -> bytes:
+    """Download one asset with a hard deadline covering redirects and headers."""
+    try:
+        result = subprocess.run(
+            [sys.executable, "-I", str(Path(__file__).resolve()), "--fetch", url, str(limit)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=TIMEOUT, check=False,
+            env={"PATH": os.defpath, "LANG": "C"},
+        )
+    except subprocess.TimeoutExpired:
+        raise ReleaseError("release download timed out") from None
+    except OSError:
+        raise ReleaseError("release download could not start") from None
+    if result.returncode:
+        raise ReleaseError("release download failed")
+    return result.stdout
 
 
 def acquire(plugin: Path, download=fetch) -> tuple[bytes, str, str]:
@@ -120,6 +139,12 @@ def install_missing(plugin: Path, target: Path) -> None:
 
 def main() -> int:
     """Install an absent managed executable for the Omp startup adapter."""
+    if len(sys.argv) == 4 and sys.argv[1] == "--fetch":
+        try:
+            sys.stdout.buffer.write(_fetch(sys.argv[2], int(sys.argv[3])))
+            return 0
+        except (ReleaseError, ValueError, OSError):
+            return 1
     if len(sys.argv) != 3:
         return 2
     try:

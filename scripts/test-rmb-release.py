@@ -4,7 +4,10 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -51,10 +54,19 @@ class ReleaseTests(unittest.TestCase):
 
         with patch.object(rmb_release.urllib.request, "build_opener", return_value=Opener()):
             with self.assertRaisesRegex(rmb_release.ReleaseError, "truncated"):
+                rmb_release._fetch("https://github.com/fixture", 100)
+        with patch.object(rmb_release.subprocess, "run", side_effect=subprocess.TimeoutExpired("fixture", 1)):
+            with self.assertRaisesRegex(rmb_release.ReleaseError, "timed out"):
                 rmb_release.fetch("https://github.com/fixture", 100)
-        with patch.object(rmb_release.urllib.request, "build_opener", side_effect=TimeoutError):
-            with self.assertRaisesRegex(rmb_release.ReleaseError, "download failed"):
-                rmb_release.fetch("https://github.com/fixture", 100)
+
+    def test_header_wait_is_bounded_by_child_deadline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            worker = Path(directory) / "blocked-python"
+            worker.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(5)\n")
+            worker.chmod(0o700)
+            with patch.object(rmb_release.sys, "executable", str(worker)), patch.object(rmb_release, "TIMEOUT", 0.2):
+                with self.assertRaisesRegex(rmb_release.ReleaseError, "timed out"):
+                    rmb_release.fetch("https://github.com/fixture", 100)
 
     def test_failed_integrity_never_stages_or_executes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -67,6 +79,87 @@ class ReleaseTests(unittest.TestCase):
                     rmb_release.install_missing(plugin, target)
             self.assertFalse(target.exists())
             self.assertFalse(target.parent.exists())
+
+    def test_competing_publication_preserves_and_validates_winner(self):
+        class SetupError(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "home/.cargo/bin/rmb"
+            staged = threading.Event()
+            proceed = threading.Event()
+            checks = []
+            errors = []
+
+            def verify(path):
+                checks.append(path.read_bytes())
+                if path != target:
+                    staged.set()
+                    if not proceed.wait(5):
+                        raise AssertionError("publication barrier expired")
+
+            def install():
+                try:
+                    rmb_release.install_missing(root, target)
+                except Exception as error:
+                    errors.append(error)
+
+            with patch.object(rmb_release, "acquire", return_value=(b"candidate", "1.2.3", "target")), \
+                 patch.object(rmb_release.runpy, "run_path", return_value={"verify_rmb": verify, "SetupError": SetupError}):
+                worker = threading.Thread(target=install)
+                worker.start()
+                try:
+                    self.assertTrue(staged.wait(5))
+                    target.write_bytes(b"winner")
+                    target.chmod(0o700)
+                finally:
+                    proceed.set()
+                    worker.join(5)
+                self.assertFalse(worker.is_alive())
+            self.assertEqual(errors, [])
+            self.assertEqual(checks, [b"candidate", b"winner"])
+            self.assertEqual(target.read_bytes(), b"winner")
+            self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
+
+    def test_incompatible_competing_winner_is_rejected(self):
+        class SetupError(Exception):
+            pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "home/.cargo/bin/rmb"
+
+            def verify(path):
+                if path != target:
+                    target.write_bytes(b"invalid")
+                    target.chmod(0o700)
+                else:
+                    raise SetupError("incompatible")
+
+            with patch.object(rmb_release, "acquire", return_value=(b"candidate", "1.2.3", "target")), \
+                 patch.object(rmb_release.runpy, "run_path", return_value={"verify_rmb": verify, "SetupError": SetupError}):
+                with self.assertRaisesRegex(rmb_release.ReleaseError, "concurrent.*incompatible"):
+                    rmb_release.install_missing(root, target)
+            self.assertEqual(target.read_bytes(), b"invalid")
+            self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
+
+    def test_wrong_target_metadata_is_rejected_before_binary_download(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plugin = Path(directory)
+            (plugin / ".claude-plugin").mkdir()
+            (plugin / ".claude-plugin/plugin.json").write_text('{"version":"1.2.3"}')
+            urls = []
+
+            def download(url, _limit):
+                urls.append(url)
+                return b"0" * 64 + b"  rmb-aarch64-unknown-linux-musl\n"
+
+            with patch("platform.system", return_value="Linux"), patch("platform.machine", return_value="x86_64"):
+                with self.assertRaises(rmb_release.ReleaseError):
+                    rmb_release.acquire(plugin, download)
+            self.assertEqual(len(urls), 1)
+            self.assertTrue(urls[0].endswith("/v1.2.3/rmb-x86_64-unknown-linux-musl.sha256"))
 
     def test_missing_version_and_unsupported_host_fail_closed(self):
         with tempfile.TemporaryDirectory() as directory:

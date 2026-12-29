@@ -54,8 +54,8 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		await new Promise(resolve => setImmediate(resolve));
 		return result;
 	};
-	const call = () => tools.get("daily_driver_watch").execute("inspect", { action: "rmb", key: "fixture",
-		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, undefined, undefined, ctx);
+	const call = signal => tools.get("daily_driver_watch").execute("inspect", { action: "rmb", key: "fixture",
+		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, signal, undefined, ctx);
 	const status = () => tools.get("daily_driver_watch").execute("status", { action: "migration-status", key: "fixture" },
 		undefined, undefined, ctx);
 	const registerPr = () => runtime.registerPr(ctx, "https://github.com/example/project/pull/42");
@@ -109,6 +109,11 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 	await f.fire("session_start");
 	assert.equal(attempts, 1, "load starts one shared availability check");
 	assert.equal(f.connections.length, 0, "startup does not await acquisition");
+	const controller = new AbortController();
+	const cancelled = f.call(controller.signal);
+	controller.abort();
+	assert.equal((await cancelled).isError, true, "request cancellation does not wait for acquisition");
+	assert.equal(f.connections.length, 0);
 	f.switchSession("second");
 	await f.fire("session_switch");
 	await f.fire("session_compact");

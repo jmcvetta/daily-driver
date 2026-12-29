@@ -88,7 +88,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		ctx.ui?.notify?.(`Remembrancer: ${message}`, "error");
 	}
 
-	async function establish(ctx) {
+	async function establish(ctx, requestSignal) {
 		if (disconnected) return false;
 		const id = ctx.sessionManager?.getSessionId?.();
 		if (!id || !ctx.sessionManager?.getSessionFile?.()) return false;
@@ -96,10 +96,12 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 			if (session !== undefined) reset();
 			session = id;
 		}
-		const signal = lifetime.signal;
+		const signal = requestSignal ? AbortSignal.any([lifetime.signal, requestSignal]) : lifetime.signal;
 		current = ctx;
+		signal.throwIfAborted();
 		await availability.waitForAvailability(signal);
-		if (signal.aborted || ctx.sessionManager.getSessionId() !== id) return false;
+		signal.throwIfAborted();
+		if (ctx.sessionManager.getSessionId() !== id) return false;
 		const entries = ctx.sessionManager.getEntriesView?.() ?? ctx.sessionManager.getEntries?.();
 		if (!Array.isArray(entries) || entries.length < 3) return false;
 		const configured = LEGACY_CONFIGURATION.filter(name => process.env[name]);
@@ -111,7 +113,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 				coverage = inspected;
 			} else coverage = { ready: true };
 		}
-		if (lifetime.signal.aborted) return false;
+		signal.throwIfAborted();
 		if (configured.length && !coverage.configuration) {
 			const recovery = `Obsolete ${configured.join(", ")} configuration. In the prior installation, stop the matching owner and confirm service termination and pending effects; then remove the setting and restart Omp. Do not transfer a live owner.`;
 			coverage = { ...coverage, ready: false, configuration: configured, error: [coverage.error, recovery].filter(Boolean).join(" ") };
@@ -149,7 +151,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	}
 
 	async function native(ctx, operation, signal) {
-		if (!await establish(ctx)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
+		if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
 		const active = lifetime.signal;
 		const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 		return operations.invokeRmbNative(ctx, operation, requestSignal);
@@ -272,7 +274,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	}
 
 	async function registerPr(ctx, url, signal) {
-		if (!await establish(ctx)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
+		if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
 		const active = lifetime.signal;
 		const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 		const identity = pullRequestIdentity(url);
@@ -307,12 +309,12 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 			try {
 				if (params.action === "migration-status") {
 					coverage = undefined;
-					await establish(ctx);
+					await establish(ctx, signal);
 					const result = coverage ?? { ready: false, error: "Native Omp session binding is not yet available." };
 					return { content: [{ type: "text", text: JSON.stringify(result) }], details: result };
 				}
 				if (params.action !== "rmb") throw new Error("Legacy watch actions are retired; use the Remembrancer rmb route.");
-				if (!await establish(ctx)) throw new Error(coverage?.error ?? "Native Omp session binding is not yet available.");
+				if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is not yet available.");
 				const active = lifetime.signal;
 				const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 				let request;

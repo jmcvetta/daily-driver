@@ -94,11 +94,11 @@ try {
 		clearTimer: clearTimeout,
 	};
 	dailyDriverExtension(pi, {
-		rmbAvailability: {
+		rmbDependencies: { availability: {
 			ensureAvailable: async () => "/fixture/rmb",
 			waitForAvailability: async signal => { signal?.throwIfAborted(); return "/fixture/rmb"; },
 			reportUnavailable() {},
-		},
+		} },
 		notificationDependencies: { lookup: () => ({ override() {} }) },
 		firstReadinessDependencies: {
 			execFileSync(command, args, options) {

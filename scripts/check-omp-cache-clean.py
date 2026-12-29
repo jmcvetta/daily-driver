@@ -346,6 +346,31 @@ def test_stamp_failure_and_replacement_rollback(base: Path) -> None:
             fail(f"injected {name} failure left staged files behind: {sorted(path.name for path in case.iterdir())}")
 
 
+def test_concurrent_fresh_install(base: Path) -> None:
+    """A competing executable is validated, retained, and never stamped as ours."""
+    module = load_setup_module()
+    binary = base / "rmb"
+    stamp = base / "stamp"
+    stamp.write_bytes(b"prior-stamp")
+    winner = make_rmb_text("concurrent-winner").encode()
+    real_link = module.os.link
+
+    def racing_link(source, destination):
+        binary.write_bytes(winner)
+        binary.chmod(0o755)
+        return real_link(source, destination)
+
+    module.os.link = racing_link
+    try:
+        installed = module.commit_managed_install(binary, stamp, b"candidate", b"new-stamp", replace=False)
+    finally:
+        module.os.link = real_link
+    if installed or binary.read_bytes() != winner or stamp.read_bytes() != b"prior-stamp":
+        fail("fresh setup replaced or mislabeled a concurrent winner")
+    if {path.name for path in base.iterdir()} != {"rmb", "stamp"}:
+        fail("fresh setup left staging files behind")
+
+
 def test_override_isolation(base: Path) -> None:
     """Verify an override is used untouched and invalid overrides never fall back."""
     case_base = base / "valid"
@@ -521,6 +546,7 @@ def main() -> None:
             test_fresh_repeat_and_upgrade,
             test_release_failures_preserve_prior_binary,
             test_stamp_failure_and_replacement_rollback,
+            test_concurrent_fresh_install,
             test_override_isolation,
             test_marketplace_and_plugin_failures,
             test_make_target,
