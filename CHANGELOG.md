@@ -91,6 +91,42 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.109.0](https://github.com/jmcvetta/daily-driver/compare/v0.108.1...v0.109.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* Retired watcher, supervisor and inbox executables and legacy service entry points are removed. Consumers must use Remembrancer for supported Omp continuation; active PR conflict checks remain.
+* Legacy structured watch actions, PR-tagged reminders and configured legacy supervisor activation are no longer supported by the Omp runtime. Existing legacy subjects require inspected recovery rather than live transfer.
+
+### Features
+
+* move Omp scheduling to Remembrancer ([#1580](https://github.com/jmcvetta/daily-driver/issues/1580)) ([6a20240](https://github.com/jmcvetta/daily-driver/commit/6a20240c244244fcb3ca61cfcb1f6a4ec7184163))
+* **omp:** install missing rmb on load ([#1581](https://github.com/jmcvetta/daily-driver/issues/1581)) ([ddf8026](https://github.com/jmcvetta/daily-driver/commit/ddf8026d02cefadd2af0724b7d24071edb7c8c04))
+* publish prebuilt rmb executables ([#1587](https://github.com/jmcvetta/daily-driver/issues/1587)) ([617ee17](https://github.com/jmcvetta/daily-driver/commit/617ee17ddf341195309c5ba1e70e3e4b544c6f7b))
+* **rmb:** batch compatible GitHub connection reads ([#1560](https://github.com/jmcvetta/daily-driver/issues/1560)) ([42ec254](https://github.com/jmcvetta/daily-driver/commit/42ec254a5543b0b8768d7a6d22150972adbcdceb))
+* **rmb:** cover epic children and notify coordinator once ([#1564](https://github.com/jmcvetta/daily-driver/issues/1564)) ([f4f7cb2](https://github.com/jmcvetta/daily-driver/commit/f4f7cb2e3eb5883213356b70be927463925fc8e8))
+* **rmb:** deliver Remembrances through the live Omp agent ([#1561](https://github.com/jmcvetta/daily-driver/issues/1561)) ([b2cfff0](https://github.com/jmcvetta/daily-driver/commit/b2cfff00a2e79d75be45433e7b123c1f472e65e1))
+* **rmb:** examine the eight supported resources ([#1562](https://github.com/jmcvetta/daily-driver/issues/1562)) ([78477f2](https://github.com/jmcvetta/daily-driver/commit/78477f2ae6619be33487c915e46837cd22ed8281))
+* **rmb:** install and upgrade matching rmb with Omp ([#1579](https://github.com/jmcvetta/daily-driver/issues/1579)) ([2550b7a](https://github.com/jmcvetta/daily-driver/commit/2550b7abc999830cd388f697e6bcd6f438fab6f9))
+* **rmb:** preserve legacy obligations across upgrades ([#1578](https://github.com/jmcvetta/daily-driver/issues/1578)) ([007f171](https://github.com/jmcvetta/daily-driver/commit/007f171d28296812e96ae931ab95b49bfcbe6efc))
+* **rmb:** recover missed PR and review events in live Omp sessions ([#1563](https://github.com/jmcvetta/daily-driver/issues/1563)) ([253c03e](https://github.com/jmcvetta/daily-driver/commit/253c03e40655a7de6e57082adf5db9a98238e703))
+* **rmb:** retain and control obligations across Omp sessions ([#1555](https://github.com/jmcvetta/daily-driver/issues/1555)) ([e36888c](https://github.com/jmcvetta/daily-driver/commit/e36888c9c0592ccb02b164b02929450781fd3bf1))
+* **rmb:** schedule live obligations with one Omp timer ([#1559](https://github.com/jmcvetta/daily-driver/issues/1559)) ([de80a34](https://github.com/jmcvetta/daily-driver/commit/de80a34d09b8392d18f7cfafedcd66fcc9eee663))
+* **rmb:** share and revalidate GitHub reads ([#1558](https://github.com/jmcvetta/daily-driver/issues/1558)) ([2e68d10](https://github.com/jmcvetta/daily-driver/commit/2e68d1095c7bbbeaed0adbce9026d82e8f8221ce))
+* **rmb:** verify clean PR updates and notify only the operator ([#1565](https://github.com/jmcvetta/daily-driver/issues/1565)) ([49b60fe](https://github.com/jmcvetta/daily-driver/commit/49b60fe2886983ea75b6f065c7115d89cc02b4d2))
+
+
+### Bug Fixes
+
+* **omp:** route workflow waits through Remembrancer ([#1584](https://github.com/jmcvetta/daily-driver/issues/1584)) ([2daa12f](https://github.com/jmcvetta/daily-driver/commit/2daa12f4ad77b2a4597622c8001ce50d51d36199))
+* **rmb:** keep due checks when worker evidence is unavailable ([#1566](https://github.com/jmcvetta/daily-driver/issues/1566)) ([6c98166](https://github.com/jmcvetta/daily-driver/commit/6c98166579e27a406c2273f25305fc403204dc4c))
+
+
+### Code Refactoring
+
+* retire obsolete Omp watch services ([#1585](https://github.com/jmcvetta/daily-driver/issues/1585)) ([5b4a3c5](https://github.com/jmcvetta/daily-driver/commit/5b4a3c580525f2335ac1e8b0bbd162ee3f9b419a))
+
 ## [0.108.1](https://github.com/jmcvetta/daily-driver/compare/v0.108.0...v0.108.1) (2026-12-26)
 
 
