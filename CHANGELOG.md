@@ -91,6 +91,26 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.110.0](https://github.com/jmcvetta/daily-driver/compare/v0.109.0...v0.110.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* New Remembrancer releases no longer contain macOS executables. Run Daily Driver on Linux x86-64 or ARM64 to use the supported builds.
+
+### Features
+
+* **rmb:** use GitHub CLI for tokenless reads ([#1603](https://github.com/jmcvetta/daily-driver/issues/1603)) ([e7777c1](https://github.com/jmcvetta/daily-driver/commit/e7777c1364340f79b83e62b1791087215a79b0dd))
+
+
+### Bug Fixes
+
+* remove macOS build and install support ([#1604](https://github.com/jmcvetta/daily-driver/issues/1604)) ([22f7f7d](https://github.com/jmcvetta/daily-driver/commit/22f7f7ddb4456fdb0f736ad9a4ddb1998a3eb9ac))
+* **rmb:** explain obligation registration refusals ([#1600](https://github.com/jmcvetta/daily-driver/issues/1600)) ([aa915c7](https://github.com/jmcvetta/daily-driver/commit/aa915c781505bf21ebdb0d820d30c05a149a6278))
+* **rmb:** keep idle epic examinations healthy ([#1593](https://github.com/jmcvetta/daily-driver/issues/1593)) ([35e271d](https://github.com/jmcvetta/daily-driver/commit/35e271def76cf7251a2605298157bb5203eb6f1a))
+* **rmb:** prevent duplicate epic coverage across Omp sessions ([#1594](https://github.com/jmcvetta/daily-driver/issues/1594)) ([31a0581](https://github.com/jmcvetta/daily-driver/commit/31a05816948f5bb8ec822631265a6b484a289a75))
+* **rmb:** recognize boolean worker capacity ([#1601](https://github.com/jmcvetta/daily-driver/issues/1601)) ([948312a](https://github.com/jmcvetta/daily-driver/commit/948312af8e1c1762252c8242959f85cb07522458))
+
 ## [0.109.0](https://github.com/jmcvetta/daily-driver/compare/v0.108.1...v0.109.0) (2026-12-29)
 
 
