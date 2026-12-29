@@ -18,7 +18,8 @@ waiting: [`claude.md`](references/claude.md), [`omp.md`](references/omp.md),
 [`codex.md`](references/codex.md), or
 [`antigravity.md`](references/antigravity.md).
 
-`pr` owns base maintenance; keep its watch active through review.
+`pr` owns base maintenance; keep the same Remembrancer run active through
+review.
 `review-cycle` owns the final draft-to-ready transition after a successful
 review cycle, whether invoked directly or by `undertake`. Read the shared
 [`readiness gate`](references/readiness.md) before applying it. `undertake` retains

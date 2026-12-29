@@ -34,42 +34,24 @@ metadata. Leave accurate fields untouched. Otherwise, open a new PR as a draft.
 
 ## Keep it current
 
-Start or reuse one owner watch after opening or updating an agent-owned PR,
-including drafts and direct PR work. A ready transition reuses that watch.
-Use the active harness route for the checkpoint, continuation, catch-up look
-and cancellation; a read-only shadow ledger is not active supervision.
+For an Omp PR, use one Remembrancer run with `currency`, `ci`, `review` and
+`landing` responsibilities. The active Omp route is in
+[`references/omp.md`](references/omp.md); it owns registration, inspection,
+controls and continuation. Do not start a detached currency service, separate
+PR watcher, or duplicate CI watcher for the same run.
 
-Read the actual base ref and compare the head with its live branch tip, rather
-than the PR's pinned `base.sha`. Bracket the compare with reads of
-`branches/<URL-encoded base ref>` in the base repository. Matching live tips
-around a valid compare establish currency or staleness. Before updating a
-stale PR, revalidate authority, state, head, base ref and live tip, then repeat
-the bracketed comparison. Only consistent, still-stale evidence permits the
-server-side expected-head update-branch call. Draft, blocked and unknown
-merge-state labels alone establish neither ancestry nor permission to update.
-Use a merge, rather than a rebase or force-push.
-
-Check every two minutes where durable continuation is available, reusing one
-pending wake or running watch. Attempt currency updates while CI is pending;
-after an update, assess CI on the resulting head through `review-cycle`. A
-clean base merge with unchanged PR content retains review evidence, while a
-conflict resolution or other content change requires independent review.
-
-Stop automatic updates on conflict. Resolve a plain mechanical conflict; ask
-when resolution requires a behavior decision. Push the resolution, resume
-maintenance and use `review-cycle` for the changed content. Currency alone
+Remembrancer brackets currency evidence against the live base and uses an
+expected-head update only when the assignment authorizes it. It can attempt
+currency updates while CI is pending. Assess CI on the resulting head through
+`review-cycle`. An unchanged clean base merge retains review evidence; conflict
+resolution or other content changes require independent review. Currency alone
 confers neither readiness nor landing authority.
 
-The watch continues after implementation completes and ends on merge, close or
-the user's stop. Cancel the actor before a stop-time push. A stale
-wake cannot clear a hold or restart a stopped actor. Recover a continuation
-only with independently recorded internal retirement, after reconciling the PR
-and current restrictions; an explicit stop remains controlling. Report a
-failed watch, unsafe or unavailable recovery, or unavailable durable route
-with the actual recovery or owner-resume requirement. State the maintenance
-coverage the harness actually provides; claim unattended maintenance only
-where it is available. Continue independent permitted work under the original
-assignment.
+A conflict stops automatic currency work. Resolve only a mechanical conflict
+whose exact stages and destination are authorized; ask when resolution requires
+a behavior decision. Continue the same Remembrancer run after resolution and
+use `review-cycle` for changed content. Omp shutdown ends processing; resume
+work through the same run, not a background replacement.
 
 ## Landing a pull request
 
