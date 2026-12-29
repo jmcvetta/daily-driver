@@ -1,6 +1,6 @@
 use super::*;
 use rmb::examination::incorporates;
-use rmb::obligations::{Authority, UpdateBasis};
+use rmb::obligations::UpdateBasis;
 
 impl Live<'_> {
     pub(super) fn currency_decision(&self, work: &Inspection<'_>) -> Option<Decision> {
@@ -14,6 +14,11 @@ impl Live<'_> {
         }) {
             return Some(Decision::Wait);
         }
+        // Delegated or absent access cannot reserve a write. Fall through to the
+        // existing on-change attention path instead of treating the read as failed.
+        if !self.client.is_some_and(Client::can_update) {
+            return None;
+        }
         let basis = UpdateBasis::from_pr(record.last_pr.as_deref()?)?;
         Some(Decision::Update(fingerprint(&(work.agent, work.run, record.revision, basis))))
     }
@@ -25,6 +30,9 @@ impl Live<'_> {
             return Outcome::Rejected;
         };
         let Some(client) = self.client else { return Outcome::Rejected };
+        if !client.can_update() {
+            return Outcome::Rejected;
+        }
         self.submitted = Some(id);
         client.update_branch(repository, number, &basis.head)
     }

@@ -190,6 +190,19 @@ delivery/admission/cancellation, and arms the single native timer at the
 earliest deadline returned by Rust. JavaScript has no obligation store,
 coverage rule, retry budget or scheduler.
 
+GitHub access uses `RMB_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` in that
+precedence. `RMB_GITHUB_ENDPOINT` or `GITHUB_API_URL` selects an enterprise or
+custom root, which requires a direct token. When all three token variables are
+absent and the root is standard GitHub.com, `rmb` can use the host’s `gh api`
+access read-only; do not extract tokens, copy credentials, or add a broker,
+service or scheduler. Registration, inspection and native-only work never
+probe the broker. Missing or denied GitHub access reports `denied` for live PR
+and epic coverage with a GitHub-specific notice (`GitHub access unavailable`
+or `GitHub access denied`), distinct from `native worker capacity unavailable`.
+A failed membership read preserves the last success and creates no fabricated
+child row; restore the same run and route rather than replacing Remembrancer.
+Inspection stays read-only and makes no GitHub calls.
+
 Operational rules for the coordinator:
 
 - Rust creates durable child coverage records for current open children from

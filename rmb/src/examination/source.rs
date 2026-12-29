@@ -22,8 +22,8 @@ impl From<Gap> for SourceError {
             Gap::Limited(at) => Self::Failed(ReadFailure::RateLimited {
                 retry_at_ms: epoch_ms(at),
             }),
-            Gap::Http(401 | 403) => Self::Failed(ReadFailure::Denied),
-            Gap::Http(408) => Self::Failed(ReadFailure::Timeout),
+            Gap::Denied | Gap::Http(401 | 403) => Self::Failed(ReadFailure::Denied),
+            Gap::Timeout | Gap::Http(408) => Self::Failed(ReadFailure::Timeout),
             Gap::Http(status) => Self::Failed(ReadFailure::Http { status }),
             Gap::Invalid => Self::Failed(ReadFailure::Unavailable),
         }

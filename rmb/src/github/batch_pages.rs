@@ -1,7 +1,7 @@
 //! Bounded aliased query construction, per-subject pagination and envelope error
 //! isolation for GraphQL batches. Only runs network sends through the shared transport.
 
-use super::{Access, Client, Gap, Observation, Pages, Request, cache, transport::Reply};
+use super::{Client, Gap, Observation, Pages, Request, cache, transport::Reply};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{HashMap, HashSet},
@@ -21,9 +21,6 @@ type SubjectOutcome = Result<Observation, Gap>;
 
 #[derive(PartialEq, Eq, Hash)]
 struct GroupKey {
-    host: String,
-    identity: String,
-    scope: String,
     connection: String,
     fields: Vec<String>,
     page_size: u32,
@@ -45,7 +42,8 @@ pub(super) fn run_fetch(
     limit: usize,
     outcomes: &mut [Option<SubjectOutcome>],
 ) {
-    for group in group_indices(&client.access, unique, selected) {
+    // A fetch never combines reads from different clients or access routes.
+    for group in group_indices(unique, selected) {
         for chunk in chunk_group(unique, &group, limit, MAX_BATCH_NODES, MAX_BATCH_BYTES) {
             if !generation_current(client, generation) {
                 return;
@@ -339,14 +337,13 @@ fn build_payload(
 }
 
 fn group_indices(
-    access: &Access,
     unique: &[super::BatchRequest],
     selected: &[usize],
 ) -> Vec<Vec<usize>> {
     let mut positions: HashMap<GroupKey, usize> = HashMap::new();
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for &index in selected {
-        let key = group_key(access, &unique[index]);
+        let key = group_key(&unique[index]);
         let next = groups.len();
         let pos = *positions.entry(key).or_insert(next);
         if pos == next {
@@ -357,15 +354,8 @@ fn group_indices(
     groups
 }
 
-fn group_key(access: &Access, request: &super::BatchRequest) -> GroupKey {
-    let host = access.endpoint.host_str().unwrap_or_default().to_owned();
+fn group_key(request: &super::BatchRequest) -> GroupKey {
     GroupKey {
-        host: format!(
-            "{host}:{}",
-            access.endpoint.port_or_known_default().unwrap_or(0)
-        ),
-        identity: access.identity.clone(),
-        scope: access.scope.clone(),
         connection: request.connection().to_owned(),
         fields: request.fields().to_vec(),
         page_size: request.page_size(),

@@ -4,6 +4,7 @@ mod batch;
 mod batch_pages;
 #[cfg(test)]
 mod batch_tests;
+mod broker;
 mod cache;
 mod pages;
 mod request;
@@ -22,7 +23,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-/// A client binds one verified authorization context to its transport and retry clock.
+/// A client binds one access route to its transport and retry clock.
 pub struct Client {
     access: Access,
     cache: cache::Cache,
@@ -40,10 +41,11 @@ impl Client {
     /// Keep the disposable cache in its own private child of the state directory.
     pub fn new(access: Access, state: &Path, timeout: Duration) -> Self {
         let retry = retry::Limit::new(state, &access);
+        let transport = transport::Transport::new(timeout, retry, &access.credentials);
         Self {
             access,
             cache: cache::Cache(state.join("github-cache")),
-            transport: transport::Transport::new(timeout, retry),
+            transport,
             writes: Mutex::default(),
         }
     }
@@ -59,9 +61,17 @@ impl Client {
         self.access.endpoint.join(&format!("repos/{repository}/")).map_err(|_| Gap::Invalid)
     }
 
+    /// Report whether the access route permits submitting a separately authorized update.
+    pub fn can_update(&self) -> bool {
+        matches!(self.access.credentials, request::Credentials::Direct { .. })
+    }
+
     /// Submit one separately admitted update. Pending writes fence reads until established.
     pub fn update_branch(&self, repository: &str, number: u64, head: &str) -> crate::obligations::Outcome {
         use crate::obligations::Outcome;
+        if !self.can_update() {
+            return Outcome::Rejected;
+        }
         let Ok(base) = self.repository_url(repository) else { return Outcome::Rejected };
         let Ok(url) = base.join(&format!("pulls/{number}/update-branch")) else { return Outcome::Rejected };
         self.submitting();
@@ -140,11 +150,24 @@ impl Reads<'_> {
         self.observe(request, true)
     }
 
+    /// Report whether this access context permits reusing established answers.
+    pub fn shareable_access(&self) -> bool {
+        self.client.access.shareable()
+    }
+
     fn observe(&self, request: &Request, fresh: bool) -> Result<Pages, Gap> {
+        if !self.shareable_access() {
+            let generation = self.client.writes.lock().unwrap().generation;
+            let result = self.client.fetch(request, generation);
+            if self.client.writes.lock().unwrap().generation != generation {
+                return Err(Gap::Invalidated);
+            }
+            return result.map(|observation| observation.pages);
+        }
         let (generation, flight, share) = {
             let writes = self.client.writes.lock().unwrap();
             let generation = writes.generation;
-            let share = self.client.access.shareable() && writes.pending == 0;
+            let share = writes.pending == 0;
             let mut flights = self.flights.lock().unwrap();
             let flight = if !share {
                 Flight::default()

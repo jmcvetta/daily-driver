@@ -6,7 +6,7 @@ use rmb::examination::{
 };
 use rmb::github::{Client, Reads};
 use rmb::obligations::{
-    Attention, Event, Failure, Inspection, Outcome, PrEvidence, Scope, Store,
+    Attention, Authority, Event, Failure, Inspection, Outcome, PrEvidence, Scope, Store,
     intonation::Ticket,
     schedule::{Consumer, Decision, Examination, Output},
 };
@@ -26,6 +26,7 @@ pub(crate) struct Live<'a> {
     reads: Option<Reads<'a>>,
     pub(crate) gaps: usize,
     gap_details: Vec<String>,
+    read_only_updates: Vec<String>,
     pub(crate) tickets: Vec<Ticket>,
     pub(crate) native: Option<NativePayload>,
     pub(crate) store: Option<Store<'a>>,
@@ -39,6 +40,7 @@ impl<'a> Live<'a> {
     pub(crate) fn new(client: Option<&'a Client>) -> Self {
         Self {
             client, reads: client.map(Client::considerance), gaps: 0, gap_details: Vec::new(),
+            read_only_updates: Vec::new(),
             tickets: Vec::new(), native: None, store: None, epic_cache: Default::default(),
             epic_notice_plan: None, notices: Vec::new(), submitted: None,
         }
@@ -55,14 +57,22 @@ impl<'a> Live<'a> {
     }
 
     pub(crate) fn notice(&self) -> Option<String> {
-        (self.gaps > 0).then(|| format!("Remembrancer: examination coverage unavailable for {} obligation(s): {}",
-            self.gaps, self.gap_details.join("; ")))
+        let mut parts = Vec::new();
+        if self.gaps > 0 {
+            parts.push(format!("examination coverage unavailable for {} obligation(s): {}",
+                self.gaps, self.gap_details.join("; ")));
+        }
+        if !self.read_only_updates.is_empty() {
+            parts.push(format!("GitHub CLI access is read-only; branch updates unavailable for {}",
+                self.read_only_updates.join(", ")));
+        }
+        (!parts.is_empty()).then(|| format!("Remembrancer: {}", parts.join("; ")))
     }
 
     fn inspect_pr(&self, work: &Inspection<'_>) -> Result<PrEvidence, Failure> {
         let (subject, number) = work.run.subject();
         let (host, repository) = subject.split_once('/').ok_or(Failure::Incomplete)?;
-        let reads = self.reads.as_ref().ok_or(Failure::Incomplete)?;
+        let reads = self.reads.as_ref().ok_or(Failure::Denied)?;
         if !reads.serves(host) {
             return Err(Failure::Denied);
         }
@@ -103,6 +113,18 @@ impl<'a> Live<'a> {
         match until {
             Some(delay) => Event::ReadLimited(delay.as_nanos().div_ceil(1_000_000) as u64),
             None => Event::Failed(failure),
+        }
+    }
+
+    fn gap_detail(&self, work: &Inspection<'_>, reason: &Failure) -> &'static str {
+        if *reason == Failure::Incomplete && self.capacity_gap(work) {
+            " (native worker capacity unavailable)"
+        } else if *reason == Failure::Denied && self.client.is_none() {
+            " (GitHub access unavailable)"
+        } else if *reason == Failure::Denied {
+            " (GitHub access denied)"
+        } else {
+            ""
         }
     }
 }
@@ -292,17 +314,20 @@ impl Consumer for Live<'_> {
                 {
                     let _ = store.commit_epic_notice(work.run, plan);
                 }
+                if work.responsibility == Scope::Currency && work.record.authority == Authority::CleanBranchUpdate
+                    && work.record.attention == Some(Attention::Behind) && work.unresolved.is_none()
+                    && self.client.is_some_and(|client| !client.can_update())
+                {
+                    let (repo, number) = work.run.subject();
+                    self.read_only_updates.push(format!("{repo}#{number}"));
+                }
                 self.tickets.push(Ticket::new(work, id));
             }
             Output::CoverageGap => {
                 self.gaps += 1;
                 let (repo, number) = work.run.subject();
                 if let Some((reason, _)) = &work.record.failure {
-                    let detail = if *reason == Failure::Incomplete && self.capacity_gap(work) {
-                        " (native worker capacity unavailable)"
-                    } else {
-                        ""
-                    };
+                    let detail = self.gap_detail(work, reason);
                     self.gap_details.push(format!("{repo}#{number} {:?}: {reason:?}{detail}; retry at {}",
                         work.responsibility, work.record.plan.due));
                 }

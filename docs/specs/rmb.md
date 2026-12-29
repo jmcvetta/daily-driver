@@ -26,6 +26,7 @@ starts Omp.
   - [Deadlines and resume](#rmb-req-deadline) · [Criteria](#rmb-crit-deadline)
   - [What happens during a Considerance](#rmb-req-considerance) · [Criteria](#rmb-crit-considerance)
   - [Examination variants and results](#rmb-req-examination) · [Criteria](#rmb-crit-examination)
+  - [GitHub access routes](#rmb-req-github) · [Criteria](#rmb-crit-github)
   - [Caching GitHub reads](#rmb-req-cache) · [Criteria](#rmb-crit-cache)
   - [Batching GitHub reads](#rmb-req-batch) · [Criteria](#rmb-crit-batch)
   - [Ministrations and branch updates](#rmb-req-ministration) · [Criteria](#rmb-crit-ministration)
@@ -120,6 +121,7 @@ with its criteria. Tasks and reviews can cite these IDs even when headings chang
 | --- | --- |
 | What survives shutdown? | [Obligation records](#rmb-req-obligation) · [Deadlines and resume](#rmb-req-deadline) |
 | What can Remembrancer examine, and when is the evidence current? | [Examination variants and results](#rmb-req-examination) |
+| Which GitHub access route is used, and what authority does it carry? | [GitHub access routes](#rmb-req-github) |
 | Which GitHub reads can Omp sessions share? | [Caching](#rmb-req-cache) · [Batching](#rmb-req-batch) |
 | When is a check needed? | [Deadlines and polling intervals](#rmb-req-deadline) · [Considerance](#rmb-req-considerance) · [Epic children](#rmb-req-epic) |
 | When can `rmb` act without a model turn? | [Ministrations](#rmb-req-ministration) · [Operator Notices](#rmb-req-opnote) |
@@ -377,6 +379,60 @@ successful result and apply the [retry and reporting rules](#rmb-req-deadline).
 - Request an unlisted variant or supply a command as an examination.
   Refuse the request without running the command or contacting a source.
 
+### <a name="rmb-req-github"></a>GitHub access routes (RMB-REQ-GITHUB)
+
+**Direct credentials.** `rmb` uses the first set variable in this order:
+`RMB_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`. An empty token is an invalid
+setting. `RMB_GITHUB_ENDPOINT` or `GITHUB_API_URL` selects an enterprise or
+custom API root, which requires a direct token.
+
+**Delegated reads.** When all three token variables are absent and the API root
+is the standard GitHub.com root, `rmb` can read GitHub through the host’s
+`gh api` executable. It uses fixed noninteractive arguments without a shell,
+requests only validated REST `GET` routes and query-only GraphQL `POST`
+bodies, sends an explicit GitHub.com host and the required representation
+headers, and passes only `HOME`, `PATH`, `XDG_CONFIG_HOME`, `GH_CONFIG_DIR`
+and noninteractive settings to the child process. It never passes a token,
+requests a token or uses `gh auth status` as evidence. Registration,
+inspection and native-only work do not start a broker process. A configured
+token always takes precedence; an invalid setting, denied response or
+transport failure never switches to another account or to the broker. A
+custom endpoint or a host that does not match the selected API host never
+routes to the GitHub.com broker.
+
+**Read-only delegated access.** The broker gives read access only. It cannot
+reserve or send a branch update. When a branch is behind and the obligation
+authorizes a clean update, `rmb` records the successful examination, reports
+the read-only limitation and surfaces the branch through the existing on-change
+Remembrance path. Outstanding update verification still reads and reconciles.
+Direct-token write authority and behavior stay unchanged.
+
+**Isolation and failure.** Delegated access has no verified account identity or
+permission scope. Its reads do not reuse disk validators, completed in-memory
+answers or in-flight work when identity or scope is uncertain, and its retry
+deadlines are isolated from token contexts. The disk cache remains available
+only to direct-token reads with a verified shareable identity and scope. No
+cached result substitutes for a delegated read. Failed observations preserve the last
+successful examination and never infer empty membership or completion. Missing
+or unauthenticated access maps to denied evidence and a safe GitHub-specific
+notice that names no credential, endpoint detail or raw tool output; a native
+capacity gap stays distinct. No read route adds write or dispatch authority.
+
+#### <a name="rmb-crit-github"></a>Acceptance criteria (RMB-CRIT-GITHUB)
+
+- With no token variables, an isolated environment and a broker fixture that
+  refuses token export, examine live PR and epic obligations and explicit
+  subjects. Verify complete paginated membership, child inspection and
+  assignment, fresh REST and GraphQL facts, no broker write for a behind
+  branch, and coexistence with native facts.
+- Configure tokens in each precedence order and a rejected token with a usable
+  broker: verify direct access and that rejected credentials never fall
+  through. Use a custom endpoint and a mismatched host and verify zero broker
+  calls.
+- Remove or deny broker access: verify denied evidence, a GitHub-specific
+  notice without credentials, unchanged last success and no fabricated child.
+  Verify native capacity remains separately reported.
+
 ### <a name="rmb-req-cache"></a>Caching GitHub reads (RMB-REQ-CACHE)
 
 **Omp sessions share a disk cache, not a running service.** Each session
@@ -410,7 +466,10 @@ and what action is authorized.
 identities and permission scopes separate. Match the method, URL, query
 parameters, page or cursor, API version and representation headers. For
 GraphQL reads also match the operation, query and variables. If equivalence
-is uncertain, do not share. Never cache a write or store credentials.
+is uncertain, do not share. Delegated broker reads have no verified identity
+or scope: do not reuse disk validators, completed answers or in-flight work
+across contexts, and keep their retry deadlines isolated from token contexts.
+Never cache a write or store credentials.
 Respect response cache restrictions. Keep the disk cache separate from
 the [obligation store](#rmb-req-obligation), with the same privacy and
 location restrictions. The cache need not use SQLite. Skip persistent
@@ -543,7 +602,7 @@ merge PRs into their base or close issues.
 | Condition | What `rmb` does |
 | --- | --- |
 | Branch already current | No write, Operator Notice or Remembrance for branch currency. |
-| Behind, clean and authorized | Request a server-side update. If accepted, verify completion without a model turn. |
+| Behind, clean and authorized | Request a server-side update when the client can write. If accepted, verify completion without a model turn. Under delegated read-only access, surface the branch through existing attention without reserving a write. |
 | Update verified | Issue one Operator Notice. Reassess CI and review against the new head. |
 | Conflict or a choice requiring judgment | Do not resolve it. Intone a Remembrance for the obligee agent. |
 | Outcome unknown | Retain the request and check again. Do not report success or repeat the write. |
@@ -561,6 +620,12 @@ A hold on landing alone does not suspend branch maintenance.
 `expected_head_sha` set to the verified head. No local checkout, separate
 watcher, agent turn or model request is needed. This is one **write**;
 the precondition checks and any subsequent verification are reads.
+
+**Read-only access.** Delegated or absent GitHub access never grants write
+authority. A previously authorized pending or unknown update still reads and
+reconciles through verification, but read access cannot reserve a new update.
+A successful read is not turned into a coverage failure solely because write
+authority is unavailable.
 
 **After the write.** GitHub’s `202 Accepted` means pending, not success.
 This response requires a fresh Examination of the PR and branch.

@@ -12,8 +12,15 @@ pub(super) struct Limit {
 
 impl Limit {
     pub(super) fn new(state: &Path, access: &Access) -> Self {
-        let scope = (access.endpoint.as_str(), &access.identity, &access.scope);
-        let key = Sha256::digest(serde_json::to_vec(&scope).unwrap()).into();
+        use super::request::Credentials;
+        let root = access.endpoint.as_str();
+        let context = match &access.credentials {
+            Credentials::Direct { identity, scope, .. } => serde_json::to_vec(&(root, identity, scope)),
+            // Retain server backoff across invocations, without trusting the broker
+            // to tell us which account or permission set answered a read.
+            Credentials::Delegated => serde_json::to_vec(&(root, "delegated-gh")),
+        };
+        let key = Sha256::digest(context.unwrap()).into();
         Self { directory: state.join("github-limits"), key }
     }
 

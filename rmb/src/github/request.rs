@@ -3,12 +3,17 @@ use serde_json::Value;
 use std::time::SystemTime;
 use url::Url;
 
-/// Verified access for one client. Credentials never form part of the disk key.
+pub(super) const GITHUB_COM_API: &str = "https://api.github.com/";
+
+/// Direct credentials or delegated reads through the local GitHub CLI.
 pub struct Access {
     pub(super) endpoint: Url,
-    pub(super) identity: String,
-    pub(super) scope: String,
-    pub(super) token: String,
+    pub(super) credentials: Credentials,
+}
+
+pub(super) enum Credentials {
+    Direct { identity: String, scope: String, token: String },
+    Delegated,
 }
 
 impl Access {
@@ -26,16 +31,20 @@ impl Access {
         {
             return Err(Gap::Invalid);
         }
-        Ok(Self {
-            endpoint,
-            identity,
-            scope,
-            token,
-        })
+        Ok(Self { endpoint, credentials: Credentials::Direct { identity, scope, token } })
+    }
+
+    /// Delegate read-only access to the CLI for the standard GitHub.com root.
+    pub fn delegated(root: &str) -> Result<Self, Gap> {
+        if root != GITHUB_COM_API {
+            return Err(Gap::Invalid);
+        }
+        Ok(Self { endpoint: Url::parse(root).map_err(|_| Gap::Invalid)?, credentials: Credentials::Delegated })
     }
 
     pub(super) fn shareable(&self) -> bool {
-        !self.identity.trim().is_empty() && !self.scope.trim().is_empty()
+        matches!(&self.credentials, Credentials::Direct { identity, scope, .. }
+            if !identity.trim().is_empty() && !scope.trim().is_empty())
     }
 }
 
@@ -74,6 +83,8 @@ pub enum Request {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gap {
     Invalid,
+    Denied,
+    Timeout,
     Transport,
     Http(u16),
     Incomplete,

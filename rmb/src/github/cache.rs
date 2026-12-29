@@ -35,7 +35,10 @@ pub(super) fn key(access: &Access, request: &Request, url: &str) -> Option<Key> 
     {
         return None;
     }
-    let identity = serde_json::to_vec(&(&access.identity, &access.scope, request, url)).ok()?;
+    let super::request::Credentials::Direct { identity, scope, .. } = &access.credentials else {
+        return None;
+    };
+    let identity = serde_json::to_vec(&(identity, scope, request, url)).ok()?;
     Some(Sha256::digest(identity).into())
 }
 
