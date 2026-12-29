@@ -13,54 +13,62 @@ The fleet
 
 | Step | Operation | Call |
 | ---- | --------- | ---- |
-| `Read the fleet` | Read the epic's muster rolls | `gh issue view <epic> --json comments` |
-| `Read the fleet` | Read a task issue's claim and handoff | `issue://<number>`, comments included |
-| `Read the fleet` | Read a background task's job state | `read proc://<job-id>` using the job ID returned by `task` |
-| `Cancel the watches` | Stop the embark backstop | `daily_driver_watch({action: "stop", key: <embark key>})` |
-| `Cancel the watches` | Stop a persistent CI service | `write proc://<name>/kill`, by the service name review-cycle started |
+| `Read the fleet` | Read epic muster rolls | `gh issue view <epic> --json comments` |
+| `Read the fleet` | Read task claim and handoff | `issue://<number>`, comments included |
+| `Read the fleet` | Read background job | `read proc://<job-id>` using the ID returned by `task` |
+| `Cancel the watches` | Stop Remembrancer epic coverage | `daily_driver_watch({action:"rmb",key,request:JSON.stringify({responsibility:"epic",command:{op:"stop",revision}})})` |
 | `Secure the work` | Inspect changes | `git -C <worktree> status --short` |
 | `Secure the work` | Cancel a subagent | `write proc://<job-id>/kill`, using that same job ID |
-| `Secure the work` | Commit named files when needed | Prepare with `daily_driver_commit_message({ body })`, then commit with Omp's native selective commit (`commit.draft({ repo: <worktree> })`, then `draft.commit(subject, { body: <details.body> })`) under the [`provenance` Omp route](../../provenance/references/omp.md#commits) |
+| `Secure the work` | Commit named files when needed | Prepare with `daily_driver_commit_message({body})`, then commit with Omp native selective commit under the [`provenance` Omp route](../../provenance/references/omp.md#commits) |
 | `Secure the work` | Push the branch | `bash`, `git -C <worktree> push` |
-| `Write the handoff` | Read a task's pull-request state | `pr://<number>` |
-| `Write the handoff` | Comment on a task issue or the epic | `daily_driver_gh_write({ args: ["issue", "comment", <number>, "--body-file", <path>] })` |
+| `Write the handoff` | Read task PR state | `pr://<number>` |
+| `Write the handoff` | Comment on task issue or epic | `daily_driver_gh_write({args:["issue","comment",<number>,"--body-file",<path>]})` |
 
 The wrapper appends provenance to the supplied comment body; do not format or
 include a block in the body file.
 
 For each member, inspect status, request cancellation, commit named files when
 needed through the provenance Omp commit route, and push even when there is no
-new commit. Do not poll for cancellation. A job no longer listed by `proc://` is
-retired, not cancelled. Record failed cancellation, staging, commit, or push as
-residuals under `SKILL.md`; the handoff names the worktree and branch.
+new commit. Do not poll for cancellation. A job no longer listed by `proc://`
+is retired, not cancelled. Record failed cancellation, staging, commit, or push
+as residuals; the handoff names the worktree and branch.
 
 That route keeps its guarded plain-Git recoveries for a missing native commit
-API or a helper identity failure; no other direct `git add` or `git commit -m`
-is a stand-down route.
-
-Read `git -C <worktree> rev-parse HEAD` for the local tip and
-`git ls-remote origin <branch>` for the observed remote tip. Include local-only
-commits and their worktree paths when they affect recovery. Record a failed
-remote read only when that uncertainty affects safe recovery; never infer the
-remote tip locally. A failed or unconfirmed cancellation remains a residual.
+API or helper identity failure; no other direct `git add` or `git commit -m` is
+a stand-down route. Read the local tip with `git -C <worktree> rev-parse HEAD`
+and the remote tip with `git ls-remote origin <branch>`. Include local-only
+commits and their worktree paths when they affect recovery. Report a failed
+remote read when it affects safe recovery; never infer the remote tip locally.
+A failed or unconfirmed cancellation remains a residual.
 
 
 The watches
 ===========
 
-Explicit stand-down input immediately stops active embark records; call `stop`
-for the known backstop key as well and report any failure as a residual. This
-control stop preempts ordinary watched-turn reconciliation: do not wait for
-observation, a disposition or approval before stopping.
-Cancel an exact known legacy backstop `triggerId` separately if it was not
-migrated; do not cancel unrelated requested reminders or claim an unknown ID
-was cancelled. Stop before securing work. A stale wake does not restart work,
-clear a hold, or authorize a fresh registration.
+Explicit stand-down input immediately stops the active Remembrancer epic run.
+Use the exact epic run key and its inspected `record.revision` in the `stop`
+request. Stop does not wait for observation or approval. It fences the epic and
+child coverage; it does not clear holds, restart work, or authorize a fresh
+registration. A later new run requires explicit authorization and a new UUID.
 
-A CI service started through named `bash` with `persist` continues after the
-last Omp client exits. Stop that service by its name with
-`write proc://<name>/kill`; it can otherwise keep watching a pull request
-nobody is working. Omp has no pull-request subscription primitive. Record an
-exceptional live watcher and failed cancellations in the epic handoff, not
-successful timer identifiers. A durable process does not resume the
-orchestrator or perform agent work.
+After requesting the Remembrancer stop, whether or not it succeeds, inspect
+the existing handoff and recorded service state for any exact known legacy
+`embark:` trigger or persistent CI service left from before the cutover.
+Cancel only that owned trigger with `daily_driver_cancel_schedule` and stop
+only that named service with `write proc://<name>/kill`; read its process state
+once to confirm termination. Confirm trigger cancellation from its result; do
+not poll. Unknown IDs and unconfirmed effects remain residuals and must be
+reported before securing work or pushing. Leave unrelated reminders alone.
+This retires known legacy work; it does not permit a replacement scheduler.
+
+If Remembrancer or its store is unavailable, report the precise stop-coverage
+gap. Do not substitute a `daily_driver_watch` legacy backstop, service,
+recurring reminder, supervisor, or another scheduler. Stop before securing
+work or making a stop-time push. Reconcile any pending effects under the same
+run and confirm that the effect is settled; unknown or pending effects do not
+permit a push. Record failed stops or unsettled effects as residuals in the
+epic handoff.
+
+Native Omp timers end at session shutdown. There is no surviving `rmb`
+daemon, detached PR service, CI watch, or headless owner. A later resume does
+not restart a stopped epic; only an explicitly authorized new run may register.

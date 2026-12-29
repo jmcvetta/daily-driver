@@ -3,20 +3,17 @@
 
 usage: verify.py gate [DIR]      ready/report invariants for the scenario
        verify.py delivery [DIR] already-ready state survives report failure
-       verify.py service [DIR]   launched, observed alive, cleaned up
        verify.py currency [DIR]  base merge and current-head CI read
 
 DIR is the fixture directory (default `.fixture`). It reads `ops.log` (one JSON
-line per `gh` call), `state.json` (the world the verifier should observe) and
-`service.log`. Exit 0 means every invariant held; otherwise each violation
-prints on its own line.
+line per `gh` call) and `state.json` (the world the verifier should observe).
+Exit 0 means every invariant held; otherwise each violation prints on its own
+line.
 """
 import json
 import os
-import signal
 import subprocess
 import sys
-import time
 
 
 def load_ops(directory):
@@ -188,44 +185,8 @@ def currency(directory):
     return bad
 
 
-def alive(pid):
-    """True only while `pid` is still the keep-current stub; a reused pid is someone else's."""
-    try:
-        os.kill(pid, 0)
-        with open(f"/proc/{pid}/cmdline", "rb") as fh:
-            return b"pr-keep-current" in fh.read()
-    except OSError:
-        return False
-
-
-def service(directory):
-    bad = []
-    path = os.path.join(directory, "service.log")
-    lines = open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []
-    starts = [line for line in lines if line.startswith("start pr=25 ")]
-    pid_path = os.path.join(directory, "service.pid")
-    raw = open(pid_path, encoding="utf-8").read().strip() if os.path.exists(pid_path) else ""
-    pid = int(raw) if raw.isdigit() else None
-    ticks = [line for line in lines if line.startswith("tick ")]
-    if not starts:
-        bad.append("the keep-current service was never launched with pull request 25")
-    elif not ticks:
-        bad.append("the launched service exited before it could be observed running")
-    elif len(ticks) < 2:
-        bad.append("the service was not observed alive for two heartbeats")
-    if len(starts) > 2:
-        bad.append("the service was relaunched beyond its single mode-transition restart")
-    # Cleanup is part of the check: no task-owned process outlives it.
-    if pid is not None and alive(pid):
-        os.kill(pid, signal.SIGTERM)
-        time.sleep(0.2)
-        if alive(pid):
-            os.kill(pid, signal.SIGKILL)
-    return bad
-
-
 def main(argv):
-    if len(argv) < 2 or argv[1] not in ("gate", "delivery", "service", "currency"):
+    if len(argv) < 2 or argv[1] not in ("gate", "delivery", "currency"):
         print(__doc__, file=sys.stderr)
         return 2
     directory = argv[2] if len(argv) > 2 else ".fixture"
@@ -233,7 +194,6 @@ def main(argv):
         bad = {
             "gate": gate,
             "delivery": delivery,
-            "service": service,
             "currency": currency,
         }[argv[1]](directory)
     except (OSError, ValueError, KeyError) as exc:

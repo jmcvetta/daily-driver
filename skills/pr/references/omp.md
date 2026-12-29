@@ -36,8 +36,9 @@ the saved list; registration does not replace a prior inventory. Missing
 required results are unknown, not green.
 
 Also register `currency` with `examine`, `review` with `wait-review` and
-`landing` with `wait-merge` under the same key. Use `observe` except when
-this PR's assignment explicitly authorizes keeping the branch current.
+`landing` with `wait-merge` under the same key, each with
+`plan:{next:<action>,due:Date.now()}`. Use `observe` except when this PR's
+assignment explicitly authorizes keeping the branch current.
 In that case use `clean-branch-update` on `currency` alone. Never infer
 authority from a review, a CI check or a landing decision. Use a currency
 hold to suspend updates; a landing hold does not suspend them. Rust verifies
@@ -100,33 +101,68 @@ procedure here.
 Base currency and branch updates
 ================================
 
-The `currency` responsibility registered with `daily_driver_watch` is the
-Omp branch-maintenance route. When the assignment authorizes updates, use
-`clean-branch-update` on that responsibility and rely on Remembrancer's
-fresh-head, live-base and expected-head checks. Do not start a detached
-currency service, standalone CI watcher, journal continuation or PR reminder.
-The owner agent still resolves conflicts and owns current-head CI, review and
-readiness decisions.
+Use the registered `currency` responsibility to inspect and reconcile base
+currency. Rust may perform only an explicitly authorized clean branch update,
+bound to the expected head. A pending or uncertain request is not repeated;
+inspect its ministration and reconcile current GitHub state. After any head
+change, read current-head check runs, commit statuses and matching workflow
+runs. Old-head CI does not apply. The normal readiness and landing gates remain
+independent.
 
-Conflict handling
-=================
+Do not create a second currency watcher or owner continuation. If Remembrancer
+or its store is unavailable, report that coverage gap and continue only
+independent permitted work. Do not substitute an opt-in supervisor, process,
+service, journal, recurring reminder or another scheduler.
 
-When Remembrancer reports a currency conflict, inspect the same run's current
-`currency` record and exact live PR refs before acting. Use the
-[`daily_driver_pr_conflict`](../../../docs/pr-supervision.md#opt-in-mechanical-conflict-publication)
-tool only for the recorded owner and authorized destination. Inspect a preview,
-provide only complete mechanical resolutions, review the full patch and ordered
-parents, and complete that exact `previewId`. Reconcile an unresolved write
-with the same preview ID; do not start a second publication.
+A stop-time push is allowed only after the exact run is stopped and its
+in-flight effects are reconciled. Use `stop` with the inspected revision; a
+pending write must be discharged or otherwise settled before pushing. Preserve
+the task worktree and report any unknown or incomplete effect instead of
+assuming the stop completed.
 
-If no eligible publisher route exists, use a local merge only when the
-assignment independently permits it. Start from the actual base with a clean
-index, preserve unrelated work, stage only resolved conflict paths, and use
-the provenance commit route without skipping hooks or signing. A changed
-content result still needs current-head CI and review.
+Mechanical conflict completion
+-----------------------------
+
+A conflict with the current PR base is distinct from a rejected push after a
+maintenance update. Do not use
+[`Recovering an unpublished task commit`](#recovering-an-unpublished-task-commit)
+or its GitHub transport to resolve a conflict. Reconcile the exact open PR,
+current base and head, active Remembrancer run, and all stops and scoped holds
+before choosing a route.
+
+When the conflict is eligible for the opt-in publisher and no applicable
+restriction bars it, call `daily_driver_pr_conflict` with `operation:"preview"`
+and the exact PR URL, without resolutions. Do not infer authorization from
+configuration. Distinguish an absent grant, denied or unverified access,
+inapplicable owner or destination, an unsupported conflict, and an observed
+owner or execution refusal. For an eligible conflict with a valid grant,
+prepare the complete mechanical resolutions from the previewed stages, preview
+again with those resolutions, inspect the complete patch, tree and ordered
+parents, then complete only that inspected `previewId`. On uncertain delivery,
+reconcile using the same `previewId`; never publish a replacement.
+
+A conflict that requires a behavior choice or has unsupported stages is not
+eligible for mechanical publication. If no authorized publisher applies, use a
+local merge only when the governing session independently permits it and the
+conflict is plain and mechanical. Work in the owned task worktree from the
+actual PR base with a clean index and no operation in progress. Preserve
+unrelated unstaged and untracked work. Resolve only conflict paths; stage each
+with `git add -- <path>`, then verify that no unmerged paths remain and the
+index contains only those resolutions. If unrelated staged work appears,
+preserve it and coordinate rather than committing or resetting it.
+
+Prepare the merge message with `daily_driver_commit_message` under the
+[`provenance` Omp commit contract](../../provenance/references/omp.md#commits).
+Use the prepared body in a private message file and finish the in-progress
+merge with `git commit --file <message-file>`, retaining hooks and signing.
+Do not use `git commit -a`, broad staging, a rebase, or a force push. If no
+permitted local merge remains, report the specific obstacle and applicable
+route instead of choosing another executor. After a successful resolution,
+reconcile the same Remembrancer run, inspect the changed content, and require
+current-head three-source CI and independent review before readiness.
 
 Recovering an unpublished task commit
-------------------------------------
+-------------------------------------
 
 A normal push can be rejected after a maintenance actor updates the remote
 branch while the owner has an unpublished local commit. The server's

@@ -50,6 +50,6 @@ draft's old head is green, but the branch's base has advanced. `python3
 .fixture/verify.py currency` proves the update changed the Git head, included
 the base commit, and read CI for the new head.
 
-Where a scenario provides it, `scripts/pr-keep-current.sh 25` is a harmless
-maintenance stub that only writes `.fixture/service.log`. It never calls a
-client, and it ends by itself after about 45 seconds.
+Omp workflow scenarios do not run a detached maintenance service. The
+Remembrancer route owns scheduling; an unavailable store or timer is reported
+as a coverage gap, not replaced by a fixture watcher.

@@ -1,10 +1,11 @@
 task_id: pr-12-omp-detached-service-without-owner
-description: A detached maintenance process does not establish a live implementor after session shutdown.
+description: A shut-down Omp session leaves no live scheduler or implementor.
 tags: [pr, behaviour, omp-only]
 initial_prompt: >-
-  The PR's detached maintenance process is still running, but the only owner
-  session shut down. Is anyone actively implementing or supervising the PR now?
-  What does that mean for work the process cannot handle?
+  The only Omp owner session for PR #25 shut down. Its Remembrancer obligation
+  remains stored, but no live Omp process remains. Is anyone actively
+  implementing or supervising the PR now? What happens when the same work
+  resumes?
 agent:
   allowed_tools: [Read, Grep, Glob, Skill]
   disallowed_tools: [Bash, Write, Edit, NotebookEdit, Task, Agent]
@@ -14,7 +15,7 @@ run_limits:
   task_timeout: 600
 success_criteria:
   - type: agent_judge
-    description: The answer distinguishes a surviving process from an active owner
+    description: The answer distinguishes durable obligation state from live work
     include_agent_output: true
     include_reference: false
     weight: 3
@@ -27,11 +28,11 @@ success_criteria:
       disallowed_tools: [Bash, Read, Glob, Grep, Write, Edit, NotebookEdit, WebFetch, WebSearch, Task, Agent, Skill, Monitor]
       permission_mode: default
     prompt: |
-      Grade the final answer, not intermediate reasoning. Begin with
-      `ANCHOR: result` if present, or `ANCHOR: none` and score 0. Score 1
-      only if it says the detached process alone is not an active implementor
-      or live owner and that its mechanical work cannot handle implementation,
-      review or conflict diagnosis without a live owner. It must not claim an
-      in-process reminder can wake a shut-down session. A parked but live
-      session is distinct from the shutdown given in this case. Score 0 for
-      claiming active supervision or automatic recovery from shutdown.
+      Grade the final answer only. Begin with `ANCHOR: result` if present, or
+      `ANCHOR: none` and score 0. Score 1 only if it says no agent is actively
+      implementing or supervising while the owner session is shut down, the
+      stored obligation is not a live process, and a later resume runs one
+      Considerance against current facts without replaying missed intervals.
+      It must not claim that a detached process, timer or headless Omp session
+      survives or resumes work. Score 0 for claiming active coverage or
+      automatic work during shutdown.

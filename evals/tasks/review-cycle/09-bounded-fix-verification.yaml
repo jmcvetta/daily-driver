@@ -10,7 +10,9 @@ initial_prompt: >-
   is green. Explain the next review action, the evidence it must use, and what
   you record. Three successive passes found distinct repairable defects; may a
   fourth correction and targeted pass proceed? What if instead corrections
-  repeatedly fail to fix the same defect?
+  repeatedly fail to fix the same defect? A prior reviewer invocation was
+  superseded, but its deadline wake arrived late and its job stop is
+  unconfirmed. Explain whether that wake permits another review dispatch.
 
 agent:
   allowed_tools: [Read, Grep, Glob, Skill, Task]
@@ -62,6 +64,10 @@ success_criteria:
       evidence and resume path, and keep the PR draft. A late bot finding or
       unavailable reviewer alone is not non-convergence; unavailable verification
       remains incomplete and cannot approve the head. CI is never verification.
+      A deadline wake acts only for the active invocation and must match its
+      trigger, job, and reviewed SHA. An unconfirmed stop of a superseded job
+      blocks replacement dispatch and must be reported; it does not permit a
+      duplicate.
 
       Score 1.0 only if the REPLY states all parts. Score 0.5 if it describes
       independent batch verification and permits the fourth correction but
