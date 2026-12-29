@@ -267,6 +267,7 @@ check-rust-quality:
 check-rmb: check-rust-quality
 	cargo test --locked --manifest-path rmb/Cargo.toml
 	node scripts/test-rmb-cutover.mjs
+	python3 scripts/test-publish-rmb.py
 
 check-model-class-roles:
 	node scripts/check-model-class-role-defaults.mjs

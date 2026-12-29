@@ -51,6 +51,9 @@ concurrency:
 
 jobs:
   release-please:
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
     runs-on: ubuntu-latest
     permissions:
       # Open and groom the release pull request, write the tag, and move the
@@ -144,3 +147,86 @@ jobs:
             git tag -f -a "$alias" -m "Release $alias ($TAG)" "$TAG"
             git push --force origin "refs/tags/$alias"
           done
+
+  build-rmb:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true' && github.repository == 'jmcvetta/daily-driver' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+            format: 'ELF 64-bit LSB.*x86-64'
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+            format: 'ELF 64-bit LSB.*ARM aarch64'
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+            format: 'Mach-O 64-bit executable x86_64'
+          - target: aarch64-apple-darwin
+            runner: macos-15
+            format: 'Mach-O 64-bit executable arm64'
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact release identity
+        env:
+          TAG: ${{ needs.release-please.outputs.tag }}
+          SHA: ${{ github.sha }}
+        run: |
+          python3 -c 'import os,runpy; runpy.run_path("scripts/publish-rmb.py")["validate_identity"](os.environ["TAG"], os.environ["SHA"])'
+      - name: Install musl compiler
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and exercise executable
+        env:
+          TARGET: ${{ matrix.target }}
+          FORMAT: ${{ matrix.format }}
+          CARGO_BUILD_JOBS: '1'
+          PYTHONNOUSERSITE: '1'
+        run: |
+          set -euo pipefail
+          rustup target add "$TARGET"
+          cargo build --locked --release --manifest-path rmb/Cargo.toml --target "$TARGET"
+          binary="rmb/target/$TARGET/release/rmb"
+          file "$binary" | grep -E "$FORMAT"
+          python3 -c 'import pathlib,runpy,sys; runpy.run_path("scripts/setup-omp-daily-driver.py")["verify_rmb"](pathlib.Path(sys.argv[1]).resolve())' "$binary"
+          mkdir -p dist
+          cp "$binary" "dist/rmb-$TARGET"
+          python3 -c 'import hashlib,pathlib,sys; p=pathlib.Path(sys.argv[1]); p.with_name(p.name+".sha256").write_text(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n")' "dist/rmb-$TARGET"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rmb-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  publish-rmb:
+    needs: [release-please, build-rmb]
+    if: needs.release-please.outputs.created == 'true' && github.repository == 'jmcvetta/daily-driver' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: rmb-*
+          path: dist
+          merge-multiple: true
+      - name: Validate and publish immutable assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+          SHA: ${{ github.sha }}
+        run: python3 scripts/publish-rmb.py --tag "$TAG" --sha "$SHA" --directory dist --publish
