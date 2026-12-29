@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import runpy
 import re
 import select
 import sqlite3
@@ -14,7 +13,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
-Rpc = runpy.run_path(str(ROOT / "scripts/probe-pr-inbox.py"))["Rpc"]
+sys.path.insert(0, str(ROOT / "scripts"))
+from probe_rpc import Rpc
 KEY = "pr:fixture.example/team/repo#42:run:fa6a4974-da61-44b9-95e3-7a50f93198ac"
 
 
@@ -162,6 +162,9 @@ def exercise(server, base):
         finally:
             rpc.close()
 
+    if sys.argv[1:] == ["--migration"]:
+        from probe_rmb_migration import proof
+        return proof(base, env, extension, server, Rpc)
     if sys.argv[1:] == ["--notice"]:
         from probe_rmb_notice import isolation
         return isolation(base, env, extension, server, Rpc)

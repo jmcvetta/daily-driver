@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, sync::LazyLock};
 use uuid::Uuid;
 
 mod store;
+/// Reserves and imports verified legacy work under a native retirement fence.
+pub mod migration;
 mod ministration;
 pub use ministration::{Display, Notice, UpdateBasis};
 /// Admits a Remembrance and reconciles native Omp turn events.
@@ -27,6 +29,8 @@ pub enum Error {
     Busy,
     #[error("Control, authority or evidence prevents this transition")]
     Fenced,
+    #[error("Managed version 1 requires an explicit offline upgrade before migration")]
+    UpgradeRequired,
     #[error("Private obligation storage unavailable")]
     File(#[from] std::io::Error),
     #[error("Obligation database unavailable")]

@@ -106,12 +106,7 @@ impl Store<'_> {
     fn insert_child_row(&self, child_run: &Run, epic: u64, now: u64) -> Result<Option<u64>, Error> {
         let mut db = self.open(true, false)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute_batch(
-            "CREATE TABLE IF NOT EXISTS obligations (
-                run TEXT NOT NULL, responsibility TEXT NOT NULL, record TEXT NOT NULL,
-                PRIMARY KEY(run, responsibility));
-             CREATE TABLE IF NOT EXISTS stops (run TEXT PRIMARY KEY NOT NULL);",
-        )?;
+        initialize(&tx)?;
         let group_stopped: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM stops WHERE json_extract(stops.run,'$.run')=?)",
             [child_run.run.to_string()],

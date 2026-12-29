@@ -161,6 +161,41 @@ export async function allowLegacyEpic(ctx, identity, signal, availability = defa
 	return reply.allow === true;
 }
 
+/**
+ * Forward a native cutover snapshot under the caller's retirement fence.
+ * Not a tool action or a startup hook. The host must retain the fence through
+ * this call and provide the original binding, not the requesting agent's claim.
+ */
+export async function migrateRmb(ctx, api, snapshot, signal) {
+	const manager = ctx.sessionManager;
+	const session = manager.getSessionId();
+	const agent = binding(ctx);
+	const { key, common, owner, phase } = snapshot;
+	if (phase?.activate) {
+		if (manager.isOwnedElsewhere?.() !== false || !ctx.isIdle() || ctx.hasPendingMessages()) {
+			throw new Error("Exclusive native Omp admission is unavailable");
+		}
+		if (!usesRmb(ctx)) await api.appendEntry(ROUTE, { version: 1 });
+		if (manager.getSessionId() !== session || binding(ctx).lineage !== agent.lineage || !usesRmb(ctx)) {
+			throw new Error("Native Omp route changed during handoff");
+		}
+	}
+	const entries = manager.getEntriesView?.() ?? manager.getEntries();
+	const branch = new Set(manager.getBranch().map(entry => entry.id));
+	const journal = [];
+	const off_branch = [];
+	for (const entry of entries) {
+		if (entry.type !== "custom" || entry.customType !== "daily-driver-watch") continue;
+		(branch.has(entry.id) ? journal : off_branch).push(entry.data);
+	}
+	const source = {
+		key, common, owner, session, journal, off_branch,
+		native_id: ctx.agent.id, parent: ctx.agent.parentId,
+		supervisor: process.env.DAILY_DRIVER_PR_SUPERVISOR || null,
+	};
+	return exchange(ctx, { migration: { source, phase } }, signal, executablePath(), 5000, MAX_EXAMINE_REQUEST);
+}
+
 /** Forward one bounded request, returning only to the originating live Omp agent. */
 export async function invokeRmb(ctx, params, signal, api, legacy = [], availability = defaultAvailability) {
 	const executable = await readyRmb(ctx, signal, availability);

@@ -11,7 +11,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import queue
 import re
 import shutil
 import subprocess
@@ -23,6 +22,8 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from probe_rpc import Rpc
 SPEC = importlib.util.spec_from_file_location("pr_inbox", ROOT / "scripts/pr-inbox.py")
 INBOX = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(INBOX)
@@ -77,72 +78,6 @@ class Provider(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
-
-
-class Rpc:
-    """Control only an owned isolated RPC subprocess with bounded frame reads."""
-
-    def __init__(self, base, env, extensions=None, extra_args=(), tools="read"):
-        self.errors = (base / "seed.stderr").open("w+")
-        argv = [shutil.which("omp"), "--mode", "rpc", "--no-extensions",
-                "--no-skills", "--no-rules", "--no-context-files", "--no-title", "--tools", tools,
-                "--session-dir", str(base / "sessions"), "--model", "cold-proof/proof"]
-        for extension in extensions if extensions is not None else [ROOT / "extensions/pr-supervision-inbox.mjs"]:
-            argv += ["--extension", str(extension)]
-        argv += list(extra_args)
-        self.process = subprocess.Popen(argv, cwd=base / "sandbox", env=env, stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=self.errors, text=True, bufsize=1)
-        self.frames = queue.Queue()
-
-        def collect():
-            for line in self.process.stdout:
-                try:
-                    self.frames.put(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
-            self.frames.put(None)
-        threading.Thread(target=collect, daemon=True).start()
-        try:
-            self.until(lambda f: f.get("type") == "ready")
-        except BaseException:
-            self.close()
-            raise
-
-    def send(self, command):
-        """Write one supported RPC command to this process's own input."""
-        self.process.stdin.write(json.dumps(command) + "\n")
-        self.process.stdin.flush()
-
-    def until(self, predicate):
-        """Fail on actual extension errors or a bounded observation deadline."""
-        deadline = time.monotonic() + 30
-        seen = []
-        while time.monotonic() < deadline:
-            try:
-                frame = self.frames.get(timeout=max(0.01, deadline - time.monotonic()))
-            except queue.Empty:
-                break
-            seen.append(frame)
-            if frame is None or frame.get("type") == "extension_error":
-                break
-            if predicate(frame):
-                return frame
-        self.errors.seek(0)
-        raise AssertionError(f"Inbox RPC proof failed: {seen}; {self.errors.read()}")
-
-    def terminal(self):
-        """Observe an actual terminal run, not prompt scheduling acceptance."""
-        return self.until(lambda f: f.get("type") == "agent_end" and f.get("isTerminal") is not False)
-
-    def close(self):
-        """Gracefully dispose the isolated session and its managed inbox timer."""
-        self.process.stdin.close()
-        try:
-            self.process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
-        self.errors.close()
 
 
 def worker(base):
@@ -201,7 +136,7 @@ def main():
                 env[key] = str(home / key.lower())
             inbox = INBOX.Inbox(base / "inbox.sqlite")
             try:
-                rpc = Rpc(base, env)
+                rpc = Rpc(base, env, extensions=[ROOT / "extensions/pr-supervision-inbox.mjs"])
                 try:
                     rpc.send({"id": "seed", "type": "prompt", "message": "Persist the isolated owner context."})
                     rpc.terminal()
