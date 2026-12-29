@@ -97,6 +97,28 @@ fn prepare(home:&Path,s:&Value)->Value{
 }
 
 #[test]
+fn sidecar_fence_reports_storage_recovery_without_private_values() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path();
+    let s = source(home);
+    prepare(home, &s);
+    let db = home.join("daily-driver/rmb").join(format!("main-{}.sqlite", "a".repeat(64)));
+    let sidecar = db.with_extension("sqlite-wal");
+    fs::write(&sidecar, "").unwrap();
+    fs::set_permissions(&sidecar, fs::Permissions::from_mode(0o600)).unwrap();
+    let mut reserved = s.clone();
+    reserved["key"] = json!(format!("{KEY}:run:{REG}"));
+    let result = migrate(home, &reserved, json!("reserved"));
+    assert_eq!(result["migration"]["status"], "blocked");
+    let recovery = result["migration"]["recovery"].as_str().unwrap();
+    assert!(recovery.contains("database sidecar"));
+    assert!(!recovery.contains(home.to_str().unwrap()));
+    assert!(!recovery.contains(&"a".repeat(64)));
+    fs::remove_file(sidecar).unwrap();
+    assert_eq!(migrate(home, &reserved, json!("reserved"))["migration"]["status"], "prepared");
+}
+
+#[test]
 fn restart_after_reservation_or_lost_commit_reply_does_not_replay(){
     let tmp=tempfile::tempdir().unwrap();let home=tmp.path();
     let mut s=source(home);

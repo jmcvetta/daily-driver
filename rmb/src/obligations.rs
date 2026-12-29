@@ -75,7 +75,7 @@ impl Error {
                     (Some("directory"), _) => Some("The private storage directory check failed. Inspect the storage location and filesystem safely."),
                     (Some("database"), _) => Some("The private database file check failed. Inspect the storage location and filesystem safely."),
                     (Some("sidecar"), _) => Some("A private database sidecar check failed. Inspect the storage location and filesystem safely."),
-                    _ => Some("A private storage operation failed. Inspect the storage location and filesystem safely."),
+                    _ => Some("An I/O operation failed. Inspect the runtime and filesystem safely before retrying."),
                 }
             }
             Self::Fenced => Some("Registration or transition was fenced. Inspect the current agent's controls, authority and required evidence before retrying."),

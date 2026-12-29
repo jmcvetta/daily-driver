@@ -438,6 +438,15 @@ fn protocol_rejects_asserted_identity_and_untrusted_evidence_before_storage() {
 }
 
 #[test]
+fn unclassified_io_guidance_does_not_claim_storage_failure() {
+    let error = Error::File(std::io::Error::other("private sentinel"));
+    let guidance = error.guidance().unwrap();
+    assert!(guidance.contains("I/O operation"));
+    assert!(!guidance.contains("storage"));
+    assert!(!guidance.contains("private sentinel"));
+}
+
+#[test]
 fn registration_diagnostics_are_private_and_retryable() {
     use serde_json::json;
     use std::{io::Write, process::{Command as Process, Stdio}};
