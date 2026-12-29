@@ -28,9 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # What a session loading the plugin, or a user bootstrapping a repository
 # from `template/`, receives. A change under one of these releases a version.
-# `scripts/` is mostly check legs, but `scripts/pr-keep-current.sh` is the
-# Omp keep-current loop an installed plugin runs, and release-please cannot
-# exclude a directory in part.
+# Release-please cannot exclude part of the `scripts/` directory.
 SHIPPED = frozenset(
     {
         ".claude-plugin",
