@@ -34,6 +34,17 @@ daily_driver_watch({action:"rmb", key, request:JSON.stringify({
 })})
 ```
 
+With an active undertaking, PR registration resolves the registered Git
+worktree carrying the PR head branch. The session may remain in the primary
+checkout; no session move or extra directory argument is required.
+`daily_driver_gh_write` passes its explicit `cwd` into the automatic
+registration after a PR create or edit. Registration fails without binding the
+primary checkout when the PR head branch has no registered worktree, when the
+selected worktree is the primary checkout or is not registered in the session
+repository, when an explicit worktree is on a different branch, or when the
+branch's push destination does not match the PR repository. Read the error's
+branch and worktree before retrying.
+
 Supply known required workflows on `ci`, `landing`, and standalone review
 registration as `required_workflows:["build","integration"]` alongside
 `responsibility`, using the actual workflow names or file stems. Inspect

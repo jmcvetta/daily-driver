@@ -4,6 +4,7 @@ import { realpath } from "node:fs/promises";
 import { promisify } from "node:util";
 import { collectRmbServices, connectRmb, installIntonation, invokeRmb, invokeRmbNative, inspectLegacyRmb, registerOwnedRmb } from "./rmb.mjs";
 import { pullRequestIdentity } from "./pr-identity.mjs";
+import { parseWorktreeRecords } from "./git-worktrees.mjs";
 import { createRmbAvailability, RmbAvailabilityError } from "./rmb-install.mjs";
 
 const LEGACY_CONFIGURATION = ["DAILY_DRIVER_PR_SUPERVISOR", "DAILY_DRIVER_PR_INBOX"];
@@ -157,19 +158,171 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		return operations.invokeRmbNative(ctx, operation, requestSignal);
 	}
 
-	async function taskOwner(ctx, signal) {
+	function prIdentity(key) {
+		const match = /^pr:([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]+)?)\/([a-z0-9_.-]+\/[a-z0-9_.-]+)#([1-9]\d*):run:/iu.exec(key);
+		if (!match) throw new Error("Invalid PR obligation identity");
+		return { host: match[1].toLowerCase(), repository: match[2].toLowerCase(), number: Number(match[3]) };
+	}
+
+	async function activeIssue(ctx, message) {
 		const route = routing();
 		const issue = route?.describe(ctx).undertaking?.issue;
-		if (!Number.isSafeInteger(issue) || !await route.ownsIssue(ctx, issue)) throw new Error("No current undertaking owns this PR");
-		const options = { cwd: ctx.cwd, signal, timeout: 5000 };
-		const [root, branch] = await Promise.all([
-			git("git", ["rev-parse", "--show-toplevel"], options),
-			git("git", ["branch", "--show-current"], options),
-		]);
-		const worktree = await realpath(root.stdout.trim());
-		const name = branch.stdout.trim();
-		if (!name) throw new Error("The task worktree has no attached branch");
-		return { issue, worktree, branch: name };
+		if (!Number.isSafeInteger(issue) || !await route.ownsIssue(ctx, issue)) throw new Error(message);
+		return issue;
+	}
+
+	async function resolveWorktree(cwd, signal, label = "task worktree") {
+		const options = { cwd, signal, timeout: 5000 };
+		try {
+			const [root, branch] = await Promise.all([
+				git("git", ["rev-parse", "--show-toplevel"], options),
+				git("git", ["branch", "--show-current"], options),
+			]);
+			return { worktree: await realpath(root.stdout.trim()), branch: branch.stdout.trim() };
+		} catch (error) {
+			signal?.throwIfAborted();
+			const detail = String(error?.stderr ?? error?.message ?? error).trim().split("\n")[0];
+			throw new Error(`Cannot resolve the ${label} from ${cwd}: ${detail}`);
+		}
+	}
+
+	async function worktreeRecords(cwd, signal) {
+		try {
+			const { stdout } = await git("git", ["worktree", "list", "--porcelain", "-z"],
+				{ cwd, signal, timeout: 5000 });
+			return parseWorktreeRecords(stdout);
+		} catch (error) {
+			signal?.throwIfAborted();
+			const detail = String(error?.stderr ?? error?.message ?? error).trim().split("\n")[0];
+			throw new Error(`Cannot inspect registered task worktrees from ${cwd}: ${detail}`);
+		}
+	}
+
+	async function canonicalRoot(record, signal) {
+		try {
+			return await realpath(record.root);
+		} catch (error) {
+			if (signal?.aborted) throw error;
+			return null;
+		}
+	}
+
+	async function requireRegisteredTaskWorktree(sessionCwd, selected, signal) {
+		const records = await worktreeRecords(sessionCwd, signal);
+		const primary = records.length ? await canonicalRoot(records[0], signal) : null;
+		if (primary && selected.worktree === primary) {
+			throw new Error(`Task worktree ${selected.worktree} is the primary checkout; use a registered non-primary task worktree`);
+		}
+		let match;
+		for (const record of records.slice(1)) {
+			if (await canonicalRoot(record, signal) === selected.worktree) {
+				match = record;
+				break;
+			}
+		}
+		if (!match) {
+			throw new Error(`Task worktree ${selected.worktree} is not a registered worktree of the session repository at ${sessionCwd}`);
+		}
+		if (selected.branch && match.branch !== `refs/heads/${selected.branch}`) {
+			throw new Error(`Registered worktree ${selected.worktree} is on ${match.branch || "detached HEAD"}, ` +
+				`not branch ${JSON.stringify(selected.branch)}`);
+		}
+		return selected;
+	}
+
+	async function findRegisteredWorktree(headRef, cwd, signal) {
+		const records = await worktreeRecords(cwd, signal);
+		const primary = records.length ? await canonicalRoot(records[0], signal) : null;
+		const matches = records.filter(record => record.branch === `refs/heads/${headRef}`);
+		const found = [];
+		const unusable = [];
+		for (const record of matches) {
+			try {
+				const candidate = await resolveWorktree(record.root, signal, "registered worktree");
+				if (candidate.branch !== headRef) continue;
+				if (primary && candidate.worktree === primary) {
+					unusable.push({ primary: true, path: candidate.worktree });
+					continue;
+				}
+				found.push(candidate);
+			} catch (error) {
+				if (signal?.aborted) throw error;
+				unusable.push({ path: record.root, error: error.message });
+			}
+		}
+		if (found.length > 1) throw new Error(`PR head branch ${JSON.stringify(headRef)} is checked out in multiple registered worktrees`);
+		if (found.length === 1) return found[0];
+		const broken = unusable.find(entry => !entry.primary);
+		if (broken) {
+			throw new Error(`Registered task worktree ${broken.path} for PR head branch ${JSON.stringify(headRef)} is unusable: ` +
+				`${broken.error}. Repair or prune it before registering.`);
+		}
+		const primaryMatch = unusable.find(entry => entry.primary);
+		if (primaryMatch) {
+			throw new Error(`PR head branch ${JSON.stringify(headRef)} is checked out in the primary checkout ${primaryMatch.path}; ` +
+				"use a registered non-primary task worktree");
+		}
+		throw new Error(`PR head does not match any registered task worktree: no registered worktree has branch ${JSON.stringify(headRef)}. ` +
+			"Run the task in a registered worktree on that branch, or move the session there before registering.");
+	}
+
+	async function verifyPushDestination({ worktree, branch }, identity, signal) {
+		const options = { cwd: worktree, signal, timeout: 5000 };
+		let push;
+		try {
+			push = await git("git", ["rev-parse", "--symbolic-full-name", "@{push}"], options);
+		} catch (error) {
+			signal?.throwIfAborted();
+			throw new Error(`Task branch ${JSON.stringify(branch)} in ${worktree} has no matching push destination`);
+		}
+		const destination = /^refs\/remotes\/([^/]+)\/(.+)$/u.exec(push.stdout.trim());
+		if (destination?.[2] !== branch) {
+			throw new Error(`Task branch ${JSON.stringify(branch)} in ${worktree} has no matching push destination`);
+		}
+		const remote = await git("git", ["remote", "get-url", "--push", "--all", destination[1]], options);
+		if (remoteIdentity(remote.stdout) !== `${identity.host}/${identity.repository}`.toLowerCase()) {
+			throw new Error(`Task push repository does not match the PR for ${worktree}`);
+		}
+	}
+
+	async function prTaskOwner(ctx, issue, identity, signal, { worktree: requestedWorktree, verifyPush = true } = {}) {
+		const cwd = requestedWorktree ?? ctx.cwd;
+		const head = await operations.readPrHead(identity.host, identity.repository, identity.number, cwd, signal);
+		if (head?.number !== identity.number || typeof head.ref !== "string" || !head.ref ||
+			head.repository?.toLowerCase() !== identity.repository ||
+			head.base?.toLowerCase() !== identity.repository) {
+			const observed = head
+				? `${head.repository ?? "unknown"}#${head.number ?? "unknown"} with head ${JSON.stringify(head.ref ?? null)} and base ${head.base ?? "unknown"}`
+				: "unavailable";
+			throw new Error(`PR head does not match the task branch and repository: expected ${identity.repository}#${identity.number} ` +
+				`in ${identity.repository}, got ${observed}`);
+		}
+		let selected;
+		if (requestedWorktree !== undefined) {
+			selected = await resolveWorktree(requestedWorktree, signal);
+			if (selected.branch !== head.ref) {
+				const branch = selected.branch ? JSON.stringify(selected.branch) : "detached HEAD";
+				throw new Error(`PR head does not match the task branch and repository: task worktree ${selected.worktree} ` +
+					`is on ${branch}, but PR ${identity.repository}#${identity.number} head is ${JSON.stringify(head.ref)}`);
+			}
+			await requireRegisteredTaskWorktree(ctx.cwd, selected, signal);
+		} else {
+			const current = await resolveWorktree(ctx.cwd, signal);
+			if (current.branch === head.ref) {
+				selected = await requireRegisteredTaskWorktree(ctx.cwd, current, signal);
+			} else selected = await findRegisteredWorktree(head.ref, ctx.cwd, signal);
+		}
+		if (!selected.branch) throw new Error("The task worktree has no attached branch");
+		if (verifyPush) await verifyPushDestination(selected, identity, signal);
+		return { issue, worktree: selected.worktree, branch: selected.branch };
+	}
+
+	async function taskOwner(ctx, signal, { worktree } = {}) {
+		const issue = await activeIssue(ctx, "No current undertaking owns this PR");
+		const selected = await requireRegisteredTaskWorktree(ctx.cwd,
+			await resolveWorktree(worktree ?? ctx.cwd, signal), signal);
+		if (!selected.branch) throw new Error("The task worktree has no attached branch");
+		return { issue, worktree: selected.worktree, branch: selected.branch };
 	}
 
 	async function legacyPrAdmission(ctx, key, signal) {
@@ -212,11 +365,14 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 
 	async function registrationOwner(ctx, key, request, signal) {
 		if (key.startsWith("pr:") && ["currency", "ci", "review", "landing"].includes(request.responsibility)) {
+			const identity = prIdentity(key);
 			const route = routing();
 			const issue = route?.describe(ctx).undertaking?.issue;
 			if (Number.isSafeInteger(issue)) {
 				if (!await route.ownsIssue(ctx, issue)) throw new Error("Undertaking ownership is not active");
-				return taskOwner(ctx, signal);
+				return prTaskOwner(ctx, issue, identity, signal, {
+					verifyPush: request.command?.authority === "clean-branch-update",
+				});
 			}
 			return { issue: null, worktree: null, branch: null };
 		}
@@ -236,30 +392,10 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		return undefined;
 	}
 
-	async function verifyPrHead({ key, worktree, branch }, signal) {
-		const match = /^pr:([a-z0-9.-]+)\/([a-z0-9_.-]+\/[a-z0-9_.-]+)#([1-9]\d*):run:/iu.exec(key);
-		if (!match) throw new Error("Invalid PR obligation identity");
-		const [, host, repository, number] = match;
-		const options = { cwd: worktree, signal, timeout: 5000 };
-		const push = await git("git", ["rev-parse", "--symbolic-full-name", "@{push}"], options);
-		const destination = /^refs\/remotes\/([^/]+)\/(.+)$/u.exec(push.stdout.trim());
-		if (destination?.[2] !== branch) throw new Error("Task branch has no matching push destination");
-		const remote = await git("git", ["remote", "get-url", "--push", "--all", destination[1]], options);
-		if (remoteIdentity(remote.stdout) !== `${host}/${repository}`.toLowerCase()) {
-			throw new Error("Task push repository does not match the PR");
-		}
-		const head = await operations.readPrHead(host, repository, number, worktree, signal);
-		if (head?.number !== Number(number) || head.ref !== branch ||
-			head.repository?.toLowerCase() !== repository.toLowerCase() || head.base?.toLowerCase() !== repository.toLowerCase()) {
-			throw new Error("PR head does not match the task branch and repository");
-		}
-	}
-
 	async function registerOwned(ctx, registration, signal) {
 		const { issue, key, request } = registration;
 		let generation = null;
 		if (issue !== null) {
-			if (request.command.authority === "clean-branch-update") await verifyPrHead(registration, signal);
 			({ generation } = await native(ctx, { owner_issue_generation: { issue } }, signal));
 			if (!Number.isSafeInteger(generation) || generation < 0) throw new Error("Cannot verify the issue stop generation");
 			if (key.startsWith("embark:")) {
@@ -273,12 +409,15 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		return operations.registerOwnedRmb(ctx, pi, { ...registration, generation }, signal);
 	}
 
-	async function registerPr(ctx, url, signal) {
+	async function registerPr(ctx, url, signal, requestedWorktree) {
 		if (!await establish(ctx, signal)) throw new Error(coverage?.error ?? "Native Omp session binding is unavailable");
 		const active = lifetime.signal;
 		const requestSignal = signal ? AbortSignal.any([active, signal]) : active;
 		const identity = pullRequestIdentity(url);
-		const owner = await taskOwner(ctx, requestSignal);
+		const issue = await activeIssue(ctx, "No current undertaking owns this PR");
+		const owner = await prTaskOwner(ctx, issue, {
+			host: identity.host.toLowerCase(), repository: identity.repository.toLowerCase(), number: identity.number,
+		}, requestSignal, { worktree: requestedWorktree, verifyPush: true });
 		const existing = await native(ctx, { owner_pr_find: { identity: identity.identity } }, requestSignal);
 		let key;
 		if (existing.owner) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -93,13 +93,16 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, signal, undefined, ctx);
 	const status = () => tools.get("daily_driver_watch").execute("status", { action: "migration-status", key: "fixture" },
 		undefined, undefined, ctx);
-	const registerPr = () => runtime.registerPr(ctx, "https://github.com/example/project/pull/42");
-	const register = (workflow = "pr", responsibility = "ci", authority = "observe") => tools.get("daily_driver_watch").execute("register", {
-		action: "rmb", key: `${workflow}:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9`,
+	const registerPr = worktree => runtime.registerPr(ctx, "https://github.com/example/project/pull/42", undefined, worktree);
+	const taskOwner = worktree => runtime.taskOwner(ctx, undefined, { worktree });
+	const register = (workflow = "pr", responsibility = "ci", authority = "observe",
+		key = `${workflow}:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9`) => tools.get("daily_driver_watch").execute("register", {
+		action: "rmb", key,
 		request: JSON.stringify({ responsibility, command: { op: "register", authority,
 			plan: { next: "wait-ci", due: 2000000000000 } } }),
 	}, undefined, undefined, ctx);
-	return { fire, call, status, register, registerPr, connections, notices, nativeEvents, registrations, switchSession(value) { session = value; } };
+	return { fire, call, status, register, registerPr, taskOwner, connections, notices, nativeEvents, registrations,
+		switchSession(value) { session = value; }, setCwd(value) { ctx.cwd = value; } };
 }
 
 {
@@ -243,17 +246,21 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		assert.equal(f.registrations[0].generation, null);
 
 		const git = (...args) => execFileSync("git", ["-C", task, ...args]);
-		git("symbolic-ref", "HEAD", "refs/heads/task");
+		git("symbolic-ref", "HEAD", "refs/heads/master");
 		git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
 			"commit", "--allow-empty", "-qm", "Fixture");
-		git("update-ref", "refs/remotes/origin/task", "HEAD");
-		git("branch", "--set-upstream-to=origin/task");
+		const taskWorktree = join(root, "task-worktree");
+		git("worktree", "add", "-b", "task", taskWorktree);
+		const taskGit = (...args) => execFileSync("git", ["-C", taskWorktree, ...args]);
+		taskGit("update-ref", "refs/remotes/origin/task", "HEAD");
+		taskGit("branch", "--set-upstream-to=origin/task");
 		const head = { number: 42, base: "example/project", repository: "example/project", ref: "task" };
 		const route = { describe: () => ({ undertaking: { issue: 17 } }), ownsIssue: () => true };
 		const config = { cwd: task, route, head, generation: issue => { assert.equal(issue, 17); return 3; } };
 		const live = fixture(config);
 		await live.registerPr();
 		assert.equal(live.registrations[0].generation, 3);
+		assert.equal(live.registrations[0].worktree, realpathSync(taskWorktree));
 		assert.equal(live.registrations[0].branch, "task");
 		for (const change of [{ ref: "unrelated" }, { repository: "other/project" }, { base: "other/project" }, { number: 43 }, null]) {
 			const denied = fixture({ ...config, head: change && { ...head, ...change } });
@@ -272,6 +279,99 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		git("remote", "set-url", "--push", "origin", "https://github.com/other/project.git");
 		await assert.rejects(live.registerPr(), /push repository/u);
 		assert.equal(live.registrations.length, 1);
+	} finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+{
+	const root = mkdtempSync(join(tmpdir(), "rmb-task-worktree-"));
+	try {
+		const primary = join(root, "primary"), task = join(root, "task");
+		mkdirSync(primary);
+		const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+		git(primary, "init", "--quiet");
+		git(primary, "remote", "add", "origin", "https://github.com/example/project.git");
+		git(primary, "symbolic-ref", "HEAD", "refs/heads/master");
+		git(primary, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
+			"commit", "--allow-empty", "-qm", "Fixture");
+		git(primary, "worktree", "add", "-b", "task", task);
+		git(task, "update-ref", "refs/remotes/origin/task", "HEAD");
+		git(task, "branch", "--set-upstream-to=origin/task");
+		const head = { number: 42, base: "example/project", repository: "example/project", ref: "task" };
+		const route = { describe: () => ({ undertaking: { issue: 17 } }), ownsIssue: () => true };
+		const config = { cwd: primary, route, head, generation: () => 3 };
+		const canonicalTask = realpathSync(task);
+
+		const live = fixture(config);
+		await live.registerPr();
+		assert.equal(live.registrations[0].worktree, canonicalTask,
+			"automatic registration resolves the registered task branch while the session stays in the primary checkout");
+		assert.equal(live.registrations[0].branch, "task");
+
+		const explicit = fixture(config);
+		await explicit.registerPr(task);
+		assert.equal(explicit.registrations[0].worktree, canonicalTask, "an explicit task worktree selects the same owner");
+
+		const clone = join(root, "clone"), cloneTask = join(root, "clone-task");
+		mkdirSync(clone);
+		git(clone, "init", "--quiet");
+		git(clone, "remote", "add", "origin", "https://github.com/example/project.git");
+		git(clone, "symbolic-ref", "HEAD", "refs/heads/master");
+		git(clone, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
+			"commit", "--allow-empty", "-qm", "Fixture");
+		git(clone, "worktree", "add", "-b", "task", cloneTask);
+		const foreign = fixture(config);
+		await assert.rejects(foreign.registerPr(cloneTask), /is not a registered worktree of the session repository/u);
+		assert.equal(foreign.registrations.length, 0, "a linked worktree from a separate clone cannot own the PR");
+
+		const primaryHead = fixture({ ...config, head: { ...head, ref: "master" } });
+		await assert.rejects(primaryHead.registerPr(primary), /is the primary checkout/u);
+		await assert.rejects(primaryHead.registerPr(), /primary checkout/u);
+		assert.equal(primaryHead.registrations.length, 0, "the primary checkout cannot own a task PR");
+
+		const ownerCheck = fixture(config);
+		assert.equal((await ownerCheck.taskOwner(task)).worktree, canonicalTask,
+			"conflict owner verification accepts the registered task worktree while the session is in primary");
+		await assert.rejects(ownerCheck.taskOwner(primary), /is the primary checkout/u);
+		ownerCheck.setCwd(clone);
+		await assert.rejects(ownerCheck.taskOwner(task), /not a registered worktree of the session repository/u,
+			"an active route in another repository cannot authorize conflict publication");
+		ownerCheck.setCwd(primary);
+
+		const manual = fixture(config);
+		const registered = await manual.register();
+		assert.equal(registered.isError, undefined);
+		assert.equal(manual.registrations[0].worktree, canonicalTask,
+			"manual watch registration resolves the registered task branch without a session move");
+		assert.equal(manual.registrations[0].branch, "task");
+		const portKey = "pr:127.0.0.1:43123/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9";
+		const portQualified = fixture(config);
+		assert.equal((await portQualified.register("pr", "ci", "observe", portKey)).isError, undefined,
+			"a local or enterprise host with a port remains a valid PR obligation identity");
+		assert.equal(portQualified.registrations[0].key, portKey);
+
+		const wrong = fixture(config);
+		await assert.rejects(wrong.registerPr(primary),
+			/PR head does not match the task branch and repository: task worktree .* is on "master", but PR example\/project#42 head is "task"/u);
+		assert.equal(wrong.registrations.length, 0, "an explicit primary worktree cannot own a task PR");
+
+		git(task, "branch", "--unset-upstream");
+		const observed = fixture(config);
+		assert.equal((await observed.register()).isError, undefined,
+			"observe registration needs the registered branch, not a clean-update push destination");
+		assert.equal(observed.registrations[0].worktree, canonicalTask);
+		const cleanUpdate = fixture(config);
+		await assert.rejects(cleanUpdate.registerPr(), /has no matching push destination/u);
+
+		rmSync(task, { recursive: true, force: true });
+		const stale = fixture(config);
+		await assert.rejects(stale.registerPr(), /Registered task worktree .* is unusable: Cannot resolve the registered worktree/u);
+		git(primary, "worktree", "prune");
+		const missing = fixture(config);
+		await assert.rejects(missing.registerPr(), /no registered worktree has branch "task"/u);
+		const missingManual = await missing.register();
+		assert.equal(missingManual.isError, true);
+		assert.match(missingManual.details.error, /no registered worktree has branch "task"/u);
+		assert.deepEqual(missing.registrations, [], "a missing task worktree never falls back to the primary checkout");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 }
 

@@ -38,6 +38,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	readdirSync,
+	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -2189,6 +2190,102 @@ process.stdout.write(process.env.OMP_VERSION_OUTPUT || "omp/19.4.2\\n");
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+check("attributed PR writes pass the task worktree into supervision registration", async () => {
+	const root = mkdtempSync(resolve(tmpdir(), "daily-driver-pr-register-worktree-"));
+	try {
+		const primary = join(root, "primary"), task = join(root, "task"), bin = join(root, "bin");
+		mkdirSync(primary);
+		mkdirSync(bin);
+		const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], {
+			encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+		});
+		git(primary, "init", "--quiet");
+		git(primary, "remote", "add", "origin", "https://github.com/example/project.git");
+		git(primary, "symbolic-ref", "HEAD", "refs/heads/master");
+		git(primary, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
+			"commit", "--allow-empty", "-qm", "Fixture");
+		git(primary, "worktree", "add", "-b", "task", task);
+		git(task, "update-ref", "refs/remotes/origin/task", "HEAD");
+		git(task, "branch", "--set-upstream-to=origin/task");
+
+		const capturePath = join(root, "gh-capture.json");
+		const fakeGh = join(bin, "gh");
+		writeFileSync(fakeGh, `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.writeFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }));
+process.stdout.write("https://github.com/example/project/pull/42\\n");
+`, { mode: 0o755 });
+		chmodSync(fakeGh, 0o755);
+
+		const registrations = [];
+		let headCwd;
+		const session = makeSession({ settingsManagerFactory: fakeModelClassSettings }, {
+			modelTagsSetting: fakeModelTagsSetting,
+			githubWriteDependencies: {
+				spawnProcess: (command, args, options) => spawn(command, args, {
+					...options, env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` },
+				}),
+				versionReader: () => "19.9.0",
+			},
+			rmbDependencies: {
+				connectRmb: () => async () => {},
+				collectRmbServices: async () => [],
+				readPrHead: async (_host, _repository, _number, cwd) => {
+					headCwd = cwd;
+					return { number: 42, base: "example/project", repository: "example/project", ref: "task" };
+				},
+				invokeRmbNative: async (_ctx, operation) => operation.owner_issue_generation ? { generation: 5 } : {},
+				registerOwnedRmb: async (_ctx, _pi, request) => {
+					registrations.push(request);
+					return { version: 1, inspection: { stopped: false }, refresh: true };
+				},
+			},
+		});
+		const route = { schema: 4, lifecycle: "active", completed: false, issue: 17, modelClass: "routine", status: "selected" };
+		route.owners = [{ ...route }];
+		const entries = [
+			...[1, 2, 3].map(id => ({ id: String(id), timestamp: `2026-01-01T00:00:0${id}Z`, type: "message" })),
+			{ type: "custom", customType: "daily-driver-undertaking-route", data: route },
+		];
+		const sessionId = "task-registration-session";
+		const ctx = {
+			cwd: primary,
+			agent: { kind: "main", id: "owner" },
+			model: { id: "fixture" },
+			models: { current: () => ({ id: "fixture", provider: "fixture" }) },
+			sessionManager: {
+				getSessionId: () => sessionId,
+				getSessionFile: () => join(root, "session.jsonl"),
+				getEntries: () => entries,
+				getBranch: () => entries,
+			},
+			ui: { notify() {} },
+			modelRegistry: { authStorage: {} },
+		};
+		await session.fire("session_start", {}, ctx);
+
+		const result = await session.tools.get("daily_driver_gh_write").execute("pr-edit", {
+			args: ["pr", "edit", "42", "--body", "Updated description"],
+			cwd: task,
+		}, undefined, undefined, ctx);
+		assert.equal(result.isError, undefined);
+		assert.equal(result.details.exitCode, 0);
+		assert.deepEqual(result.details.supervision, {
+			url: "https://github.com/example/project/pull/42", registered: true,
+		});
+		assert.equal(JSON.parse(readFileSync(capturePath, "utf8")).cwd, task,
+			"gh itself runs in the requested task worktree");
+		assert.equal(headCwd, task,
+			"the explicit write worktree reaches PR head verification and supervision registration");
+		assert.equal(registrations.length, 1);
+		assert.equal(registrations[0].issue, 17);
+		assert.equal(registrations[0].worktree, realpathSync(task));
+		assert.equal(registrations[0].branch, "task");
+		assert.equal(registrations[0].pr_coverage, true);
+		await session.fire("session_shutdown", {}, ctx);
+	} finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 check("a context with no readable name and no recorded call is allowed, loudly", () => {
 	const s = makeSession();
 	const lines = [];
