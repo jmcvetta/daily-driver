@@ -702,6 +702,13 @@ const tokenNames = ["RMB_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"];
 for (const name of tokenNames) {
   if (process.env[name] !== undefined) refuse("token-environment");
 }
+const brokerEndpoints = {
+  GITHUB_ORG_CREDENTIAL_URL: "http://127.0.0.1:9/fixture-org",
+  GITHUB_PERSONAL_CREDENTIAL_URL: "http://127.0.0.1:9/fixture-personal",
+};
+for (const [name, expected] of Object.entries(brokerEndpoints)) {
+  if (process.env[name] !== expected) refuse("broker-endpoint-environment");
+}
 const args = process.argv.slice(2);
 if (args.length === 0 || args[0] !== "api") refuse("token-export-or-unsupported-command");
 let hostname = null;
@@ -828,7 +835,8 @@ emit(404, "Not Found", { message: "unexpected fixture request" });
 	writeFileSync(executable, `#!/bin/sh\nexec ${shellQuote(node)} ${shellQuote(fixtureScript)} "$@"\n`, { mode: 0o755 });
 	const variables = ["HOME", "PATH", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GH_CONFIG_DIR",
 		"DAILY_DRIVER_RMB", "RMB_GITHUB_ENDPOINT", "RMB_GITHUB_TOKEN", "RMB_GITHUB_SCOPE",
-		"RMB_GITHUB_TIMEOUT_MS", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN"];
+		"RMB_GITHUB_TIMEOUT_MS", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN",
+		"GITHUB_ORG_CREDENTIAL_URL", "GITHUB_PERSONAL_CREDENTIAL_URL"];
 	const saved = Object.fromEntries(variables.map(name => [name, process.env[name]]));
 	const run = "10f71fe6-5a67-4dca-8c9a-fc23d238e6b9";
 	const key = number => `embark:github.com/team/repo#${number}:run:${run}`;
@@ -839,6 +847,8 @@ emit(404, "Not Found", { message: "unexpected fixture request" });
 		process.env.XDG_CACHE_HOME = join(home, "cache");
 		process.env.XDG_CONFIG_HOME = join(home, "config");
 		process.env.GH_CONFIG_DIR = join(home, "gh-config");
+		process.env.GITHUB_ORG_CREDENTIAL_URL = "http://127.0.0.1:9/fixture-org";
+		process.env.GITHUB_PERSONAL_CREDENTIAL_URL = "http://127.0.0.1:9/fixture-personal";
 		process.env.DAILY_DRIVER_RMB = binary;
 		for (const name of ["RMB_GITHUB_ENDPOINT", "RMB_GITHUB_TOKEN", "RMB_GITHUB_SCOPE",
 			"RMB_GITHUB_TIMEOUT_MS", "GITHUB_API_URL", "GH_TOKEN", "GITHUB_TOKEN"]) delete process.env[name];

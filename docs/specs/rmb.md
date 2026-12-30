@@ -391,8 +391,10 @@ is the standard GitHub.com root, `rmb` can read GitHub through the host’s
 `gh api` executable. It uses fixed noninteractive arguments without a shell,
 requests only validated REST `GET` routes and query-only GraphQL `POST`
 bodies, sends an explicit GitHub.com host and the required representation
-headers, and passes only `HOME`, `PATH`, `XDG_CONFIG_HOME`, `GH_CONFIG_DIR`
-and noninteractive settings to the child process. It never passes a token,
+headers, and passes only `HOME`, `PATH`, `XDG_CONFIG_HOME`, `GH_CONFIG_DIR`,
+the optional broker endpoint configuration `GITHUB_ORG_CREDENTIAL_URL` and
+`GITHUB_PERSONAL_CREDENTIAL_URL`, and noninteractive settings to the child
+process. It never passes a token,
 requests a token or uses `gh auth status` as evidence. Registration,
 inspection and native-only work do not start a broker process. A configured
 token always takes precedence; an invalid setting, denied response or
