@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -93,7 +93,7 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		request: JSON.stringify({ responsibility: "ci", command: { op: "inspect" } }) }, signal, undefined, ctx);
 	const status = () => tools.get("daily_driver_watch").execute("status", { action: "migration-status", key: "fixture" },
 		undefined, undefined, ctx);
-	const registerPr = () => runtime.registerPr(ctx, "https://github.com/example/project/pull/42");
+	const registerPr = worktree => runtime.registerPr(ctx, "https://github.com/example/project/pull/42", undefined, worktree);
 	const register = (workflow = "pr", responsibility = "ci", authority = "observe") => tools.get("daily_driver_watch").execute("register", {
 		action: "rmb", key: `${workflow}:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9`,
 		request: JSON.stringify({ responsibility, command: { op: "register", authority,
@@ -272,6 +272,65 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		git("remote", "set-url", "--push", "origin", "https://github.com/other/project.git");
 		await assert.rejects(live.registerPr(), /push repository/u);
 		assert.equal(live.registrations.length, 1);
+	} finally { rmSync(root, { recursive: true, force: true }); }
+}
+
+{
+	const root = mkdtempSync(join(tmpdir(), "rmb-task-worktree-"));
+	try {
+		const primary = join(root, "primary"), task = join(root, "task");
+		mkdirSync(primary);
+		const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+		git(primary, "init", "--quiet");
+		git(primary, "remote", "add", "origin", "https://github.com/example/project.git");
+		git(primary, "symbolic-ref", "HEAD", "refs/heads/master");
+		git(primary, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false",
+			"commit", "--allow-empty", "-qm", "Fixture");
+		git(primary, "worktree", "add", "-b", "task", task);
+		git(task, "update-ref", "refs/remotes/origin/task", "HEAD");
+		git(task, "branch", "--set-upstream-to=origin/task");
+		const head = { number: 42, base: "example/project", repository: "example/project", ref: "task" };
+		const route = { describe: () => ({ undertaking: { issue: 17 } }), ownsIssue: () => true };
+		const config = { cwd: primary, route, head, generation: () => 3 };
+		const canonicalTask = realpathSync(task);
+
+		const live = fixture(config);
+		await live.registerPr();
+		assert.equal(live.registrations[0].worktree, canonicalTask,
+			"automatic registration resolves the registered task branch while the session stays in the primary checkout");
+		assert.equal(live.registrations[0].branch, "task");
+
+		const explicit = fixture(config);
+		await explicit.registerPr(task);
+		assert.equal(explicit.registrations[0].worktree, canonicalTask, "an explicit task worktree selects the same owner");
+
+		const manual = fixture(config);
+		const registered = await manual.register();
+		assert.equal(registered.isError, undefined);
+		assert.equal(manual.registrations[0].worktree, canonicalTask,
+			"manual watch registration resolves the registered task branch without a session move");
+		assert.equal(manual.registrations[0].branch, "task");
+
+		const wrong = fixture(config);
+		await assert.rejects(wrong.registerPr(primary),
+			/PR head does not match the task branch and repository: task worktree .* is on "master", but PR example\/project#42 head is "task"/u);
+		assert.equal(wrong.registrations.length, 0, "an explicit primary worktree cannot own a task PR");
+
+		git(task, "branch", "--unset-upstream");
+		const observed = fixture(config);
+		assert.equal((await observed.register()).isError, undefined,
+			"observe registration needs the registered branch, not a clean-update push destination");
+		assert.equal(observed.registrations[0].worktree, canonicalTask);
+		const cleanUpdate = fixture(config);
+		await assert.rejects(cleanUpdate.registerPr(), /has no matching push destination/u);
+
+		git(primary, "worktree", "remove", task);
+		const missing = fixture(config);
+		await assert.rejects(missing.registerPr(), /no registered worktree has branch "task"/u);
+		const missingManual = await missing.register();
+		assert.equal(missingManual.isError, true);
+		assert.match(missingManual.details.error, /no registered worktree has branch "task"/u);
+		assert.deepEqual(missing.registrations, [], "a missing task worktree never falls back to the primary checkout");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 }
 
