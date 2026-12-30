@@ -54,6 +54,7 @@ import { installNotificationPolicy } from "./notification-policy.mjs";
 import { installUndertakingRouting } from "./undertaking-routing.mjs";
 import { installPrConflictTool } from "./pr-conflict-tools.mjs";
 import { pullRequestIdentity } from "./pr-identity.mjs";
+import { parseWorktreeRecords } from "./git-worktrees.mjs";
 import { installRmbRuntime } from "./rmb-runtime.mjs";
 import { getModelInstructions } from "./model-instructions.mjs";
 
@@ -311,22 +312,6 @@ function existingDirectory(path) {
 	}
 }
 
-/** Parse `git worktree list --porcelain -z` into ordered worktree records. */
-function worktreeRecords(listing) {
-	const records = [];
-	let record = null;
-	for (const field of listing?.split("\0") ?? []) {
-		if (field.startsWith("worktree ")) {
-			if (record) records.push(record);
-			record = { root: field.slice("worktree ".length), branch: "" };
-		} else if (record && field.startsWith("branch ")) {
-			record.branch = field.slice("branch ".length);
-		}
-	}
-	if (record) records.push(record);
-	return records;
-}
-
 /** True where `path` is an existing directory, following symlinks. */
 function isDirectory(path) {
 	try {
@@ -441,7 +426,7 @@ function worktreeState(path, cwd, nativeEdit = false, lookups) {
 	} else {
 		const listing = gitOutput(root, "worktree", "list", "--porcelain", "-z");
 		if (listing === null) return null;
-		records = worktreeRecords(listing);
+		records = parseWorktreeRecords(listing);
 		if (lookups) lookups.worktrees.set(root, records);
 	}
 	const state = stateForWorktree(records, root);
@@ -465,7 +450,7 @@ function worktreeStateFromGitDir(gitDir, cwd) {
 		"--porcelain",
 		"-z",
 	);
-	const records = worktreeRecords(listing);
+	const records = parseWorktreeRecords(listing);
 	let selectedRoot = null;
 	try {
 		const selectedGitDir = realpathSync(absoluteGitDir);
@@ -3289,7 +3274,7 @@ export default function dailyDriverExtension(pi, {
 			const owner = result.owner;
 			if (!owner || owner.stopped || owner.holds.length ||
 				owner.authority !== "clean-branch-update" || !await undertakingRouting.ownsIssue(ctx, owner.issue)) return undefined;
-			const current = await rmbRuntime.taskOwner(ctx, signal);
+			const current = await rmbRuntime.taskOwner(ctx, signal, { worktree: owner.worktree });
 			if (current.issue !== owner.issue || current.worktree !== owner.worktree || current.branch !== owner.branch) return undefined;
 			return { session: ctx.sessionManager.getSessionId(), registrationId: owner.key.split(":run:")[1],
 				issue: owner.issue, worktree: owner.worktree, branch: owner.branch, revision: owner.revision };
@@ -3532,7 +3517,7 @@ export default function dailyDriverExtension(pi, {
 					const url = result.stdout.match(/https:\/\/[^\s]+\/pull\/\d+/u)?.[0];
 					try {
 						if (!url) throw new Error("PR write returned no exact PR URL");
-						await rmbRuntime.registerPr(ctx, url, signal);
+						await rmbRuntime.registerPr(ctx, url, signal, params.cwd);
 						registration = { url, registered: true };
 					} catch (error) {
 						registration = { url, registered: false };
