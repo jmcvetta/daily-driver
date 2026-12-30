@@ -24,16 +24,26 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 PLUGIN_ID = "daily-driver@daily-driver"
 MARKETPLACE = "daily-driver"
-MARKETPLACE_SOURCE = "jmcvetta/daily-driver"
+MARKETPLACE_REPO = "jmcvetta/daily-driver"
+MARKETPLACE_SOURCE = f"https://github.com/{MARKETPLACE_REPO}/releases/latest/download/marketplace.json"
+LEGACY_MARKETPLACE_SOURCES = frozenset({
+    MARKETPLACE_REPO,
+    f"https://github.com/{MARKETPLACE_REPO}",
+    f"https://github.com/{MARKETPLACE_REPO}.git",
+})
+MAX_CATALOG = 1024 * 1024
 MANAGED_EXECUTABLE = Path(".cargo/bin/rmb")
 INSTALL_STAMP = Path(".cargo/.rmb-install.json")
 SMOKE_KEY = "pr:smoke.example/team/repo#1:run:11111111-1111-4111-8111-111111111111"
@@ -76,14 +86,7 @@ def run_omp(omp: str, arguments: list[str], *, echo: bool = True) -> subprocess.
 
 def plugin_entries(omp: str) -> list[dict]:
     """Return the recorded installation entries for the Daily Driver Omp plugin."""
-    result = subprocess.run(
-        [omp, "plugin", "list", "--json"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        raise SetupError(f"`omp plugin list --json` exited {result.returncode}")
+    result = run_omp(omp, ["plugin", "list", "--json"], echo=False)
     try:
         listing = json.loads(result.stdout)
     except json.JSONDecodeError as error:
@@ -127,38 +130,114 @@ def resolve_install_path(entries: list[dict]) -> Path:
     return paths[0]
 
 
-def update_plugin(omp: str, action: str) -> None:
-    """Run the documented marketplace install or upgrade sequence."""
-    if action == "install":
-        entries = plugin_entries(omp)
-        if entries:
-            run_omp(omp, ["plugin", "marketplace", "update", MARKETPLACE])
-            run_omp(omp, ["plugin", "upgrade", PLUGIN_ID])
-            return
-        added = subprocess.run(
-            [omp, "plugin", "marketplace", "add", MARKETPLACE_SOURCE],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if added.stdout:
-            print(added.stdout, end="", file=sys.stdout)
-        if added.stderr:
-            print(added.stderr, end="", file=sys.stderr)
-        if added.returncode != 0:
-            combined = f"{added.stdout}\n{added.stderr}"
-            if "already exists" not in combined:
+def marketplace_source(omp: str) -> str | None:
+    """Read the Daily Driver registration without modifying Omp state."""
+    listing = run_omp(omp, ["plugin", "marketplace", "list"], echo=False).stdout
+    lines = [line for line in listing.splitlines() if line.strip()]
+    if lines and lines[0] == "No marketplaces configured":
+        return None
+    if not lines or lines[0] != "Configured Marketplaces:":
+        raise SetupError("`omp plugin marketplace list` returned an unexpected format")
+    sources = []
+    for line in lines[1:]:
+        row = re.fullmatch(r"[ \t]+([A-Za-z0-9.-]+)[ \t]{2,}(.+)", line.rstrip())
+        if not row:
+            raise SetupError("`omp plugin marketplace list` returned an unexpected registration")
+        if row[1].lower() == MARKETPLACE:
+            sources.append(row[2])
+    if len(sources) > 1:
+        raise SetupError(f"multiple registrations named {MARKETPLACE}")
+    return sources[0] if sources else None
+
+
+class CatalogRedirect(urllib.request.HTTPRedirectHandler):
+    """Follow release asset redirects without accepting a downgrade to HTTP."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise SetupError("release catalog redirected to an insecure endpoint")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def validate_release_catalog() -> None:
+    """Verify the replacement catalog and its pinned Daily Driver entry."""
+    try:
+        opener = urllib.request.build_opener(CatalogRedirect())
+        with opener.open(MARKETPLACE_SOURCE, timeout=15) as response:
+            data = response.read(MAX_CATALOG + 1)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise SetupError("release catalog not available (HTTP 404); retry after the first complete catalog release") from None
+        raise SetupError(f"release catalog unavailable (HTTP {error.code})") from None
+    except OSError:
+        raise SetupError("release catalog download failed (network or TLS error)") from None
+    if len(data) > MAX_CATALOG:
+        raise SetupError("release catalog exceeds the size limit")
+    try:
+        catalog = json.loads(data)
+        if catalog["name"] != MARKETPLACE or not catalog["owner"]["name"]:
+            raise ValueError
+        entries = [item for item in catalog["plugins"] if item["name"].lower() == MARKETPLACE]
+        plugin, = entries
+        source = plugin["source"]
+        if (
+            plugin["name"] != MARKETPLACE
+            or not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", plugin["version"])
+            or source["source"] != "github"
+            or source["repo"] != MARKETPLACE_REPO
+            or not re.fullmatch(r"[0-9a-f]{40}", source["sha"])
+        ):
+            raise ValueError
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise SetupError("release catalog does not describe the expected SHA-pinned Daily Driver plugin") from None
+
+
+def select_marketplace(omp: str) -> bool:
+    """Register the release catalog, returning whether it was newly added."""
+    previous = marketplace_source(omp)
+    if previous == MARKETPLACE_SOURCE:
+        return False
+    if previous is not None and previous not in LEGACY_MARKETPLACE_SOURCES:
+        raise SetupError(f"{MARKETPLACE} uses a custom marketplace source; setup left it unchanged")
+    validate_release_catalog()
+    if marketplace_source(omp) != previous:
+        raise SetupError(f"{MARKETPLACE} registration changed during validation; retry setup")
+    commands = ["plugin", "marketplace"]
+    try:
+        if previous is not None:
+            run_omp(omp, [*commands, "remove", MARKETPLACE])
+        run_omp(omp, [*commands, "add", MARKETPLACE_SOURCE])
+        if marketplace_source(omp) != MARKETPLACE_SOURCE:
+            raise SetupError("Omp did not register the Daily Driver release catalog")
+    except (SetupError, KeyboardInterrupt):
+        if previous is not None:
+            try:
+                # Never remove a source installed by a concurrent Omp process.
+                if marketplace_source(omp) is None:
+                    run_omp(omp, [*commands, "add", previous])
+                if marketplace_source(omp) != previous:
+                    raise SetupError("previous marketplace is no longer registered")
+            except SetupError:
                 raise SetupError(
-                    f"`omp plugin marketplace add {MARKETPLACE_SOURCE}` exited {added.returncode}"
-                )
+                    "could not restore the prior registration; inspect `omp plugin marketplace list` "
+                    f"and, if {MARKETPLACE} is absent, run `omp plugin marketplace add {previous}`"
+                ) from None
+        raise
+    return True
+
+
+def update_plugin(omp: str, action: str) -> None:
+    """Serialize setup registration changes and install or upgrade the plugin."""
+    home = os.open(os.environ["HOME"], os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(home, fcntl.LOCK_EX)
+        added = select_marketplace(omp)
+        if not added:
             run_omp(omp, ["plugin", "marketplace", "update", MARKETPLACE])
-        run_omp(omp, ["plugin", "install", PLUGIN_ID])
-        return
-    if action == "upgrade":
-        run_omp(omp, ["plugin", "marketplace", "update", MARKETPLACE])
-        run_omp(omp, ["plugin", "upgrade", PLUGIN_ID])
-        return
-    raise SetupError(f"unknown action: {action}")
+        operation = "install" if action == "install" and not plugin_entries(omp) else "upgrade"
+        run_omp(omp, ["plugin", operation, PLUGIN_ID])
+    finally:
+        os.close(home)
 
 
 def rmb_envelope(command: dict) -> bytes:

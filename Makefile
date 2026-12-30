@@ -113,7 +113,7 @@ wt_sync_all:
 
 # omp-update-daily-driver: refresh this repository's installed Omp plugin and
 # its matching rmb executable without deleting Omp's shared plugin state or
-# obligation records. Updating the marketplace replaces its cached clone;
+# obligation records. The marketplace refreshes from the latest complete release;
 # upgrading force-reinstalls the plugin's cached bytes.
 omp-update-daily-driver:
 	python3 scripts/setup-omp-daily-driver.py upgrade
@@ -304,6 +304,7 @@ check-omp-guard-differential:
 check-omp-plugin:
 	python3 scripts/check-omp-plugin.py
 	uv run --frozen python scripts/check-omp-worktree-live.py
+	python3 scripts/test-omp-release-catalog.py
 
 # The cache refresh target changes user state in a real run. This check puts a
 # fake `omp` first on PATH and asserts the command order and fail-fast behavior.

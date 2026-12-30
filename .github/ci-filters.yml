@@ -143,6 +143,10 @@ check-zizmor:
 check-omp-plugin:
   - 'scripts/check-omp-plugin.py'
   - 'scripts/check-omp-worktree-live.py'
+  - 'scripts/test-omp-release-catalog.py'
+  - 'scripts/setup-omp-daily-driver.py'
+  - 'scripts/rmb_release.py'
+  - 'scripts/publish-rmb.py'
   - 'pyproject.toml'
   - 'uv.lock'
   - 'package.json'

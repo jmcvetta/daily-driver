@@ -49,7 +49,8 @@ if args == ["plugin", "list", "--json"]:
     print(json.dumps(payload))
     raise SystemExit(0)
 
-if args == ["plugin", "marketplace", "add", "jmcvetta/daily-driver"]:
+if args == ["plugin", "marketplace", "list"]:
+    print("Configured Marketplaces:\\n\\n  daily-driver  https://github.com/jmcvetta/daily-driver/releases/latest/download/marketplace.json")
     raise SystemExit(0)
 if args in (["plugin", "install", "daily-driver@daily-driver"],
             ["plugin", "upgrade", "daily-driver@daily-driver"]):
@@ -477,7 +478,7 @@ def test_marketplace_and_plugin_failures(base: Path) -> None:
         if result.returncode == 0:
             fail(f"failure from {failed} reported success")
         calls = read_calls(omp_log)
-        expected = [["plugin", "marketplace", "update", "daily-driver"]]
+        expected = [["plugin", "marketplace", "list"], ["plugin", "marketplace", "update", "daily-driver"]]
         if failed[1] == "upgrade":
             expected.append(failed)
         if calls != expected:
@@ -523,6 +524,7 @@ def test_make_target(base: Path) -> None:
     if result.returncode != 0:
         fail(f"target failed against fakes: {result.stderr.strip()}")
     expected = [
+        ["plugin", "marketplace", "list"],
         ["plugin", "marketplace", "update", "daily-driver"],
         ["plugin", "upgrade", "daily-driver@daily-driver"],
         ["plugin", "list", "--json"],
@@ -556,7 +558,10 @@ def test_make_target(base: Path) -> None:
     )
     if result.returncode == 0:
         fail("target ignored marketplace update failure")
-    if read_calls(Path(failure_env["OMP_CALL_LOG"])) != [["plugin", "marketplace", "update", "daily-driver"]]:
+    if read_calls(Path(failure_env["OMP_CALL_LOG"])) != [
+        ["plugin", "marketplace", "list"],
+        ["plugin", "marketplace", "update", "daily-driver"],
+    ]:
         fail("target did not stop after marketplace update failure")
     if target.read_bytes() != before:
         fail("target lost the prior binary on marketplace failure")

@@ -52,12 +52,12 @@ concurrency:
 jobs:
   release-please:
     outputs:
-      created: ${{ steps.release.outputs.release_created }}
-      tag: ${{ steps.release.outputs.tag_name }}
+      id: ${{ steps.candidate.outputs.id }}
+      tag: ${{ steps.candidate.outputs.tag }}
+      sha: ${{ steps.candidate.outputs.sha }}
     runs-on: ubuntu-latest
     permissions:
-      # Open and groom the release pull request, write the tag, and move the
-      # major and minor tags onto it.
+      # Open and groom the release pull request; create the exact tag and draft.
       contents: write
       pull-requests: write
       # release-please labels its pull request and comments after releasing,
@@ -95,7 +95,7 @@ jobs:
       # workflow's first run ended. That setting is declared in
       # infra/github/repository.tf, so it is applied rather than remembered.
       - id: app-token
-        if: vars.RELEASE_BOT_APP_ID != ''
+        if: github.run_attempt == 1 && vars.RELEASE_BOT_APP_ID != ''
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_BOT_APP_ID }}
@@ -110,47 +110,57 @@ jobs:
       # release-please-config.json — including the extra-files that are the
       # whole reason for the config file.
       - id: release
+        if: github.run_attempt == 1
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ steps.app-token.outputs.token || github.token }}
 
-      # A plugin is installed from a marketplace rather than pinned by tag, so
-      # the moving aliases are a smaller deal here than on an action. They are
-      # kept anyway: they are what makes `git checkout v0` mean the newest
-      # 0.x, and the two workflows staying alike is worth more than the few
-      # lines. release-please writes only the exact tag.
-      # The tag push below needs the checkout's credentials. This action is
-      # pinned to v7.0.1; zizmor's artipacked finding is ignored on this step.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # zizmor: ignore[artipacked]
-        if: steps.release.outputs.release_created == 'true'
+      # A full rerun uses the original push's version bump, not today's master.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.run_attempt > 1
         with:
           fetch-depth: 0
-          token: ${{ steps.app-token.outputs.token || github.token }}
-      - name: Move the major and minor tags onto the release
-        if: steps.release.outputs.release_created == 'true'
-        # Through the environment rather than interpolated into the shell
-        # line. These particular outputs are numbers, so the upstream recipe's
-        # interpolation is safe, but a workflow that runs `${{ }}` inside a
-        # shell command is one edit away from not being.
+          persist-credentials: false
+      - name: Identify the exact draft or published retry
+        id: candidate
         env:
-          MAJOR: ${{ steps.release.outputs.major }}
-          MINOR: ${{ steps.release.outputs.minor }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          RELEASE_PR: ${{ steps.release.outputs.prNumber }}
+          ID: ${{ steps.release.outputs.id }}
           TAG: ${{ steps.release.outputs.tag_name }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for alias in "v$MAJOR" "v$MAJOR.$MINOR"; do
-            # Annotated and forced, so the alias moves rather than erroring on
-            # the second release. `git push --force` on a tag is the whole
-            # point here; it is what "v0 follows the latest 0.x" means.
-            git tag -f -a "$alias" -m "Release $alias ($TAG)" "$TAG"
-            git push --force origin "refs/tags/$alias"
-          done
+          if [[ "$RELEASE_CREATED" == true ]]; then
+            # The REST release target_commitish is unused for an existing tag.
+            # Verify the exact tag at the release PR's merge commit instead.
+            [[ "$RELEASE_PR" =~ ^[1-9][0-9]*$ ]]
+            SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$RELEASE_PR" \
+              --jq 'select(.merged and .base.ref == "master") | .merge_commit_sha')
+          else
+            if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+              exit 0
+            fi
+            SHA=$(git log -1 --format=%H -- .release-please-manifest.json)
+            config=$(git show "$SHA:release-please-config.json")
+            if ! jq -e '.draft == true and ."force-tag-creation" == true' <<<"$config" >/dev/null; then
+              exit 0
+            fi
+            TAG=v$(jq -er '.["."]' .release-please-manifest.json)
+            ID=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -er --arg tag "$TAG" '
+                [.[][] | select(.tag_name == $tag and .prerelease == false) | .id]
+                | if length > 1 then error("ambiguous release") else .[0] // "" end')
+            if [[ -z "$ID" ]]; then
+              exit 0
+            fi
+          fi
+          [[ "$ID" =~ ^[1-9][0-9]*$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          printf 'id=%s\ntag=%s\nsha=%s\n' "$ID" "$TAG" "$SHA" >> "$GITHUB_OUTPUT"
 
   build-rmb:
     needs: release-please
-    if: needs.release-please.outputs.created == 'true' && github.repository == 'jmcvetta/daily-driver' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: needs.release-please.outputs.id != '' && github.repository == 'jmcvetta/daily-driver' && github.event_name == 'push' && github.ref == 'refs/heads/master'
     permissions:
       contents: read
     strategy:
@@ -167,13 +177,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ needs.release-please.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Verify exact release identity
         env:
           TAG: ${{ needs.release-please.outputs.tag }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ needs.release-please.outputs.sha }}
         run: |
           python3 -c 'import os,runpy; runpy.run_path("scripts/publish-rmb.py")["validate_identity"](os.environ["TAG"], os.environ["SHA"])'
       - name: Install musl compiler
@@ -191,14 +201,14 @@ jobs:
 
   publish-rmb:
     needs: [release-please, build-rmb]
-    if: needs.release-please.outputs.created == 'true' && github.repository == 'jmcvetta/daily-driver' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: needs.release-please.outputs.id != '' && github.repository == 'jmcvetta/daily-driver' && github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ needs.release-please.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -206,9 +216,10 @@ jobs:
           pattern: rmb-*
           path: dist
           merge-multiple: true
-      - name: Validate and publish immutable assets
+      - name: Verify assets and publish the complete release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.release-please.outputs.id }}
           TAG: ${{ needs.release-please.outputs.tag }}
-          SHA: ${{ github.sha }}
-        run: python3 scripts/publish-rmb.py --tag "$TAG" --sha "$SHA" --directory dist --publish
+          SHA: ${{ needs.release-please.outputs.sha }}
+        run: python3 scripts/publish-rmb.py --tag "$TAG" --sha "$SHA" --directory dist --release-id "$RELEASE_ID" --publish
