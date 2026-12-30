@@ -4,13 +4,30 @@ mod tests;
 
 use super::{Gap, Request, request::GITHUB_COM_API};
 use serde_json::{Value, json};
-use std::{env, process::Command, time::Duration};
+use std::{env, ffi::OsString, process::Command, time::Duration};
 use ureq::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use url::Url;
 
 const MAX_HEADERS: usize = 64 * 1024;
 const MAX_BODY: usize = 8 * 1024 * 1024;
 const MAX_INPUT: usize = 512 * 1024;
+const CHILD_ENV: [&str; 6] = [
+    "PATH",
+    "HOME",
+    "XDG_CONFIG_HOME",
+    "GH_CONFIG_DIR",
+    "GITHUB_ORG_CREDENTIAL_URL",
+    "GITHUB_PERSONAL_CREDENTIAL_URL",
+];
+
+/// Copies only the allowlisted child variables into a cleared `gh` command.
+fn forward_child_environment(command: &mut Command, lookup: impl Fn(&str) -> Option<OsString>) {
+    for name in CHILD_ENV {
+        if let Some(value) = lookup(name) {
+            command.env(name, value);
+        }
+    }
+}
 
 pub(super) struct Broker {
     timeout: Duration,
@@ -35,11 +52,7 @@ impl Broker {
     fn command(&self) -> Command {
         let mut command = Command::new("gh");
         command.env_clear();
-        for name in ["PATH", "HOME", "XDG_CONFIG_HOME", "GH_CONFIG_DIR"] {
-            if let Some(value) = env::var_os(name) {
-                command.env(name, value);
-            }
-        }
+        forward_child_environment(&mut command, |name| env::var_os(name));
         #[cfg(test)]
         if let Some(directory) = &self.fixture {
             command
