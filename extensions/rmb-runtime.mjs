@@ -159,7 +159,7 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 	}
 
 	function prIdentity(key) {
-		const match = /^pr:([a-z0-9.-]+)\/([a-z0-9_.-]+\/[a-z0-9_.-]+)#([1-9]\d*):run:/iu.exec(key);
+		const match = /^pr:([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]+)?)\/([a-z0-9_.-]+\/[a-z0-9_.-]+)#([1-9]\d*):run:/iu.exec(key);
 		if (!match) throw new Error("Invalid PR obligation identity");
 		return { host: match[1].toLowerCase(), repository: match[2].toLowerCase(), number: Number(match[3]) };
 	}

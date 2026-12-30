@@ -95,8 +95,9 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		undefined, undefined, ctx);
 	const registerPr = worktree => runtime.registerPr(ctx, "https://github.com/example/project/pull/42", undefined, worktree);
 	const taskOwner = worktree => runtime.taskOwner(ctx, undefined, { worktree });
-	const register = (workflow = "pr", responsibility = "ci", authority = "observe") => tools.get("daily_driver_watch").execute("register", {
-		action: "rmb", key: `${workflow}:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9`,
+	const register = (workflow = "pr", responsibility = "ci", authority = "observe",
+		key = `${workflow}:github.com/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9`) => tools.get("daily_driver_watch").execute("register", {
+		action: "rmb", key,
 		request: JSON.stringify({ responsibility, command: { op: "register", authority,
 			plan: { next: "wait-ci", due: 2000000000000 } } }),
 	}, undefined, undefined, ctx);
@@ -342,6 +343,11 @@ function fixture({ legacy = false, cwd = "/fixture", services = [], route, epic,
 		assert.equal(manual.registrations[0].worktree, canonicalTask,
 			"manual watch registration resolves the registered task branch without a session move");
 		assert.equal(manual.registrations[0].branch, "task");
+		const portKey = "pr:127.0.0.1:43123/example/project#42:run:10f71fe6-5a67-4dca-8c9a-fc23d238e6b9";
+		const portQualified = fixture(config);
+		assert.equal((await portQualified.register("pr", "ci", "observe", portKey)).isError, undefined,
+			"a local or enterprise host with a port remains a valid PR obligation identity");
+		assert.equal(portQualified.registrations[0].key, portKey);
 
 		const wrong = fixture(config);
 		await assert.rejects(wrong.registerPr(primary),
