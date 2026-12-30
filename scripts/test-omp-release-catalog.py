@@ -185,7 +185,7 @@ print(data.decode().strip())
         self.assertEqual(revision, self.revisions[version])
         self.assertIn(target, TARGETS)
 
-    def setup_plugin(self, action, profile="fixture", ok=True):
+    def setup_plugin(self, action, profile="fixture", ok=True, fail_verification=False):
         return self.command(
             sys.executable, "-c",
             """
@@ -193,8 +193,16 @@ import runpy, sys
 module = runpy.run_path(sys.argv[1])
 update = module["update_plugin"]
 run_omp = module["run_omp"]
+added = False
+injected = False
 def run_fixture_omp(omp, args, *, echo=True):
-    return run_omp(omp, ["--profile", sys.argv[6], *args], echo=echo)
+    global added, injected
+    if sys.argv[7] == "True" and added and not injected and args == ["plugin", "marketplace", "list"]:
+        injected = True
+        raise module["SetupError"]("fixture verification failure")
+    result = run_omp(omp, ["--profile", sys.argv[6], *args], echo=echo)
+    added = added or args == ["plugin", "marketplace", "add", sys.argv[4]]
+    return result
 env = update.__globals__
 env.update(MARKETPLACE_REPO=sys.argv[3], MARKETPLACE_SOURCE=sys.argv[4],
            LEGACY_MARKETPLACE_SOURCES={sys.argv[3]}, run_omp=run_fixture_omp)
@@ -203,7 +211,8 @@ try:
 except module["SetupError"] as error:
     sys.exit(str(error))
 """,
-            str(SCRIPTS / "setup-omp-daily-driver.py"), self.omp, REPO, self.url, action, profile, ok=ok,
+            str(SCRIPTS / "setup-omp-daily-driver.py"), self.omp, REPO, self.url, action, profile,
+            str(fail_verification), ok=ok,
         )
 
     def publish(self, version):
@@ -286,6 +295,23 @@ except module["SetupError"] as error:
         self.assertIn(REPO, registration)
         self.assertNotIn(self.url, registration)
         self.assertEqual(self.entries(), before)
+
+    def test_failed_verification_rolls_back_successful_registration(self):
+        self.publish(VERSIONS[0])
+        for profile, action, previous in (("fixture", "upgrade", REPO), ("fresh", "install", None)):
+            with self.subTest(action=action):
+                if previous is not None:
+                    self.plugin("marketplace", "add", previous, profile=profile)
+                    self.plugin("install", PLUGIN, profile=profile)
+                before = self.entries(profile)
+                failed = self.setup_plugin(action, profile, ok=False, fail_verification=True)
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertIn("fixture verification failure", failed.stderr)
+                self.assertNotIn("could not restore", failed.stderr)
+                registration = self.plugin("marketplace", "list", profile=profile).stdout
+                self.assertNotIn(self.url, registration)
+                self.assertIn(previous or "No marketplaces configured", registration)
+                self.assertEqual(self.entries(profile), before)
 
     def test_custom_registration_is_untouched(self):
         old, _ = VERSIONS

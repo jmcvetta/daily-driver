@@ -203,24 +203,33 @@ def select_marketplace(omp: str) -> bool:
     if marketplace_source(omp) != previous:
         raise SetupError(f"{MARKETPLACE} registration changed during validation; retry setup")
     commands = ["plugin", "marketplace"]
+    added = False
     try:
         if previous is not None:
             run_omp(omp, [*commands, "remove", MARKETPLACE])
         run_omp(omp, [*commands, "add", MARKETPLACE_SOURCE])
+        added = True
         if marketplace_source(omp) != MARKETPLACE_SOURCE:
             raise SetupError("Omp did not register the Daily Driver release catalog")
     except (SetupError, KeyboardInterrupt):
-        if previous is not None:
+        if previous is not None or added:
             try:
-                # Never remove a source installed by a concurrent Omp process.
-                if marketplace_source(omp) is None:
+                current = marketplace_source(omp)
+                if added and current == MARKETPLACE_SOURCE:
+                    run_omp(omp, [*commands, "remove", MARKETPLACE])
+                    current = None
+                # Never remove a custom source installed by another Omp process.
+                if previous is not None and current is None:
                     run_omp(omp, [*commands, "add", previous])
-                if marketplace_source(omp) != previous:
-                    raise SetupError("previous marketplace is no longer registered")
+                    current = marketplace_source(omp)
+                if current != previous:
+                    raise SetupError("unexpected registration after rollback")
             except SetupError:
+                recovery = "retry setup after fixing the Omp CLI error"
+                if previous is not None:
+                    recovery += f" or, if {MARKETPLACE} is absent, run `omp plugin marketplace add {previous}`"
                 raise SetupError(
-                    "could not restore the prior registration; inspect `omp plugin marketplace list` "
-                    f"and, if {MARKETPLACE} is absent, run `omp plugin marketplace add {previous}`"
+                    f"could not restore the prior registration; inspect `omp plugin marketplace list` and {recovery}"
                 ) from None
         raise
     return True
