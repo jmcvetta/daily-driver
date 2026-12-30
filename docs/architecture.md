@@ -458,7 +458,9 @@ same display name does not. Session IDs only guard the live call.
 
 Rust stores each lineage separately under `$XDG_STATE_HOME/daily-driver/rmb`
 (default `~/.local/state/daily-driver/rmb`). `register` needs `authority`
-and a `plan` (`next`, `due` in Unix milliseconds). `change`, `hold`, `release`,
+and a `plan` (`next`, `due` in Unix milliseconds). Task-owned PR registration
+resolves the registered worktree carrying the PR head branch, using an explicit
+`daily_driver_gh_write` `cwd` when present. `change`, `hold`, `release`,
 `stop` and `discharge` require the current record revision. Holds name a
 scope; release requires fresh evidence before resuming that scope. Stop
 fences the whole run. Inspection opens existing state read-only. No journal
