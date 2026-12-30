@@ -84,9 +84,13 @@ class OmpReleaseCatalogTest(unittest.TestCase):
         self.repo.mkdir()
         self.env = {
             "PATH": os.environ["PATH"], "HOME": str(self.home), "NO_COLOR": "1",
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_COUNT": "3",
             "GIT_CONFIG_KEY_0": f"url.{self.repo.as_uri()}.insteadOf",
             "GIT_CONFIG_VALUE_0": f"https://github.com/{REPO}.git",
+            "GIT_CONFIG_KEY_1": f"url.{self.repo.as_uri()}.insteadOf",
+            "GIT_CONFIG_VALUE_1": f"https://github.com/{REPO}/",
+            "GIT_CONFIG_KEY_2": f"url.{self.repo.as_uri()}.insteadOf",
+            "GIT_CONFIG_VALUE_2": f"git@github.com:{REPO}.git",
         }
         git = functools.partial(self.command, "git", cwd=self.repo)
         git("init", "-q")
@@ -313,6 +317,48 @@ except module["SetupError"] as error:
                 self.assertIn(previous or "No marketplaces configured", registration)
                 self.assertEqual(self.entries(profile), before)
 
+    def test_legacy_marketplace_source_spellings(self):
+        module = runpy.run_path(str(SCRIPTS / "setup-omp-daily-driver.py"))
+        canonical = module["canonical_github_repo"]
+        is_legacy = module["is_legacy_marketplace_source"]
+        for source in (
+            "jmcvetta/daily-driver",
+            "https://github.com/jmcvetta/daily-driver",
+            "https://github.com/jmcvetta/daily-driver/",
+            "https://github.com/jmcvetta/daily-driver.git",
+            "https://github.com/Jmcvetta/Daily-Driver/",
+            "git@github.com:jmcvetta/daily-driver.git",
+            "git@github.com:jmcvetta/daily-driver",
+            "ssh://git@github.com/jmcvetta/daily-driver.git",
+            "  git@github.com:jmcvetta/daily-driver.git  ",
+        ):
+            with self.subTest(source=source):
+                self.assertTrue(is_legacy(source))
+        for source in (
+            "https://github.com/someone-else/daily-driver",
+            "git@github.com:jmcvetta/daily-driver-fork.git",
+            "/home/jmcvetta/projects/daily-driver",
+            "git@gitlab.com:jmcvetta/daily-driver.git",
+        ):
+            with self.subTest(source=source):
+                self.assertFalse(is_legacy(source))
+        self.assertIsNone(canonical("https://github.com/jmcvetta"))
+        self.assertIsNone(canonical("/home/jmcvetta/projects/daily-driver"))
+
+    def test_equivalent_repository_urls_migrate(self):
+        old, _ = VERSIONS
+        self.publish(old)
+        for profile, source in (
+            ("https-slash", f"https://github.com/{REPO}/"),
+            ("ssh-url", f"git@github.com:{REPO}.git"),
+        ):
+            with self.subTest(source=source):
+                self.plugin("marketplace", "add", source, profile=profile)
+                self.plugin("install", PLUGIN, profile=profile)
+                self.setup_plugin("upgrade", profile=profile)
+                self.assertIn(self.url, self.plugin("marketplace", "list", profile=profile).stdout)
+                self.assert_installed(old, profile=profile)
+
     def test_custom_registration_is_untouched(self):
         old, _ = VERSIONS
         self.publish(old)
@@ -322,6 +368,11 @@ except module["SetupError"] as error:
         custom = self.setup_plugin("upgrade", ok=False)
         self.assertNotEqual(custom.returncode, 0)
         self.assertIn("custom marketplace source", custom.stderr)
+        self.assertIn(str(self.repo), custom.stderr)
+        self.assertIn("omp plugin marketplace update daily-driver", custom.stderr)
+        self.assertIn("omp plugin upgrade daily-driver@daily-driver", custom.stderr)
+        self.assertIn("omp plugin marketplace remove daily-driver", custom.stderr)
+        self.assertIn("marketplace add", custom.stderr)
         self.assertIn(str(self.repo), self.plugin("marketplace", "list").stdout)
         self.assertEqual(self.entries(), before)
 

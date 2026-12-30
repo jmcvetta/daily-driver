@@ -192,13 +192,41 @@ def validate_release_catalog() -> None:
         raise SetupError("release catalog does not describe the expected SHA-pinned Daily Driver plugin") from None
 
 
+GITHUB_URL_SOURCE = re.compile(
+    r"^(?:https://github\.com/|(?:ssh://)?git@github\.com[:/])([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$",
+    re.IGNORECASE,
+)
+GITHUB_SHORTHAND_SOURCE = re.compile(r"^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$")
+
+
+def canonical_github_repo(source: str) -> str | None:
+    """Return lowercase owner/repo for a GitHub shorthand, HTTPS or SSH source, else None."""
+    match = GITHUB_URL_SOURCE.match(source.strip()) or GITHUB_SHORTHAND_SOURCE.match(source.strip())
+    if not match:
+        return None
+    return f"{match[1]}/{match[2]}".lower()
+
+
+def is_legacy_marketplace_source(source: str) -> bool:
+    """Return whether a source names one of the known legacy Daily Driver repositories."""
+    canonical = canonical_github_repo(source)
+    allowed = {canonical_github_repo(entry) or entry for entry in LEGACY_MARKETPLACE_SOURCES}
+    return source in LEGACY_MARKETPLACE_SOURCES or (canonical is not None and canonical in allowed)
+
+
 def select_marketplace(omp: str) -> bool:
     """Register the release catalog, returning whether it was newly added."""
     previous = marketplace_source(omp)
     if previous == MARKETPLACE_SOURCE:
         return False
-    if previous is not None and previous not in LEGACY_MARKETPLACE_SOURCES:
-        raise SetupError(f"{MARKETPLACE} uses a custom marketplace source; setup left it unchanged")
+    if previous is not None and not is_legacy_marketplace_source(previous):
+        raise SetupError(
+            f"{MARKETPLACE} uses a custom marketplace source ({previous}); setup left it unchanged.\n"
+            f"To keep the custom source, refresh it directly with `omp plugin marketplace update {MARKETPLACE}` "
+            f"and `omp plugin upgrade {PLUGIN_ID}` (those commands do not update setup's managed rmb).\n"
+            f"To switch to the release catalog, run `omp plugin marketplace remove {MARKETPLACE}`, "
+            f"`omp plugin marketplace add {MARKETPLACE_SOURCE}`, then rerun setup."
+        )
     validate_release_catalog()
     if marketplace_source(omp) != previous:
         raise SetupError(f"{MARKETPLACE} registration changed during validation; retry setup")
