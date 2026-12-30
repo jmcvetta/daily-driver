@@ -6,10 +6,6 @@ task; the agent uses the workflow to plan, implement, verify, and prepare its
 change for review. Harness support levels and their limits are in
 [Runtime integration and compatibility](docs/harness-integration.md#support-levels).
 
-This is the author's personal toolkit, published without a license. See
-[License](#license) and [ANTI-LICENSE.md](ANTI-LICENSE.md); installation does
-not grant reuse rights.
-
 ## Installation
 
 Install the plugin in the environment where you use it. Detailed setup,
@@ -138,9 +134,9 @@ already supply. Amend it through a pull request against Daily Driver.
   repository runs, by control and by language.
 - [Evaluation guide](evals/README.md) and [measured results](evals/RESULTS.md):
   evaluation method and recorded runs.
-- [License status](ANTI-LICENSE.md): the project's no-license notice.
+- [License](LICENSE): the project's 2-Clause BSD license text.
 
 ## License
 
-No license is granted. This personal toolkit is not open source. See
-[ANTI-LICENSE.md](ANTI-LICENSE.md) for the full notice.
+Licensed under the 2-Clause BSD license. See [LICENSE](LICENSE) for the full
+license text.
