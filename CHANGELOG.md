@@ -91,6 +91,15 @@
 * Keep normal undertaking identity verification informative rather than erroneous, and allow recovery after rejected routing preflight ([#782](https://github.com/jmcvetta/daily-driver/issues/782)).
 * Preserve the selected undertaking route after rejecting an inference request, so restoring the original route allows conversation and recovery without restarting Omp ([#794](https://github.com/jmcvetta/daily-driver/issues/794)).
 
+## [0.111.1](https://github.com/jmcvetta/daily-driver/compare/v0.111.0...v0.111.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* publish the Omp catalog with verified rmb binaries ([#1614](https://github.com/jmcvetta/daily-driver/issues/1614)) ([ba6f481](https://github.com/jmcvetta/daily-driver/commit/ba6f4814eb0091dc96eee62eba3d583e851c7eda))
+* **rmb:** forward broker endpoints to delegated gh reads ([#1615](https://github.com/jmcvetta/daily-driver/issues/1615)) ([8893e5e](https://github.com/jmcvetta/daily-driver/commit/8893e5e6ebccbd56b4fbe4c93f74792d016435e6))
+* **rmb:** resolve PR watch task worktree ([#1612](https://github.com/jmcvetta/daily-driver/issues/1612)) ([383d15d](https://github.com/jmcvetta/daily-driver/commit/383d15d38fd3c5cc56ea9fc545638a3ff60e7ed2))
+
 ## [0.111.0](https://github.com/jmcvetta/daily-driver/compare/v0.110.0...v0.111.0) (2026-12-29)
 
 
