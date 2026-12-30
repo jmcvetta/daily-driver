@@ -39,6 +39,16 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Install musl compiler
         run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Restore Rust dependency cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Keep PR dependency caches separate from release caches.
+          prefix-key: rmb-dry-run-v1
+          key: ${{ matrix.target }}
+          workspaces: rmb -> target
+          cache-bin: false
+          cache-workspace-crates: false
+          cache-all-crates: false
       - name: Build and exercise executable
         env:
           TARGET: ${{ matrix.target }}

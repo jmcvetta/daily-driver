@@ -6,7 +6,7 @@ case "$(uname -s)/$TARGET" in
     Linux/x86_64-unknown-linux-musl | Linux/aarch64-unknown-linux-musl) ;;
     *) printf 'rmb release builds require Linux and a supported Linux target\n' >&2; exit 1 ;;
 esac
-export CARGO_BUILD_JOBS=1 PYTHONNOUSERSITE=1
+export PYTHONNOUSERSITE=1
 rustup target add "$TARGET"
 cargo build --locked --release --manifest-path rmb/Cargo.toml --target "$TARGET"
 binary="rmb/target/$TARGET/release/rmb"
