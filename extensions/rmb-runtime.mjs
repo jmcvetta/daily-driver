@@ -186,32 +186,84 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 		}
 	}
 
-	async function findRegisteredWorktree(headRef, cwd, signal) {
-		let listing;
+	async function worktreeRecords(cwd, signal) {
 		try {
-			({ stdout: listing } = await git("git", ["worktree", "list", "--porcelain", "-z"],
-				{ cwd, signal, timeout: 5000 }));
+			const { stdout } = await git("git", ["worktree", "list", "--porcelain", "-z"],
+				{ cwd, signal, timeout: 5000 });
+			return parseWorktreeRecords(stdout);
 		} catch (error) {
 			signal?.throwIfAborted();
 			const detail = String(error?.stderr ?? error?.message ?? error).trim().split("\n")[0];
 			throw new Error(`Cannot inspect registered task worktrees from ${cwd}: ${detail}`);
 		}
-		const found = [];
-		for (const record of parseWorktreeRecords(listing)) {
-			if (record.branch !== `refs/heads/${headRef}`) continue;
-			try {
-				const candidate = await resolveWorktree(record.root, signal, "registered worktree");
-				if (candidate.branch === headRef) found.push(candidate);
-			} catch (error) {
-				if (signal?.aborted) throw error;
+	}
+
+	async function canonicalRoot(record, signal) {
+		try {
+			return await realpath(record.root);
+		} catch (error) {
+			if (signal?.aborted) throw error;
+			return null;
+		}
+	}
+
+	async function requireRegisteredTaskWorktree(sessionCwd, selected, signal) {
+		const records = await worktreeRecords(sessionCwd, signal);
+		const primary = records.length ? await canonicalRoot(records[0], signal) : null;
+		if (primary && selected.worktree === primary) {
+			throw new Error(`Task worktree ${selected.worktree} is the primary checkout; use a registered non-primary task worktree`);
+		}
+		let match;
+		for (const record of records.slice(1)) {
+			if (await canonicalRoot(record, signal) === selected.worktree) {
+				match = record;
+				break;
 			}
 		}
-		if (found.length === 0) {
-			throw new Error(`PR head does not match any registered task worktree: no registered worktree has branch ${JSON.stringify(headRef)}. ` +
-				"Run the task in a registered worktree on that branch, or move the session there before registering.");
+		if (!match) {
+			throw new Error(`Task worktree ${selected.worktree} is not a registered worktree of the session repository at ${sessionCwd}`);
+		}
+		if (selected.branch && match.branch !== `refs/heads/${selected.branch}`) {
+			throw new Error(`Registered worktree ${selected.worktree} is on ${match.branch || "detached HEAD"}, ` +
+				`not branch ${JSON.stringify(selected.branch)}`);
+		}
+		return selected;
+	}
+
+	async function findRegisteredWorktree(headRef, cwd, signal) {
+		const records = await worktreeRecords(cwd, signal);
+		const primary = records.length ? await canonicalRoot(records[0], signal) : null;
+		const matches = records.filter(record => record.branch === `refs/heads/${headRef}`);
+		const found = [];
+		const unusable = [];
+		for (const record of matches) {
+			try {
+				const candidate = await resolveWorktree(record.root, signal, "registered worktree");
+				if (candidate.branch !== headRef) continue;
+				if (primary && candidate.worktree === primary) {
+					unusable.push({ primary: true, path: candidate.worktree });
+					continue;
+				}
+				found.push(candidate);
+			} catch (error) {
+				if (signal?.aborted) throw error;
+				unusable.push({ path: record.root, error: error.message });
+			}
 		}
 		if (found.length > 1) throw new Error(`PR head branch ${JSON.stringify(headRef)} is checked out in multiple registered worktrees`);
-		return found[0];
+		if (found.length === 1) return found[0];
+		const broken = unusable.find(entry => !entry.primary);
+		if (broken) {
+			throw new Error(`Registered task worktree ${broken.path} for PR head branch ${JSON.stringify(headRef)} is unusable: ` +
+				`${broken.error}. Repair or prune it before registering.`);
+		}
+		const primaryMatch = unusable.find(entry => entry.primary);
+		if (primaryMatch) {
+			throw new Error(`PR head branch ${JSON.stringify(headRef)} is checked out in the primary checkout ${primaryMatch.path}; ` +
+				"use a registered non-primary task worktree");
+		}
+		throw new Error(`PR head does not match any registered task worktree: no registered worktree has branch ${JSON.stringify(headRef)}. ` +
+			"Run the task in a registered worktree on that branch, or move the session there before registering.");
 	}
 
 	async function verifyPushDestination({ worktree, branch }, identity, signal) {
@@ -253,9 +305,12 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 				throw new Error(`PR head does not match the task branch and repository: task worktree ${selected.worktree} ` +
 					`is on ${branch}, but PR ${identity.repository}#${identity.number} head is ${JSON.stringify(head.ref)}`);
 			}
+			await requireRegisteredTaskWorktree(ctx.cwd, selected, signal);
 		} else {
 			const current = await resolveWorktree(ctx.cwd, signal);
-			selected = current.branch === head.ref ? current : await findRegisteredWorktree(head.ref, ctx.cwd, signal);
+			if (current.branch === head.ref) {
+				selected = await requireRegisteredTaskWorktree(ctx.cwd, current, signal);
+			} else selected = await findRegisteredWorktree(head.ref, ctx.cwd, signal);
 		}
 		if (!selected.branch) throw new Error("The task worktree has no attached branch");
 		if (verifyPush) await verifyPushDestination(selected, identity, signal);
@@ -264,7 +319,8 @@ export function installRmbRuntime(pi, routing, embarkState, dependencies = {}) {
 
 	async function taskOwner(ctx, signal, { worktree } = {}) {
 		const issue = await activeIssue(ctx, "No current undertaking owns this PR");
-		const selected = await resolveWorktree(worktree ?? ctx.cwd, signal);
+		const selected = await requireRegisteredTaskWorktree(ctx.cwd,
+			await resolveWorktree(worktree ?? ctx.cwd, signal), signal);
 		if (!selected.branch) throw new Error("The task worktree has no attached branch");
 		return { issue, worktree: selected.worktree, branch: selected.branch };
 	}
