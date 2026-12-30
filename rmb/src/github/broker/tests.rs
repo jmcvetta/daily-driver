@@ -2,9 +2,12 @@ use super::GITHUB_COM_API;
 use crate::github::{Access, BatchRequest, Client, Gap, Projection, Request, retry};
 use serde_json::json;
 use std::{
+    collections::HashMap,
+    ffi::OsString,
     fs,
     os::unix::fs::PermissionsExt,
     path::Path,
+    process::Command,
     time::{Duration, Instant, SystemTime},
 };
 use tempfile::TempDir;
@@ -195,6 +198,59 @@ fn broker_denial_incomplete_output_and_timeout_remain_distinct() {
         r#"printf 'HTTP/2.0 200 OK\n\r\n{"commit":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}'"#,
     );
     assert_eq!(reads.read(&tip()).unwrap()[0], json!("a".repeat(40)));
+}
+
+#[test]
+fn broker_child_environment_forwards_endpoint_configuration_and_strips_tokens() {
+    let lookup = |name: &str| -> Option<OsString> {
+        match name {
+            "PATH" => Some("/fixture/bin".into()),
+            "HOME" => Some("/fixture/home".into()),
+            "XDG_CONFIG_HOME" => Some("/fixture/config".into()),
+            "GH_CONFIG_DIR" => Some("/fixture/gh-config".into()),
+            "GITHUB_ORG_CREDENTIAL_URL" => Some("http://127.0.0.1:9/fixture-org".into()),
+            "GITHUB_PERSONAL_CREDENTIAL_URL" => Some("http://127.0.0.1:9/fixture-personal".into()),
+            "GH_TOKEN" | "GITHUB_TOKEN" | "RMB_GITHUB_TOKEN" => Some("fixture-secret".into()),
+            _ => None,
+        }
+    };
+    let mut command = Command::new("gh");
+    command.env_clear();
+    super::forward_child_environment(&mut command, lookup);
+    let forwarded: HashMap<String, String> = command
+        .get_envs()
+        .filter_map(|(name, value)| {
+            Some((
+                name.to_string_lossy().into_owned(),
+                value?.to_string_lossy().into_owned(),
+            ))
+        })
+        .collect();
+    assert_eq!(
+        forwarded.get("GITHUB_ORG_CREDENTIAL_URL").map(String::as_str),
+        Some("http://127.0.0.1:9/fixture-org")
+    );
+    assert_eq!(
+        forwarded
+            .get("GITHUB_PERSONAL_CREDENTIAL_URL")
+            .map(String::as_str),
+        Some("http://127.0.0.1:9/fixture-personal")
+    );
+    for token in ["GH_TOKEN", "GITHUB_TOKEN", "RMB_GITHUB_TOKEN"] {
+        assert!(!forwarded.contains_key(token), "{token} must not reach gh");
+    }
+
+    let mut command = Command::new("gh");
+    command.env_clear();
+    super::forward_child_environment(&mut command, |name| {
+        (name == "PATH").then(|| OsString::from("/fixture/bin"))
+    });
+    let names: Vec<_> = command.get_envs().map(|(name, _)| name).collect();
+    assert_eq!(
+        names,
+        [std::ffi::OsStr::new("PATH")],
+        "unset credential endpoints are omitted"
+    );
 }
 
 #[test]

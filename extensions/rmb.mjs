@@ -41,6 +41,7 @@ function childEnv() {
 	const names = [
 		"GH_TOKEN", "GITHUB_TOKEN", "RMB_GITHUB_TOKEN", "GITHUB_API_URL", "RMB_GITHUB_ENDPOINT",
 		"RMB_GITHUB_TIMEOUT_MS", "RMB_GITHUB_SCOPE",
+		"GITHUB_ORG_CREDENTIAL_URL", "GITHUB_PERSONAL_CREDENTIAL_URL",
 	];
 	const extra = {};
 	for (const name of names) if (process.env[name] !== undefined) extra[name] = process.env[name];

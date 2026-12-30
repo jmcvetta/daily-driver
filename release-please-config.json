@@ -1,6 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "always-update": true,
+  "draft": true,
+  "force-tag-creation": true,
+  "make-latest": false,
   "bump-minor-pre-major": true,
   "commit-batch-size": 25,
   "pull-request-header": "## 🤖 New Release",

@@ -35,12 +35,17 @@ curl -fsSL https://raw.githubusercontent.com/jmcvetta/daily-driver/master/script
   | python3 - upgrade
 ```
 
-Prerequisites are `omp`, `python3` and HTTPS access to GitHub Releases. The
-script resolves the installed plugin version with `omp plugin list --json`,
-then downloads the matching target executable and SHA-256 metadata from that
-exact release. It installs `~/.cargo/bin/rmb` only after digest verification
-and an isolated version 1 register/inspect exchange. An explicit upgrade may
-replace the managed binary; install preserves an existing working binary.
+Prerequisites are `omp` with direct HTTPS catalog support, `python3`, and
+HTTPS access to GitHub Releases. The
+[Omp marketplace catalog](https://github.com/jmcvetta/daily-driver/releases/latest/download/marketplace.json)
+points to the exact commit of the latest complete release. It does not follow
+`master`. The setup script resolves the installed version with
+`omp plugin list --json`, then downloads the executable and SHA-256 metadata
+for that exact version. An older cached catalog still points to its matching
+plugin commit and binary release. Setup installs `~/.cargo/bin/rmb` only after
+digest verification and an isolated version 1 register/inspect exchange. An
+explicit upgrade may replace the managed binary; install preserves a working
+binary.
 
 An absolute `DAILY_DRIVER_RMB` override is verified with the same exchange and
 left untouched, including `~/.cargo/bin/rmb`. A relative, missing, non-runnable
@@ -60,6 +65,34 @@ Missing prerequisites or marketplace, download, verification and smoke-test
 failures exit non-zero. A prior managed executable and all obligation state under
 `$XDG_STATE_HOME/daily-driver/rmb` remain intact. Run `omp plugin list` to
 confirm plugin installation.
+
+#### Move an existing Omp registration to releases
+
+Wait for the first complete release with `marketplace.json`. Before that
+release is public, setup reports an unavailable catalog without switching a
+repository registration or refreshing it from `master`. Keep the current
+installation and retry after publication. The repository catalog used by
+Claude Code and Codex is unchanged.
+
+If you originally used `omp plugin marketplace add jmcvetta/daily-driver`,
+run the setup `upgrade` command above once from the same Omp environment.
+It verifies the new catalog before replacing the known registration, and
+restores the old source if registration fails. There is no plugin uninstall:
+scopes, settings, overrides, and obligation records stay in place. A custom
+source named `daily-driver` is not migrated.
+
+Confirm `omp plugin marketplace list` shows the release URL and
+`omp plugin list` shows the installed version. Direct Omp users can then run
+`omp plugin marketplace update daily-driver` and
+`omp plugin upgrade daily-driver@daily-driver`; use setup `upgrade` when you
+also want it to replace the managed executable. Before migration, Omp
+automatic refresh of the old repository source still follows `master`.
+
+If setup reports that it could not restore the registration, inspect
+`omp plugin marketplace list`. If `daily-driver` is absent, restore the old
+source with the exact `omp plugin marketplace add` command in the diagnostic,
+or retry setup after fixing HTTPS access. Do not uninstall the plugin to
+repair a missing registration.
 
 ### Claude Code
 
