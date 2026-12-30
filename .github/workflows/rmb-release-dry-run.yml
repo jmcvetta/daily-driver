@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/release-please.yml'
       - '.github/workflows/rmb-release-dry-run.yml'
+      - 'release-please-config.json'
       - 'scripts/build-rmb-release.sh'
       - 'scripts/publish-rmb.py'
       - 'scripts/test-publish-rmb.py'

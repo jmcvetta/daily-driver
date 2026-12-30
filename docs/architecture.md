@@ -42,17 +42,23 @@ containing the lowercase SHA-256 digest, two spaces, the executable basename,
 and a newline. Download the executable and checksum into the same directory
 and verify with `sha256sum -c`.
 
-The release-created workflow builds and runs an isolated protocol smoke on
-each native architecture without release credentials. A separate writer checks
-the complete set and verifies the bytes on the exact release after upload.
-Pull requests changing the build or publication inputs run the same target
-builds and smoke checks with read-only permissions and no release writes.
-Missing or mismatched assets mean publication failed; do not substitute a moving
-tag or compile as a recovery. Inspect the failed release workflow and rerun
-its failed jobs on the same run. Existing identical assets are retained; a
-different existing asset stops publication rather than replacing it. If a
-rebuild differs, investigate the mismatch and retain the original release
-assets; do not delete or overwrite them to force a retry.
+Release Please creates an exact tag and a draft GitHub Release. Two read-only
+native jobs build from the tagged commit and run an isolated protocol smoke.
+A separate writer verifies the draft by release ID and checks the two binaries,
+their two checksums and an Omp-only `marketplace.json`. The catalog keeps
+`daily-driver@daily-driver` and pins its source to the full tagged commit SHA.
+The writer reads back all five assets before publishing the draft as latest,
+then advances the major and minor tag aliases. The public latest catalog stays
+on the previous release until that transition. Exact asset URLs on older
+releases remain usable.
+
+Pull requests changing build or publication inputs run both native builds
+with read-only permissions and no release writes. If a release build or
+upload fails, rerun the failed jobs on the original release run. On retry,
+identical draft assets are retained; a mismatch or incomplete upload record
+stops publication. Investigate mismatches without overwriting uploaded assets,
+publishing the draft by hand, or substituting a moving tag. The writer does
+not re-promote an older version after a newer one has been published.
 
 Support is asymmetric: Omp has required evaluation arms and live runtime checks;
 Claude Code, Codex, and Antigravity are best effort. See
@@ -565,16 +571,18 @@ flowchart TB
   end
 
   subgraph GitHubCloud["GitHub"]
-    Repo["Source repository and marketplace"]
+    Repo["Source repository and Claude-compatible marketplace"]
     Control["Issues, PRs, reviews, and branch protection"]
     CI["Hosted Actions<br/>Checks and Release Projection"]
-    Release["Release Please<br/>Release PR, versions, and tags"]
+    Release["Release workflows<br/>Draft, native builds, and publication"]
+    Assets["Published GitHub Release<br/>Omp catalog and native assets"]
   end
 
   Models["External model providers"]
   Maintainer["Maintainer<br/>Manual OpenTofu apply"]
 
-  Repo -->|"Install or convert plugin per environment"| Plugin
+  Repo -->|"Install or convert the plugin in other harnesses"| Plugin
+  Assets -->|"Omp catalog identifies exact plugin commit and version"| Plugin
   Plugin --> Host
   Host --> Adapter
   Adapter --> Tools
@@ -585,7 +593,8 @@ flowchart TB
   Host <-->|"Task and PR operations"| Control
   Control --> CI
   Repo --> Release
-  Release -->|"Publishes versioned source and tags"| Repo
+  Release -->|"Writes the exact tag and, after publication, aliases"| Repo
+  Release -->|"Publishes only after reading back all required assets"| Assets
   Maintainer -->|"Applies settings and required-check policy"| Control
 ```
 
@@ -745,19 +754,34 @@ sequenceDiagram
   participant GitHub as master and pull requests
   participant CI as Required checks
   participant Release as Release Please
-  participant Tags as Version files and tags
-  participant User as User harness environment
+  participant Builds as Native read-only jobs
+  participant Writer as Release writer
+  participant Assets as GitHub Releases
+  participant Omp as User Omp environment
 
   Maintainer->>GitHub: Merge a validated change to master
   GitHub->>Release: Push event
   Release->>GitHub: Open or update release PR
-  Release->>Tags: Update versions and changelog in release PR
+  Release->>GitHub: Update versions and changelog in release PR
   GitHub->>CI: Validate release PR title and required contexts
   Maintainer->>GitHub: Merge release PR
-  GitHub->>Release: Create exact release and tag
-  Release->>Tags: Move major and minor tag aliases
-  User->>GitHub: Install from marketplace in each harness environment
-  GitHub-->>User: Versioned plugin source
+  GitHub->>Release: Push event
+  Release->>GitHub: Create exact tag
+  Release->>Assets: Create draft
+  par x86-64
+    Release->>Builds: Build and smoke-test tagged x86-64 executable
+  and ARM64
+    Release->>Builds: Build and smoke-test tagged ARM64 executable
+  end
+  Omp->>Assets: Refresh latest catalog while draft is private
+  Assets-->>Omp: Previous published catalog
+  Builds->>Writer: Both verified binaries and checksums
+  Writer->>Assets: Upload and read back assets and SHA-pinned catalog by ID
+  Writer->>Assets: Publish draft as latest
+  Writer->>GitHub: Advance major and minor aliases
+  Omp->>Assets: Refresh latest catalog
+  Assets-->>Omp: New catalog and exact-version binary assets
+  Omp->>GitHub: Install plugin source at catalog SHA
 ```
 
 `release-please-config.json` excludes documentation, evaluation, infrastructure,
