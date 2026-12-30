@@ -1,4 +1,3 @@
-// Temporary warm-cache measurement marker.
 mod live;
 
 use live::Live;
