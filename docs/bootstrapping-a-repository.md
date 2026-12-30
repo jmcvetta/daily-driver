@@ -74,12 +74,34 @@ repository registration or refreshing it from `master`. Keep the current
 installation and retry after publication. The repository catalog used by
 Claude Code and Codex is unchanged.
 
-If you originally used `omp plugin marketplace add jmcvetta/daily-driver`,
-run the setup `upgrade` command above once from the same Omp environment.
-It verifies the new catalog before replacing the known registration, and
-restores the old source if registration fails. There is no plugin uninstall:
-scopes, settings, overrides, and obligation records stay in place. A custom
-source named `daily-driver` is not migrated.
+If you originally registered the repository source — for example
+`omp plugin marketplace add jmcvetta/daily-driver` — run the setup `upgrade`
+command above once from the same Omp environment. It verifies the new catalog
+before replacing the known registration, and restores the old source if
+registration fails. The shorthand `jmcvetta/daily-driver` and GitHub HTTPS or
+SSH URLs (`https://github.com/jmcvetta/daily-driver` with optional `.git` or
+trailing `/`, and `git@github.com:jmcvetta/daily-driver` or
+`ssh://git@github.com/jmcvetta/daily-driver` forms) are all recognized as the
+legacy repository source. There is no plugin uninstall: scopes, settings,
+overrides, and obligation records stay in place.
+
+Any other source registered under the name `daily-driver` — such as a local
+checkout path or a fork — is a custom source: setup leaves it untouched,
+refreshes neither the plugin nor `rmb`, and exits non-zero. The diagnostic
+names the registered source and both recovery paths. To keep using a custom
+source, refresh the plugin directly with
+`omp plugin marketplace update daily-driver` and
+`omp plugin upgrade daily-driver@daily-driver` (setup's managed `rmb` is not
+updated by those commands; set `DAILY_DRIVER_RMB` to a compatible binary if
+your plugin revision needs one). To move to the managed release catalog
+instead, run:
+
+```sh
+omp plugin marketplace remove daily-driver
+omp plugin marketplace add https://github.com/jmcvetta/daily-driver/releases/latest/download/marketplace.json
+```
+
+then rerun setup `upgrade` or `make omp-update-daily-driver`.
 
 Confirm `omp plugin marketplace list` shows the release URL and
 `omp plugin list` shows the installed version. Direct Omp users can then run
