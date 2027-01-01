@@ -10,7 +10,6 @@ import re
 import runpy
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -126,32 +125,29 @@ def acquire(plugin: Path, download=fetch) -> tuple[bytes, str, str]:
     return data, version, target
 
 
-def install_missing(plugin: Path, target: Path) -> None:
-    """Verify a release privately and publish without replacing another entry."""
-    data, _, _ = acquire(plugin)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.daily-driver-rmb-', dir=target.parent) as directory:
-        candidate = Path(directory) / 'rmb'
-        candidate.write_bytes(data)
-        candidate.chmod(0o700)
-        setup = runpy.run_path(str(plugin / 'scripts/setup-omp-daily-driver.py'))
-        try:
-            setup['verify_rmb'](candidate)
-        except setup['SetupError']:
-            raise ReleaseError('verified release executable is incompatible') from None
-        try:
-            os.link(candidate, target)
-        except FileExistsError:
-            if target.is_symlink() or not target.is_file():
-                raise ReleaseError('concurrent managed executable is not a regular file') from None
-            try:
-                setup['verify_rmb'](target)
-            except setup['SetupError']:
-                raise ReleaseError('concurrent managed executable is incompatible') from None
+def ensure_current(plugin: Path, target: Path) -> None:
+    """Keep the managed executable stamped for the installed plugin release."""
+    version, native_target = release_identity(plugin)
+    fingerprint = f'{version}:{native_target}'
+    setup = runpy.run_path(str(plugin / 'scripts/setup-omp-daily-driver.py'))
+    stamp_path = target.parent.parent / '.rmb-install.json'
+    try:
+        current = setup['current_install_is_matching'](target, stamp_path, fingerprint)
+    except UnicodeError:
+        current = False
+    if current:
+        return
+    try:
+        setup['download_and_install'](
+            {'acquire': acquire, 'ReleaseError': ReleaseError},
+            plugin, target, stamp_path, fingerprint, replace=True,
+        )
+    except setup['SetupError'] as error:
+        raise ReleaseError(str(error)) from None
 
 
 def main() -> int:
-    """Install an absent managed executable for the Omp startup adapter."""
+    """Refresh the managed executable for the Omp startup adapter."""
     if len(sys.argv) == 4 and sys.argv[1] == "--fetch":
         try:
             sys.stdout.buffer.write(_fetch(sys.argv[2], int(sys.argv[3])))
@@ -164,7 +160,7 @@ def main() -> int:
     if len(sys.argv) != 3:
         return 2
     try:
-        install_missing(Path(sys.argv[1]), Path(sys.argv[2]))
+        ensure_current(Path(sys.argv[1]), Path(sys.argv[2]))
     except ReleaseError as error:
         print(f'{error}; check release availability and reload Omp', file=sys.stderr)
         return 1

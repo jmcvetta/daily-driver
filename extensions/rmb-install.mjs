@@ -62,8 +62,11 @@ async function install(path, env, homePath, runInstaller) {
 
 async function resolve(path, managed, env, homePath, runInstaller) {
 	try {
-		if (await inspectEntry(path, managed ? "the managed rmb path" : "DAILY_DRIVER_RMB") === "executable") return path;
-		if (!managed) throw new Error("DAILY_DRIVER_RMB does not name an executable");
+		const state = await inspectEntry(path, managed ? "the managed rmb path" : "DAILY_DRIVER_RMB");
+		if (!managed) {
+			if (state === "executable") return path;
+			throw new Error("DAILY_DRIVER_RMB does not name an executable");
+		}
 		return await install(path, env, homePath, runInstaller);
 	} catch (error) {
 		throw new RmbAvailabilityError(`Remembrancer unavailable: ${error.message}`);

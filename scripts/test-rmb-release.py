@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -16,6 +17,49 @@ import rmb_release
 
 
 class ReleaseTests(unittest.TestCase):
+    setup_script = Path(__file__).resolve().parent / "setup-omp-daily-driver.py"
+
+    def make_plugin(self, root: Path, version: str = "1.2.3") -> Path:
+        plugin = root / "plugin"
+        (plugin / ".claude-plugin").mkdir(parents=True, exist_ok=True)
+        (plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"version": version}))
+        (plugin / "scripts").mkdir(parents=True, exist_ok=True)
+        (plugin / "scripts/setup-omp-daily-driver.py").symlink_to(self.setup_script)
+        return plugin
+
+    @staticmethod
+    def managed_paths(plugin: Path) -> tuple[Path, Path]:
+        target = plugin / "home/.cargo/bin/rmb"
+        return target, plugin / "home/.cargo/.rmb-install.json"
+
+    @staticmethod
+    def fake_executable(marker: str) -> bytes:
+        return (
+            f"#!{sys.executable}\n"
+            "import json, sys\n"
+            "json.load(sys.stdin)\n"
+            "print(json.dumps({'version': 1, 'inspection': {'record': {'revision': 1}}}))\n"
+            f"# {marker}\n"
+        ).encode()
+
+    @staticmethod
+    def expected_stamp(binary: bytes, version: str = "1.2.3") -> dict:
+        return {
+            "version": 1,
+            "release": f"{version}:x86_64-unknown-linux-musl",
+            "binary_sha256": hashlib.sha256(binary).hexdigest(),
+        }
+
+    def install_initial(self, plugin: Path, target: Path, binary: bytes, version: str = "1.2.3") -> None:
+        with patch("platform.system", return_value="Linux"), \
+             patch("platform.machine", return_value="x86_64"), \
+             patch.object(
+                 rmb_release,
+                 "acquire",
+                 return_value=(binary, version, "x86_64-unknown-linux-musl"),
+             ):
+            rmb_release.ensure_current(plugin, target)
+
     def test_exact_release_and_digest_are_required(self):
         with tempfile.TemporaryDirectory() as directory:
             plugin = Path(directory)
@@ -82,87 +126,199 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(rmb_release.ReleaseError, "timed out"):
                     rmb_release.fetch("https://github.com/fixture", 100)
 
-    def test_failed_integrity_never_stages_or_executes(self):
-        with tempfile.TemporaryDirectory() as directory:
-            plugin = Path(directory)
-            (plugin / ".claude-plugin").mkdir()
-            (plugin / ".claude-plugin/plugin.json").write_text('{"version":"1.2.3"}')
-            target = plugin / "home/.cargo/bin/rmb"
-            with patch.object(rmb_release, "acquire", side_effect=rmb_release.ReleaseError("bad digest")):
-                with self.assertRaises(rmb_release.ReleaseError):
-                    rmb_release.install_missing(plugin, target)
-            self.assertFalse(target.exists())
-            self.assertFalse(target.parent.exists())
-
-    def test_competing_publication_preserves_and_validates_winner(self):
-        class SetupError(Exception):
-            pass
-
+    def test_absent_install_writes_matching_stamp_and_second_check_is_local(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            target = root / "home/.cargo/bin/rmb"
-            staged = threading.Event()
-            proceed = threading.Event()
-            checks = []
-            errors = []
+            plugin = self.make_plugin(root)
+            target, stamp = self.managed_paths(plugin)
+            binary = self.fake_executable("fresh")
+            with patch("platform.system", return_value="Linux"), \
+                 patch("platform.machine", return_value="x86_64"), \
+                 patch.object(
+                     rmb_release,
+                     "acquire",
+                     return_value=(binary, "1.2.3", "x86_64-unknown-linux-musl"),
+                 ) as acquire:
+                rmb_release.ensure_current(plugin, target)
+                acquire.assert_called_once()
+                self.assertEqual(target.read_bytes(), binary)
+                self.assertEqual(json.loads(stamp.read_text()), self.expected_stamp(binary))
+                before = target.stat()
+                rmb_release.ensure_current(plugin, target)
+                after = target.stat()
+                acquire.assert_called_once()
+                self.assertEqual((after.st_ino, after.st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+                self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
 
-            def verify(path):
-                checks.append(path.read_bytes())
-                if path != target:
-                    staged.set()
-                    if not proceed.wait(5):
-                        raise AssertionError("publication barrier expired")
+    def test_stale_or_tampered_managed_install_is_replaced(self):
+        conditions = ("missing-stamp", "corrupt-stamp", "invalid-utf8-stamp", "stale-release", "changed-version", "tampered-binary")
+        for condition in conditions:
+            with self.subTest(condition=condition), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                plugin = self.make_plugin(root)
+                target, stamp = self.managed_paths(plugin)
+                old = self.fake_executable("old")
+                new = self.fake_executable("new")
+                self.install_initial(plugin, target, old)
+                version = "1.2.3"
+                if condition == "missing-stamp":
+                    stamp.unlink()
+                elif condition == "corrupt-stamp":
+                    stamp.write_text("{")
+                elif condition == "invalid-utf8-stamp":
+                    stamp.write_bytes(b"\xff\xfe")
+                elif condition == "stale-release":
+                    data = json.loads(stamp.read_text())
+                    data["release"] = "1.0.0:x86_64-unknown-linux-musl"
+                    stamp.write_text(json.dumps(data) + "\n")
+                elif condition == "changed-version":
+                    version = "1.2.4"
+                    (plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"version": version}))
+                else:
+                    target.write_bytes(self.fake_executable("tampered"))
+                with patch("platform.system", return_value="Linux"), \
+                     patch("platform.machine", return_value="x86_64"), \
+                     patch.object(
+                         rmb_release,
+                         "acquire",
+                         return_value=(new, version, "x86_64-unknown-linux-musl"),
+                     ) as acquire:
+                    rmb_release.ensure_current(plugin, target)
+                    acquire.assert_called_once()
+                self.assertEqual(target.read_bytes(), new)
+                self.assertEqual(json.loads(stamp.read_text()), self.expected_stamp(new, version))
+
+    def test_refresh_failures_preserve_prior_install(self):
+        real_replace = os.replace
+        for condition in ("acquire-failure", "digest-mismatch", "smoke-failure", "commit-failure"):
+            with self.subTest(condition=condition), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                plugin = self.make_plugin(root)
+                target, stamp = self.managed_paths(plugin)
+                old = self.fake_executable("old")
+                self.install_initial(plugin, target, old)
+                old_stamp = stamp.read_bytes()
+                old_inode = target.stat().st_ino
+                (plugin / ".claude-plugin/plugin.json").write_text(json.dumps({"version": "1.2.4"}))
+                new = self.fake_executable("new")
+                with patch("platform.system", return_value="Linux"), \
+                     patch("platform.machine", return_value="x86_64"):
+                    if condition == "acquire-failure":
+                        with patch.object(
+                            rmb_release,
+                            "acquire",
+                            side_effect=rmb_release.ReleaseError("release asset unavailable (HTTP 404)"),
+                        ):
+                            with self.assertRaises(rmb_release.ReleaseError):
+                                rmb_release.ensure_current(plugin, target)
+                    elif condition == "digest-mismatch":
+                        with patch.object(
+                            rmb_release,
+                            "acquire",
+                            side_effect=rmb_release.ReleaseError("release executable digest does not match"),
+                        ):
+                            with self.assertRaises(rmb_release.ReleaseError):
+                                rmb_release.ensure_current(plugin, target)
+                    elif condition == "smoke-failure":
+                        with patch.object(
+                            rmb_release,
+                            "acquire",
+                            return_value=(b"#!/bin/sh\nexit 1\n", "1.2.3", "x86_64-unknown-linux-musl"),
+                        ):
+                            with self.assertRaises(rmb_release.ReleaseError):
+                                rmb_release.ensure_current(plugin, target)
+                    else:
+                        def replace(source, destination):
+                            if Path(destination) == target:
+                                raise OSError("simulated replacement failure")
+                            return real_replace(source, destination)
+
+                        with patch.object(
+                            rmb_release,
+                            "acquire",
+                            return_value=(new, "1.2.3", "x86_64-unknown-linux-musl"),
+                        ), patch.object(rmb_release.os, "replace", side_effect=replace):
+                            with self.assertRaises(rmb_release.ReleaseError):
+                                rmb_release.ensure_current(plugin, target)
+                self.assertEqual(target.read_bytes(), old)
+                self.assertEqual(target.stat().st_ino, old_inode)
+                self.assertEqual(stamp.read_bytes(), old_stamp)
+                self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
+                self.assertEqual(
+                    sorted(path.name for path in stamp.parent.iterdir()),
+                    [".rmb-install.json", "bin"],
+                )
+
+    def test_failed_initial_commit_leaves_no_target_or_stamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plugin = self.make_plugin(root)
+            target, stamp = self.managed_paths(plugin)
+            new = self.fake_executable("new")
+            real_replace = os.replace
+
+            def replace(source, destination):
+                if Path(destination) == target:
+                    raise OSError("simulated replacement failure")
+                return real_replace(source, destination)
+
+            with patch("platform.system", return_value="Linux"), \
+                 patch("platform.machine", return_value="x86_64"), \
+                 patch.object(
+                     rmb_release,
+                     "acquire",
+                     return_value=(new, "1.2.3", "x86_64-unknown-linux-musl"),
+                 ), patch.object(rmb_release.os, "replace", side_effect=replace):
+                with self.assertRaises(rmb_release.ReleaseError):
+                    rmb_release.ensure_current(plugin, target)
+            self.assertFalse(target.exists())
+            self.assertFalse(stamp.exists())
+            self.assertEqual([path.name for path in target.parent.iterdir()], [])
+            self.assertEqual([path.name for path in stamp.parent.iterdir()], ["bin"])
+
+    def test_concurrent_refresh_settles_with_valid_stamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plugin = self.make_plugin(root)
+            target, stamp = self.managed_paths(plugin)
+            binary = self.fake_executable("concurrent")
+            barrier = threading.Barrier(2)
+
+            def acquire(*_args, **_kwargs):
+                barrier.wait(timeout=5)
+                return binary, "1.2.3", "x86_64-unknown-linux-musl"
+
+            errors = []
 
             def install():
                 try:
-                    rmb_release.install_missing(root, target)
+                    rmb_release.ensure_current(plugin, target)
                 except Exception as error:
                     errors.append(error)
 
-            with patch.object(rmb_release, "acquire", return_value=(b"candidate", "1.2.3", "target")), \
-                 patch.object(rmb_release.runpy, "run_path", return_value={"verify_rmb": verify, "SetupError": SetupError}):
-                worker = threading.Thread(target=install)
-                worker.start()
-                try:
-                    self.assertTrue(staged.wait(5))
-                    target.write_bytes(b"winner")
-                    target.chmod(0o700)
-                finally:
-                    proceed.set()
-                    worker.join(5)
-                self.assertFalse(worker.is_alive())
+            with patch("platform.system", return_value="Linux"), \
+                 patch("platform.machine", return_value="x86_64"), \
+                 patch.object(rmb_release, "acquire", side_effect=acquire):
+                workers = [threading.Thread(target=install) for _ in range(2)]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join(10)
             self.assertEqual(errors, [])
-            self.assertEqual(checks, [b"candidate", b"winner"])
-            self.assertEqual(target.read_bytes(), b"winner")
+            self.assertTrue(all(not worker.is_alive() for worker in workers))
+            self.assertEqual(target.read_bytes(), binary)
+            self.assertEqual(json.loads(stamp.read_text()), self.expected_stamp(binary))
             self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
-
-    def test_incompatible_competing_winner_is_rejected(self):
-        class SetupError(Exception):
-            pass
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            target = root / "home/.cargo/bin/rmb"
-
-            def verify(path):
-                if path != target:
-                    target.write_bytes(b"invalid")
-                    target.chmod(0o700)
-                else:
-                    raise SetupError("incompatible")
-
-            with patch.object(rmb_release, "acquire", return_value=(b"candidate", "1.2.3", "target")), \
-                 patch.object(rmb_release.runpy, "run_path", return_value={"verify_rmb": verify, "SetupError": SetupError}):
-                with self.assertRaisesRegex(rmb_release.ReleaseError, "concurrent.*incompatible"):
-                    rmb_release.install_missing(root, target)
-            self.assertEqual(target.read_bytes(), b"invalid")
-            self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
+            self.assertEqual(
+                sorted(path.name for path in stamp.parent.iterdir()),
+                [".rmb-install.json", "bin"],
+            )
 
     def test_wrong_target_metadata_is_rejected_before_binary_download(self):
         with tempfile.TemporaryDirectory() as directory:
             plugin = Path(directory)
-            (plugin / ".claude-plugin").mkdir()
-            (plugin / ".claude-plugin/plugin.json").write_text('{"version":"1.2.3"}')
+            (plugin / '.claude-plugin').mkdir()
+            (plugin / '.claude-plugin/plugin.json').write_text('{"version":"1.2.3"}')
             urls = []
 
             def download(url, _limit):
