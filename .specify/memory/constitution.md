@@ -1,5 +1,11 @@
 # Daily Driver Constitution
 
+Daily Driver is a toolkit for software engineering agents. It provides a shared engineering
+methodology, reusable skills, and runtime integrations across multiple agent harnesses.
+
+Its purpose is to enable operators to delegate increasingly complex software engineering work
+to agents while retaining authority, visibility, and control.
+
 ## Core Principles
 
 ### I. Harness and Model Independence
