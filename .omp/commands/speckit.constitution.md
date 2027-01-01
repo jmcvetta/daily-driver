@@ -93,11 +93,7 @@ Follow this execution flow:
    - If user input (conversation) supplies a value, use it.
    - Otherwise infer from existing repo context (README, docs, prior constitution versions if embedded).
    - For governance dates: `RATIFICATION_DATE` is the original adoption date (if unknown ask or mark TODO), `LAST_AMENDED_DATE` is today if changes are made, otherwise keep previous.
-   - `CONSTITUTION_VERSION` must increment according to semantic versioning rules:
-     - MAJOR: Backward incompatible governance/principle removals or redefinitions.
-     - MINOR: New principle/section added or materially expanded guidance.
-     - PATCH: Clarifications, wording, typo fixes, non-semantic refinements.
-   - If version bump type ambiguous, propose reasoning before finalizing.
+   - Preserve the numeric constitution version and trailing `<!-- x-release-please-version -->` marker in the footer. release-please is the only versioning authority; do not manually increment numbers or select the next version. Keep `0.0.0` only for an unreleased constitution.
 
 3. Draft the updated constitution content using the resolved template as the required structure:
    - Replace every placeholder with concrete text (no bracketed tokens left except intentionally retained template slots that the project has chosen not to define yet—explicitly justify any left).
@@ -108,7 +104,7 @@ Follow this execution flow:
 4. Produce a Sync Impact Report as an HTML comment at the top of the constitution file after update.
    This report is temporary scratch material for human review of the amendment, not governance
    content; it is expected to be removed before the amended constitution file is committed.
-   - Version change: old → new
+   - Version: release-please-managed; preserve the existing numeric version and trailing marker (do not calculate a bump).
    - List of modified principles (old title → new title if renamed)
    - Added sections
    - Removed sections
@@ -116,16 +112,16 @@ Follow this execution flow:
 
 5. Validation before final output:
    - No remaining unexplained bracket tokens.
-   - Version line matches report.
+   - Version line preserves the numeric version and trailing release-please marker.
    - Dates ISO format YYYY-MM-DD.
    - Principles are declarative, testable, and free of vague language ("should" → replace with MUST/SHOULD rationale where appropriate).
 
 6. Write the completed constitution back to `.specify/memory/constitution.md` (overwrite).
 
 7. Output a final summary to the user with:
-   - New version and bump rationale.
+   - Pending release-please version assignment; do not assign a version.
    - Any TODO placeholders or deferred items requiring manual follow-up.
-   - Suggested commit message (e.g., `docs: amend constitution to vX.Y.Z (principle additions + governance update)`).
+   - Suggested commit message (e.g., `docs: amend constitution (principle additions + governance update)`).
    - A `Next Actions` section for any deferred non-governance intents.
 
 Formatting & Style Requirements:
@@ -135,7 +131,7 @@ Formatting & Style Requirements:
 - Keep a single blank line between sections.
 - Avoid trailing whitespace.
 
-If the user supplies partial updates (e.g., only one principle revision), still perform validation and version decision steps.
+If the user supplies partial updates (e.g., only one principle revision), still validate the document and preserve the release-managed footer.
 
 If critical info missing (e.g., ratification date truly unknown), insert `TODO(<FIELD_NAME>): explanation` and include in the Sync Impact Report under deferred items.
 
