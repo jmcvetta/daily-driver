@@ -52,14 +52,17 @@ left untouched, including `~/.cargo/bin/rmb`. A relative, missing, non-runnable
 or incompatible override fails with a diagnostic and never falls back to the
 managed executable. Unset the variable to return to the managed binary.
 
-At Omp load, the extension checks for the managed executable without blocking
-startup. If it is absent, the extension downloads and verifies the matching
-release in private staging and publishes it without replacing a concurrent
-winner. A broken symlink, non-regular file or non-executable file is reported,
-not overwritten. This recovery does not upgrade a working executable or touch
-an explicit override. A failure produces one warning and disables Remembrancer
-for that load without starting another scheduler; fix the reported release or
-path issue and reload Omp to retry.
+At Omp load, the extension checks the managed executable without blocking
+startup. It reuses a regular executable only when `~/.cargo/.rmb-install.json`
+matches the installed plugin release and native target and the binary's SHA-256
+digest. An absent executable or a missing, corrupt, stale or digest-mismatched
+stamp triggers a download and isolated verification of the matching release,
+then atomically replaces the managed binary and stamp. A broken symlink,
+non-regular file or non-executable file is reported, not overwritten. An
+explicit `DAILY_DRIVER_RMB` override is never downloaded, refreshed or replaced.
+A failure preserves the prior binary, leaves no false stamp hit, produces one
+warning and disables Remembrancer for that load without starting another
+scheduler; fix the reported release or path issue and reload Omp to retry.
 
 Missing prerequisites or marketplace, download, verification and smoke-test
 failures exit non-zero. A prior managed executable and all obligation state under
@@ -91,9 +94,10 @@ refreshes neither the plugin nor `rmb`, and exits non-zero. The diagnostic
 names the registered source and both recovery paths. To keep using a custom
 source, refresh the plugin directly with
 `omp plugin marketplace update daily-driver` and
-`omp plugin upgrade daily-driver@daily-driver` (setup's managed `rmb` is not
-updated by those commands; set `DAILY_DRIVER_RMB` to a compatible binary if
-your plugin revision needs one). To move to the managed release catalog
+`omp plugin upgrade daily-driver@daily-driver`. The next plugin load refreshes
+a stale managed `rmb` once its install stamp no longer matches the loaded
+plugin release; an explicit `DAILY_DRIVER_RMB` override remains user-managed.
+To move to the managed release catalog
 instead, run:
 
 ```sh

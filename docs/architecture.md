@@ -319,17 +319,21 @@ a disposable journal, local provider and loopback GitHub endpoint.
 ### Live Remembrancer scheduling
 
 The Omp extension starts one non-blocking, load-scoped check for the managed
-Remembrancer executable before journal readiness. Only an absent managed path
-triggers acquisition: a broken symlink, non-regular or non-executable entry and
-an explicit `DAILY_DRIVER_RMB` override never trigger a replacement. The plugin
-selects the exact installed plugin release and native target, verifies the
-published SHA-256 metadata and tests the executable in isolated state before
-publishing by hard link without replacing a concurrent winner. Staging is
-removed after acquisition. Active sessions await the shared result before
-any Rust exchange; cancellation and session changes cancel the waiter, not the
-installation. An unavailable result is reported once per load from a live context,
-disables Remembrancer for that load without a fallback scheduler, and a later
-plugin load can try again.
+Remembrancer executable before journal readiness. It reuses an executable only
+when the managed path is a regular executable file and the install stamp
+matches the installed plugin release and the binary's SHA-256 digest. A missing,
+stale or corrupt stamp, changed bytes, or an absent executable triggers
+acquisition of the exact installed plugin release and native target. A broken
+symlink, non-regular or non-executable entry and an explicit `DAILY_DRIVER_RMB`
+override never trigger a replacement. The plugin verifies the published
+SHA-256 metadata and tests the executable in isolated state before atomically
+replacing the managed binary and stamp. A failure preserves the prior binary,
+leaves no false stamp hit, and reports Remembrancer unavailable for that load.
+Staging is removed after acquisition. Active sessions await the shared result
+before any Rust exchange; cancellation and session changes cancel the waiter,
+not the installation. An unavailable result is reported once per load from a
+live context, disables Remembrancer for that load without a fallback scheduler,
+and a later plugin load can try again.
 
 PR, standalone review and epic work uses `daily_driver_watch` action `rmb`.
 Legacy watch actions, supervisor activation and PR-tagged reminders are
