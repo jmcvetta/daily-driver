@@ -682,6 +682,57 @@ fn stdio_bound_worker_without_capacity_is_covered_but_missing_inventory_is_not()
 }
 
 #[test]
+fn quiet_worker_keeps_ownership_and_wakes_once_per_silent_interval() {
+    let mut spec = GraphSpec::default();
+    spec.children.push(child_node(A, true, &["task"]));
+    let (gh, _) = graph_server(spec);
+    let dir = tempfile::tempdir().unwrap();
+    let ep = gh.root.as_str();
+    let key = epic_key(ep, EPIC);
+    tool(dir.path(), ep, &key, "epic", json!({
+        "op": "register", "authority": "observe", "plan": {"next": "examine", "due": 1},
+    }));
+    bind_child(dir.path(), ep, A, "job-a");
+    let pass = |job: &Value, slots| {
+        let bundle = jobs_bundle(vec![job.clone()], slots);
+        native_pass(dir.path(), ep, json!([{"resume": true}]), Some(bundle))
+    };
+    let mut job = job_row("job-a", "running", None);
+    let last = epoch_now() - 300_000;
+    job["lastActivity"] = json!(last);
+    job["hasRunningJobs"] = json!(false);
+    let active = pass(&job, Some(0));
+    assert_eq!(active["tickets"], json!([]));
+    assert_eq!(active["deadline"], json!(last + EPIC_INTERVAL_MS));
+
+    job["lastActivity"] = json!(epoch_now() - EPIC_INTERVAL_MS);
+    for busy in [Value::Null, json!(true)] {
+        job["hasRunningJobs"] = busy;
+        assert_eq!(pass(&job, Some(0))["tickets"], json!([]));
+    }
+    job["hasRunningJobs"] = json!(false);
+    let quiet = pass(&job, Some(0));
+    assert_eq!(quiet["tickets"].as_array().unwrap().len(), 1, "{quiet}");
+    let text = finish_delivery(dir.path(), ep, &quiet["tickets"][0]);
+    assert!(text.contains("#21") && text.contains("quiet") && !text.contains("unassigned"), "{text}");
+    let child = inspect(dir.path(), ep, &epic_key(ep, A), "child");
+    assert_eq!(child["record"]["worker_job"], "job-a");
+    assert_eq!(pass(&job, None)["tickets"], json!([]), "same quiet spell");
+
+    job["lastActivity"] = json!(epoch_now());
+    assert_eq!(pass(&job, None)["tickets"], json!([]));
+    assert_eq!(inspect(dir.path(), ep, &key, "epic")["record"]["coverage_notice"]["active"], false);
+    job["lastActivity"] = json!(epoch_now() - EPIC_INTERVAL_MS);
+    let again = pass(&job, None);
+    assert!(finish_delivery(dir.path(), ep, &again["tickets"][0]).contains("quiet"));
+
+    let ended = pass(&job_row("job-a", "failed", Some(epoch_now())), Some(1));
+    let text = finish_delivery(dir.path(), ep, &ended["tickets"][0]);
+    assert!(text.contains("unassigned") && !text.contains("quiet"), "{text}");
+    assert_eq!(gh.source_mutations(), 0);
+}
+
+#[test]
 fn stdio_boolean_capacity_without_bound_ids_controls_gap_and_notice() {
     let (gh, _) = graph_server(three_spec());
     let dir = tempfile::tempdir().unwrap();
