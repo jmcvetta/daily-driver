@@ -151,7 +151,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual([path.name for path in target.parent.iterdir()], ["rmb"])
 
     def test_stale_or_tampered_managed_install_is_replaced(self):
-        conditions = ("missing-stamp", "corrupt-stamp", "stale-release", "changed-version", "tampered-binary")
+        conditions = ("missing-stamp", "corrupt-stamp", "invalid-utf8-stamp", "stale-release", "changed-version", "tampered-binary")
         for condition in conditions:
             with self.subTest(condition=condition), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
@@ -165,6 +165,8 @@ class ReleaseTests(unittest.TestCase):
                     stamp.unlink()
                 elif condition == "corrupt-stamp":
                     stamp.write_text("{")
+                elif condition == "invalid-utf8-stamp":
+                    stamp.write_bytes(b"\xff\xfe")
                 elif condition == "stale-release":
                     data = json.loads(stamp.read_text())
                     data["release"] = "1.0.0:x86_64-unknown-linux-musl"

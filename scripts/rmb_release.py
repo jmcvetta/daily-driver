@@ -131,7 +131,11 @@ def ensure_current(plugin: Path, target: Path) -> None:
     fingerprint = f'{version}:{native_target}'
     setup = runpy.run_path(str(plugin / 'scripts/setup-omp-daily-driver.py'))
     stamp_path = target.parent.parent / '.rmb-install.json'
-    if setup['current_install_is_matching'](target, stamp_path, fingerprint):
+    try:
+        current = setup['current_install_is_matching'](target, stamp_path, fingerprint)
+    except UnicodeError:
+        current = False
+    if current:
         return
     try:
         setup['download_and_install'](
