@@ -1,6 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "always-update": true,
+  "separate-pull-requests": true,
   "draft": true,
   "force-tag-creation": true,
   "make-latest": false,
@@ -16,6 +17,7 @@
         ".claude",
         ".config",
         ".github",
+        ".specify",
         "attic",
         "docs",
         "evals",
@@ -44,6 +46,22 @@
           "path": ".claude-plugin/marketplace.json",
           "jsonpath": "$.plugins[0].version"
         }
+      ]
+    },
+    ".specify/memory": {
+      "release-type": "simple",
+      "component": "constitution",
+      "initial-version": "1.0.0",
+      "draft": false,
+      "skip-changelog": true,
+      "extra-files": ["constitution.md"],
+      "changelog-sections": [
+        { "type": "feat", "section": "New requirements" },
+        { "type": "fix", "section": "Corrections" },
+        { "type": "docs", "section": "Clarifications" },
+        { "type": "chore", "section": "Governance" },
+        { "type": "ci", "section": "Release automation" },
+        { "type": "revert", "section": "Reverts" }
       ]
     }
   }

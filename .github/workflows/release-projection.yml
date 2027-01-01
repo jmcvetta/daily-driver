@@ -50,10 +50,7 @@ jobs:
             test
             build
             ci
-          # A scope is optional and stays that way. This repository releases
-          # one package, so there is nothing a scope could route to — and
-          # release-please routes by the paths a commit touches in any case,
-          # never by scope.
+          # Release-please routes changes by path, not by scope.
           requireScope: false
 
       # Full history, so the changed-file diff runs from the merge base rather

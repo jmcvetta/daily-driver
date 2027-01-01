@@ -785,7 +785,10 @@ sequenceDiagram
 ```
 
 `release-please-config.json` excludes documentation, evaluation, infrastructure,
-and other contributor-only paths from release impact. The release PR workflow
+and other contributor-only paths from plugin releases. Changes under
+`.specify/memory` release the project constitution separately. Its release PR
+updates the version in `constitution.md`; the `constitution-vX.Y.Z` release
+does not publish binaries or replace the latest plugin release. The release PR workflow
 uses a GitHub App when configured; the workflow file documents its fallback and
 permission requirements.
 

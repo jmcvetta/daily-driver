@@ -1,18 +1,11 @@
 # Cut releases from Conventional Commit subjects on master.
 #
-# One package, one version, one tag series — the same shape as
-# jmcvetta/projected-releases-action, reached a different way.
-# That repository configures release-please from the action's `release-type:`
-# input, in what release-please calls plain mode. Here the version being
-# released is the `version` field of .claude-plugin/plugin.json, and it has to
-# stay equal to the `version` on the marketplace entry that describes the same
-# plugin. Only `extra-files` can bump a pair like that, and `extra-files` is a
-# config-file key that release-please-action exposes no input for. So this
-# repository runs in manifest mode with a single package at `"."`:
-# release-please-config.json and .release-please-manifest.json, and no
-# `release-type:` here.
+# Manifest mode keeps the plugin (vX.Y.Z) and project constitution
+# (constitution-vX.Y.Z) on separate release PRs. Only the root package
+# sets unprefixed action outputs and needs the draft/binary publication flow.
+# The constitution release must not replace the latest plugin release.
 #
-# **The first release is 0.1.0**, set by `initial-version` in
+# The first plugin release is 0.1.0, set by `initial-version` in
 # release-please-config.json. Left alone release-please releases 1.0.0 first,
 # because with no prior tag it takes the version from the strategy rather than
 # from any file in the checkout. `initial-version` is reachable only from a
@@ -142,11 +135,18 @@ jobs:
               exit 0
             fi
             SHA=$(git log -1 --format=%H -- .release-please-manifest.json)
+            # A constitution release also changes the shared manifest. Never
+            # publish the previous plugin's assets from that unrelated commit.
+            previous=$(git show "$SHA^:.release-please-manifest.json" | jq -er '.["."]')
+            version=$(jq -er '.["."]' .release-please-manifest.json)
+            if [[ "$previous" == "$version" ]]; then
+              exit 0
+            fi
             config=$(git show "$SHA:release-please-config.json")
             if ! jq -e '.draft == true and ."force-tag-creation" == true' <<<"$config" >/dev/null; then
               exit 0
             fi
-            TAG=v$(jq -er '.["."]' .release-please-manifest.json)
+            TAG=v$version
             ID=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
               jq -er --arg tag "$TAG" '
                 [.[][] | select(.tag_name == $tag and .prerelease == false) | .id]

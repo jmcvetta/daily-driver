@@ -144,4 +144,4 @@ Agents MUST NOT manually increment version numbers.
 
 Implementation plans and pull requests MUST be reviewed for compliance with this constitution.
 
-**Version**: Pending initial release | **Ratified**: Pending | **Last Amended**: N/A
+**Version**: 0.0.0 | **Ratified**: Pending | **Last Amended**: N/A <!-- x-release-please-version -->
