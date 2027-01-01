@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Every top-level directory is either shipped or excluded from releases.
 
-release-please treats this repository as one package, `.`, so a commit
-anywhere cuts a plugin version unless `exclude-paths` in
-`release-please-config.json` names where it landed. That list is a denylist:
+The root package, `.`, covers even separately versioned components unless
+their directories are listed under the plugin's `exclude-paths` in
+`release-please-config.json`. That list is a denylist:
 a new top-level directory counts as shipped until somebody remembers to add
 it. This check makes the decision explicit -- each tracked top-level
 directory must appear in exactly one of SHIPPED below or `exclude-paths`.
