@@ -150,4 +150,4 @@ Agents MUST NOT manually increment version numbers.
 
 Implementation plans and pull requests MUST be reviewed for compliance with this constitution.
 
-**Version**: 0.0.0 | **Ratified**: Pending | **Last Amended**: N/A <!-- x-release-please-version -->
+**Version**: 1.0.0 | **Ratified**: Pending | **Last Amended**: N/A <!-- x-release-please-version -->
