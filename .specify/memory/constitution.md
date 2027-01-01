@@ -1,50 +1,147 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Daily Driver Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Harness and Model Independence
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Daily Driver defines engineering behavior independently of the agent harness and model
+that deliver it.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+Omp is the fully supported harness and reference implementation. Other harnesses receive
+best-effort support.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Daily Driver MUST:
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+- Keep shared behavioral instructions harness-neutral and model-neutral.
+- Isolate harness-specific mechanics in adapters and reference documents.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Daily Driver SHOULD:
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- Document known differences in functionality between its Omp integration and each
+  best-effort integration.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+Daily Driver MAY:
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- Provide model-specific optimizations.
+
+Daily Driver MUST NOT:
+
+- Depend on a specific model or model provider for its core functionality.
+
+### II. Single Source of Truth
+
+Every rule, workflow, and item of persistent project state has one authoritative source.
+
+Daily Driver MUST:
+
+- Reference authoritative instructions rather than duplicate them.
+- Keep policy definitions separate from runtime delivery mechanisms.
+- Respect external systems of record as authoritative for the state they manage.
+
+### III. Context Economy and Progressive Disclosure
+
+Agent context is a scarce resource. Information should become available when it becomes relevant.
+
+Daily Driver MUST:
+
+- Reserve always-loaded instructions for broadly applicable rules.
+- Make capabilities discoverable without loading their full instructions.
+- Disclose progressively more detail as the task requires it.
+- Ensure agents can discover and load necessary instructions before acting.
+
+### IV. Behavioral Evaluation
+
+Daily Driver's effectiveness is established through observable agent behavior.
+
+Daily Driver MUST:
+
+- Evaluate behavioral changes on Omp as part of ordinary development.
+- Evaluate best-effort integrations only when addressing a specific, identified problem.
+
+### V. Operator Authority
+
+Daily Driver exists to amplify the operator's agency, not replace it.
+
+Daily Driver MUST:
+
+- Preserve operator intent, authorization, and explicit constraints.
+- Exercise independent professional judgment within delegated authority.
+
+Daily Driver MUST NOT:
+
+- Delegate routine engineering decisions back to the operator.
+- Impose approval requirements not established by the operator or governing policy.
+
+### VI. Composability
+
+Daily Driver builds complex workflows from independently useful skills.
+
+Daily Driver MUST:
+
+- Give each skill a coherent, well-defined responsibility.
+
+Daily Driver SHOULD:
+
+- Design skills for composition into larger workflows.
+
+Daily Driver MUST NOT:
+
+- Duplicate behaviors across skills.
+
+### VII. Progressive Autonomy
+
+Daily Driver enables operators to delegate increasingly complex work without sacrificing
+visibility, recoverability, or control.
+
+Daily Driver MUST:
+
+- Make the progress and state of delegated work observable.
+- Allow operators to intervene in ongoing work.
+- Enable operators to resume interrupted work without reconstructing its context.
+
+Daily Driver SHOULD:
+
+- Minimize the supervision required to complete common workflows.
+
+Daily Driver MUST NOT:
+
+- Treat increased autonomy as increased authority.
+
+## Development Workflow
+
+Daily Driver is developed using its own engineering rules and workflows. Routine development
+serves as continuous, real-world validation of the product.
+
+Agents MUST:
+
+- Practice outside-in development, allowing desired behavior to drive implementation decisions.
+- Use Behavior-Driven Development (BDD) to define desired behavior and express acceptance criteria
+  in observable terms.
+- Use Test-Driven Development (TDD) to implement the corresponding code changes, verifying that
+  tests fail for the expected reason before implementation and pass afterward.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution governs the design, development, and maintenance of Daily Driver.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+### Amendments
+
+Amendments require a pull request documenting the proposed change and its rationale, with
+maintainer approval before merging.
+
+### Versioning
+
+Versioning for this repository is managed exclusively by release-please, following Semantic
+Versioning. This constitution is versioned separately from Daily Driver itself.
+
+- **MAJOR:** Removal or incompatible redefinition of existing principles.
+- **MINOR:** New principles or materially expanded requirements.
+- **PATCH:** Clarifications and editorial changes that preserve meaning.
+
+Agents MUST NOT manually increment version numbers.
+
+### Compliance
+
+Implementation plans and pull requests MUST be reviewed for compliance with this constitution.
+
+**Version**: Pending initial release | **Ratified**: Pending | **Last Amended**: N/A
