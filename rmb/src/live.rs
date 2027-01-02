@@ -312,7 +312,12 @@ impl Consumer for Live<'_> {
                     && let Some(store) = &self.store
                     && let Some(plan) = self.epic_notice_plan.take().filter(|p| p.0 == id)
                 {
-                    let _ = store.commit_epic_notice(work.run, plan);
+                    let quiet = serde_json::to_string(work.run).ok()
+                        .and_then(|key| self.epic_cache.get(&key))
+                        .into_iter().flat_map(|snapshot| &snapshot.coverage)
+                        .filter_map(|child| child.quiet_since.map(|last| (child.number, last)))
+                        .collect();
+                    let _ = store.commit_epic_notice(work.run, plan, quiet);
                 }
                 if work.responsibility == Scope::Currency && work.record.authority == Authority::CleanBranchUpdate
                     && work.record.attention == Some(Attention::Behind) && work.unresolved.is_none()

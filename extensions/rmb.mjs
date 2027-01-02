@@ -208,8 +208,17 @@ function nativeJobBundle(api, ctx, jobIds) {
 		if (!session.inspectAsyncJob(id)) return { id, found: false };
 		const job = manager.getJob(id);
 		if (!job) return { id, found: false };
+		// Only the registry heartbeat and owned work count, not time since dispatch.
+		// A revived agent may have a different job ID from its registry ID.
+		const agentId = job.agentId ?? id;
+		const ref = job.type === "task" && job.status === "running" && refs.find(r =>
+			r.id === agentId && r.status === "running" &&
+			(r.history?.rootSessionId === sid || (session.instanceKey && r.ownerKey === session.instanceKey)));
+		const owned = ref && manager.getRunningJobs?.({ ownerId: agentId });
 		return {
 			id, found: true, status: job.status, startTime: job.startTime,
+			lastActivity: ref && Number.isSafeInteger(ref.lastActivity) ? ref.lastActivity : null,
+			hasRunningJobs: Array.isArray(owned) ? owned.length > 0 : null,
 			endTime: job.endTime ?? null, agentId: job.agentId ?? null, ownerId: job.ownerId ?? null,
 			type: job.type ?? null, label: job.label ?? null,
 			resultText: typeof job.resultText === "string" ? job.resultText : null,

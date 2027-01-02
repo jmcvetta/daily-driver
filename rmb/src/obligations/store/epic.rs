@@ -209,11 +209,11 @@ impl Store<'_> {
     }
 
     /// Commits exact planned notice identity, targets and remaining-new-child deferral after BeginDelivery admission.
-    pub fn commit_epic_notice(&self, epic_run: &Run, plan: (uuid::Uuid, u64, Vec<u64>, Vec<u64>, bool)) -> Result<(), Error> {
+    pub fn commit_epic_notice(&self, epic_run: &Run, plan: NoticePlanTuple, quiet_since: BTreeMap<u64, u64>) -> Result<(), Error> {
         let (id, generation, tracked, targets, defer_rest) = plan;
         self.edit_epic_record(epic_run, |rec| {
             rec.coverage_notice = Some(crate::epic::CoverageNotice {
-                id, generation, active: true, children: tracked, targets,
+                id, generation, active: true, children: tracked, targets, quiet_since,
             });
             rec.deferred = defer_rest;
         })?;

@@ -22,7 +22,7 @@ fn child_event(coverage: &ChildCoverage, capacity: WorkerCapacity) -> Event {
     if verdict == ChildVerdict::Unknown {
         return Event::Failed(Failure::Incomplete);
     }
-    let attention = (verdict == ChildVerdict::RunnableUnassigned).then_some(Attention::Stalled);
+    let attention = coverage.needs_coordinator(capacity).then_some(Attention::Stalled);
     Event::Examined { blockers: coverage.record_blockers(), attention, completion: None }
 }
 
@@ -112,7 +112,9 @@ impl Live<'_> {
         if let Some(store) = &self.store {
             let capacity = snapshot.workers.capacity;
             let _ = store.clear_epic_notice(work.run, |number| {
-                snapshot.child(number).is_none_or(|c| !c.open || c.verdict(capacity) == ChildVerdict::CoveredByWorker)
+                let prior = work.record.coverage_notice.as_ref().and_then(|n| n.quiet_since.get(&number)).copied();
+                snapshot.child(number).is_none_or(|c| !c.open || c.verdict(capacity) == ChildVerdict::CoveredByWorker
+                    || (c.needs_coordinator(capacity) && c.quiet_since != prior))
             });
         }
         let uncovered = snapshot.uncovered();
@@ -121,7 +123,7 @@ impl Live<'_> {
         Examination {
             evidence: Event::Examined { blockers: None, attention, completion: snapshot.completion() },
             changed,
-            earlier: None,
+            earlier: snapshot.next_worker_check,
             reconciled: None,
         }
     }

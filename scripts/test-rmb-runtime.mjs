@@ -657,6 +657,31 @@ setInterval(() => {}, 1000000);
 				} else {
 					assert.deepEqual(sent, [], `${graph}/${manager}: no Remembrance`);
 				}
+				if (graph === "runnable" && manager === "full") {
+					const child = await command(23, "child", { op: "inspect" });
+					await command(23, "child", { op: "assign", revision: child.record.revision, job_id: "run-2" });
+					const worker = { id: "worker", status: "running", lastActivity: Date.now() - 610000,
+						history: { rootSessionId: "other" } };
+					api.pi.AgentRegistry.global = () => ({ list: () => [{ session }, worker] });
+					session.inspectAsyncJob = id => id === "run-2";
+					session.asyncJobManager.getJob = id => ({ id, type: "task", status: "running",
+						startTime: worker.lastActivity - 1000, agentId: worker.id });
+					let owned = [];
+					session.asyncJobManager.getRunningJobs = ({ ownerId }) => {
+						assert.equal(ownerId, worker.id);
+						return owned;
+					};
+					await trigger({ resume: true });
+					assert.deepEqual(sent, [], "unrelated registry activity cannot trigger recovery");
+					worker.history.rootSessionId = "session";
+					owned = [{ id: "vm-build" }];
+					await trigger({ resume: true });
+					assert.deepEqual(sent, [], "a long build still covers the child");
+					owned = [];
+					await trigger({ resume: true });
+					assert.equal(sent.length, 1, "quiet worker wakes the coordinator despite full capacity");
+					assert.match(JSON.stringify(sent), /#23 quiet/u);
+				}
 				controller.abort();
 			}
 		}

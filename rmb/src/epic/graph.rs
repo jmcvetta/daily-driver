@@ -81,6 +81,8 @@ pub struct EpicSnapshot {
     pub coverage: Vec<ChildCoverage>,
     /// Native worker inventory (capacity and jobs).
     pub workers: WorkerInventory,
+    /// Earliest future quiet threshold for a covered worker in this epic.
+    pub next_worker_check: Option<u64>,
     /// Verified closure/completion of the epic issue itself.
     pub epic_closed_completed: bool,
     /// True only with non-empty membership, all children completed and epic closed.
@@ -345,25 +347,38 @@ pub fn gather_snapshot(
     }).collect();
     let workers = parse_worker_inventory(input.native.jobs.as_ref());
     let ambiguous = ambiguous_bindings(input.bindings);
+    let mut next_worker_check: Option<u64> = None;
     let coverage = children.iter().map(|child| {
         let open_blockers = if child.open { blockers_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
         let open_prs = if child.open { prs_map.get(&child.number).cloned().flatten() } else { Some(Vec::new()) };
         let worker_unknown = !child.labels_complete
             || bound_job_unknown(input.bindings.get(&child.number), &workers, &ambiguous);
-        ChildCoverage {
+        let live_jobs = running_jobs_for(child.number, &workers, input.bindings, &ambiguous);
+        let mut coverage = ChildCoverage {
             number: child.number, open: child.open, blockers: open_blockers,
             open_pull_requests: open_prs,
             kind: child.kind.clone(),
-            live_jobs: running_jobs_for(child.number, &workers, input.bindings, &ambiguous),
-            worker_unknown,
+            live_jobs, quiet_since: None, worker_unknown,
             held: input.holds.get(&child.number).is_some_and(child_held),
+        };
+        if coverage.verdict(workers.capacity) == super::ChildVerdict::CoveredByWorker
+            && let Some(last) = workers.jobs.iter().find(|job| coverage.live_jobs.contains(&job.id))
+                .and_then(|job| job.idle_since).filter(|last| *last <= input.now_ms)
+        {
+            let due = last.saturating_add(super::EPIC_INTERVAL_MS);
+            if due <= input.now_ms {
+                coverage.quiet_since = Some(last);
+            } else {
+                next_worker_check = Some(next_worker_check.map_or(due, |other| other.min(due)));
+            }
         }
+        coverage
     }).collect();
     let epic_closed_completed = epic_closed_completed(reads, input.repository, input.epic, input.native, input.now_ms);
     let coordinated_outcome = coordinated_outcome(&children, epic_closed_completed);
     Ok(EpicSnapshot {
         epic_number: input.epic, repository: input.repository.to_owned(), children, coverage,
-        workers, epic_closed_completed, coordinated_outcome,
+        workers, next_worker_check, epic_closed_completed, coordinated_outcome,
     })
 }
 

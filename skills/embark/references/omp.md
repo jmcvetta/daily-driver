@@ -209,9 +209,14 @@ Operational rules for the coordinator:
   GitHub membership. Before binding a dispatched worker, inspect the child and
   use its `record.revision` in `assign`. A running job covers only its bound
   child, never its siblings.
-- A Remembrance reaches the coordinator only for open, unblocked (complete
-  blocker evidence), unheld children with no live assigned job and confirmed
-  free native capacity. A missing job from a listing is not termination, a
+- For open, unblocked, unheld children, a Remembrance distinguishes unassigned
+  work with free capacity from a running worker with ten minutes of no native
+  activity and no running jobs of its own. The latter still owns the branch.
+  Inspect its session and active tools immediately. If it is making progress,
+  waiting on a real operation or under a hold, leave it alone. For a confirmed
+  stall, use `Recover a session` now, preserving the assignment and worktree.
+  Do not wait for another interval. Missing activity or job inventory is not
+  proof of inactivity. A missing job from a listing is not termination, a
   terminated worker is not a running cover, and Remembrancer never dispatches
   or replaces a worker. The coordinator decides and acts under existing
   authority when intoned.

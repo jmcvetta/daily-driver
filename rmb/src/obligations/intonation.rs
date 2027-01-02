@@ -205,10 +205,17 @@ impl Store<'_> {
                 // so no active delivery strands later coordinator wakes.
                 return self.native(ticket, Native::Refused, now);
             }
-            let list = children.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
-            return Ok(Some(format!(
-                "{repo}#{subject}: epic coverage needs coordinator attention for uncovered child(ren) #{list} (runnable, unassigned, capacity free; no automatic dispatch)."
-            )));
+            let (quiet, free): (Vec<_>, Vec<_>) = children.into_iter().partition(|n|
+                work.record.coverage_notice.as_ref().is_some_and(|notice| notice.quiet_since.contains_key(n)));
+            let list = |numbers: &[u64]| numbers.iter().map(u64::to_string).collect::<Vec<_>>().join(", #");
+            let mut text = format!("{repo}#{subject}: epic coverage needs coordinator attention (no automatic dispatch).");
+            if !free.is_empty() {
+                text.push_str(&format!(" Uncovered child(ren) #{} (runnable, unassigned, capacity free).", list(&free)));
+            }
+            if !quiet.is_empty() {
+                text.push_str(&format!(" Running worker(s) for #{} quiet for at least ten minutes. Inspect current progress and active work now; recover confirmed stalls in the same session. Silence alone is not termination or authority to replace a writer.", list(&quiet)));
+            }
+            return Ok(Some(text));
         }
         if let Some(id) = work.record.update_escalation() {
             let reason = if work.unresolved.is_some() {

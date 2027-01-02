@@ -34,6 +34,9 @@ pub struct CoverageNotice {
     /// Newly uncovered child numbers named by the Remembrance for this notice identity.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<u64>,
+    /// Heartbeat identifying each reported quiet spell, separate from loss of assignment.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub quiet_since: BTreeMap<u64, u64>,
 }
 
 /// Healthy epic polling interval in milliseconds (600 seconds).
@@ -95,6 +98,8 @@ pub struct WorkerJob {
     pub label: Option<String>,
     /// Native subagent registry identifier attached to the job.
     pub agent_id: Option<String>,
+    /// Last native heartbeat for a running task known to have no active owned jobs.
+    pub idle_since: Option<u64>,
 }
 
 /// Native worker capacity, preserving an exact count when reported.
@@ -137,6 +142,8 @@ pub struct ChildCoverage {
     pub kind: Option<String>,
     /// Running native job IDs matched to this child and no other child.
     pub live_jobs: Vec<String>,
+    /// Last heartbeat of the assigned worker when a full quiet interval has elapsed.
+    pub quiet_since: Option<u64>,
     /// True when worker binding or label facts are unknown for this child.
     pub worker_unknown: bool,
     /// True when coverage of this child is held by its own controls.
@@ -152,6 +159,8 @@ pub enum ChildVerdict {
     Unknown,
     /// A live native job is bound to this child and covers it.
     CoveredByWorker,
+    /// The worker still owns the task; the coordinator must inspect its progress.
+    QuietWorker,
     /// Child has open blockers or an explicit hold and must wait.
     Constrained,
     /// Capacity is confirmed exhausted; runnable work waits for capacity.
@@ -175,7 +184,7 @@ impl ChildCoverage {
             return ChildVerdict::Unknown;
         }
         if !self.live_jobs.is_empty() {
-            return ChildVerdict::CoveredByWorker;
+            return if self.quiet_since.is_some() { ChildVerdict::QuietWorker } else { ChildVerdict::CoveredByWorker };
         }
         match capacity {
             WorkerCapacity::AvailableSlots(0) | WorkerCapacity::Full => ChildVerdict::CapacityFull,
@@ -186,7 +195,7 @@ impl ChildCoverage {
 
     /// Reports whether missing capacity is the only gap in this child's verdict.
     pub fn capacity_gap(&self, capacity: WorkerCapacity) -> bool {
-        capacity == WorkerCapacity::Unknown && self.needs_coordinator(WorkerCapacity::Free)
+        capacity == WorkerCapacity::Unknown && self.verdict(WorkerCapacity::Free) == ChildVerdict::RunnableUnassigned
     }
 
     /// Open-blocker list for durable `Record.blockers` inspection (None = unknown).
@@ -196,7 +205,7 @@ impl ChildCoverage {
 
     /// Whether the coordinator needs a Remembrance naming this child now.
     pub fn needs_coordinator(&self, capacity: WorkerCapacity) -> bool {
-        self.verdict(capacity) == ChildVerdict::RunnableUnassigned
+        matches!(self.verdict(capacity), ChildVerdict::RunnableUnassigned | ChildVerdict::QuietWorker)
     }
 }
 
@@ -260,7 +269,7 @@ fn parse_job_row(row: &Value) -> Option<WorkerJob> {
     let label = object.get("label").and_then(Value::as_str).map(str::to_owned);
     let agent_id = object.get("agentId").and_then(Value::as_str).map(str::to_owned);
     if object.get("found").and_then(Value::as_bool) == Some(false) {
-        return Some(WorkerJob { id, condition: JobCondition::Unknown, label, agent_id });
+        return Some(WorkerJob { id, condition: JobCondition::Unknown, label, agent_id, idle_since: None });
     }
     let condition = match object.get("status").and_then(Value::as_str) {
         Some("running") => JobCondition::Running,
@@ -271,7 +280,14 @@ fn parse_job_row(row: &Value) -> Option<WorkerJob> {
         }
         _ => JobCondition::Unknown,
     };
-    Some(WorkerJob { id, condition, label, agent_id })
+    let idle_since = match (object.get("startTime").and_then(Value::as_u64),
+                            object.get("lastActivity").and_then(Value::as_u64)) {
+        (Some(start), Some(last)) if condition == JobCondition::Running && last >= start && last > 0
+            && object.get("type").and_then(Value::as_str) == Some("task")
+            && object.get("hasRunningJobs").and_then(Value::as_bool) == Some(false) => Some(last),
+        _ => None,
+    };
+    Some(WorkerJob { id, condition, label, agent_id, idle_since })
 }
 
 /// Return true only when this exact running job ID matches the durable child binding.
